@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Kiểm tra quyền root
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  echo "Lỗi: Cần quyền root để cài đặt vào /usr/local/bin. Vui lòng chạy: sudo ./install.sh" >&2
+  exit 1
+fi
+
+# Tự động lấy đường dẫn tuyệt đối của thư mục chứa script
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PREFIX="${PREFIX:-/usr/local}"
+BINDIR="${DESTDIR:-}${PREFIX}/bin"
+SCRIPTS=("init" "install" "remove" "gc")
+
+echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
+chmod +x "${REPO_DIR}/bin"/*.sh
+
+echo "==> Đảm bảo thư mục đích tồn tại: ${BINDIR}"
+mkdir -p "${BINDIR}"
+
+for s in "${SCRIPTS[@]}"; do
+  src="${REPO_DIR}/bin/voix-${s}.sh"
+  target="${BINDIR}/voix-${s}"
+  
+  if [ ! -f "$src" ]; then
+    echo "Cảnh báo: Không tìm thấy file ${src}, bỏ qua." >&2
+    continue
+  fi
+
+  echo "Symlink: ${src} -> ${target}"
+  ln -sf "${src}" "${target}"
+done
+
+echo "==> Đã cài đặt thành công toàn bộ lệnh voix-* vào ${BINDIR}"
