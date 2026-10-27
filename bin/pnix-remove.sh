@@ -26,28 +26,8 @@ export PNIX_ROOT
 # ------------------------------------------------------------------------------
 # 3. HELP
 # ------------------------------------------------------------------------------
-usage() {
-  cat << 'EOF'
-pnix-remove - deactivate a profile and remove its metapackage
-
-Usage:
-  pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
-
-Options:
-  -u, --unused   Move the real profile file into unused/<distro>/
-  --gc           Run pnix-gc automatically after a successful removal
-  -h, --help     Show this help
-  --             Forward remaining flags to the backend
-
-Examples:
-  pnix-remove myapp
-  pnix-remove -u ./myapp.conf
-  pnix-remove --gc myapp
-EOF
-}
-
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND:-}ix-remove"
   exit 0
 fi
 
@@ -74,7 +54,7 @@ BACKEND_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help)
-      usage
+      show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-remove"
       exit 0
       ;;
     -u | --unused)
@@ -102,7 +82,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ ${#POSITIONAL[@]} -eq 0 ]; then
-  usage
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-remove"
   exit 1
 fi
 

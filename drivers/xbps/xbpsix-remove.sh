@@ -25,26 +25,8 @@ pnix_detect_env
 # ------------------------------------------------------------------------------
 # 2. HELP
 # ------------------------------------------------------------------------------
-usage() {
-  cat << 'EOF'
-xbpsix-remove - xbps backend driver for pnix-remove
-
-Usage:
-  xbpsix-remove <profile.conf> [-- backend-flags]
-
-Options:
-  -h, --help   Show this help
-  --           Forward remaining flags to xbps-remove
-
-Behavior:
-  - Sources the profile and requires NAME
-  - If NAME is installed, runs: elevate xbps-remove -y NAME
-  - Runs post_remove() if defined in the profile, then unsets it
-EOF
-}
-
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
+  show_help "$(basename "$0")"
   exit 0
 fi
 
@@ -57,7 +39,7 @@ BACKEND_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help)
-      usage
+      show_help "$(basename "$0")"
       exit 0
       ;;
     --)

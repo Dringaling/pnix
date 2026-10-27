@@ -1,4 +1,3 @@
-
 # pnix-remove
 
 Deactivate a profile, remove its metapackage through the backend driver, and
