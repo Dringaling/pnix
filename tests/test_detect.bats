@@ -104,3 +104,18 @@ write_os_release() {
 		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }
+
+@test "detect: PNIX_FORCE_DISTRO with unsupported value errors" {
+	write_os_release 'ID=void'
+	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
+		PNIX_FORCE_DISTRO=fedora \
+		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+	[ "$status" -ne 0 ]
+}
+
+@test "detect: ID_LIKE with no supported token errors" {
+	write_os_release 'ID=unknown' 'ID_LIKE="fedora rhel"'
+	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
+		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+	[ "$status" -ne 0 ]
+}

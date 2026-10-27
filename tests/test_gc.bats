@@ -84,6 +84,22 @@ EOF
 	[ -f "$PNIX_ROOT/unused/void/a.conf" ]
 }
 
+@test "gc: --dry-run -u lists files that would be removed" {
+	touch "$PNIX_ROOT/unused/void/a.conf"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run -u
+	[[ "$output" == *"a.conf"* ]]
+}
+
+@test "gc: --active-list contains only valid names" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	echo "VERSION=1.0" >"$PNIX_ROOT/profiles/void/bad.conf"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	local list
+	list=$(grep -o -- '--active-list=[^ ]*' "$BATS_TEST_TMPDIR/backend-args" | head -1)
+	[[ "$list" == *"foo"* ]]
+	[[ "$list" != *"bad"* ]]
+}
+
 @test "gc backend: orphan metapackage removed" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	export MOCK_MANUAL_PKGS="foo-1.0_1 bar-2.0_1 baz-3.0_1"

@@ -115,3 +115,17 @@ setup() {
 	run bash -c "source '$PNIX_ROOT/utils/common.sh'; show_help pnix-missing '$dir'"
 	[ "$status" -ne 0 ]
 }
+
+@test "show_help: backend-only help still prints" {
+	local dir="$BATS_TEST_TMPDIR/help"
+	mkdir -p "$dir"
+	echo "BACKEND HELP" >"$dir/xbpsix-test.en.help"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; show_help pnix-missing '$dir' xbpsix-test"
+	[[ "$output" == *"BACKEND HELP"* ]]
+}
+
+@test "elevate: passes multiple arguments" {
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; id() { echo 0; }; elevate echo a b c"
+	[ "$status" -eq 0 ]
+	[ "$output" = "a b c" ]
+}

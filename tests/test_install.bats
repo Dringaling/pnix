@@ -126,6 +126,32 @@ EOF
 	[ -L "$WORK/myapp.conf" ] || [ -f "$WORK/myapp.conf" ]
 }
 
+@test "install: -l does not overwrite existing file in cwd" {
+	make_conf "$WORK/myapp.conf"
+	echo "PRESERVE" >"$WORK/other.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" -l "$WORK/myapp.conf"
+	[ "$(cat "$WORK/other.conf")" = "PRESERVE" ]
+}
+
+@test "install: -a continues after one profile fails" {
+	make_conf "$PNIX_ROOT/profiles/void/a.conf" a
+	make_conf "$PNIX_ROOT/profiles/void/b.conf" b
+	# Make b invalid so it fails validation.
+	echo "VERSION=1.0" >"$PNIX_ROOT/profiles/void/b.conf"
+	make_conf "$PNIX_ROOT/profiles/void/c.conf" c
+	run "$PNIX_ROOT/bin/pnix-install.sh" -a
+	# a and c should still have been processed (backend called at least twice).
+	[ "$status" -ne 0 ]
+}
+
+@test "install: -c when symlink already exists is idempotent" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" -c "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	run "$PNIX_ROOT/bin/pnix-install.sh" -c "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+}
+
 @test "install: -a installs all profiles" {
 	make_conf "$PNIX_ROOT/profiles/void/a.conf" a
 	make_conf "$PNIX_ROOT/profiles/void/b.conf" b

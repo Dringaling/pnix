@@ -135,6 +135,62 @@ EOF
 	[ "$status" -ne 0 ]
 }
 
+@test "init: -t selects template" {
+	mkdir -p "$PNIX_ROOT/templates/void"
+	cat >"$PNIX_ROOT/templates/void/custom.conf.template" <<EOF
+NAME="__NAME__"
+VERSION="9.9"
+DESC="from custom template"
+DEPS=""
+TAGS="pnix"
+EOF
+	run "$PNIX_ROOT/bin/pnix-init.sh" -t custom
+	[ "$status" -eq 0 ]
+	grep -q 'from custom template' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}
+
+@test "init: -t nonexistent template errors" {
+	run "$PNIX_ROOT/bin/pnix-init.sh" -t nonexistent
+	[ "$status" -ne 0 ]
+}
+
+@test "init: -d with -o uses custom output name" {
+	mkdir -p "$PNIX_ROOT/cached_profiles/void"
+	cat >"$PNIX_ROOT/cached_profiles/void/base.conf" <<EOF
+NAME=base
+VERSION=1.0
+DESC=base profile
+DEPS=""
+TAGS="pnix"
+EOF
+	run "$PNIX_ROOT/bin/pnix-init.sh" -d base -o copy.conf
+	[ -f "$PNIX_ROOT/cached_profiles/void/copy.conf" ]
+}
+
+@test "init: -v without xlocate falls back to raw lib names" {
+	mkdir -p "$WORK/venv/lib"
+	cat >"$WORK/venv/lib/missing.c" <<'EOF'
+int missing_fn(void) { return 0; }
+EOF
+	cat >"$WORK/venv/lib/foo.c" <<'EOF'
+extern int missing_fn(void);
+int foo(void) { return missing_fn(); }
+EOF
+	if command -v cc >/dev/null 2>&1; then
+		cc -shared -fPIC -o "$WORK/venv/lib/libmissing.so" "$WORK/venv/lib/missing.c" 2>/dev/null || true
+		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/foo.c" \
+			-L"$WORK/venv/lib" -lmissing 2>/dev/null || true
+	fi
+	if [ ! -f "$WORK/venv/lib/libfoo.so" ]; then
+		skip "C compiler not available to build test .so"
+	fi
+	rm -f "$WORK/venv/lib/libmissing.so"
+	# Hide xlocate from PATH.
+	run env PATH="/usr/bin:/bin" "$PNIX_ROOT/bin/pnix-init.sh" -v "$WORK/venv"
+	[ "$status" -eq 0 ]
+	grep -q 'libmissing' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}
+
 @test "init: -v scans .so files" {
 	mkdir -p "$WORK/venv/lib"
 	# Build libfoo.so linked against libmissing.so, then delete libmissing.so

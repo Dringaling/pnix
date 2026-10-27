@@ -1,11 +1,19 @@
 #!/usr/bin/env bats
 
 setup() {
-	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	# Isolate each test in its own copy of the project so tests never
+	# pollute the real repo (profiles/, cached_profiles/, unused/).
+	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
+	mkdir -p "$PNIX_ROOT"
+	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
 	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
-	mkdir -p "$PNIX_ROOT/profiles/void"
+	export BATS_TEST_TMPDIR
+	export BATS_TEST_DIRNAME
 }
 
 make_conf() {
@@ -169,4 +177,24 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
 	[[ "$output" == *"a"* ]]
 	[[ "$output" == *"b"* ]]
+}
+
+@test "why backend: prints real path of profile" {
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" == *"devtools.conf"* ]]
+}
+
+@test "list backend: NAME differs from package name" {
+	cat >"$PNIX_ROOT/profiles/void/weird.conf" <<EOF
+NAME=meta-weird
+VERSION=1.0
+DESC=test
+DEPS=""
+TAGS="pnix"
+EOF
+	export MOCK_MANUAL_PKGS="meta-weird-1.0_1"
+	export MOCK_PNIX_TAGS="meta-weird"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"meta-weird"* ]]
 }

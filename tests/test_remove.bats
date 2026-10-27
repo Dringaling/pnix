@@ -82,6 +82,22 @@ EOF
 	[ -f "$PNIX_ROOT/unused/void/myapp.conf" ]
 }
 
+@test "remove: -u moves real file from cached_profiles and removes symlink" {
+	make_conf "$PNIX_ROOT/cached_profiles/void/myapp.conf"
+	ln -s "$PNIX_ROOT/cached_profiles/void/myapp.conf" "$PNIX_ROOT/profiles/void/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" -u myapp
+	[ -f "$PNIX_ROOT/unused/void/myapp.conf" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
+}
+
+@test "remove: -u deletes symlink in cached_profiles" {
+	make_conf "$WORK/myapp.conf"
+	ln -s "$WORK/myapp.conf" "$PNIX_ROOT/cached_profiles/void/myapp.conf"
+	ln -s "$WORK/myapp.conf" "$PNIX_ROOT/profiles/void/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" -u myapp
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
+}
+
 @test "remove: -u adds timestamp suffix on collision" {
 	make_conf "$PNIX_ROOT/cached_profiles/void/myapp.conf"
 	make_conf "$PNIX_ROOT/unused/void/myapp.conf"
