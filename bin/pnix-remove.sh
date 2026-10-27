@@ -220,6 +220,8 @@ run_gc() {
 
 if [ "$DO_GC" = true ]; then
   run_gc
+elif [ "${PNIX_NO_PROMPT:-0}" = "1" ] || [ ! -t 0 ]; then
+  log_info "Skipped pnix-gc (non-interactive)."
 else
   printf "[?] Do you want to run 'pnix-gc' to clean up orphaned dependencies now? [y/N] "
   read -r answer || answer=""

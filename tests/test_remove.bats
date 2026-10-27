@@ -11,6 +11,7 @@ setup() {
 	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
+	export PNIX_NO_PROMPT=1
 	export WORK="$BATS_TEST_TMPDIR/work"
 	mkdir -p "$WORK"
 	cd "$WORK"
@@ -90,13 +91,13 @@ EOF
 
 @test "remove: prompt y triggers pnix-gc" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
-	run bash -c "echo y | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
+	run bash -c "unset PNIX_NO_PROMPT; echo y | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
 	[ -f "$BATS_TEST_TMPDIR/gc-called" ]
 }
 
 @test "remove: prompt n skips pnix-gc" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
-	run bash -c "echo n | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
+	run bash -c "unset PNIX_NO_PROMPT; echo n | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
 	[ ! -f "$BATS_TEST_TMPDIR/gc-called" ]
 }
 
