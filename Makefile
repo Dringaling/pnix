@@ -1,6 +1,6 @@
 PREFIX ?= /usr/local
 BINDIR ?= $(DESTDIR)$(PREFIX)/bin
-SCRIPTS = init install remove gc
+SCRIPTS = init install remove gc list why
 
 .PHONY: all install uninstall
 
@@ -12,14 +12,14 @@ install:
 	@chmod +x bin/*.sh
 	@mkdir -p $(BINDIR)
 	@for s in $(SCRIPTS); do \
-		echo "Symlink: bin/voix-$$s.sh -> $(BINDIR)/voix-$$s"; \
-		ln -sf $(CURDIR)/bin/voix-$$s.sh $(BINDIR)/voix-$$s; \
+		echo "Symlink: bin/pnix-$$s.sh -> $(BINDIR)/pnix-$$s"; \
+		ln -sf $(CURDIR)/bin/pnix-$$s.sh $(BINDIR)/pnix-$$s; \
 	done
-	@echo "==> Đã cài đặt thành công toàn bộ lệnh voix-* vào $(BINDIR)"
+	@echo "==> Đã cài đặt thành công toàn bộ lệnh pnix-* vào $(BINDIR)"
 
 uninstall:
 	@for s in $(SCRIPTS); do \
-		echo "Xóa: $(BINDIR)/voix-$$s"; \
-		rm -f $(BINDIR)/voix-$$s; \
+		echo "Xóa: $(BINDIR)/pnix-$$s"; \
+		rm -f $(BINDIR)/pnix-$$s; \
 	done
-	@echo "==> Đã gỡ bỏ toàn bộ lệnh voix-*"
+	@echo "==> Đã gỡ bỏ toàn bộ lệnh pnix-*"

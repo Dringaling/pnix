@@ -160,7 +160,7 @@ build_and_install() {
   fi
 
   echo "--> Cài đặt package qua XBPS..."
-  elevate xbps-install "${sync_flag[@]}" -y "${repo_args[@]}" -f "$NAME"
+  elevate xbps-install -Suy "${repo_args[@]}" "$NAME"
 
   # Dọn dẹp thư mục tạm ngay sau khi cài xong một gói
   rm -rf "$CURRENT_WORK_DIR"
