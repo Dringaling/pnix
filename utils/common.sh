@@ -84,15 +84,21 @@ _pnix_print_help_file() {
 }
 
 # Show help for a pnix command, concatenating pnix and backend help files.
-# Usage: show_help <script_name> [backend_script_name]
+# Usage: show_help <script_name> [search_dir] [backend_script_name]
 #   script_name         e.g. "pnix-install"
+#   search_dir          directory holding <script_name>.<lang>.help
+#                       (default: ${PNIX_ROOT}/bin)
 #   backend_script_name e.g. "xbpsix-install" (optional)
 # Returns 0 on success, 1 if no help file could be found.
 show_help() {
-  local name="$1" backend_name="${2:-}"
-  local bin_dir="${PNIX_ROOT:-}/bin"
-  local backend_dir=""
-  local found=0
+  local name="$1" search_dir="${2:-}" backend_name="${3:-}"
+  local bin_dir backend_dir="" found=0
+
+  if [ -n "$search_dir" ]; then
+    bin_dir="$search_dir"
+  else
+    bin_dir="${PNIX_ROOT:-}/bin"
+  fi
 
   if [ -n "${PNIX_BACKEND:-}" ] && [ -n "${PNIX_ROOT:-}" ]; then
     backend_dir="${PNIX_ROOT}/drivers/${PNIX_BACKEND}"
