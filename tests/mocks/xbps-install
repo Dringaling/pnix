@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Mock xbps-install for tests.
+echo "xbps-install $*" >> "${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+exit 0

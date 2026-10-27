@@ -1,0 +1,133 @@
+#!/usr/bin/env bats
+
+setup() {
+  export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+  export PNIX_FORCE_DISTRO=void
+  export PNIX_FORCE_BACKEND=xbps
+  export WORK="$BATS_TEST_TMPDIR/work"
+  mkdir -p "$WORK"
+  cd "$WORK"
+}
+
+@test "init: -h prints help and exits 0" {
+  run "$PNIX_ROOT/bin/pnix-init.sh" -h
+  [ "$status" -eq 0 ]
+}
+
+@test "init: --help equivalent to -h" {
+  run "$PNIX_ROOT/bin/pnix-init.sh" --help
+  [ "$status" -eq 0 ]
+}
+
+@test "init: creates workspace directories" {
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ -d "$PNIX_ROOT/cached_profiles/void" ]
+  [ -d "$PNIX_ROOT/profiles/void" ]
+  [ -d "$PNIX_ROOT/unused/void" ]
+}
+
+@test "init: idempotent on second run" {
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ "$status" -eq 0 ]
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ "$status" -eq 0 ]
+}
+
+@test "init: forwards to xbps backend" {
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ -f "$BATS_TEST_TMPDIR/backend-called" ]
+  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-init" ]
+}
+
+@test "init: debian forwards to apt backend" {
+  PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+    run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ -f "$BATS_TEST_TMPDIR/backend-called" ]
+  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-init" ]
+}
+
+@test "init: -l lists templates" {
+  mkdir -p "$PNIX_ROOT/templates/void"
+  touch "$PNIX_ROOT/templates/void/a.conf.template"
+  touch "$PNIX_ROOT/templates/void/b.conf.template"
+  run "$PNIX_ROOT/bin/pnix-init.sh" -l
+  [[ "$output" == *"a.conf.template"* ]]
+  [[ "$output" == *"b.conf.template"* ]]
+}
+
+@test "init: -c lists cached profiles" {
+  mkdir -p "$PNIX_ROOT/cached_profiles/void"
+  touch "$PNIX_ROOT/cached_profiles/void/x.conf"
+  touch "$PNIX_ROOT/cached_profiles/void/y.conf"
+  run "$PNIX_ROOT/bin/pnix-init.sh" -c
+  [[ "$output" == *"x.conf"* ]]
+  [[ "$output" == *"y.conf"* ]]
+}
+
+@test "init: creates .conf in cached_profiles and symlinks to cwd" {
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ -f "$PNIX_ROOT/cached_profiles/void/work.conf" ]
+  [ -L "$WORK/work.conf" ]
+}
+
+@test "init: -o custom name" {
+  run "$PNIX_ROOT/bin/pnix-init.sh" -o custom.conf
+  [ -f "$PNIX_ROOT/cached_profiles/void/custom.conf" ]
+}
+
+@test "init: generated .conf has required fields" {
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  local f="$PNIX_ROOT/cached_profiles/void/work.conf"
+  grep -q '^NAME=' "$f"
+  grep -q '^VERSION=' "$f"
+  grep -q '^DESC=' "$f"
+  grep -q '^DEPS=' "$f"
+  grep -q '^TAGS=' "$f"
+}
+
+@test "init: existing valid .conf symlinks back to cached_profiles" {
+  cat > "$WORK/work.conf" <<EOF
+NAME=work
+VERSION=1.0
+DESC=test
+DEPS=""
+TAGS="pnix"
+EOF
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ "$status" -eq 0 ]
+  [ -L "$PNIX_ROOT/cached_profiles/void/work.conf" ] || [ -f "$PNIX_ROOT/cached_profiles/void/work.conf" ]
+}
+
+@test "init: existing invalid .conf errors" {
+  echo "VERSION=1.0" > "$WORK/work.conf"
+  run "$PNIX_ROOT/bin/pnix-init.sh"
+  [ "$status" -ne 0 ]
+}
+
+@test "init: -d duplicates existing profile" {
+  mkdir -p "$PNIX_ROOT/cached_profiles/void"
+  cat > "$PNIX_ROOT/cached_profiles/void/base.conf" <<EOF
+NAME=base
+VERSION=1.0
+DESC=base profile
+DEPS=""
+TAGS="pnix"
+EOF
+  run "$PNIX_ROOT/bin/pnix-init.sh" -d base
+  [ -f "$PNIX_ROOT/cached_profiles/void/work.conf" ]
+  grep -q '^NAME=work' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}
+
+@test "init: -d nonexistent errors" {
+  run "$PNIX_ROOT/bin/pnix-init.sh" -d nonexistent
+  [ "$status" -ne 0 ]
+}
+
+@test "init: -v scans .so files" {
+  mkdir -p "$WORK/venv/lib"
+  touch "$WORK/venv/lib/libfoo.so"
+  run "$PNIX_ROOT/bin/pnix-init.sh" -v "$WORK/venv"
+  [ "$status" -eq 0 ]
+  grep -q 'libfoo' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}

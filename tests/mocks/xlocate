@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Mock xlocate for tests.
+echo "${1%.so}"
+exit 0

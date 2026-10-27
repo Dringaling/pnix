@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Mock pnix-gc for tests.
+touch "${BATS_TEST_TMPDIR:-/tmp}/gc-called"
+exit 0

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Mock doas for tests: run the command directly.
+exec "$@"
