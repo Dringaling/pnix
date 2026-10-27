@@ -1,16 +1,16 @@
 #!/usr/bin/env bats
 
 setup() {
-  export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
-  export PNIX_FORCE_DISTRO=void
-  export PNIX_FORCE_BACKEND=xbps
-  mkdir -p "$PNIX_ROOT/profiles/void"
+	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+	export PNIX_FORCE_DISTRO=void
+	export PNIX_FORCE_BACKEND=xbps
+	mkdir -p "$PNIX_ROOT/profiles/void"
 }
 
 make_conf() {
-  local path="$1" name="${2:-myapp}" deps="${3:-}"
-  cat > "$path" <<EOF
+	local path="$1" name="${2:-myapp}" deps="${3:-}"
+	cat >"$path" <<EOF
 NAME=$name
 VERSION=1.0
 DESC=test profile
@@ -22,41 +22,41 @@ EOF
 # --- pnix-list ---
 
 @test "list: -h prints help and exits 0" {
-  run "$PNIX_ROOT/bin/pnix-list.sh" -h
-  [ "$status" -eq 0 ]
+	run "$PNIX_ROOT/bin/pnix-list.sh" -h
+	[ "$status" -eq 0 ]
 }
 
 @test "list: forwards to xbps backend" {
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [ -f "$BATS_TEST_TMPDIR/backend-called" ]
-  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-list" ]
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ -f "$BATS_TEST_TMPDIR/backend-called" ]
+	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-list" ]
 }
 
 @test "list: debian forwards to apt backend" {
-  PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-    run "$PNIX_ROOT/bin/pnix-list.sh"
-  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-list" ]
+	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+		run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-list" ]
 }
 
 @test "list backend: filters by pnix tag" {
-  export MOCK_MANUAL_PKGS="foo-1.0_1 bar-2.0_1 baz-3.0_1"
-  export MOCK_PNIX_TAGS="foo baz"
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"foo"* ]]
-  [[ "$output" == *"baz"* ]]
-  [[ "$output" != *"bar"* ]]
+	export MOCK_MANUAL_PKGS="foo-1.0_1 bar-2.0_1 baz-3.0_1"
+	export MOCK_PNIX_TAGS="foo baz"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"foo"* ]]
+	[[ "$output" == *"baz"* ]]
+	[[ "$output" != *"bar"* ]]
 }
 
 @test "list backend: counts DEPS" {
-  make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
-  export MOCK_MANUAL_PKGS="foo-1.0_1"
-  export MOCK_PNIX_TAGS="foo"
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"3"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
+	export MOCK_MANUAL_PKGS="foo-1.0_1"
+	export MOCK_PNIX_TAGS="foo"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"3"* ]]
 }
 
 @test "list backend: ignores blank lines and comments in DEPS" {
-  cat > "$PNIX_ROOT/profiles/void/foo.conf" <<EOF
+	cat >"$PNIX_ROOT/profiles/void/foo.conf" <<EOF
 NAME=foo
 VERSION=1.0
 DESC=test
@@ -66,108 +66,108 @@ DEPS="a
 b"
 TAGS="pnix"
 EOF
-  export MOCK_MANUAL_PKGS="foo-1.0_1"
-  export MOCK_PNIX_TAGS="foo"
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"2"* ]]
+	export MOCK_MANUAL_PKGS="foo-1.0_1"
+	export MOCK_PNIX_TAGS="foo"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"2"* ]]
 }
 
 @test "list backend: Active status" {
-  make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-  export MOCK_MANUAL_PKGS="foo-1.0_1"
-  export MOCK_PNIX_TAGS="foo"
-  export MOCK_INSTALLED="foo"
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"Active"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="foo-1.0_1"
+	export MOCK_PNIX_TAGS="foo"
+	export MOCK_INSTALLED="foo"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"Active"* ]]
 }
 
 @test "list backend: Unregistered status" {
-  make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-  export MOCK_MANUAL_PKGS="foo-1.0_1"
-  export MOCK_PNIX_TAGS="foo"
-  export MOCK_INSTALLED=""
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"Unregistered"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="foo-1.0_1"
+	export MOCK_PNIX_TAGS="foo"
+	export MOCK_INSTALLED=""
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"Unregistered"* ]]
 }
 
 @test "list backend: table header" {
-  export MOCK_MANUAL_PKGS=""
-  run "$PNIX_ROOT/bin/pnix-list.sh"
-  [[ "$output" == *"NAME"* ]]
-  [[ "$output" == *"STATUS"* ]]
-  [[ "$output" == *"VERSION"* ]]
-  [[ "$output" == *"DEPS"* ]]
-  [[ "$output" == *"DESC"* ]]
+	export MOCK_MANUAL_PKGS=""
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"NAME"* ]]
+	[[ "$output" == *"STATUS"* ]]
+	[[ "$output" == *"VERSION"* ]]
+	[[ "$output" == *"DEPS"* ]]
+	[[ "$output" == *"DESC"* ]]
 }
 
 # --- pnix-why ---
 
 @test "why: -h prints help and exits 0" {
-  run "$PNIX_ROOT/bin/pnix-why.sh" -h
-  [ "$status" -eq 0 ]
+	run "$PNIX_ROOT/bin/pnix-why.sh" -h
+	[ "$status" -eq 0 ]
 }
 
 @test "why: no package name errors" {
-  run "$PNIX_ROOT/bin/pnix-why.sh"
-  [ "$status" -ne 0 ]
+	run "$PNIX_ROOT/bin/pnix-why.sh"
+	[ "$status" -ne 0 ]
 }
 
 @test "why: forwards to xbps backend" {
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-why" ]
-  grep -q 'gcc' "$BATS_TEST_TMPDIR/backend-args"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-why" ]
+	grep -q 'gcc' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "why: debian forwards to apt backend" {
-  PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-    run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-why" ]
+	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+		run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-why" ]
 }
 
 @test "why backend: exact token match" {
-  make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc gcc-c++"
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" == *"devtools"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc gcc-c++"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" == *"devtools"* ]]
 }
 
 @test "why backend: no substring match gcc-c++" {
-  make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc-c++"
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" != *"devtools"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc-c++"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" != *"devtools"* ]]
 }
 
 @test "why backend: no substring match libgcc" {
-  make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "libgcc"
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" != *"devtools"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "libgcc"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" != *"devtools"* ]]
 }
 
 @test "why backend: prints profile info" {
-  make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc make"
-  export MOCK_INSTALLED="devtools"
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" == *"devtools"* ]]
-  [[ "$output" == *"1.0"* ]]
-  [[ "$output" == *"Active"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc make"
+	export MOCK_INSTALLED="devtools"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" == *"devtools"* ]]
+	[[ "$output" == *"1.0"* ]]
+	[[ "$output" == *"Active"* ]]
 }
 
 @test "why backend: Unregistered status" {
-  make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc"
-  export MOCK_INSTALLED=""
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" == *"Unregistered"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc"
+	export MOCK_INSTALLED=""
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" == *"Unregistered"* ]]
 }
 
 @test "why backend: not found message" {
-  run "$PNIX_ROOT/bin/pnix-why.sh" nonexistent
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"not"* ]] || [[ "$output" == *"no"* ]]
+	run "$PNIX_ROOT/bin/pnix-why.sh" nonexistent
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"not"* ]] || [[ "$output" == *"no"* ]]
 }
 
 @test "why backend: multiple profiles reported" {
-  make_conf "$PNIX_ROOT/profiles/void/a.conf" a "gcc"
-  make_conf "$PNIX_ROOT/profiles/void/b.conf" b "gcc"
-  run "$PNIX_ROOT/bin/pnix-why.sh" gcc
-  [[ "$output" == *"a"* ]]
-  [[ "$output" == *"b"* ]]
+	make_conf "$PNIX_ROOT/profiles/void/a.conf" a "gcc"
+	make_conf "$PNIX_ROOT/profiles/void/b.conf" b "gcc"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[[ "$output" == *"a"* ]]
+	[[ "$output" == *"b"* ]]
 }

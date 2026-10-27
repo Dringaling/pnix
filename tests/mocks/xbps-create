@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Mock xbps-create for tests.
-echo "xbps-create $*" >> "${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+echo "xbps-create $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
 exit 0

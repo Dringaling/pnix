@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Mock xbps-remove for tests.
-echo "xbps-remove $*" >> "${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+echo "xbps-remove $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
 exit 0

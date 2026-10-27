@@ -1,106 +1,106 @@
 #!/usr/bin/env bats
 
 setup() {
-  export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  export TMP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
-  # shellcheck source=../utils/detect.sh
-  source "$PNIX_ROOT/utils/detect.sh"
+	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	export TMP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
+	# shellcheck source=../utils/detect.sh
+	source "$PNIX_ROOT/utils/detect.sh"
 }
 
 write_os_release() {
-  printf '%s\n' "$@" > "$TMP_OS_RELEASE"
+	printf '%s\n' "$@" >"$TMP_OS_RELEASE"
 }
 
 @test "detect: void -> xbps" {
-  write_os_release 'ID=void'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_DISTRO" = "void" ]
-  [ "$PNIX_BACKEND" = "xbps" ]
+	write_os_release 'ID=void'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_DISTRO" = "void" ]
+	[ "$PNIX_BACKEND" = "xbps" ]
 }
 
 @test "detect: debian -> apt" {
-  write_os_release 'ID=debian'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_DISTRO" = "debian" ]
-  [ "$PNIX_BACKEND" = "apt" ]
+	write_os_release 'ID=debian'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_DISTRO" = "debian" ]
+	[ "$PNIX_BACKEND" = "apt" ]
 }
 
 @test "detect: ID_LIKE linuxmint -> apt" {
-  write_os_release 'ID=linuxmint' 'ID_LIKE=ubuntu'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_BACKEND" = "apt" ]
+	write_os_release 'ID=linuxmint' 'ID_LIKE=ubuntu'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_BACKEND" = "apt" ]
 }
 
 @test "detect: ID_LIKE antix -> apt" {
-  write_os_release 'ID=antix' 'ID_LIKE=debian'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_BACKEND" = "apt" ]
+	write_os_release 'ID=antix' 'ID_LIKE=debian'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_BACKEND" = "apt" ]
 }
 
 @test "detect: arch -> pacman" {
-  write_os_release 'ID=arch'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_BACKEND" = "pacman" ]
+	write_os_release 'ID=arch'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_BACKEND" = "pacman" ]
 }
 
 @test "detect: artix -> pacman" {
-  write_os_release 'ID=artix'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_BACKEND" = "pacman" ]
+	write_os_release 'ID=artix'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_BACKEND" = "pacman" ]
 }
 
 @test "detect: ID_LIKE with multiple tokens picks first supported" {
-  write_os_release 'ID=unknown' 'ID_LIKE="debian ubuntu"'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
-  [ "$PNIX_BACKEND" = "apt" ]
+	write_os_release 'ID=unknown' 'ID_LIKE="debian ubuntu"'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" pnix_detect_env
+	[ "$PNIX_BACKEND" = "apt" ]
 }
 
 @test "detect: PNIX_ROOT points to project root" {
-  [ -d "$PNIX_ROOT/lib" ]
+	[ -d "$PNIX_ROOT/lib" ]
 }
 
 @test "detect: PNIX_FORCE_DISTRO and PNIX_FORCE_BACKEND override" {
-  write_os_release 'ID=void'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-    PNIX_FORCE_DISTRO=arch \
-    PNIX_FORCE_BACKEND=pacman \
-    pnix_detect_env
-  [ "$PNIX_DISTRO" = "arch" ]
-  [ "$PNIX_BACKEND" = "pacman" ]
+	write_os_release 'ID=void'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
+		PNIX_FORCE_DISTRO=arch \
+		PNIX_FORCE_BACKEND=pacman \
+		pnix_detect_env
+	[ "$PNIX_DISTRO" = "arch" ]
+	[ "$PNIX_BACKEND" = "pacman" ]
 }
 
 @test "detect: PNIX_FORCE_DISTRO alone infers backend" {
-  write_os_release 'ID=debian'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" PNIX_FORCE_DISTRO=void pnix_detect_env
-  [ "$PNIX_DISTRO" = "void" ]
-  [ "$PNIX_BACKEND" = "xbps" ]
+	write_os_release 'ID=debian'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" PNIX_FORCE_DISTRO=void pnix_detect_env
+	[ "$PNIX_DISTRO" = "void" ]
+	[ "$PNIX_BACKEND" = "xbps" ]
 }
 
 @test "detect: PNIX_FORCE_BACKEND alone keeps distro from os-release" {
-  write_os_release 'ID=void'
-  PNIX_OS_RELEASE="$TMP_OS_RELEASE" PNIX_FORCE_BACKEND=apt pnix_detect_env
-  [ "$PNIX_DISTRO" = "void" ]
-  [ "$PNIX_BACKEND" = "apt" ]
+	write_os_release 'ID=void'
+	PNIX_OS_RELEASE="$TMP_OS_RELEASE" PNIX_FORCE_BACKEND=apt pnix_detect_env
+	[ "$PNIX_DISTRO" = "void" ]
+	[ "$PNIX_BACKEND" = "apt" ]
 }
 
 @test "detect: conflicting PNIX_FORCE_DISTRO and PNIX_FORCE_BACKEND errors" {
-  write_os_release 'ID=void'
-  run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-    PNIX_FORCE_DISTRO=void \
-    PNIX_FORCE_BACKEND=apt \
-    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
-  [ "$status" -ne 0 ]
+	write_os_release 'ID=void'
+	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
+		PNIX_FORCE_DISTRO=void \
+		PNIX_FORCE_BACKEND=apt \
+		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+	[ "$status" -ne 0 ]
 }
 
 @test "detect: missing os-release errors" {
-  run env PNIX_OS_RELEASE="$BATS_TEST_TMPDIR/nonexistent" \
-    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
-  [ "$status" -ne 0 ]
+	run env PNIX_OS_RELEASE="$BATS_TEST_TMPDIR/nonexistent" \
+		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+	[ "$status" -ne 0 ]
 }
 
 @test "detect: unsupported distro errors" {
-  write_os_release 'ID=fedora'
-  run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
-  [ "$status" -ne 0 ]
+	write_os_release 'ID=fedora'
+	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
+		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+	[ "$status" -ne 0 ]
 }

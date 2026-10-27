@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Mock xbps-query for tests.
 case "$1" in
-  -m)
-    printf '%s\n' ${MOCK_MANUAL_PKGS:-}
-    ;;
-  -oO)
-    printf '%s\n' ${MOCK_ORPHANS:-}
-    ;;
-  *)
-    if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $1 "* ]]; then
-      echo "$1-1.0_1"
-      exit 0
-    fi
-    exit 1
-    ;;
+-m)
+	printf '%s\n' ${MOCK_MANUAL_PKGS:-}
+	;;
+-oO)
+	printf '%s\n' ${MOCK_ORPHANS:-}
+	;;
+*)
+	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $1 "* ]]; then
+		echo "$1-1.0_1"
+		exit 0
+	fi
+	exit 1
+	;;
 esac

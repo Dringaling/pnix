@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Mock xbps-rindex for tests.
-echo "xbps-rindex $*" >> "${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+echo "xbps-rindex $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
 exit 0
