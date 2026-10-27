@@ -23,9 +23,9 @@ setup() {
 make_conf() {
 	local path="$1" name="${2:-myapp}"
 	cat >"$path" <<EOF
-NAME=$name
-VERSION=1.0
-DESC=test profile
+NAME="$name"
+VERSION="1.0"
+DESC="test profile"
 DEPS=""
 TAGS="pnix"
 EOF
