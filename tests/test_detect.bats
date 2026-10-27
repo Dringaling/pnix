@@ -56,7 +56,7 @@ write_os_release() {
 }
 
 @test "detect: PNIX_ROOT points to project root" {
-	[ -d "$PNIX_ROOT/lib" ]
+	[ -d "$PNIX_ROOT/utils" ]
 }
 
 @test "detect: PNIX_FORCE_DISTRO and PNIX_FORCE_BACKEND override" {
