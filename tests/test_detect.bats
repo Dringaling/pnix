@@ -3,8 +3,8 @@
 setup() {
   export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   export TMP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
-  # shellcheck source=../lib/detect.sh
-  source "$PNIX_ROOT/lib/detect.sh"
+  # shellcheck source=../utils/detect.sh
+  source "$PNIX_ROOT/utils/detect.sh"
 }
 
 write_os_release() {
@@ -88,19 +88,19 @@ write_os_release() {
   run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
     PNIX_FORCE_DISTRO=void \
     PNIX_FORCE_BACKEND=apt \
-    bash -c "source '$PNIX_ROOT/lib/detect.sh'; pnix_detect_env"
+    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
   [ "$status" -ne 0 ]
 }
 
 @test "detect: missing os-release errors" {
   run env PNIX_OS_RELEASE="$BATS_TEST_TMPDIR/nonexistent" \
-    bash -c "source '$PNIX_ROOT/lib/detect.sh'; pnix_detect_env"
+    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
   [ "$status" -ne 0 ]
 }
 
 @test "detect: unsupported distro errors" {
   write_os_release 'ID=fedora'
   run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-    bash -c "source '$PNIX_ROOT/lib/detect.sh'; pnix_detect_env"
+    bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
   [ "$status" -ne 0 ]
 }
