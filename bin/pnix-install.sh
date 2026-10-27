@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# 1. ĐỊNH VỊ THƯ MỤC DỰ ÁN
+# 1. LOCATE PROJECT ROOT (resolve symlinks)
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
@@ -10,232 +10,259 @@ while [ -L "$SOURCE" ]; do
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
-PROFILES_DIR="${VOIX_ROOT}/profiles"
-
-mkdir -p "$PROFILES_DIR"
+PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
-# 2. HÀM TIỆN ÍCH & TRỢ GIÚP
+# 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
-usage() {
-  cat << EOF
-Sử dụng:
-  $(basename "$0") <file.conf>      Tạo symlink vào profiles/ và cài đặt package
-  $(basename "$0") -A | --all       Quét và cài đặt toàn bộ profile trong profiles/
-  $(basename "$0") -h | --help      Hiển thị trợ giúp này
-EOF
+# shellcheck source=../utils/detect.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/common.sh"
+
+# ------------------------------------------------------------------------------
+# 3. HELP
+# ------------------------------------------------------------------------------
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND:-}ix-install"
   exit 0
-}
-
-elevate() {
-  if [ "$(id -u)" -eq 0 ]; then
-    "$@"
-  elif command -v sudo > /dev/null 2>&1; then
-    sudo "$@"
-  elif command -v doas > /dev/null 2>&1; then
-    doas "$@"
-  else
-    echo "Lỗi: Cần quyền root nhưng không tìm thấy sudo hoặc doas." >&2
-    exit 1
-  fi
-}
-
-# Biến toàn cục theo dõi để cleanup khi có lỗi đột ngột
-CURRENT_WORK_DIR=""
-NEWLY_CREATED_SYMLINK=""
-
-cleanup() {
-  local exit_code=$?
-  # Luôn dọn sạch thư mục tạm dù script thoát ở bất kỳ dòng nào
-  if [ -n "$CURRENT_WORK_DIR" ] && [ -d "$CURRENT_WORK_DIR" ]; then
-    rm -rf "$CURRENT_WORK_DIR"
-  fi
-  # Nếu thoát do gặp lỗi và có symlink mới tạo ở lần chạy này, rollback xóa symlink
-  if [ $exit_code -ne 0 ] && [ -n "$NEWLY_CREATED_SYMLINK" ] && [ -L "$NEWLY_CREATED_SYMLINK" ]; then
-    echo "--> [Rollback] Cài đặt thất bại, đang xóa symlink tạm: $NEWLY_CREATED_SYMLINK"
-    rm -f "$NEWLY_CREATED_SYMLINK"
-  fi
-}
-
-trap cleanup EXIT INT TERM
-
-# ------------------------------------------------------------------------------
-# 3. HÀM TẠO VÀ CÀI ĐẶT PACKAGE TỪ FILE .CONF
-# ------------------------------------------------------------------------------
-build_and_install() {
-  local conf_path="$1"
-
-  if [ ! -f "$conf_path" ]; then
-    echo "Lỗi: Không tìm thấy file $conf_path" >&2
-    return 1
-  fi
-
-  echo "==> Đang nạp cấu hình: $conf_path"
-
-  # Hủy hàm hook cũ để tránh rò rỉ từ profile nạp trước đó
-  unset -f post_install 2> /dev/null || true
-
-  # Khởi tạo giá trị mặc định cho biến cấu hình
-  NAME=""
-  VERSION=""
-  ARCH="noarch"
-  DESC=""
-  DEPS=""
-  REPOS=""
-  TAGS="voix metapackage"
-  LONG_DESC=""
-  MAINTAINER=""
-  HOMEPAGE=""
-  LICENSE=""
-  CONFLICTS=""
-  PROVIDES=""
-  REPLACES=""
-  BUILT_WITH="xbps-voix"
-  COMPRESSION="zstd"
-
-  # shellcheck source=/dev/null
-  . "$conf_path"
-
-  if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
-    echo "Lỗi: $conf_path thiếu NAME, VERSION hoặc DESC bắt buộc!" >&2
-    return 1
-  fi
-
-  # Tạo workspace tạm
-  CURRENT_WORK_DIR=$(mktemp -d /tmp/xbps-voix.XXXXXX)
-  local empty_destdir="${CURRENT_WORK_DIR}/destdir"
-  mkdir -p "$empty_destdir"
-
-  # Chuẩn hóa DEPS: xóa comment, dòng trống, và tự thêm >=0 nếu thiếu toán tử
-  local clean_deps=""
-  if [ -n "${DEPS:-}" ]; then
-    clean_deps=$(printf '%s\n' "$DEPS" \
-      | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
-      | awk '{
-          for (i=1; i<=NF; i++) {
-            if ($i !~ /[<>=~]/ && $i !~ /-[0-9]/) {
-              $i = $i ">=0"
-            }
-            printf "%s ", $i
-          }
-        }')
-  fi
-
-  local create_args=()
-  create_args+=("-A" "$ARCH")
-  create_args+=("-n" "${NAME}-${VERSION}")
-  create_args+=("-s" "$DESC")
-  create_args+=("--compression" "$COMPRESSION")
-
-  [ -n "$clean_deps" ] && create_args+=("-D" "$clean_deps")
-  [ -n "${TAGS:-}" ] && create_args+=("-t" "$TAGS")
-  [ -n "${LONG_DESC:-}" ] && create_args+=("-S" "$LONG_DESC")
-  [ -n "${MAINTAINER:-}" ] && create_args+=("-m" "$MAINTAINER")
-  [ -n "${HOMEPAGE:-}" ] && create_args+=("-H" "$HOMEPAGE")
-  [ -n "${LICENSE:-}" ] && create_args+=("-l" "$LICENSE")
-  [ -n "${CONFLICTS:-}" ] && create_args+=("-C" "$CONFLICTS")
-  [ -n "${PROVIDES:-}" ] && create_args+=("-P" "$PROVIDES")
-  [ -n "${REPLACES:-}" ] && create_args+=("-R" "$REPLACES")
-  [ -n "${BUILT_WITH:-}" ] && create_args+=("-B" "$BUILT_WITH")
-
-  echo "--> Đóng gói mồi: ${NAME}-${VERSION}..."
-  (
-    cd "$CURRENT_WORK_DIR"
-    xbps-create "${create_args[@]}" "$empty_destdir"
-    echo "--> Tạo local index..."
-    xbps-rindex -a ./*.xbps
-  )
-
-  # Xử lý cờ kho repository bổ sung
-  local repo_args=()
-  local sync_flag=()
-  repo_args+=("--repository=$CURRENT_WORK_DIR")
-
-  if [ -n "${REPOS:-}" ]; then
-    sync_flag+=("-S") # Bắt buộc đồng bộ repodata từ mạng khi có repo ngoài
-    for r in $REPOS; do
-      repo_args+=("--repository=$r")
-    done
-  fi
-
-  echo "--> Cài đặt package qua XBPS..."
-  elevate xbps-install -Suy "${repo_args[@]}" "$NAME"
-
-  # Dọn dẹp thư mục tạm ngay sau khi cài xong một gói
-  rm -rf "$CURRENT_WORK_DIR"
-  CURRENT_WORK_DIR=""
-  NEWLY_CREATED_SYMLINK="" # Hoàn tất cài đặt an toàn, vô hiệu hóa cờ rollback
-
-  echo "--> Cài đặt package hoàn tất và đã dọn dẹp vùng nhớ tạm."
-
-  # Chạy script post-install nếu profile có định nghĩa
-  if declare -f post_install > /dev/null 2>&1; then
-    echo "==> [Post-Install] Đang thực thi cấu hình bổ sung cho: ${NAME}..."
-    post_install
-    unset -f post_install 2> /dev/null || true
-  fi
-
-  echo "==> Toàn bộ quá trình triển khai profile '${NAME}' đã thành công."
-}
-
-# ------------------------------------------------------------------------------
-# 4. ĐIỀU HƯỚNG LỆNH
-# ------------------------------------------------------------------------------
-if [ $# -eq 0 ]; then
-  usage
 fi
 
-case "$1" in
-  -h | --help)
-    usage
-    ;;
-  -A | --all)
-    shopt -s nullglob
-    profiles=("${PROFILES_DIR}"/*.conf)
-    shopt -u nullglob
+# ------------------------------------------------------------------------------
+# 4. DETECT ENVIRONMENT
+# ------------------------------------------------------------------------------
+pnix_detect_env
 
-    if [ ${#profiles[@]} -eq 0 ]; then
-      echo "Không có file .conf nào trong ${PROFILES_DIR}"
+PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
+DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
+
+mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
+
+# ------------------------------------------------------------------------------
+# 5. ARGUMENT PARSING
+# ------------------------------------------------------------------------------
+DO_ALL=false
+DO_CACHED=false
+DO_LINK=false
+POSITIONAL=()
+BACKEND_FLAGS=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
       exit 0
-    fi
-
-    for prof in "${profiles[@]}"; do
-      if [ ! -e "$prof" ]; then
-        echo "Bỏ qua symlink gãy: $prof"
-        continue
-      fi
-      build_and_install "$prof"
-    done
-    ;;
-  *)
-    INPUT_FILE="$1"
-    if [ ! -f "$INPUT_FILE" ]; then
-      echo "Lỗi: File '$INPUT_FILE' không tồn tại." >&2
+      ;;
+    -a | --all)
+      DO_ALL=true
+      shift
+      ;;
+    -c | --cached)
+      DO_CACHED=true
+      shift
+      ;;
+    -l | --link)
+      DO_LINK=true
+      shift
+      ;;
+    --)
+      shift
+      BACKEND_FLAGS=("$@")
+      break
+      ;;
+    -*)
+      log_err "Unknown option: $1"
       exit 1
+      ;;
+    *)
+      POSITIONAL+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
+  exit 1
+fi
+
+# ------------------------------------------------------------------------------
+# 6. HELPERS
+# ------------------------------------------------------------------------------
+# Validate that a .conf defines the required fields.
+conf_is_valid() {
+  local file="$1"
+  [ -f "$file" ] || return 1
+  (
+    # shellcheck disable=SC1090
+    . "$file" > /dev/null 2>&1 || exit 1
+    for v in NAME VERSION DESC DEPS; do
+      [ -n "${!v+x}" ] || exit 1
+    done
+  )
+}
+
+# Resolve a user-supplied profile argument to an absolute path.
+# Search order: literal path -> profiles/<distro>/ -> cached_profiles/<distro>/.
+resolve_conf() {
+  local arg="$1" name
+  if [ -f "$arg" ]; then
+    readlink -f "$arg"
+    return 0
+  fi
+  name="$arg"
+  [[ "$name" != *.conf ]] && name="${name}.conf"
+  if [ -f "${PROFILES_DIR}/${name}" ]; then
+    readlink -f "${PROFILES_DIR}/${name}"
+    return 0
+  fi
+  if [ -f "${CACHED_DIR}/${name}" ]; then
+    readlink -f "${CACHED_DIR}/${name}"
+    return 0
+  fi
+  return 1
+}
+
+# Ensure the profile is registered under profiles/<distro>/.
+# Sets CREATED_SYMLINK=1 when a new symlink was created (for rollback).
+CREATED_SYMLINK=0
+CREATED_CACHED_SYMLINK=0
+
+register_profile() {
+  local conf="$1"
+  local name entry
+  name="$(basename "$conf")"
+  entry="${PROFILES_DIR}/${name}"
+
+  if [ -L "$entry" ]; then
+    # Already a symlink: keep it, but repoint if it targets a different file.
+    if [ "$(readlink -f "$entry")" != "$conf" ]; then
+      ln -sfn "$conf" "$entry"
     fi
-
-    ABS_PATH="$(readlink -f "$INPUT_FILE")"
-    FILE_NAME="$(basename "$ABS_PATH")"
-    TARGET_LINK="${PROFILES_DIR}/${FILE_NAME}"
-
-    if [ -L "$TARGET_LINK" ]; then
-      CURRENT_DEST="$(readlink -f "$TARGET_LINK")"
-      if [ "$CURRENT_DEST" != "$ABS_PATH" ]; then
-        echo "Cập nhật symlink: $TARGET_LINK -> $ABS_PATH"
-        ln -sf "$ABS_PATH" "$TARGET_LINK"
+  elif [ -f "$entry" ]; then
+    # Real file inside profiles/: move into cached_profiles and link back.
+    if [ "$(readlink -f "$entry")" = "$conf" ]; then
+      local dest="${CACHED_DIR}/${name}"
+      if [ -e "$dest" ]; then
+        log_err "Cannot move '$name': destination already exists at $dest"
+        return 1
       fi
-    elif [ -f "$TARGET_LINK" ]; then
-      if [ "$TARGET_LINK" != "$ABS_PATH" ]; then
-        echo "Cảnh báo: Đã tồn tại file '$FILE_NAME' trong profiles/. Sử dụng file nội bộ này."
-        ABS_PATH="$TARGET_LINK"
-      fi
+      mv "$entry" "$dest"
+      ln -sfn "$dest" "$entry"
+      log_info "Moved '$name' into ${CACHED_DIR} and re-linked."
+    fi
+  else
+    ln -sfn "$conf" "$entry"
+    CREATED_SYMLINK=1
+  fi
+
+  if [ "$DO_CACHED" = true ]; then
+    local cached_entry="${CACHED_DIR}/${name}"
+    if [ ! -e "$cached_entry" ] && [ ! -L "$cached_entry" ]; then
+      ln -sfn "$conf" "$cached_entry"
+      CREATED_CACHED_SYMLINK=1
+    fi
+  fi
+
+  return 0
+}
+
+rollback_profile() {
+  local conf="$1"
+  local name entry cached_entry
+  name="$(basename "$conf")"
+  entry="${PROFILES_DIR}/${name}"
+  cached_entry="${CACHED_DIR}/${name}"
+
+  if [ "$CREATED_SYMLINK" -eq 1 ] && [ -L "$entry" ]; then
+    rm -f "$entry"
+    log_warn "Rolled back symlink: $entry"
+  fi
+  if [ "$CREATED_CACHED_SYMLINK" -eq 1 ] && [ -L "$cached_entry" ]; then
+    rm -f "$cached_entry"
+    log_warn "Rolled back symlink: $cached_entry"
+  fi
+}
+
+# Install a single profile. Returns the backend's exit code.
+install_one() {
+  local conf="$1"
+  local name
+  name="$(basename "$conf")"
+
+  CREATED_SYMLINK=0
+  CREATED_CACHED_SYMLINK=0
+
+  if ! conf_is_valid "$conf"; then
+    log_err "'$name' is missing required fields (NAME, VERSION, DESC, DEPS)."
+    return 1
+  fi
+
+  if ! register_profile "$conf"; then
+    return 1
+  fi
+
+  log_info "Installing profile: $name"
+  if ! "$DRIVER" "$conf" "${BACKEND_FLAGS[@]}"; then
+    log_err "Backend failed for '$name'."
+    rollback_profile "$conf"
+    return 1
+  fi
+
+  if [ "$DO_LINK" = true ]; then
+    local target="${PWD}/${name}"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      log_warn "Skipping link: '$target' already exists."
     else
-      echo "Tạo symlink trong profiles: $TARGET_LINK -> $ABS_PATH"
-      ln -s "$ABS_PATH" "$TARGET_LINK"
-      NEWLY_CREATED_SYMLINK="$TARGET_LINK" # Đánh dấu để rollback nếu bước install sau đó crash
+      ln -sfn "$conf" "$target"
+      log_info "Linked: $target -> $conf"
     fi
+  fi
 
-    build_and_install "$ABS_PATH"
-    ;;
-esac
+  return 0
+}
+
+# ------------------------------------------------------------------------------
+# 7. DISPATCH
+# ------------------------------------------------------------------------------
+if [ ! -x "$DRIVER" ]; then
+  log_err "Backend driver not found or not executable: $DRIVER"
+  exit 1
+fi
+
+EXIT_CODE=0
+
+if [ "$DO_ALL" = true ]; then
+  shopt -s nullglob
+  profiles=("${PROFILES_DIR}"/*.conf)
+  shopt -u nullglob
+
+  if [ ${#profiles[@]} -eq 0 ]; then
+    log_warn "No profiles found in ${PROFILES_DIR}"
+    exit 0
+  fi
+
+  for prof in "${profiles[@]}"; do
+    if [ ! -e "$prof" ]; then
+      log_warn "Skipping broken symlink: $prof"
+      continue
+    fi
+    if ! install_one "$(readlink -f "$prof")"; then
+      EXIT_CODE=1
+    fi
+  done
+else
+  CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
+    log_err "Profile '${POSITIONAL[0]}' not found."
+    exit 1
+  }
+  if ! install_one "$CONF_FILE"; then
+    EXIT_CODE=1
+  fi
+fi
+
+exit "$EXIT_CODE"
