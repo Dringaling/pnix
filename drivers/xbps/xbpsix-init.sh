@@ -22,6 +22,9 @@ export PNIX_ROOT
 
 pnix_detect_env
 
+# Test hook: record that this backend driver was invoked.
+pnix_mark_backend_called "xbpsix-init"
+
 # ------------------------------------------------------------------------------
 # 2. PATHS & CONSTANTS
 # ------------------------------------------------------------------------------
@@ -215,10 +218,20 @@ fi
 # ------------------------------------------------------------------------------
 # 9. HANDLE EXISTING .conf IN CURRENT DIRECTORY
 # ------------------------------------------------------------------------------
-if [ -e "$CONF_FILENAME" ]; then
+if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   if [ -L "$CONF_FILENAME" ]; then
-    log_err "'$CONF_FILENAME' already exists as a symlink in current directory."
-    exit 1
+    # Idempotent: a symlink already pointing into cached_profiles is fine.
+    link_target="$(readlink -f "$CONF_FILENAME" 2> /dev/null || true)"
+    case "$link_target" in
+      "${CACHED_DIR}"/*)
+        log_info "'$CONF_FILENAME' already linked to ${link_target}; nothing to do."
+        exit 0
+        ;;
+      *)
+        log_err "'$CONF_FILENAME' already exists as a symlink in current directory."
+        exit 1
+        ;;
+    esac
   fi
 
   if conf_is_valid "$CONF_FILENAME"; then

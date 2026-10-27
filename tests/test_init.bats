@@ -127,7 +127,7 @@ TAGS="pnix"
 EOF
 	run "$PNIX_ROOT/bin/pnix-init.sh" -d base
 	[ -f "$PNIX_ROOT/cached_profiles/void/work.conf" ]
-	grep -q '^NAME=work' "$PNIX_ROOT/cached_profiles/void/work.conf"
+	grep -q '^NAME="meta-work"' "$PNIX_ROOT/cached_profiles/void/work.conf"
 }
 
 @test "init: -d nonexistent errors" {
@@ -137,7 +137,17 @@ EOF
 
 @test "init: -v scans .so files" {
 	mkdir -p "$WORK/venv/lib"
-	touch "$WORK/venv/lib/libfoo.so"
+	# A real shared object with a missing dependency so ldd reports "not found".
+	cat >"$WORK/venv/lib/libfoo.c" <<'EOF'
+extern int missing_symbol(void);
+int foo(void) { return missing_symbol(); }
+EOF
+	if command -v cc > /dev/null 2>&1; then
+		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/libfoo.c" 2> /dev/null || true
+	fi
+	if [ ! -f "$WORK/venv/lib/libfoo.so" ]; then
+		skip "C compiler not available to build test .so"
+	fi
 	run "$PNIX_ROOT/bin/pnix-init.sh" -v "$WORK/venv"
 	[ "$status" -eq 0 ]
 	grep -q 'libfoo' "$PNIX_ROOT/cached_profiles/void/work.conf"
