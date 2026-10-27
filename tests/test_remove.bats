@@ -12,6 +12,9 @@ setup() {
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
 	export PNIX_NO_PROMPT=1
+	# Mocks rely on these; bats does not export them to child processes.
+	export BATS_TEST_TMPDIR
+	export BATS_TEST_DIRNAME
 	export WORK="$BATS_TEST_TMPDIR/work"
 	mkdir -p "$WORK"
 	cd "$WORK"

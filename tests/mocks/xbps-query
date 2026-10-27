@@ -20,6 +20,10 @@ case "$1" in
 	exit 1
 	;;
 *)
+	if [ -n "${MOCK_PKG_INSTALLED:-}" ] && [ "${MOCK_PKG_INSTALLED}" = "1" ]; then
+		echo "$1-1.0_1"
+		exit 0
+	fi
 	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $1 "* ]]; then
 		echo "$1-1.0_1"
 		exit 0
