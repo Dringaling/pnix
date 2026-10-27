@@ -53,29 +53,29 @@ shopt -s nullglob
 for conf in "${PROFILES_DIR}"/*.conf; do
   [ -e "$conf" ] || continue
 
-  P_NAME=""
-  P_VERSION=""
-  P_DESC=""
-  P_DEPS=""
+  NAME=""
+  VERSION=""
+  DESC=""
+  DEPS=""
   # shellcheck source=/dev/null
   . "$conf" 2> /dev/null || true
 
   # Match TARGET as a whole token (optionally followed by a version operator).
-  match=$(printf '%s\n' "${P_DEPS:-}" \
+  match=$(printf '%s\n' "${DEPS:-}" \
     | sed -e 's/#.*//' \
     | grep -E "(^|[[:space:]])${TARGET}([<>=~].*)?([[:space:]]|$)" || true)
 
   if [ -n "$match" ]; then
     found=1
-    if xbps-query "${P_NAME:-}" > /dev/null 2>&1; then
+    if xbps-query "${NAME:-}" > /dev/null 2>&1; then
       status="Active"
     else
       status="Unregistered"
     fi
-    echo "  * Profile : ${P_NAME:-$(basename "$conf")}"
-    echo "    Version : ${P_VERSION:-1.0}"
+    echo "  * Profile : ${NAME:-$(basename "$conf")}"
+    echo "    Version : ${VERSION:-1.0}"
     echo "    Status  : $status"
-    echo "    Purpose : ${P_DESC:-no description}"
+    echo "    Purpose : ${DESC:-no description}"
     echo "    Path    : $(readlink -f "$conf")"
     echo "    --------------------------------------------------"
   fi

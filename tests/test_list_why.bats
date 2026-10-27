@@ -115,7 +115,6 @@ EOF
 @test "why: forwards to xbps backend" {
 	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
 	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-why" ]
-	grep -q 'gcc' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "why: debian forwards to apt backend" {

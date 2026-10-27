@@ -57,17 +57,17 @@ while IFS= read -r pkg; do
   shopt -s nullglob
   for conf in "${PROFILES_DIR}"/*.conf; do
     [ -e "$conf" ] || continue
-    P_NAME=""
-    P_VERSION=""
-    P_DESC=""
-    P_DEPS=""
+    NAME=""
+    VERSION=""
+    DESC=""
+    DEPS=""
     # shellcheck source=/dev/null
     . "$conf" 2> /dev/null || true
-    if [ "${P_NAME:-}" = "$pkg_name" ]; then
-      version="${P_VERSION:-1.0}"
-      desc="${P_DESC:-}"
-      if [ -n "${P_DEPS:-}" ]; then
-        dep_count=$(printf '%s\n' "$P_DEPS" \
+    if [ "${NAME:-}" = "$pkg_name" ]; then
+      version="${VERSION:-1.0}"
+      desc="${DESC:-}"
+      if [ -n "${DEPS:-}" ]; then
+        dep_count=$(printf '%s\n' "$DEPS" \
           | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
           | wc -w)
       fi
