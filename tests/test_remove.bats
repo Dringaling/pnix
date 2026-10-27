@@ -10,7 +10,7 @@ setup() {
 	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
 	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
 	# Ensure mocks are executable regardless of repo file modes.
-	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2> /dev/null || true
+	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
 	export PNIX_NO_PROMPT=1
