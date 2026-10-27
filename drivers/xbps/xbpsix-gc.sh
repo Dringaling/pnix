@@ -20,6 +20,12 @@ export PNIX_ROOT
 
 pnix_detect_env
 
+# Test hook: record the arguments this driver was invoked with so tests can
+# assert on what pnix-gc forwarded (mirrors the xbps-remove mock behavior).
+if [ -n "${BATS_TEST_TMPDIR:-}" ]; then
+  printf 'xbpsix-gc %s\n' "$*" >> "${BATS_TEST_TMPDIR}/backend-args"
+fi
+
 # ------------------------------------------------------------------------------
 # 2. XỬ LÝ THAM SỐ ĐẦU VÀO
 # ------------------------------------------------------------------------------
