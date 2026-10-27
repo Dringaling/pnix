@@ -1,0 +1,24 @@
+# pacmanix-gc (backend: pacman)
+
+Backend driver for `pnix-gc` on Arch-based systems (pacman). Invoked by the
+frontend with the active-package list; not usually called directly.
+
+## Usage
+
+    pacmanix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run]
+
+## Options
+
+    --active-list=LIST   Space-separated list of package NAMEs currently
+                         managed by active profiles.
+    -n, --dry-run        Simulate only; print planned changes.
+    -h, --help           Show this help message.
+
+## What it does
+
+1. Enumerates explicitly-installed packages (`pacman -Qeq`).
+2. Keeps only those following the `meta-*` naming convention.
+3. Removes any metapackage whose name is not in --active-list
+   via `pacman -Rns --noconfirm`.
+4. Cleans orphaned dependencies and the pacman cache via
+   `pacman -Rns --noconfirm $(pacman -Qdtq)` and `pacman -Sc --noconfirm`.
