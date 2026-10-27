@@ -45,7 +45,7 @@ printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
 while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
 
-  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "$pkg" | sed 's/-[0-9].*//')"
+  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
 
   tags="$(xbps-query -p tags "$pkg_name" 2> /dev/null || true)"
   [[ "$tags" =~ (^|[[:space:]])pnix($|[[:space:]]) ]] || continue
