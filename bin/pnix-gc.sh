@@ -130,8 +130,8 @@ if [ ! -x "$DRIVER" ]; then
   exit 1
 fi
 
-"$DRIVER" --active-list="$ACTIVE_LIST" "${PASSTHRU_ARGS[@]}"
-BACKEND_RC=$?
+BACKEND_RC=0
+"$DRIVER" --active-list="$ACTIVE_LIST" "${PASSTHRU_ARGS[@]}" || BACKEND_RC=$?
 
 if [ "$BACKEND_RC" -ne 0 ]; then
   log_err "Backend '${PNIX_BACKEND}ix-gc' kết thúc với mã lỗi ${BACKEND_RC}."

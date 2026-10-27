@@ -78,7 +78,7 @@ while IFS= read -r pkg; do
       TO_REMOVE+=("$pkg_name")
     fi
   fi
-done < <(xbps-query -m)
+done < <(xbps-query -m 2> /dev/null || true)
 
 if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   if [ "$DRY_RUN" = true ]; then
