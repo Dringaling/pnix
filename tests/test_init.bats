@@ -137,18 +137,25 @@ EOF
 
 @test "init: -v scans .so files" {
 	mkdir -p "$WORK/venv/lib"
-	# A real shared object with a missing dependency so ldd reports "not found".
-	cat >"$WORK/venv/lib/libfoo.c" <<'EOF'
-extern int missing_symbol(void);
-int foo(void) { return missing_symbol(); }
+	# Build libfoo.so linked against libmissing.so, then delete libmissing.so
+	# so ldd reports "libmissing.so => not found" for libfoo.so.
+	cat >"$WORK/venv/lib/missing.c" <<'EOF'
+int missing_fn(void) { return 0; }
+EOF
+	cat >"$WORK/venv/lib/foo.c" <<'EOF'
+extern int missing_fn(void);
+int foo(void) { return missing_fn(); }
 EOF
 	if command -v cc >/dev/null 2>&1; then
-		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/libfoo.c" 2>/dev/null || true
+		cc -shared -fPIC -o "$WORK/venv/lib/libmissing.so" "$WORK/venv/lib/missing.c" 2>/dev/null || true
+		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/foo.c" \
+			-L"$WORK/venv/lib" -lmissing 2>/dev/null || true
 	fi
 	if [ ! -f "$WORK/venv/lib/libfoo.so" ]; then
 		skip "C compiler not available to build test .so"
 	fi
+	rm -f "$WORK/venv/lib/libmissing.so"
 	run "$PNIX_ROOT/bin/pnix-init.sh" -v "$WORK/venv"
 	[ "$status" -eq 0 ]
-	grep -q 'libfoo' "$PNIX_ROOT/cached_profiles/void/work.conf"
+	grep -q 'libmissing' "$PNIX_ROOT/cached_profiles/void/work.conf"
 }
