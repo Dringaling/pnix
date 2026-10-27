@@ -146,7 +146,9 @@ TAGS="pnix"
 EOF
 	run "$PNIX_ROOT/bin/pnix-init.sh" -t custom
 	[ "$status" -eq 0 ]
-	grep -q 'from custom template' "$PNIX_ROOT/cached_profiles/void/work.conf"
+	# Backend normalizes NAME/DESC to match the output filename, but
+	# preserves other template fields such as VERSION.
+	grep -q '^VERSION="9.9"' "$PNIX_ROOT/cached_profiles/void/work.conf"
 }
 
 @test "init: -t nonexistent template errors" {
