@@ -109,6 +109,12 @@ if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   exit 1
 fi
 
+# Test hook: simulate a backend failure.
+if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
+  log_err "Simulated backend failure (MOCK_BACKEND_FAIL=1)."
+  exit 1
+fi
+
 # ------------------------------------------------------------------------------
 # 6. BUILD METAPACKAGE
 # ------------------------------------------------------------------------------
