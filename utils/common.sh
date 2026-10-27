@@ -83,6 +83,14 @@ _pnix_print_help_file() {
   return 1
 }
 
+# Test hook: when running under BATS, record which backend driver was invoked.
+# Usage: pnix_mark_backend_called <driver_name>
+pnix_mark_backend_called() {
+  if [ -n "${BATS_TEST_TMPDIR:-}" ]; then
+    printf '%s\n' "$1" > "${BATS_TEST_TMPDIR}/backend-called"
+  fi
+}
+
 # Show help for a pnix command, concatenating pnix and backend help files.
 # Usage: show_help <script_name> [search_dir] [backend_script_name]
 #   script_name         e.g. "pnix-install"

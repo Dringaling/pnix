@@ -7,6 +7,18 @@ case "$1" in
 -oO)
 	printf '%s\n' ${MOCK_ORPHANS:-}
 	;;
+-p)
+	prop="$2"
+	pkg="$3"
+	if [ "$prop" = "tags" ]; then
+		if [ -n "${MOCK_PNIX_TAGS:-}" ] && [[ " ${MOCK_PNIX_TAGS} " == *" $pkg "* ]]; then
+			echo "pnix"
+			exit 0
+		fi
+		exit 1
+	fi
+	exit 1
+	;;
 *)
 	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $1 "* ]]; then
 		echo "$1-1.0_1"
