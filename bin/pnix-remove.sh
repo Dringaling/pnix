@@ -134,13 +134,18 @@ find_profile_entry() {
   return 1
 }
 
-# Move a real file into unused/<distro>/, adding a timestamp suffix on collision.
+# Move a real file into unused/<distro>/, adding a unique suffix on collision.
 archive_to_unused() {
-  local src="$1" name dest
+  local src="$1" name dest suffix
   name="$(basename "$src")"
   dest="${UNUSED_DIR}/${name}"
   if [ -e "$dest" ]; then
-    dest="${UNUSED_DIR}/${name}.$(date +%s)"
+    suffix="$(date +%s%N)-$$"
+    dest="${UNUSED_DIR}/${name}.${suffix}"
+    while [ -e "$dest" ]; do
+      suffix="${suffix}-x"
+      dest="${UNUSED_DIR}/${name}.${suffix}"
+    done
   fi
   mv "$src" "$dest"
   log_info "Archived: $dest"
