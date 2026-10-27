@@ -100,7 +100,10 @@ show_help() {
     bin_dir="${PNIX_ROOT:-}/bin"
   fi
 
-  if [ -n "${PNIX_BACKEND:-}" ] && [ -n "${PNIX_ROOT:-}" ]; then
+  if [ -n "$search_dir" ]; then
+    # Explicit search dir: backend help lives alongside pnix help.
+    backend_dir="$search_dir"
+  elif [ -n "${PNIX_BACKEND:-}" ] && [ -n "${PNIX_ROOT:-}" ]; then
     backend_dir="${PNIX_ROOT}/drivers/${PNIX_BACKEND}"
   fi
 
