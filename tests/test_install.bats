@@ -1,21 +1,32 @@
 #!/usr/bin/env bats
 
 setup() {
-	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	# Isolate each test in its own copy of the project so tests never
+	# pollute the real repo (profiles/, cached_profiles/, unused/).
+	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
+	mkdir -p "$PNIX_ROOT"
+	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
 	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+	# Ensure mocks are executable regardless of repo file modes.
+	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
+	# Mocks rely on these; bats does not export them to child processes.
+	export BATS_TEST_TMPDIR
+	export BATS_TEST_DIRNAME
 	export WORK="$BATS_TEST_TMPDIR/work"
-	mkdir -p "$WORK" "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void"
+	mkdir -p "$WORK"
 	cd "$WORK"
 }
 
 make_conf() {
 	local path="$1" name="${2:-myapp}"
 	cat >"$path" <<EOF
-NAME=$name
-VERSION=1.0
-DESC=test profile
+NAME="$name"
+VERSION="1.0"
+DESC="test profile"
 DEPS=""
 TAGS="pnix"
 EOF
