@@ -211,6 +211,8 @@ GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
 run_gc() {
   if [ -x "$GC_BIN" ]; then
     "$GC_BIN"
+  elif command -v pnix-gc > /dev/null 2>&1; then
+    pnix-gc
   else
     log_warn "pnix-gc not found; skipping garbage collection."
   fi

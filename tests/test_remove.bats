@@ -1,12 +1,18 @@
 #!/usr/bin/env bats
 
 setup() {
-	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	# Isolate each test in its own copy of the project so tests never
+	# pollute the real repo (profiles/, cached_profiles/, unused/).
+	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
+	mkdir -p "$PNIX_ROOT"
+	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
 	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
 	export WORK="$BATS_TEST_TMPDIR/work"
-	mkdir -p "$WORK" "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
+	mkdir -p "$WORK"
 	cd "$WORK"
 }
 
