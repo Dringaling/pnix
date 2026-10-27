@@ -14,8 +14,10 @@ PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # shellcheck source=../../utils/detect.sh
+# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../../utils/common.sh
+# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
@@ -26,7 +28,6 @@ pnix_detect_env
 TEMPLATES_DIR="${PNIX_ROOT}/templates/${PNIX_DISTRO}"
 CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
 PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
-UNUSED_DIR="${PNIX_ROOT}/unused/${PNIX_DISTRO}"
 
 DEFAULT_TEMPLATE_NAME="voix-profile.conf.template"
 
