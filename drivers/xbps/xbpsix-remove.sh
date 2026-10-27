@@ -92,6 +92,12 @@ log_info "Profile: $(basename "$CONF_FILE") | Metapackage: $NAME"
 # ------------------------------------------------------------------------------
 # 5. REMOVE METAPACKAGE
 # ------------------------------------------------------------------------------
+# Test hook: simulate a backend failure.
+if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
+  log_err "Simulated backend failure (MOCK_BACKEND_FAIL=1)."
+  exit 1
+fi
+
 if xbps-query "$NAME" > /dev/null 2>&1; then
   log_info "Removing metapackage: $NAME"
   elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$NAME"
