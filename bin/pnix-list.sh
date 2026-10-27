@@ -12,12 +12,12 @@ cmd_list() {
     VERSION=""
     DESC=""
     DEPS=""
-    
+
     # shellcheck source=/dev/null
-    . "$conf" 2>/dev/null || true
+    . "$conf" 2> /dev/null || true
 
     [ -z "$NAME" ] && NAME="$(basename "$conf" .conf)"
-    
+
     # Đếm số lượng dependencies được khai báo trong DEPS
     local dep_count=0
     if [ -n "${DEPS:-}" ]; then

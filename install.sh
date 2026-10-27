@@ -22,7 +22,7 @@ mkdir -p "${BINDIR}"
 for s in "${SCRIPTS[@]}"; do
   src="${REPO_DIR}/bin/voix-${s}.sh"
   target="${BINDIR}/voix-${s}"
-  
+
   if [ ! -f "$src" ]; then
     echo "Cảnh báo: Không tìm thấy file ${src}, bỏ qua." >&2
     continue

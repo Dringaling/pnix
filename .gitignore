@@ -37,7 +37,7 @@ htmlcov/
 
 
 .aider*
-!.aider.conf.yml
+.aider.conf.yml
 
 
 .vscode/
@@ -50,3 +50,5 @@ htmlcov/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+profiles/*.conf

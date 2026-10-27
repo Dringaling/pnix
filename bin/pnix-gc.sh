@@ -6,11 +6,11 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
+VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
 PROFILES_DIR="${VOIX_ROOT}/profiles"
 UNUSED_DIR="${VOIX_ROOT}/unused"
 
@@ -20,7 +20,7 @@ mkdir -p "$PROFILES_DIR" "$UNUSED_DIR"
 # 2. HÀM TIỆN ÍCH
 # ------------------------------------------------------------------------------
 usage() {
-  cat <<EOF
+  cat << EOF
 Sử dụng:
   $(basename "$0") [OPTIONS]
 
@@ -44,9 +44,9 @@ EOF
 elevate() {
   if [ "$(id -u)" -eq 0 ]; then
     "$@"
-  elif command -v sudo >/dev/null 2>&1; then
+  elif command -v sudo > /dev/null 2>&1; then
     sudo "$@"
-  elif command -v doas >/dev/null 2>&1; then
+  elif command -v doas > /dev/null 2>&1; then
     doas "$@"
   else
     echo "Lỗi: Cần quyền root để thao tác với XBPS nhưng không tìm thấy sudo/doas." >&2
@@ -62,13 +62,13 @@ DRY_RUN=false
 # ------------------------------------------------------------------------------
 for arg in "$@"; do
   case "$arg" in
-    -n|--dry-run)
+    -n | --dry-run)
       DRY_RUN=true
       ;;
     --unused)
       CLEAN_UNUSED=true
       ;;
-    -h|--help)
+    -h | --help)
       usage
       ;;
     *)
@@ -144,13 +144,13 @@ TO_REMOVE=()
 
 while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
-  
+
   # Bóc tách tên gói gốc bỏ phần -version_revision (ví dụ: meta-sys-utilities-1.0_1 -> meta-sys-utilities)
-  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2>/dev/null || echo "$pkg" | sed 's/-[0-9].*//')"
+  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "$pkg" | sed 's/-[0-9].*//')"
 
   # Đọc metadata tags của package
-  tags="$(xbps-query -p tags "$pkg_name" 2>/dev/null || true)"
-  
+  tags="$(xbps-query -p tags "$pkg_name" 2> /dev/null || true)"
+
   # Kiểm tra tag 'voix'
   if [[ "$tags" =~ (^|[[:space:]])voix($|[[:space:]]) ]]; then
     if [[ ! -v ACTIVE_PACKAGES["$pkg_name"] ]]; then
@@ -179,7 +179,7 @@ fi
 echo "==> [4/4] Kiểm tra thư viện mồ côi (orphans)..."
 if [ "$DRY_RUN" = true ]; then
   # xbps-query -O liệt kê danh sách package mồ côi hiện tại (không cần root)
-  mapfile -t CURRENT_ORPHANS < <(xbps-query -O 2>/dev/null || true)
+  mapfile -t CURRENT_ORPHANS < <(xbps-query -O 2> /dev/null || true)
   if [ ${#CURRENT_ORPHANS[@]} -gt 0 ]; then
     echo "  [DRY-RUN] Danh sách orphan packages hiện tại sẽ bị xóa bởi 'xbps-remove -o':"
     for orph in "${CURRENT_ORPHANS[@]}"; do

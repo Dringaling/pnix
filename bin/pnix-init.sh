@@ -6,11 +6,11 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
+VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
 TEMPLATES_DIR="${VOIX_ROOT}/templates"
 
 # Tên template mặc định nếu không chỉ định
@@ -20,7 +20,7 @@ DEFAULT_TEMPLATE_NAME="voix-profile.conf.template"
 # 2. HÀM TRỢ GIÚP & TIỆN ÍCH
 # ------------------------------------------------------------------------------
 usage() {
-  cat <<EOF
+  cat << EOF
 Sử dụng:
   $(basename "$0") [OPTIONS] [ten-template] [ten-venv] [ten-file-.conf]
 
@@ -75,22 +75,22 @@ POSITIONAL=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -l|--list)
+    -l | --list)
       list_templates
       ;;
-    -t|--template)
+    -t | --template)
       ARG_TEMPLATE="$2"
       shift 2
       ;;
-    -v|--venv)
+    -v | --venv)
       ARG_VENV="$2"
       shift 2
       ;;
-    -o|--output)
+    -o | --output)
       ARG_OUTPUT="$2"
       shift 2
       ;;
-    -h|--help)
+    -h | --help)
       usage
       ;;
     *)
@@ -102,8 +102,8 @@ done
 
 # Đọc tham số vị trí nếu không dùng cờ
 [ -z "$ARG_TEMPLATE" ] && [ ${#POSITIONAL[@]} -ge 1 ] && ARG_TEMPLATE="${POSITIONAL[0]}"
-[ -z "$ARG_VENV" ]     && [ ${#POSITIONAL[@]} -ge 2 ] && ARG_VENV="${POSITIONAL[1]}"
-[ -z "$ARG_OUTPUT" ]   && [ ${#POSITIONAL[@]} -ge 3 ] && ARG_OUTPUT="${POSITIONAL[2]}"
+[ -z "$ARG_VENV" ] && [ ${#POSITIONAL[@]} -ge 2 ] && ARG_VENV="${POSITIONAL[1]}"
+[ -z "$ARG_OUTPUT" ] && [ ${#POSITIONAL[@]} -ge 3 ] && ARG_OUTPUT="${POSITIONAL[2]}"
 
 # ------------------------------------------------------------------------------
 # 4. XÁC ĐỊNH FILE TEMPLATE NGUỒN
@@ -171,13 +171,13 @@ if [ -n "$ARG_VENV" ]; then
     echo "Cảnh báo: Thư mục venv '$ARG_VENV' không tồn tại. Bỏ qua bước quét venv."
   else
     echo "==> Đang quét các file .so trong '$ARG_VENV'..."
-    
+
     # Tìm các thư viện động (.so) còn thiếu thông qua ldd
     mapfile -t MISSING_LIBS < <(
-      find "$ARG_VENV" -type f \( -name "*.so" -o -name "*.so.*" \) -exec ldd {} + 2>/dev/null \
-      | grep "not found" \
-      | awk '{print $1}' \
-      | sort -u
+      find "$ARG_VENV" -type f \( -name "*.so" -o -name "*.so.*" \) -exec ldd {} + 2> /dev/null \
+        | grep "not found" \
+        | awk '{print $1}' \
+        | sort -u
     )
 
     if [ ${#MISSING_LIBS[@]} -gt 0 ]; then
@@ -185,7 +185,7 @@ if [ -n "$ARG_VENV" ]; then
       SUGGESTIONS+=$'\n  # --- [Voix Scan] Thư viện C/C++ gợi ý từ venv: '"$ARG_VENV"$'\n'
 
       HAS_XLOCATE=false
-      if command -v xlocate >/dev/null 2>&1; then
+      if command -v xlocate > /dev/null 2>&1; then
         HAS_XLOCATE=true
       fi
 
@@ -193,7 +193,7 @@ if [ -n "$ARG_VENV" ]; then
         PKG_HINT=""
         if [ "$HAS_XLOCATE" = true ]; then
           # Tìm gói cung cấp file thư viện đó trên Void Linux
-          PKG_HINT="$(xlocate "/${lib}" 2>/dev/null | awk '{print $1}' | sort -u | head -n 1 || true)"
+          PKG_HINT="$(xlocate "/${lib}" 2> /dev/null | awk '{print $1}' | sort -u | head -n 1 || true)"
         fi
 
         if [ -n "$PKG_HINT" ]; then

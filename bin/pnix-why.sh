@@ -17,9 +17,9 @@ cmd_why() {
     VERSION=""
     DESC=""
     DEPS=""
-    
+
     # shellcheck source=/dev/null
-    . "$conf" 2>/dev/null || true
+    . "$conf" 2> /dev/null || true
 
     # Chuẩn hóa DEPS và kiểm tra xem target_pkg có xuất hiện dưới dạng một token độc lập không
     # Tránh trường hợp tìm 'git' mà bắt nhầm vào 'digit' hay 'git-lfs'

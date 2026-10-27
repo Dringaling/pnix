@@ -6,11 +6,11 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
+VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
 PROFILES_DIR="${VOIX_ROOT}/profiles"
 
 mkdir -p "$PROFILES_DIR"
@@ -19,7 +19,7 @@ mkdir -p "$PROFILES_DIR"
 # 2. HÀM TIỆN ÍCH & TRỢ GIÚP
 # ------------------------------------------------------------------------------
 usage() {
-  cat <<EOF
+  cat << EOF
 Sử dụng:
   $(basename "$0") <file.conf>      Tạo symlink vào profiles/ và cài đặt package
   $(basename "$0") -A | --all       Quét và cài đặt toàn bộ profile trong profiles/
@@ -31,9 +31,9 @@ EOF
 elevate() {
   if [ "$(id -u)" -eq 0 ]; then
     "$@"
-  elif command -v sudo >/dev/null 2>&1; then
+  elif command -v sudo > /dev/null 2>&1; then
     sudo "$@"
-  elif command -v doas >/dev/null 2>&1; then
+  elif command -v doas > /dev/null 2>&1; then
     doas "$@"
   else
     echo "Lỗi: Cần quyền root nhưng không tìm thấy sudo hoặc doas." >&2
@@ -74,7 +74,7 @@ build_and_install() {
   echo "==> Đang nạp cấu hình: $conf_path"
 
   # Hủy hàm hook cũ để tránh rò rỉ từ profile nạp trước đó
-  unset -f post_install 2>/dev/null || true
+  unset -f post_install 2> /dev/null || true
 
   # Khởi tạo giá trị mặc định cho biến cấu hình
   NAME=""
@@ -128,16 +128,16 @@ build_and_install() {
   create_args+=("-s" "$DESC")
   create_args+=("--compression" "$COMPRESSION")
 
-  [ -n "$clean_deps" ]        && create_args+=("-D" "$clean_deps")
-  [ -n "${TAGS:-}" ]          && create_args+=("-t" "$TAGS")
-  [ -n "${LONG_DESC:-}" ]     && create_args+=("-S" "$LONG_DESC")
-  [ -n "${MAINTAINER:-}" ]    && create_args+=("-m" "$MAINTAINER")
-  [ -n "${HOMEPAGE:-}" ]      && create_args+=("-H" "$HOMEPAGE")
-  [ -n "${LICENSE:-}" ]       && create_args+=("-l" "$LICENSE")
-  [ -n "${CONFLICTS:-}" ]     && create_args+=("-C" "$CONFLICTS")
-  [ -n "${PROVIDES:-}" ]      && create_args+=("-P" "$PROVIDES")
-  [ -n "${REPLACES:-}" ]      && create_args+=("-R" "$REPLACES")
-  [ -n "${BUILT_WITH:-}" ]    && create_args+=("-B" "$BUILT_WITH")
+  [ -n "$clean_deps" ] && create_args+=("-D" "$clean_deps")
+  [ -n "${TAGS:-}" ] && create_args+=("-t" "$TAGS")
+  [ -n "${LONG_DESC:-}" ] && create_args+=("-S" "$LONG_DESC")
+  [ -n "${MAINTAINER:-}" ] && create_args+=("-m" "$MAINTAINER")
+  [ -n "${HOMEPAGE:-}" ] && create_args+=("-H" "$HOMEPAGE")
+  [ -n "${LICENSE:-}" ] && create_args+=("-l" "$LICENSE")
+  [ -n "${CONFLICTS:-}" ] && create_args+=("-C" "$CONFLICTS")
+  [ -n "${PROVIDES:-}" ] && create_args+=("-P" "$PROVIDES")
+  [ -n "${REPLACES:-}" ] && create_args+=("-R" "$REPLACES")
+  [ -n "${BUILT_WITH:-}" ] && create_args+=("-B" "$BUILT_WITH")
 
   echo "--> Đóng gói mồi: ${NAME}-${VERSION}..."
   (
@@ -147,13 +147,13 @@ build_and_install() {
     xbps-rindex -a ./*.xbps
   )
 
-# Xử lý cờ kho repository bổ sung
+  # Xử lý cờ kho repository bổ sung
   local repo_args=()
   local sync_flag=()
   repo_args+=("--repository=$CURRENT_WORK_DIR")
 
   if [ -n "${REPOS:-}" ]; then
-    sync_flag+=("-S")  # Bắt buộc đồng bộ repodata từ mạng khi có repo ngoài
+    sync_flag+=("-S") # Bắt buộc đồng bộ repodata từ mạng khi có repo ngoài
     for r in $REPOS; do
       repo_args+=("--repository=$r")
     done
@@ -170,10 +170,10 @@ build_and_install() {
   echo "--> Cài đặt package hoàn tất và đã dọn dẹp vùng nhớ tạm."
 
   # Chạy script post-install nếu profile có định nghĩa
-  if declare -f post_install >/dev/null 2>&1; then
+  if declare -f post_install > /dev/null 2>&1; then
     echo "==> [Post-Install] Đang thực thi cấu hình bổ sung cho: ${NAME}..."
     post_install
-    unset -f post_install 2>/dev/null || true
+    unset -f post_install 2> /dev/null || true
   fi
 
   echo "==> Toàn bộ quá trình triển khai profile '${NAME}' đã thành công."
@@ -187,10 +187,10 @@ if [ $# -eq 0 ]; then
 fi
 
 case "$1" in
-  -h|--help)
+  -h | --help)
     usage
     ;;
-  -A|--all)
+  -A | --all)
     shopt -s nullglob
     profiles=("${PROFILES_DIR}"/*.conf)
     shopt -u nullglob

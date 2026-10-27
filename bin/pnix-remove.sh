@@ -6,11 +6,11 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
+VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
 PROFILES_DIR="${VOIX_ROOT}/profiles"
 UNUSED_DIR="${VOIX_ROOT}/unused"
 
@@ -20,7 +20,7 @@ mkdir -p "$PROFILES_DIR" "$UNUSED_DIR"
 # 2. HÀM TIỆN ÍCH
 # ------------------------------------------------------------------------------
 usage() {
-  cat <<EOF
+  cat << EOF
 Sử dụng:
   $(basename "$0") <file.conf>      Hủy kích hoạt profile và gỡ package mồi
   $(basename "$0") -h | --help      Hiển thị trợ giúp này
@@ -35,9 +35,9 @@ EOF
 elevate() {
   if [ "$(id -u)" -eq 0 ]; then
     "$@"
-  elif command -v sudo >/dev/null 2>&1; then
+  elif command -v sudo > /dev/null 2>&1; then
     sudo "$@"
-  elif command -v doas >/dev/null 2>&1; then
+  elif command -v doas > /dev/null 2>&1; then
     doas "$@"
   else
     echo "Lỗi: Cần quyền root để gỡ package nhưng không tìm thấy sudo hoặc doas." >&2
@@ -69,7 +69,7 @@ fi
 # 4. ĐỌC TÊN PACKAGE TỪ FILE CẤU HÌNH
 # ------------------------------------------------------------------------------
 NAME=""
-unset -f post_remove 2>/dev/null || true
+unset -f post_remove 2> /dev/null || true
 # shellcheck source=/dev/null
 . "$CONF_FILE"
 
@@ -118,7 +118,7 @@ fi
 # 6. GỠ PACKAGE MỒI
 # ------------------------------------------------------------------------------
 # Kiểm tra package có đang được cài đặt trên hệ thống hay không
-if xbps-query "$NAME" >/dev/null 2>&1; then
+if xbps-query "$NAME" > /dev/null 2>&1; then
   echo "--> Đang gỡ bỏ package mồi: $NAME..."
   elevate xbps-remove -y "$NAME"
   echo "--> Gỡ thành công gói $NAME."
@@ -129,10 +129,10 @@ fi
 # ------------------------------------------------------------------------------
 # 7. CHẠY HOOK POST-REMOVE (NẾU CÓ)
 # ------------------------------------------------------------------------------
-if declare -f post_remove >/dev/null 2>&1; then
+if declare -f post_remove > /dev/null 2>&1; then
   echo "==> [Post-Remove] Đang thực thi dọn dẹp cấu hình cho: $NAME..."
   post_remove
-  unset -f post_remove 2>/dev/null || true
+  unset -f post_remove 2> /dev/null || true
 fi
 
 echo "==> Hoàn tất! Chạy 'voix-gc' nếu bạn muốn dọn sạch các thư viện không còn dùng."
