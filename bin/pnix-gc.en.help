@@ -1,1 +1,31 @@
 
+# pnix-gc
+
+Garbage-collect orphaned pnix metapackages, broken profile symlinks, and
+package-manager orphans/cache.
+
+## Usage
+
+    pnix-gc [OPTIONS]
+
+## Options
+
+    -n, --dry-run    Simulate only; print planned changes without deleting anything.
+    -u, --unused     Also purge all archived profiles in unused/${PNIX_DISTRO}/.
+    -h, --help       Show this help message.
+
+## What it does
+
+1. Removes broken symlinks found in profiles/${PNIX_DISTRO}/.
+2. Collects the NAME of every valid profile into an active-package list.
+3. Delegates to the backend driver (e.g. xbpsix-gc) which:
+   - Removes pnix-tagged metapackages no longer backed by a profile.
+   - Cleans orphaned dependencies and the package cache.
+4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
+
+## Examples
+
+    pnix-gc --dry-run
+    pnix-gc --dry-run --unused
+    pnix-gc
+    pnix-gc --unused

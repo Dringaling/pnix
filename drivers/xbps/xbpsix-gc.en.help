@@ -1,0 +1,24 @@
+# xbpsix-gc (backend: xbps)
+
+Backend driver for `pnix-gc` on Void Linux (XBPS). Invoked by the frontend
+with the active-package list; not usually called directly.
+
+## Usage
+
+    xbpsix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run]
+
+## Options
+
+    --active-list=LIST   Space-separated list of package NAMEs currently
+                         managed by active profiles.
+    -n, --dry-run        Simulate only; print planned changes.
+    -h, --help           Show this help message.
+
+## What it does
+
+1. Enumerates manually-installed packages (`xbps-query -m`).
+2. Keeps only those tagged `pnix` (project metapackages).
+3. Removes any tagged metapackage whose name is not in --active-list
+   via `xbps-remove -y`.
+4. Cleans orphaned dependencies and the package cache via
+   `xbps-remove -yoO`.
