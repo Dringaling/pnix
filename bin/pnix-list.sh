@@ -1,42 +1,48 @@
-cmd_list() {
-  echo "==> Danh sách các profile đang kích hoạt trên hệ thống:"
-  echo ""
-  printf "%-20s %-10s %-8s %-40s\n" "TÊN PROFILE" "PHIÊN BẢN" "SỐ GÓI" "MÔ TẢ"
-  printf "%-20s %-10s %-8s %-40s\n" "-----------" "---------" "------" "----"
+#!/usr/bin/env bash
+set -euo pipefail
 
-  local count=0
-  for conf in "${PROFILES_DIR}"/*.conf; do
-    [ -e "$conf" ] || continue
+# ------------------------------------------------------------------------------
+# 1. LOCATE PROJECT ROOT (resolve symlinks)
+# ------------------------------------------------------------------------------
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+export PNIX_ROOT
 
-    NAME=""
-    VERSION=""
-    DESC=""
-    DEPS=""
+# ------------------------------------------------------------------------------
+# 2. LOAD SHARED LIBRARIES
+# ------------------------------------------------------------------------------
+# shellcheck source=../utils/detect.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/common.sh"
 
-    # shellcheck source=/dev/null
-    . "$conf" 2> /dev/null || true
+# ------------------------------------------------------------------------------
+# 3. DETECT ENVIRONMENT
+# ------------------------------------------------------------------------------
+pnix_detect_env
 
-    [ -z "$NAME" ] && NAME="$(basename "$conf" .conf)"
+# ------------------------------------------------------------------------------
+# 4. HELP
+# ------------------------------------------------------------------------------
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-list"
+  exit 0
+fi
 
-    # Đếm số lượng dependencies được khai báo trong DEPS
-    local dep_count=0
-    if [ -n "${DEPS:-}" ]; then
-      dep_count=$(printf '%s\n' "$DEPS" | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' | wc -w)
-    fi
+# ------------------------------------------------------------------------------
+# 5. HAND OFF TO BACKEND DRIVER
+# ------------------------------------------------------------------------------
+DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-list.sh"
+if [ ! -x "$DRIVER" ]; then
+  log_err "Backend driver not found or not executable: $DRIVER"
+  exit 1
+fi
 
-    printf "%-20s %-10s %-8s %-40s\n" \
-      "$NAME" \
-      "${VERSION:-1.0}" \
-      "$dep_count" \
-      "${DESC:-Chưa có mô tả}"
-
-    count=$((count + 1))
-  done
-
-  echo ""
-  if [ "$count" -eq 0 ]; then
-    echo "  (Chưa có profile nào được kích hoạt)"
-  else
-    echo "Tổng cộng: $count profile đang hoạt động."
-  fi
-}
+exec "$DRIVER" "$@"

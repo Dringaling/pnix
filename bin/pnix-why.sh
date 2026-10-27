@@ -1,45 +1,57 @@
-cmd_why() {
-  local target_pkg="${1:-}"
-  if [ -z "$target_pkg" ]; then
-    echo "Lỗi: Vui lòng nhập tên package cần tra cứu." >&2
-    echo "Ví dụ: pnix why dotnet-runtime" >&2
-    return 1
-  fi
+#!/usr/bin/env bash
+set -euo pipefail
 
-  echo "==> Đang truy vết package '$target_pkg'..."
-  echo ""
+# ------------------------------------------------------------------------------
+# 1. LOCATE PROJECT ROOT (resolve symlinks)
+# ------------------------------------------------------------------------------
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+export PNIX_ROOT
 
-  local found=0
-  for conf in "${PROFILES_DIR}"/*.conf; do
-    [ -e "$conf" ] || continue
+# ------------------------------------------------------------------------------
+# 2. LOAD SHARED LIBRARIES
+# ------------------------------------------------------------------------------
+# shellcheck source=../utils/detect.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/common.sh"
 
-    NAME=""
-    VERSION=""
-    DESC=""
-    DEPS=""
+# ------------------------------------------------------------------------------
+# 3. DETECT ENVIRONMENT
+# ------------------------------------------------------------------------------
+pnix_detect_env
 
-    # shellcheck source=/dev/null
-    . "$conf" 2> /dev/null || true
+# ------------------------------------------------------------------------------
+# 4. HELP
+# ------------------------------------------------------------------------------
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-why"
+  exit 0
+fi
 
-    # Chuẩn hóa DEPS và kiểm tra xem target_pkg có xuất hiện dưới dạng một token độc lập không
-    # Tránh trường hợp tìm 'git' mà bắt nhầm vào 'digit' hay 'git-lfs'
-    local match
-    match=$(printf '%s\n' "${DEPS:-}" \
-      | sed -e 's/#.*//' \
-      | grep -E "(^|[[:space:]])${target_pkg}([<>=~].*)?([[:space:]]|$)" || true)
+# ------------------------------------------------------------------------------
+# 5. VALIDATE ARGUMENTS
+# ------------------------------------------------------------------------------
+if [ $# -eq 0 ]; then
+  log_err "Missing package name."
+  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-why"
+  exit 1
+fi
 
-    if [ -n "$match" ]; then
-      found=1
-      echo "  * Profile : ${NAME:-$(basename "$conf")}"
-      echo "    Phiên bản: ${VERSION:-1.0}"
-      echo "    Mục đích : ${DESC:-Không có mô tả}"
-      echo "    Đường dẫn: $(readlink -f "$conf")"
-      echo "    --------------------------------------------------"
-    fi
-  done
+# ------------------------------------------------------------------------------
+# 6. HAND OFF TO BACKEND DRIVER
+# ------------------------------------------------------------------------------
+DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-why.sh"
+if [ ! -x "$DRIVER" ]; then
+  log_err "Backend driver not found or not executable: $DRIVER"
+  exit 1
+fi
 
-  if [ "$found" -eq 0 ]; then
-    echo "  -> Không tìm thấy profile nào khai báo package '$target_pkg'."
-    echo "     (Có thể package này được cài trực tiếp từ hệ thống hoặc là dependency gián tiếp)"
-  fi
-}
+exec "$DRIVER" "$@"
