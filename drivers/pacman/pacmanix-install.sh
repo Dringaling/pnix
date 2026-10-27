@@ -146,7 +146,8 @@ PKGBUILD="${TMP_DIR}/PKGBUILD"
   echo "  mkdir -p \"\$pkgdir/usr/share/pnix\""
   echo "  echo \"${NAME}\" > \"\$pkgdir/usr/share/pnix/metapackage\""
   if [ -n "${LONG_DESC:-}" ]; then
-    echo "  printf '%s\\n' \"${LONG_DESC}\" > \"\$pkgdir/usr/share/pnix/description\""
+    printf '  printf %%s\\\\n %s > "$pkgdir/usr/share/pnix/description"\n' \
+      "\"${LONG_DESC}\""
   fi
   echo "}"
 } > "$PKGBUILD"
