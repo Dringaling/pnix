@@ -1,0 +1,24 @@
+# aptix-gc (backend: apt)
+
+Backend driver for `pnix-gc` on Debian-based systems (apt). Invoked by the
+frontend with the active-package list; not usually called directly.
+
+## Usage
+
+    aptix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run]
+
+## Options
+
+    --active-list=LIST   Space-separated list of package NAMEs currently
+                         managed by active profiles.
+    -n, --dry-run        Simulate only; print planned changes.
+    -h, --help           Show this help message.
+
+## What it does
+
+1. Enumerates manually-installed packages (`apt-mark showmanual`).
+2. Keeps only those following the `meta-*` naming convention.
+3. Purges any metapackage whose name is not in --active-list
+   via `apt-get purge -y`.
+4. Cleans orphaned dependencies and the apt cache via
+   `apt-get autoremove --purge -y` and `apt-get clean`.

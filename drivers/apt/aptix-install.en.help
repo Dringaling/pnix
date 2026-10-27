@@ -1,0 +1,38 @@
+# aptix-install
+
+Backend driver for `pnix-install` on Debian-based systems (apt). Builds a
+metapackage from a profile's `DEPS` using `equivs-build`, installs it with
+`apt-get install`, and runs the profile's `post_install()` hook if defined.
+
+## Usage
+
+```
+aptix-install <profile.conf> [-- backend-flags]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-h, --help` | Show this help. |
+| `--` | Forward remaining flags to `apt-get install`. |
+
+## Profile fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `NAME` | yes | Metapackage name. |
+| `VERSION` | yes | Metapackage version. |
+| `DESC` | yes | Short description. |
+| `DEPS` | yes | Whitespace-separated dependencies (comments with `#` allowed). |
+| `ARCH` | no | Defaults to `all`. |
+| `TAGS` | no | Defaults to `pnix metapackage`. |
+| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `LICENSE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `SECTION`, `PRIORITY` | no | Forwarded to the equivs control file. |
+
+## Behavior
+
+- Ensures `equivs-build` is available; installs `equivs` via apt if missing.
+- Creates a temporary build directory under `/tmp/pnix-build-XXXXXX`, removed on exit via `trap`.
+- Normalizes `DEPS`: strips comments/blank lines and joins with commas for `Depends:`.
+- Runs `equivs-build` → `elevate apt-get install -y <deb>`.
+- If the profile defines `post_install()`, it is executed after a successful install and then unset.

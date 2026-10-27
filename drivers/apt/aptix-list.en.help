@@ -1,0 +1,20 @@
+# aptix-list (backend: apt)
+
+Backend driver for `pnix-list` on Debian-based systems. Lists pnix metapackages
+(`meta-*`) with their status, version, dependency count, and description.
+
+## Usage
+
+    aptix-list.sh
+
+## Options
+
+    -h, --help    Show this help message.
+
+## Output columns
+
+    NAME      Metapackage name.
+    STATUS    Active (installed) or Unregistered (not installed).
+    VERSION   Version from the matching profile.
+    DEPS      Number of dependencies declared in the profile's DEPS.
+    DESC      Description from the matching profile.
