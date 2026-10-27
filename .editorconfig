@@ -5,3 +5,7 @@ shell_variant = bash
 binary_next_line = true
 switch_case_indent = true
 space_redirects = true
+
+[Makefile]
+indent_style = tab
+indent_size = 4
