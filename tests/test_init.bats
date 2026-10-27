@@ -142,8 +142,8 @@ EOF
 extern int missing_symbol(void);
 int foo(void) { return missing_symbol(); }
 EOF
-	if command -v cc > /dev/null 2>&1; then
-		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/libfoo.c" 2> /dev/null || true
+	if command -v cc >/dev/null 2>&1; then
+		cc -shared -fPIC -o "$WORK/venv/lib/libfoo.so" "$WORK/venv/lib/libfoo.c" 2>/dev/null || true
 	fi
 	if [ ! -f "$WORK/venv/lib/libfoo.so" ]; then
 		skip "C compiler not available to build test .so"
