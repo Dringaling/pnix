@@ -1,0 +1,38 @@
+# xbpsix-install
+
+Backend driver for `pnix-install` on Void Linux (xbps). Builds a metapackage
+from a profile's `DEPS`, indexes it locally, installs it, and runs the
+profile's `post_install()` hook if defined.
+
+## Usage
+
+```
+xbpsix-install <profile.conf> [-- backend-flags]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-h, --help` | Show this help. |
+| `--` | Forward remaining flags to `xbps-install`. |
+
+## Profile fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `NAME` | yes | Metapackage name. |
+| `VERSION` | yes | Metapackage version. |
+| `DESC` | yes | Short description. |
+| `DEPS` | yes | Whitespace-separated dependencies (comments with `#` allowed). |
+| `ARCH` | no | Defaults to `noarch`. |
+| `REPOS` | no | Extra repositories passed to `xbps-install`. |
+| `TAGS` | no | Defaults to `pnix metapackage`. |
+| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `LICENSE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `BUILT_WITH`, `COMPRESSION` | no | Forwarded to `xbps-create`. |
+
+## Behavior
+
+- Creates a temporary build directory under `/tmp/pnix-build-XXXXXX`, removed on exit via `trap`.
+- Normalizes `DEPS`: strips comments/blank lines and appends `>=0` to bare package names.
+- Runs `xbps-create` → `xbps-rindex -a` → `elevate xbps-install -Suy`.
+- If the profile defines `post_install()`, it is executed after a successful install and then unset.
