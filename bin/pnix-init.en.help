@@ -1,1 +1,50 @@
 
+# pnix-init
+
+Initialize a pnix workspace for the current distro and generate a `.conf`
+profile from a template, from an existing cached profile, or by scanning a
+virtualenv for missing shared libraries.
+
+## Usage
+
+```
+pnix-init [OPTIONS] [ten-file-.conf] [ten-template] [ten-venv]
+```
+
+Positional arguments are optional and map to `-o`, `-t`, `-v` respectively.
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-o, --output <file>` | Output `.conf` filename. Defaults to `<current_dir>.conf`. |
+| `-l, --list` | List templates available in `templates/<distro>/`. |
+| `-c, --cached` | List profiles available in `cached_profiles/<distro>/`. |
+| `-t, --template <name>` | Template to use. Falls back to `DEFAULT_TEMPLATE_NAME`, then to a built-in fallback template. |
+| `-d, --duplicate <name>` | Duplicate an existing profile from `cached_profiles/<distro>/`. `NAME` and `DESC` are rewritten for the new file. |
+| `-v, --venv <path>` | Scan a venv/binary directory for missing `.so` libraries and add package suggestions to `DEPS`. |
+| `-h, --help` | Show this help. |
+
+## Behavior
+
+- Creates `cached_profiles/<distro>/`, `profiles/<distro>/`, and `unused/<distro>/` if missing.
+- Writes the real `.conf` into `cached_profiles/<distro>/` and symlinks it into the current directory.
+- If a real, valid `.conf` already exists in the current directory, it is moved into `cached_profiles/<distro>/` and re-linked.
+- If an existing `.conf` is missing required fields (`NAME`, `VERSION`, `DESC`, `DEPS`, `TAGS`), the command aborts with an error.
+- When `xlocate` is available, missing libraries are resolved to package names; otherwise the library names are added as commented hints.
+
+## Examples
+
+```bash
+# List available templates
+pnix-init -l
+
+# Initialize in the current directory (uses <current_dir>.conf)
+pnix-init
+
+# Use a specific template and scan a venv
+pnix-init -t kde -v .venv -o my-app.conf
+
+# Duplicate an existing cached profile
+pnix-init -d base -o my-app.conf
+```
