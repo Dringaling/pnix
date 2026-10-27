@@ -135,16 +135,26 @@ find_profile_entry() {
 }
 
 # Move a real file into unused/<distro>/, adding a unique suffix on collision.
+# The suffix is inserted before the .conf extension so globs like
+# 'myapp*.conf' still match archived copies.
 archive_to_unused() {
-  local src="$1" name dest suffix
-  name="$(basename "$src")"
-  dest="${UNUSED_DIR}/${name}"
+  local src="$1" base stem ext dest suffix
+  base="$(basename "$src")"
+  stem="$base"
+  ext=""
+  case "$base" in
+    *.conf)
+      stem="${base%.conf}"
+      ext=".conf"
+      ;;
+  esac
+  dest="${UNUSED_DIR}/${base}"
   if [ -e "$dest" ]; then
-    suffix="$(date +%s%N)-$$"
-    dest="${UNUSED_DIR}/${name}.${suffix}"
+    suffix="$(date +%s)-$$"
+    dest="${UNUSED_DIR}/${stem}.${suffix}${ext}"
     while [ -e "$dest" ]; do
       suffix="${suffix}-x"
-      dest="${UNUSED_DIR}/${name}.${suffix}"
+      dest="${UNUSED_DIR}/${stem}.${suffix}${ext}"
     done
   fi
   mv "$src" "$dest"
@@ -210,14 +220,18 @@ fi
 # ------------------------------------------------------------------------------
 # 10. GC FOLLOW-UP
 # ------------------------------------------------------------------------------
-GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
-[ -x "$GC_BIN" ] || GC_BIN="${PNIX_ROOT}/bin/pnix-gc"
+GC_BIN=""
+if [ -x "${PNIX_ROOT}/bin/pnix-gc.sh" ]; then
+  GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
+elif [ -x "${PNIX_ROOT}/bin/pnix-gc" ]; then
+  GC_BIN="${PNIX_ROOT}/bin/pnix-gc"
+elif command -v pnix-gc > /dev/null 2>&1; then
+  GC_BIN="$(command -v pnix-gc)"
+fi
 
 run_gc() {
-  if [ -x "$GC_BIN" ]; then
+  if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
     "$GC_BIN"
-  elif command -v pnix-gc > /dev/null 2>&1; then
-    pnix-gc
   else
     log_warn "pnix-gc not found; skipping garbage collection."
   fi
