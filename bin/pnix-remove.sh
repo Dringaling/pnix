@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# 1. ĐỊNH VỊ THƯ MỤC DỰ ÁN
+# 1. LOCATE PROJECT ROOT (resolve symlinks)
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
@@ -10,129 +10,241 @@ while [ -L "$SOURCE" ]; do
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-VOIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
-PROFILES_DIR="${VOIX_ROOT}/profiles"
-UNUSED_DIR="${VOIX_ROOT}/unused"
-
-mkdir -p "$PROFILES_DIR" "$UNUSED_DIR"
+PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
-# 2. HÀM TIỆN ÍCH
+# 2. LOAD SHARED LIBRARIES
+# ------------------------------------------------------------------------------
+# shellcheck source=../utils/detect.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+# shellcheck disable=SC1091
+. "${PNIX_ROOT}/utils/common.sh"
+
+# ------------------------------------------------------------------------------
+# 3. HELP
 # ------------------------------------------------------------------------------
 usage() {
-  cat << EOF
-Sử dụng:
-  $(basename "$0") <file.conf>      Hủy kích hoạt profile và gỡ package mồi
-  $(basename "$0") -h | --help      Hiển thị trợ giúp này
+  cat << 'EOF'
+pnix-remove - deactivate a profile and remove its metapackage
 
-Ví dụ:
-  $(basename "$0") ~/projects/anki/anki-deps.conf
-  $(basename "$0") meta-anki-deps.conf
+Usage:
+  pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
+
+Options:
+  -u, --unused   Move the real profile file into unused/<distro>/
+  --gc           Run pnix-gc automatically after a successful removal
+  -h, --help     Show this help
+  --             Forward remaining flags to the backend
+
+Examples:
+  pnix-remove myapp
+  pnix-remove -u ./myapp.conf
+  pnix-remove --gc myapp
 EOF
-  exit 0
 }
 
-elevate() {
-  if [ "$(id -u)" -eq 0 ]; then
-    "$@"
-  elif command -v sudo > /dev/null 2>&1; then
-    sudo "$@"
-  elif command -v doas > /dev/null 2>&1; then
-    doas "$@"
-  else
-    echo "Lỗi: Cần quyền root để gỡ package nhưng không tìm thấy sudo hoặc doas." >&2
-    exit 1
-  fi
-}
-
-# ------------------------------------------------------------------------------
-# 3. KIỂM TRA ĐẦU VÀO
-# ------------------------------------------------------------------------------
-if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
-fi
-
-INPUT_ARG="$1"
-CONF_FILE=""
-
-# Hỗ trợ truyền đường dẫn file đầy đủ hoặc chỉ truyền tên file trong profiles/
-if [ -f "$INPUT_ARG" ]; then
-  CONF_FILE="$(readlink -f "$INPUT_ARG")"
-elif [ -f "${PROFILES_DIR}/${INPUT_ARG}" ] || [ -L "${PROFILES_DIR}/${INPUT_ARG}" ]; then
-  CONF_FILE="${PROFILES_DIR}/${INPUT_ARG}"
-else
-  echo "Lỗi: Không tìm thấy file cấu hình '$INPUT_ARG'." >&2
-  exit 1
+  exit 0
 fi
 
 # ------------------------------------------------------------------------------
-# 4. ĐỌC TÊN PACKAGE TỪ FILE CẤU HÌNH
+# 4. DETECT ENVIRONMENT
 # ------------------------------------------------------------------------------
-NAME=""
-unset -f post_remove 2> /dev/null || true
-# shellcheck source=/dev/null
-. "$CONF_FILE"
+pnix_detect_env
 
-if [ -z "${NAME:-}" ]; then
-  echo "Lỗi: Không tìm thấy biến NAME trong '$CONF_FILE'!" >&2
-  exit 1
-fi
+PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
+UNUSED_DIR="${PNIX_ROOT}/unused/${PNIX_DISTRO}"
+DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-remove.sh"
 
-echo "==> Profile: $(basename "$CONF_FILE") | Package mồi: $NAME"
+mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 
 # ------------------------------------------------------------------------------
-# 5. XỬ LÝ TRONG THƯ MỤC PROFILES/
+# 5. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
-FILE_NAME="$(basename "$CONF_FILE")"
-PROFILE_ENTRY="${PROFILES_DIR}/${FILE_NAME}"
+DO_UNUSED=false
+DO_GC=false
+POSITIONAL=()
+BACKEND_FLAGS=()
 
-# Nếu người dùng truyền file bên ngoài dự án, tìm entry tương ứng trong profiles/
-if [ ! -e "$PROFILE_ENTRY" ] && [ ! -L "$PROFILE_ENTRY" ]; then
-  # Quét xem có symlink nào trong profiles/ đang trỏ tới file này không
-  for link in "${PROFILES_DIR}"/*.conf; do
-    if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$CONF_FILE" ]; then
-      PROFILE_ENTRY="$link"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -u | --unused)
+      DO_UNUSED=true
+      shift
+      ;;
+    --gc)
+      DO_GC=true
+      shift
+      ;;
+    --)
+      shift
+      BACKEND_FLAGS=("$@")
       break
+      ;;
+    -*)
+      log_err "Unknown option: $1"
+      exit 1
+      ;;
+    *)
+      POSITIONAL+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ ${#POSITIONAL[@]} -eq 0 ]; then
+  usage
+  exit 1
+fi
+
+# ------------------------------------------------------------------------------
+# 6. HELPERS
+# ------------------------------------------------------------------------------
+# Resolve a user-supplied profile argument to an absolute path.
+# Search order: literal path -> profiles/<distro>/ -> cached_profiles/<distro>/.
+resolve_conf() {
+  local arg="$1" name
+  if [ -f "$arg" ]; then
+    readlink -f "$arg"
+    return 0
+  fi
+  name="$arg"
+  [[ "$name" != *.conf ]] && name="${name}.conf"
+  if [ -f "${PROFILES_DIR}/${name}" ]; then
+    readlink -f "${PROFILES_DIR}/${name}"
+    return 0
+  fi
+  if [ -f "${CACHED_DIR}/${name}" ]; then
+    readlink -f "${CACHED_DIR}/${name}"
+    return 0
+  fi
+  return 1
+}
+
+# Find the entry in profiles/<distro>/ that corresponds to a given conf file.
+# Prints the entry path (may be a symlink or a real file) or nothing.
+find_profile_entry() {
+  local conf="$1" name link
+  name="$(basename "$conf")"
+
+  if [ -e "${PROFILES_DIR}/${name}" ] || [ -L "${PROFILES_DIR}/${name}" ]; then
+    printf '%s\n' "${PROFILES_DIR}/${name}"
+    return 0
+  fi
+
+  shopt -s nullglob
+  for link in "${PROFILES_DIR}"/*.conf; do
+    if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$conf" ]; then
+      printf '%s\n' "$link"
+      shopt -u nullglob
+      return 0
     fi
   done
-fi
+  shopt -u nullglob
 
-if [ -L "$PROFILE_ENTRY" ]; then
-  echo "--> Đã phát hiện symlink: $PROFILE_ENTRY"
-  rm -f "$PROFILE_ENTRY"
-  echo "--> Đã xóa symlink khỏi profiles/."
-elif [ -f "$PROFILE_ENTRY" ]; then
-  echo "--> Đã phát hiện file thật trong profiles/. Chuyển vào: $UNUSED_DIR/"
-  # Nếu trùng tên trong unused, thêm timestamp để tránh ghi đè mất dữ liệu cũ
-  DEST_UNUSED="${UNUSED_DIR}/${FILE_NAME}"
-  if [ -e "$DEST_UNUSED" ]; then
-    DEST_UNUSED="${UNUSED_DIR}/${FILE_NAME}.$(date +%s)"
+  return 1
+}
+
+# Move a real file into unused/<distro>/, adding a timestamp suffix on collision.
+archive_to_unused() {
+  local src="$1" name dest
+  name="$(basename "$src")"
+  dest="${UNUSED_DIR}/${name}"
+  if [ -e "$dest" ]; then
+    dest="${UNUSED_DIR}/${name}.$(date +%s)"
   fi
-  mv "$PROFILE_ENTRY" "$DEST_UNUSED"
-  echo "--> Đã lưu trữ profile vào $DEST_UNUSED"
+  mv "$src" "$dest"
+  log_info "Archived: $dest"
+}
+
+# ------------------------------------------------------------------------------
+# 7. RESOLVE PROFILE
+# ------------------------------------------------------------------------------
+CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
+  log_err "Profile '${POSITIONAL[0]}' not found."
+  exit 1
+}
+
+PROFILE_ENTRY="$(find_profile_entry "$CONF_FILE" || true)"
+
+# ------------------------------------------------------------------------------
+# 8. HAND OFF TO BACKEND DRIVER
+# ------------------------------------------------------------------------------
+if [ ! -x "$DRIVER" ]; then
+  log_err "Backend driver not found or not executable: $DRIVER"
+  exit 1
+fi
+
+log_info "Removing profile: $(basename "$CONF_FILE")"
+if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
+  log_err "Backend failed for '$(basename "$CONF_FILE")'. Profile state left unchanged."
+  exit 1
+fi
+
+# ------------------------------------------------------------------------------
+# 9. UPDATE PROFILE STATE (only after backend success)
+# ------------------------------------------------------------------------------
+if [ -n "$PROFILE_ENTRY" ]; then
+  if [ -L "$PROFILE_ENTRY" ]; then
+    rm -f "$PROFILE_ENTRY"
+    log_info "Removed symlink: $PROFILE_ENTRY"
+  elif [ -f "$PROFILE_ENTRY" ]; then
+    archive_to_unused "$PROFILE_ENTRY"
+  fi
 else
-  echo "--> Không tìm thấy liên kết của file này trong profiles/ (đã được dọn dẹp trước đó)."
+  log_warn "No entry found in ${PROFILES_DIR} for this profile."
+fi
+
+if [ "$DO_UNUSED" = true ]; then
+  # Archive the real file if it lives in cached_profiles/ or the current dir.
+  if [ -f "$CONF_FILE" ] && [ ! -L "$CONF_FILE" ]; then
+    case "$CONF_FILE" in
+      "${CACHED_DIR}"/* | "${PWD}"/*)
+        archive_to_unused "$CONF_FILE"
+        ;;
+    esac
+  fi
+
+  # Drop any dangling symlink left in cached_profiles/.
+  local_name="$(basename "$CONF_FILE")"
+  if [ -L "${CACHED_DIR}/${local_name}" ]; then
+    rm -f "${CACHED_DIR}/${local_name}"
+    log_info "Removed cached symlink: ${CACHED_DIR}/${local_name}"
+  fi
 fi
 
 # ------------------------------------------------------------------------------
-# 6. GỠ PACKAGE MỒI
+# 10. GC FOLLOW-UP
 # ------------------------------------------------------------------------------
-# Kiểm tra package có đang được cài đặt trên hệ thống hay không
-if xbps-query "$NAME" > /dev/null 2>&1; then
-  echo "--> Đang gỡ bỏ package mồi: $NAME..."
-  elevate xbps-remove -y "$NAME"
-  echo "--> Gỡ thành công gói $NAME."
+GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
+[ -x "$GC_BIN" ] || GC_BIN="${PNIX_ROOT}/bin/pnix-gc"
+
+run_gc() {
+  if [ -x "$GC_BIN" ]; then
+    "$GC_BIN"
+  else
+    log_warn "pnix-gc not found; skipping garbage collection."
+  fi
+}
+
+if [ "$DO_GC" = true ]; then
+  run_gc
 else
-  echo "--> Gói $NAME hiện không có trên hệ thống, bỏ qua bước gỡ."
+  printf "[?] Do you want to run 'pnix-gc' to clean up orphaned dependencies now? [y/N] "
+  read -r answer || answer=""
+  case "$answer" in
+    y | Y | yes | YES) run_gc ;;
+    *) log_info "Skipped pnix-gc." ;;
+  esac
 fi
 
-# ------------------------------------------------------------------------------
-# 7. CHẠY HOOK POST-REMOVE (NẾU CÓ)
-# ------------------------------------------------------------------------------
-if declare -f post_remove > /dev/null 2>&1; then
-  echo "==> [Post-Remove] Đang thực thi dọn dẹp cấu hình cho: $NAME..."
-  post_remove
-  unset -f post_remove 2> /dev/null || true
-fi
-
-echo "==> Hoàn tất! Chạy 'voix-gc' nếu bạn muốn dọn sạch các thư viện không còn dùng."
+log_info "Profile '$(basename "$CONF_FILE")' removed."
