@@ -221,7 +221,9 @@ fi
 # 10. GC FOLLOW-UP
 # ------------------------------------------------------------------------------
 GC_BIN=""
-if [ -x "${PNIX_ROOT}/bin/pnix-gc.sh" ]; then
+if [ -n "${PNIX_GC_BIN:-}" ] && [ -x "${PNIX_GC_BIN}" ]; then
+  GC_BIN="${PNIX_GC_BIN}"
+elif [ -x "${PNIX_ROOT}/bin/pnix-gc.sh" ]; then
   GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
 elif [ -x "${PNIX_ROOT}/bin/pnix-gc" ]; then
   GC_BIN="${PNIX_ROOT}/bin/pnix-gc"
@@ -232,6 +234,8 @@ fi
 run_gc() {
   if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
     "$GC_BIN"
+  elif command -v pnix-gc > /dev/null 2>&1; then
+    pnix-gc
   else
     log_warn "pnix-gc not found; skipping garbage collection."
   fi

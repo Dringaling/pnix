@@ -14,6 +14,9 @@ setup() {
 	export PNIX_FORCE_DISTRO=void
 	export PNIX_FORCE_BACKEND=xbps
 	export PNIX_NO_PROMPT=1
+	# Point pnix-remove at the pnix-gc mock explicitly so GC tests are
+	# independent of PATH lookup / file mode quirks.
+	export PNIX_GC_BIN="$BATS_TEST_DIRNAME/mocks/pnix-gc"
 	# Mocks rely on these; bats does not export them to child processes.
 	export BATS_TEST_TMPDIR
 	export BATS_TEST_DIRNAME
