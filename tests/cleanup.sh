@@ -21,80 +21,80 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DRY_RUN=0
 CLEAN_ALL=0
 for arg in "$@"; do
-	case "$arg" in
-	-n | --dry-run) DRY_RUN=1 ;;
-	-a | --all) CLEAN_ALL=1 ;;
-	-h | --help)
-		sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
-		exit 0
-		;;
-	*)
-		echo "Unknown argument: $arg" >&2
-		exit 2
-		;;
-	esac
+  case "$arg" in
+    -n | --dry-run) DRY_RUN=1 ;;
+    -a | --all) CLEAN_ALL=1 ;;
+    -h | --help)
+      sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $arg" >&2
+      exit 2
+      ;;
+  esac
 done
 
 removed=0
 run() {
-	if [ "$DRY_RUN" -eq 1 ]; then
-		echo "[dry-run] $*"
-	else
-		"$@"
-	fi
-	removed=$((removed + 1))
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "[dry-run] $*"
+  else
+    "$@"
+  fi
+  removed=$((removed + 1))
 }
 
 # 1. Backend temp dirs.
 for d in /tmp/pnix-build-*; do
-	[ -e "$d" ] || continue
-	run rm -rf "$d"
+  [ -e "$d" ] || continue
+  run rm -rf "$d"
 done
 
 # 2. Bats tempdirs (only if bats was interrupted).
 if [ "$CLEAN_ALL" -eq 1 ]; then
-	for d in /tmp/bats-run-*; do
-		[ -e "$d" ] || continue
-		run rm -rf "$d"
-	done
+  for d in /tmp/bats-run-*; do
+    [ -e "$d" ] || continue
+    run rm -rf "$d"
+  done
 fi
 
 # 3. Local scratch dir.
 if [ "$CLEAN_ALL" -eq 1 ] && [ -d "$ROOT/tests/tmp" ]; then
-	run rm -rf "$ROOT/tests/tmp"
+  run rm -rf "$ROOT/tests/tmp"
 fi
 
 # 4. Stray test .conf files across all distros.
 #    Tests use DESC="test profile" or DESC=test, and NAME=work / meta-work.
 is_test_conf() {
-	local f="$1"
-	grep -qE '^DESC=("test profile"|test)$' "$f" 2>/dev/null && return 0
-	grep -qE '^NAME=("?(meta-)?work"?)$' "$f" 2>/dev/null && return 0
-	return 1
+  local f="$1"
+  grep -qE '^DESC=("test profile"|test)$' "$f" 2> /dev/null && return 0
+  grep -qE '^NAME=("?(meta-)?work"?)$' "$f" 2> /dev/null && return 0
+  return 1
 }
 
 for base in profiles cached_profiles unused; do
-	for dir in "$ROOT/$base"/*/; do
-		[ -d "$dir" ] || continue
-		for f in "$dir"*.conf; do
-			[ -e "$f" ] || continue
-			# Skip symlinks pointing outside the repo (user-owned).
-			if [ -L "$f" ]; then
-				target="$(readlink -f "$f" 2>/dev/null || true)"
-				case "$target" in
-				"$ROOT"/*) ;;
-				*) continue ;;
-				esac
-			fi
-			if is_test_conf "$f"; then
-				run rm -f "$f"
-			fi
-		done
-	done
+  for dir in "$ROOT/$base"/*/; do
+    [ -d "$dir" ] || continue
+    for f in "$dir"*.conf; do
+      [ -e "$f" ] || continue
+      # Skip symlinks pointing outside the repo (user-owned).
+      if [ -L "$f" ]; then
+        target="$(readlink -f "$f" 2> /dev/null || true)"
+        case "$target" in
+          "$ROOT"/*) ;;
+          *) continue ;;
+        esac
+      fi
+      if is_test_conf "$f"; then
+        run rm -f "$f"
+      fi
+    done
+  done
 done
 
 if [ "$DRY_RUN" -eq 1 ]; then
-	echo "[dry-run] $removed item(s) would be removed"
+  echo "[dry-run] $removed item(s) would be removed"
 else
-	echo "[INFO] cleanup complete ($removed item(s) removed)"
+  echo "[INFO] cleanup complete ($removed item(s) removed)"
 fi
