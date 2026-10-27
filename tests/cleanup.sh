@@ -68,8 +68,9 @@ fi
 #    Tests use DESC="test profile" or DESC=test, and NAME=work / meta-work.
 is_test_conf() {
   local f="$1"
-  grep -qE '^DESC=("test profile"|test)$' "$f" 2> /dev/null && return 0
-  grep -qE '^NAME=("?(meta-)?work"?)$' "$f" 2> /dev/null && return 0
+  # Tolerate optional quotes, trailing whitespace, and CRLF line endings.
+  grep -qE '^DESC="?test( profile)?"?[[:space:]]*$' "$f" 2> /dev/null && return 0
+  grep -qE '^NAME="?(meta-)?work"?[[:space:]]*$' "$f" 2> /dev/null && return 0
   return 1
 }
 
