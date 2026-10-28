@@ -1,24 +1,17 @@
-# xbpsix-remove
+# xbpsix-remove (backend: xbps)
 
-Backend driver for `pnix-remove` on Void Linux (xbps). Removes the profile's
-metapackage and runs the profile's `post_remove()` hook if defined.
+Backend driver for `pnix-remove` on Void Linux. See `pnix-remove --help` for shared flags.
 
 ## Usage
 
-```
-xbpsix-remove <profile.conf> [-- backend-flags]
-```
+    xbpsix-remove <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `xbps-remove`. |
+    --    Forward remaining flags to xbps-remove (e.g. -R, -F).
 
 ## Behavior
 
-- Sources the profile; `NAME` is required.
-- If `NAME` is installed (`xbps-query NAME`), runs `elevate xbps-remove -y NAME`.
-- If not installed, logs and skips the removal step.
-- If the profile defines `post_remove()`, it is executed and then unset.
+- Sources the profile; NAME is required.
+- If installed (`xbps-query NAME`), runs `elevate xbps-remove -y NAME`; otherwise logs and skips.
+- Runs `post_remove()` if defined, then unsets it.

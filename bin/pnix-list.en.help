@@ -1,1 +1,20 @@
 
+# pnix-list
+
+List pnix metapackages for the current distro with status, version, dependency count, and description.
+
+## Usage
+
+    pnix-list
+
+## Options
+
+    -h, --help    Show this help message.
+
+## Output columns
+
+    NAME      Metapackage name.
+    STATUS    Active (installed) or Unregistered (not installed).
+    VERSION   Version from the matching profile.
+    DEPS      Number of dependencies declared in the profile's DEPS.
+    DESC      Description from the matching profile.

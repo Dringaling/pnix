@@ -1,7 +1,6 @@
 # pnix-remove
 
-Deactivate a profile, remove its metapackage through the backend driver, and
-optionally archive the profile file and run garbage collection.
+Deactivate a profile, remove its metapackage via the backend driver, and optionally archive the profile and run GC.
 
 ## Usage
 
@@ -9,37 +8,28 @@ optionally archive the profile file and run garbage collection.
 pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 ```
 
-`<name>.conf` may be a path, a bare name resolved from `profiles/<distro>/`,
-or a bare name resolved from `cached_profiles/<distro>/`.
+`<name>.conf` may be a path, or a bare name resolved from `profiles/<distro>/` or `cached_profiles/<distro>/`.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-u, --unused` | Move the real profile file (from `cached_profiles/<distro>/` or the current directory) into `unused/<distro>/`. A timestamp suffix is added on name collision. |
+| `-u, --unused` | Move the real profile file (from `cached_profiles/<distro>/` or the current directory) into `unused/<distro>/`. A timestamp suffix is added on collision. |
 | `--gc` | Run `pnix-gc` automatically after a successful removal. |
 | `-h, --help` | Show this help. |
-| `--` | Everything after this is forwarded verbatim to the backend. |
+| `--` | Forward the rest verbatim to the backend. |
 
 ## Behavior
 
-- Resolves the profile and locates its entry in `profiles/<distro>/` (by name or by scanning symlinks that point at the file).
-- Calls the backend driver first. If it fails, the profile state is left unchanged.
-- On success:
-  - A symlink entry in `profiles/<distro>/` is removed.
-  - A real file entry in `profiles/<distro>/` is archived into `unused/<distro>/`.
-  - With `-u`, the real file in `cached_profiles/<distro>/` or the current directory is archived, and any dangling cached symlink is removed.
+- Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
+- Calls the backend first; on failure the profile state is left unchanged.
+- On success: a symlink entry is removed; a real file entry is archived into `unused/<distro>/`; with `-u`, the real file in `cached_profiles/<distro>/` or the current directory is archived and any dangling cached symlink is removed.
 - Without `--gc`, prompts `[y/N]` before running `pnix-gc`.
 
 ## Examples
 
 ```bash
-# Remove a profile by name
 pnix-remove myapp
-
-# Remove and archive the profile file
 pnix-remove -u ./myapp.conf
-
-# Remove and run garbage collection without prompting
 pnix-remove --gc myapp
 ```

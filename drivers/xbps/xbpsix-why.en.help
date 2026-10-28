@@ -1,20 +1,11 @@
 # xbpsix-why (backend: xbps)
 
-Backend driver for `pnix-why` on Void Linux. Traces which profile(s) declare
-a given package in their `DEPS`.
+Backend driver for `pnix-why` on Void Linux. See `pnix-why --help` for shared behavior.
 
 ## Usage
 
     xbpsix-why.sh <package_name>
 
-## Options
+## Backend notes
 
-    -h, --help    Show this help message.
-
-## Behavior
-
-- Scans every `.conf` in `profiles/${PNIX_DISTRO}/`.
-- Matches `<package_name>` as a whole token in `DEPS` (no substring matches).
-- For each match, prints the profile name, version, install status, purpose,
-  and the resolved path to the profile file.
-- If no profile declares the package, prints a "not found" notice.
+- Install status is checked via `xbps-query <package_name>`.

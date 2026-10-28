@@ -1,38 +1,27 @@
-# aptix-install
+# aptix-install (backend: apt)
 
-Backend driver for `pnix-install` on Debian-based systems (apt). Builds a
-metapackage from a profile's `DEPS` using `equivs-build`, installs it with
-`apt-get install`, and runs the profile's `post_install()` hook if defined.
+Backend driver for `pnix-install` on Debian-based systems. See `pnix-install --help` for shared flags.
 
 ## Usage
 
-```
-aptix-install <profile.conf> [-- backend-flags]
-```
+    aptix-install <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `apt-get install`. |
+    --    Forward remaining flags to apt-get install (e.g. -y, -f, --reinstall).
 
 ## Profile fields
 
-| Field | Required | Description |
-| --- | --- | --- |
-| `NAME` | yes | Metapackage name. |
-| `VERSION` | yes | Metapackage version. |
-| `DESC` | yes | Short description. |
-| `DEPS` | yes | Whitespace-separated dependencies (comments with `#` allowed). |
-| `ARCH` | no | Defaults to `all`. |
-| `TAGS` | no | Defaults to `pnix metapackage`. |
-| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `LICENSE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `SECTION`, `PRIORITY` | no | Forwarded to the equivs control file. |
+    NAME, VERSION, DESC, DEPS    Required.
+    ARCH                         Default: all.
+    TAGS                         Default: "pnix metapackage".
+    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES, SECTION, PRIORITY
+                                 Forwarded to the equivs control file.
 
 ## Behavior
 
-- Ensures `equivs-build` is available; installs `equivs` via apt if missing.
-- Creates a temporary build directory under `/tmp/pnix-build-XXXXXX`, removed on exit via `trap`.
-- Normalizes `DEPS`: strips comments/blank lines and joins with commas for `Depends:`.
-- Runs `equivs-build` → `elevate apt-get install -y <deb>`.
-- If the profile defines `post_install()`, it is executed after a successful install and then unset.
+- Ensures equivs-build is available; installs `equivs` via apt if missing.
+- Builds in /tmp/pnix-build-XXXXXX (removed via trap).
+- Normalizes DEPS: strips comments/blank lines, joins with commas for `Depends:`.
+- Runs equivs-build → elevate apt-get install -y <deb>.
+- Runs `post_install()` if defined, then unsets it.

@@ -1,8 +1,6 @@
-
 # pnix-install
 
-Validate a profile, register it under `profiles/<distro>/`, and install the
-corresponding metapackage through the backend driver.
+Validate a profile, register it under `profiles/<distro>/`, and install its metapackage via the backend driver.
 
 ## Usage
 
@@ -11,38 +9,29 @@ pnix-install <name>.conf [pnix-flags] -- [backend-flags]
 pnix-install -a [pnix-flags] -- [backend-flags]
 ```
 
-`<name>.conf` may be a path, a bare name resolved from `profiles/<distro>/`,
-or a bare name resolved from `cached_profiles/<distro>/`.
+`<name>.conf` may be a path, or a bare name resolved from `profiles/<distro>/` or `cached_profiles/<distro>/`.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
 | `-a, --all` | Install every profile in `profiles/<distro>/`. |
-| `-c, --cached` | Also create a symlink in `cached_profiles/<distro>/`. |
-| `-l, --link` | After a successful install, symlink the profile into the current directory (skipped if a file with that name already exists). |
+| `-c, --cached` | Also symlink the profile into `cached_profiles/<distro>/`. |
+| `-l, --link` | After a successful install, symlink the profile into the current directory (skipped if the name exists). |
 | `-h, --help` | Show this help. |
-| `--` | Everything after this is forwarded verbatim to the backend (e.g. `-Suy`). |
+| `--` | Forward the rest verbatim to the backend (e.g. `-Suy`). |
 
 ## Behavior
 
-- Validates that the profile defines `NAME`, `VERSION`, `DESC`, and `DEPS`.
-- Registers the profile in `profiles/<distro>/`:
-  - External file → symlinked into `profiles/<distro>/`.
-  - Existing symlink → kept (repointed if it targets a different file).
-  - Real file inside `profiles/<distro>/` → moved into `cached_profiles/<distro>/` and re-linked.
-- On validation or backend failure, any symlink created during this run is rolled back.
-- With `-a`, each profile is processed independently; the exit code is non-zero if any failed.
+- Requires `NAME`, `VERSION`, `DESC`, and `DEPS` in the profile.
+- Registers the profile in `profiles/<distro>/`: external file → symlinked; existing symlink → kept (repointed if needed); real file inside → moved to `cached_profiles/<distro>/` and re-linked.
+- On validation or backend failure, symlinks created during this run are rolled back.
+- With `-a`, profiles are processed independently; exit code is non-zero if any failed.
 
 ## Examples
 
 ```bash
-# Install a profile by name
 pnix-install myapp
-
-# Install all profiles, forwarding -Suy to xbps-install
 pnix-install -a -- -Suy
-
-# Install and link into the current directory
 pnix-install -l ./myapp.conf
 ```

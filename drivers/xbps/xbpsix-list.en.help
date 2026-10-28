@@ -1,20 +1,12 @@
 # xbpsix-list (backend: xbps)
 
-Backend driver for `pnix-list` on Void Linux. Lists pnix-tagged metapackages
-with their status, version, dependency count, and description.
+Backend driver for `pnix-list` on Void Linux. See `pnix-list --help` for output columns.
 
 ## Usage
 
     xbpsix-list.sh
 
-## Options
+## Backend notes
 
-    -h, --help    Show this help message.
-
-## Output columns
-
-    NAME      Metapackage name.
-    STATUS    Active (installed) or Unregistered (not installed).
-    VERSION   Version from the matching profile.
-    DEPS      Number of dependencies declared in the profile's DEPS.
-    DESC      Description from the matching profile.
+- Enumerates manually-installed packages (`xbps-query -m`) and keeps those tagged `pnix`.
+- STATUS is Active when the metapackage is installed, Unregistered otherwise.

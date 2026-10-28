@@ -1,38 +1,27 @@
-# xbpsix-install
+# xbpsix-install (backend: xbps)
 
-Backend driver for `pnix-install` on Void Linux (xbps). Builds a metapackage
-from a profile's `DEPS`, indexes it locally, installs it, and runs the
-profile's `post_install()` hook if defined.
+Backend driver for `pnix-install` on Void Linux. See `pnix-install --help` for shared flags.
 
 ## Usage
 
-```
-xbpsix-install <profile.conf> [-- backend-flags]
-```
+    xbpsix-install <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `xbps-install`. |
+    --    Forward remaining flags to xbps-install (e.g. -Suy, -R <repo>).
 
 ## Profile fields
 
-| Field | Required | Description |
-| --- | --- | --- |
-| `NAME` | yes | Metapackage name. |
-| `VERSION` | yes | Metapackage version. |
-| `DESC` | yes | Short description. |
-| `DEPS` | yes | Whitespace-separated dependencies (comments with `#` allowed). |
-| `ARCH` | no | Defaults to `noarch`. |
-| `REPOS` | no | Extra repositories passed to `xbps-install`. |
-| `TAGS` | no | Defaults to `pnix metapackage`. |
-| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `LICENSE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `BUILT_WITH`, `COMPRESSION` | no | Forwarded to `xbps-create`. |
+    NAME, VERSION, DESC, DEPS    Required.
+    ARCH                         Default: noarch.
+    REPOS                        Extra repositories passed to xbps-install.
+    TAGS                         Default: "pnix metapackage".
+    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES, BUILT_WITH, COMPRESSION
+                                 Forwarded to xbps-create.
 
 ## Behavior
 
-- Creates a temporary build directory under `/tmp/pnix-build-XXXXXX`, removed on exit via `trap`.
-- Normalizes `DEPS`: strips comments/blank lines and appends `>=0` to bare package names.
-- Runs `xbps-create` → `xbps-rindex -a` → `elevate xbps-install -Suy`.
-- If the profile defines `post_install()`, it is executed after a successful install and then unset.
+- Builds in /tmp/pnix-build-XXXXXX (removed via trap).
+- Normalizes DEPS: strips comments/blank lines, appends `>=0` to bare names.
+- Runs xbps-create → xbps-rindex -a → elevate xbps-install -Suy.
+- Runs `post_install()` if defined, then unsets it.

@@ -1,38 +1,27 @@
-# pacmanix-install
+# pacmanix-install (backend: pacman)
 
-Backend driver for `pnix-install` on Arch-based systems (pacman). Builds a
-metapackage from a profile's `DEPS` using `makepkg`, installs it with
-`pacman -U`, and runs the profile's `post_install()` hook if defined.
+Backend driver for `pnix-install` on Arch-based systems. See `pnix-install --help` for shared flags.
 
 ## Usage
 
-```
-pacmanix-install <profile.conf> [-- backend-flags]
-```
+    pacmanix-install <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `pacman -U`. |
+    --    Forward remaining flags to pacman -U (e.g. --noconfirm, --overwrite).
 
 ## Profile fields
 
-| Field | Required | Description |
-| --- | --- | --- |
-| `NAME` | yes | Metapackage name. |
-| `VERSION` | yes | Metapackage version. |
-| `DESC` | yes | Short description. |
-| `DEPS` | yes | Whitespace-separated dependencies (comments with `#` allowed). |
-| `ARCH` | no | Defaults to `any`. |
-| `TAGS` | no | Defaults to `pnix metapackage`. |
-| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `LICENSE`, `CONFLICTS`, `PROVIDES`, `REPLACES` | no | Forwarded to the PKGBUILD. |
+    NAME, VERSION, DESC, DEPS    Required.
+    ARCH                         Default: any.
+    TAGS                         Default: "pnix metapackage".
+    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES
+                                 Forwarded to the PKGBUILD.
 
 ## Behavior
 
-- Ensures `makepkg` is available; installs `base-devel` via pacman if missing.
-- Creates a temporary build directory under `/tmp/pnix-build-XXXXXX`, removed on exit via `trap`.
-- Normalizes `DEPS`: strips comments/blank lines and joins with spaces for `depends=()`.
-- Runs `makepkg -f --nodeps --noconfirm` → `elevate pacman -U --noconfirm <pkg>`.
-- If the profile defines `post_install()`, it is executed after a successful install and then unset.
+- Ensures makepkg is available; installs `base-devel` via pacman if missing.
+- Builds in /tmp/pnix-build-XXXXXX (removed via trap).
+- Normalizes DEPS: strips comments/blank lines, joins with spaces for `depends=()`.
+- Runs makepkg -f --nodeps --noconfirm → elevate pacman -U --noconfirm <pkg>.
+- Runs `post_install()` if defined, then unsets it.

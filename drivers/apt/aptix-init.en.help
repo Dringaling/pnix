@@ -1,35 +1,9 @@
-# aptix-init
+# aptix-init (backend: apt)
 
-Backend driver for `pnix-init` on Debian-based systems (apt). Handles template
-selection, `.conf` generation, duplication, and venv scanning.
+Backend driver for `pnix-init` on Debian-based systems. See `pnix-init --help` for shared flags.
 
-## Usage
+## Backend notes
 
-```
-aptix-init [OPTIONS] [ten-file-.conf] [ten-template] [ten-venv]
-```
-
-## Options
-
-| Flag | Description |
-| --- | --- |
-| `-o, --output <file>` | Output `.conf` filename. Defaults to `<current_dir>.conf`. |
-| `-l, --list` | List templates in `templates/<distro>/`. |
-| `-c, --cached` | List profiles in `cached_profiles/<distro>/`. |
-| `-t, --template <name>` | Template to use. |
-| `-d, --duplicate <name>` | Duplicate a cached profile. |
-| `-v, --venv <path>` | Scan for missing `.so` libraries and suggest packages via `apt-file`. |
-| `-h, --help` | Show this help. |
-
-## Template resolution order
-
-1. Template passed via `-t` / positional argument.
-2. `DEFAULT_TEMPLATE_NAME` inside `templates/<distro>/`.
-3. First file found in `templates/<distro>/`.
-4. Built-in `FALLBACK_TEMPLATE` (contains `NAME`, `VERSION`, `DESC`, `DEPS`, `TAGS`).
-
-## Files
-
-- Real profile: `cached_profiles/<distro>/<name>.conf`
-- Active symlink: `profiles/<distro>/<name>.conf`
-- Current-dir symlink: `./<name>.conf`
+- Venv scanning uses `apt-file` to resolve missing `.so` libraries to packages.
+- Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`.
+- Real profile: `cached_profiles/<distro>/<name>.conf`; active symlink: `profiles/<distro>/<name>.conf`; current-dir symlink: `./<name>.conf`.

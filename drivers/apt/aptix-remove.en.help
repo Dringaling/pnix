@@ -1,24 +1,17 @@
-# aptix-remove
+# aptix-remove (backend: apt)
 
-Backend driver for `pnix-remove` on Debian-based systems (apt). Purges the
-profile's metapackage and runs the profile's `post_remove()` hook if defined.
+Backend driver for `pnix-remove` on Debian-based systems. See `pnix-remove --help` for shared flags.
 
 ## Usage
 
-```
-aptix-remove <profile.conf> [-- backend-flags]
-```
+    aptix-remove <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `apt-get purge`. |
+    --    Forward remaining flags to apt-get purge (e.g. --autoremove).
 
 ## Behavior
 
-- Sources the profile; `NAME` is required.
-- If `NAME` is installed (`dpkg -s NAME`), runs `elevate apt-get purge -y NAME`.
-- If not installed, logs and skips the removal step.
-- If the profile defines `post_remove()`, it is executed and then unset.
+- Sources the profile; NAME is required.
+- If installed (`dpkg -s NAME`), runs `elevate apt-get purge -y NAME`; otherwise logs and skips.
+- Runs `post_remove()` if defined, then unsets it.

@@ -1,24 +1,17 @@
-# pacmanix-remove
+# pacmanix-remove (backend: pacman)
 
-Backend driver for `pnix-remove` on Arch-based systems (pacman). Removes the
-profile's metapackage and runs the profile's `post_remove()` hook if defined.
+Backend driver for `pnix-remove` on Arch-based systems. See `pnix-remove --help` for shared flags.
 
 ## Usage
 
-```
-pacmanix-remove <profile.conf> [-- backend-flags]
-```
+    pacmanix-remove <profile.conf> [-- backend-flags]
 
-## Options
+## Backend flags
 
-| Flag | Description |
-| --- | --- |
-| `-h, --help` | Show this help. |
-| `--` | Forward remaining flags to `pacman -Rns`. |
+    --    Forward remaining flags to pacman -Rns (e.g. --noconfirm, --nosave).
 
 ## Behavior
 
-- Sources the profile; `NAME` is required.
-- If `NAME` is installed (`pacman -Q NAME`), runs `elevate pacman -Rns --noconfirm NAME`.
-- If not installed, logs and skips the removal step.
-- If the profile defines `post_remove()`, it is executed and then unset.
+- Sources the profile; NAME is required.
+- If installed (`pacman -Q NAME`), runs `elevate pacman -Rns --noconfirm NAME`; otherwise logs and skips.
+- Runs `post_remove()` if defined, then unsets it.
