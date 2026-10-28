@@ -28,15 +28,29 @@ TEMPLATES_DIR="${PNIX_ROOT}/templates/${PNIX_DISTRO}"
 CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
 PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
 
-DEFAULT_TEMPLATE_NAME="voix-profile.conf.template"
+DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
 
 # Fallback template used when no template file is available.
 FALLBACK_TEMPLATE='NAME="meta-__NAME__"
-VERSION="0.1.0"
+VERSION="1.0_1"
 DESC="Metapackage dependencies for __NAME__"
 DEPS="
 "
-TAGS="pnix"
+REPOS=""
+TAGS="pnix metapackage"
+ARCH="noarch"
+MAINTAINER="pnix <pnix@localhost>"
+HOMEPAGE="https://github.com/Dringaling/pnix"
+LICENSE="GPLv3"
+BUILT_WITH="pnix-0.1"
+COMPRESSION="zstd"
+LONG_DESC="
+Metapackage managed by pnix.
+Do not install/remove sub-packages manually; Edit this profile and reinstall by pnix-install instead.
+Profile được quản lý bởi pnix.
+Không nên tự ý gỡ gói con; hãy sửa profile này rồi cài lại bằng pnix-install.
+"
+FORCE="false"
 '
 
 # ------------------------------------------------------------------------------
