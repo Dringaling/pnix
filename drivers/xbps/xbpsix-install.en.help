@@ -1,14 +1,21 @@
 # xbpsix-install (backend: xbps)
 
-Backend driver for `pnix-install` on Void Linux. See `pnix-install --help` for shared flags.
+Backend driver for `pnix-install` on Void Linux. Builds a metapackage with `xbps-create`, indexes it with `xbps-rindex`, then installs it with `xbps-install`.
 
 ## Usage
 
-    xbpsix-install <profile.conf> [-- backend-flags]
+    xbpsix-install <profile.conf> [-- xbps-install-flags]
 
-## Backend flags
+## xbps-install flags (after `--`)
 
-    --    Forward remaining flags to xbps-install (e.g. -Suy, -R <repo>).
+    -S, --sync        Sync repository index before installing.
+    -y, --yes         Assume yes to all questions.
+    -u, --update      Update installed packages.
+    -f, --force       Force reinstall.
+    -R <repo>         Add an extra repository.
+    -n, --dry-run     Show what would be done without doing it.
+
+Run `xbps-install -h` for the full list.
 
 ## Profile fields
 

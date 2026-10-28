@@ -1,14 +1,19 @@
 # pacmanix-remove (backend: pacman)
 
-Backend driver for `pnix-remove` on Arch-based systems. See `pnix-remove --help` for shared flags.
+Backend driver for `pnix-remove` on Arch-based systems. Removes the metapackage with `pacman -Rns`.
 
 ## Usage
 
-    pacmanix-remove <profile.conf> [-- backend-flags]
+    pacmanix-remove <profile.conf> [-- pacman-flags]
 
-## Backend flags
+## pacman -Rns flags (after `--`)
 
-    --    Forward remaining flags to pacman -Rns (e.g. --noconfirm, --nosave).
+    --noconfirm       Do not ask for confirmation.
+    --nosave          Skip backup files (.pacsave).
+    --dbonly          Only modify the database.
+    --nodeps          Skip dependency checks.
+
+Run `pacman -h` for the full list.
 
 ## Behavior
 

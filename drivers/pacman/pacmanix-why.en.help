@@ -1,10 +1,16 @@
 # pacmanix-why (backend: pacman)
 
-Backend driver for `pnix-why` on Arch-based systems. See `pnix-why --help` for shared behavior.
+Backend driver for `pnix-why` on Arch-based systems. Traces which profile(s) declare a package in their `DEPS`.
 
 ## Usage
 
     pacmanix-why.sh <package_name>
+
+## pacman commands used
+
+    pacman -Q <pkg>   Check whether a package is installed.
+
+Run `pacman -h` for the full flag list.
 
 ## Backend notes
 

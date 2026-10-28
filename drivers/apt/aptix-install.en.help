@@ -1,14 +1,20 @@
 # aptix-install (backend: apt)
 
-Backend driver for `pnix-install` on Debian-based systems. See `pnix-install --help` for shared flags.
+Backend driver for `pnix-install` on Debian-based systems. Builds a metapackage with `equivs-build`, then installs it with `apt-get install`.
 
 ## Usage
 
-    aptix-install <profile.conf> [-- backend-flags]
+    aptix-install <profile.conf> [-- apt-get-flags]
 
-## Backend flags
+## apt-get install flags (after `--`)
 
-    --    Forward remaining flags to apt-get install (e.g. -y, -f, --reinstall).
+    -y, --yes         Assume yes to all questions.
+    -f, --fix-broken  Fix broken dependencies.
+    --reinstall       Reinstall if already installed.
+    -q, --quiet       Quiet output.
+    -s, --simulate    Simulate only; do not install.
+
+Run `apt-get -h` for the full list.
 
 ## Profile fields
 

@@ -12,6 +12,16 @@ Backend driver for `pnix-gc` on Void Linux. Invoked by the frontend; not usually
     -n, --dry-run        Simulate only; print planned changes.
     -h, --help           Show this help message.
 
+## xbps commands used
+
+    xbps-query -m        List manually-installed packages.
+    xbps-query -p tags   Read the `tags` property of a package.
+    xbps-query -oO       List orphaned packages.
+    xbps-remove -y       Remove a package.
+    xbps-remove -yoO     Remove orphans and clean the cache.
+
+Run `xbps-query -h` / `xbps-remove -h` for the full flag list.
+
 ## What it does
 
 1. Enumerates manually-installed packages (`xbps-query -m`).

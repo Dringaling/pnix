@@ -1,14 +1,20 @@
 # pacmanix-install (backend: pacman)
 
-Backend driver for `pnix-install` on Arch-based systems. See `pnix-install --help` for shared flags.
+Backend driver for `pnix-install` on Arch-based systems. Builds a metapackage with `makepkg`, then installs it with `pacman -U`.
 
 ## Usage
 
-    pacmanix-install <profile.conf> [-- backend-flags]
+    pacmanix-install <profile.conf> [-- pacman-flags]
 
-## Backend flags
+## pacman -U flags (after `--`)
 
-    --    Forward remaining flags to pacman -U (e.g. --noconfirm, --overwrite).
+    --noconfirm       Do not ask for confirmation.
+    --overwrite       Overwrite conflicting files.
+    --needed          Skip if already up to date.
+    --asdeps          Mark as a dependency.
+    --dbonly          Only modify the database.
+
+Run `pacman -h` for the full list.
 
 ## Profile fields
 

@@ -12,6 +12,16 @@ Backend driver for `pnix-gc` on Debian-based systems. Invoked by the frontend; n
     -n, --dry-run        Simulate only; print planned changes.
     -h, --help           Show this help message.
 
+## apt commands used
+
+    apt-mark showmanual          List manually-installed packages.
+    apt-get -s autoremove        Simulate orphan removal.
+    apt-get purge -y             Purge a package.
+    apt-get autoremove --purge   Remove orphans and their config.
+    apt-get clean                Clean the package cache.
+
+Run `apt-get -h` / `apt-mark -h` for the full flag list.
+
 ## What it does
 
 1. Enumerates manually-installed packages (`apt-mark showmanual`).

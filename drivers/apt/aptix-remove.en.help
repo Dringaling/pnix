@@ -1,14 +1,19 @@
 # aptix-remove (backend: apt)
 
-Backend driver for `pnix-remove` on Debian-based systems. See `pnix-remove --help` for shared flags.
+Backend driver for `pnix-remove` on Debian-based systems. Purges the metapackage with `apt-get purge`.
 
 ## Usage
 
-    aptix-remove <profile.conf> [-- backend-flags]
+    aptix-remove <profile.conf> [-- apt-get-flags]
 
-## Backend flags
+## apt-get purge flags (after `--`)
 
-    --    Forward remaining flags to apt-get purge (e.g. --autoremove).
+    -y, --yes         Assume yes to all questions.
+    --autoremove      Also remove now-unneeded dependencies.
+    -q, --quiet       Quiet output.
+    -s, --simulate    Simulate only; do not remove.
+
+Run `apt-get -h` for the full list.
 
 ## Behavior
 

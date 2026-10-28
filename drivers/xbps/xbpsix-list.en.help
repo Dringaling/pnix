@@ -1,10 +1,18 @@
 # xbpsix-list (backend: xbps)
 
-Backend driver for `pnix-list` on Void Linux. See `pnix-list --help` for output columns.
+Backend driver for `pnix-list` on Void Linux. Lists pnix-tagged metapackages.
 
 ## Usage
 
     xbpsix-list.sh
+
+## xbps commands used
+
+    xbps-query -m        List manually-installed packages.
+    xbps-query -p tags   Read the `tags` property of a package.
+    xbps-query <pkg>     Check whether a package is installed.
+
+Run `xbps-query -h` for the full flag list.
 
 ## Backend notes
 

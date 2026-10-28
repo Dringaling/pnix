@@ -1,14 +1,19 @@
 # xbpsix-remove (backend: xbps)
 
-Backend driver for `pnix-remove` on Void Linux. See `pnix-remove --help` for shared flags.
+Backend driver for `pnix-remove` on Void Linux. Removes the metapackage with `xbps-remove`.
 
 ## Usage
 
-    xbpsix-remove <profile.conf> [-- backend-flags]
+    xbpsix-remove <profile.conf> [-- xbps-remove-flags]
 
-## Backend flags
+## xbps-remove flags (after `--`)
 
-    --    Forward remaining flags to xbps-remove (e.g. -R, -F).
+    -y, --yes         Assume yes to all questions.
+    -R, --recursive   Recursively remove unneeded dependencies.
+    -F, --force       Force removal even if it breaks other packages.
+    -n, --dry-run     Show what would be done without doing it.
+
+Run `xbps-remove -h` for the full list.
 
 ## Behavior
 

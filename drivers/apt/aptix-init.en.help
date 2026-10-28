@@ -1,6 +1,16 @@
 # aptix-init (backend: apt)
 
-Backend driver for `pnix-init` on Debian-based systems. See `pnix-init --help` for shared flags.
+Backend driver for `pnix-init` on Debian-based systems. Generates a `.conf` profile from a template, a cached profile, or a venv scan.
+
+## Usage
+
+    aptix-init [OPTIONS] [output.conf] [template] [venv]
+
+## apt tools used
+
+    apt-file search <lib.so>     Resolve a missing shared library to a package name.
+
+Run `apt-file -h` for the full flag list.
 
 ## Backend notes
 

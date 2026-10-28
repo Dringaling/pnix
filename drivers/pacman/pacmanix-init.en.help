@@ -1,6 +1,16 @@
 # pacmanix-init (backend: pacman)
 
-Backend driver for `pnix-init` on Arch-based systems. See `pnix-init --help` for shared flags.
+Backend driver for `pnix-init` on Arch-based systems. Generates a `.conf` profile from a template, a cached profile, or a venv scan.
+
+## Usage
+
+    pacmanix-init [OPTIONS] [output.conf] [template] [venv]
+
+## pacman tools used
+
+    pacman -F <lib.so>     Resolve a missing shared library to a package name.
+
+Run `pacman -h` for the full flag list.
 
 ## Backend notes
 

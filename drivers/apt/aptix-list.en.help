@@ -1,10 +1,17 @@
 # aptix-list (backend: apt)
 
-Backend driver for `pnix-list` on Debian-based systems. See `pnix-list --help` for output columns.
+Backend driver for `pnix-list` on Debian-based systems. Lists pnix metapackages (`meta-*`).
 
 ## Usage
 
     aptix-list.sh
+
+## apt commands used
+
+    apt-mark showmanual   List manually-installed packages.
+    dpkg -s <pkg>         Check whether a package is installed.
+
+Run `apt-mark -h` / `dpkg -h` for the full flag list.
 
 ## Backend notes
 

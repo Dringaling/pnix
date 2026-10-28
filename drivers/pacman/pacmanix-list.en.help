@@ -1,10 +1,17 @@
 # pacmanix-list (backend: pacman)
 
-Backend driver for `pnix-list` on Arch-based systems. See `pnix-list --help` for output columns.
+Backend driver for `pnix-list` on Arch-based systems. Lists pnix metapackages (`meta-*`).
 
 ## Usage
 
     pacmanix-list.sh
+
+## pacman commands used
+
+    pacman -Qeq       List explicitly-installed packages.
+    pacman -Q <pkg>   Check whether a package is installed.
+
+Run `pacman -h` for the full flag list.
 
 ## Backend notes
 

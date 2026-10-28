@@ -1,6 +1,16 @@
 # xbpsix-init (backend: xbps)
 
-Backend driver for `pnix-init` on Void Linux. See `pnix-init --help` for shared flags.
+Backend driver for `pnix-init` on Void Linux. Generates a `.conf` profile from a template, a cached profile, or a venv scan.
+
+## Usage
+
+    xbpsix-init [OPTIONS] [output.conf] [template] [venv]
+
+## xbps tools used
+
+    xlocate <lib.so>     Resolve a missing shared library to a package name.
+
+Run `xlocate -h` for the full flag list.
 
 ## Backend notes
 

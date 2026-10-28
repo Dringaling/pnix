@@ -1,10 +1,16 @@
 # aptix-why (backend: apt)
 
-Backend driver for `pnix-why` on Debian-based systems. See `pnix-why --help` for shared behavior.
+Backend driver for `pnix-why` on Debian-based systems. Traces which profile(s) declare a package in their `DEPS`.
 
 ## Usage
 
     aptix-why.sh <package_name>
+
+## apt commands used
+
+    dpkg -s <pkg>     Check whether a package is installed.
+
+Run `dpkg -h` for the full flag list.
 
 ## Backend notes
 
