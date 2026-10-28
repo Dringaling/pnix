@@ -13,11 +13,7 @@ done
 PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=../../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
@@ -61,7 +57,6 @@ while IFS= read -r pkg; do
     VERSION=""
     DESC=""
     DEPS=""
-    # shellcheck source=/dev/null
     . "$conf" 2> /dev/null || true
     if [ "${NAME:-}" = "$pkg_name" ]; then
       version="${VERSION:-1.0}"

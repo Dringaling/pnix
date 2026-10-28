@@ -10,11 +10,7 @@ done
 PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=../../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
@@ -54,7 +50,6 @@ for conf in "${PROFILES_DIR}"/*.conf; do
   VERSION=""
   DESC=""
   DEPS=""
-  # shellcheck source=/dev/null
   . "$conf" 2> /dev/null || true
 
   # Match TARGET as a whole token (optionally followed by a version operator).

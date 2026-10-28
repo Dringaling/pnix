@@ -13,11 +13,7 @@ done
 PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=../../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
@@ -101,7 +97,6 @@ REPLACES=""
 BUILT_WITH="pnix"
 COMPRESSION="zstd"
 
-# shellcheck source=/dev/null
 . "$CONF_FILE"
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then

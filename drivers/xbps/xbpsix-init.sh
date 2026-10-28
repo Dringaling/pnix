@@ -13,11 +13,7 @@ done
 PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=../../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
@@ -156,7 +152,6 @@ conf_is_valid() {
   local file="$1"
   [ -f "$file" ] || return 1
   (
-    # shellcheck disable=SC1090
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS TAGS; do
       [ -n "${!v+x}" ] || exit 1

@@ -13,9 +13,7 @@ done
 PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
