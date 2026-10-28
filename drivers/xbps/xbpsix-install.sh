@@ -96,6 +96,7 @@ PROVIDES=""
 REPLACES=""
 BUILT_WITH="pnix"
 COMPRESSION="zstd"
+FORCE="false"
 
 . "$CONF_FILE"
 
@@ -167,8 +168,13 @@ if [ -n "${REPOS:-}" ]; then
   done
 fi
 
+INSTALL_ARGS=()
+if [ "${FORCE:-false}" = "true" ]; then
+  INSTALL_ARGS+=("-f")
+fi
+
 log_info "Installing via xbps-install..."
-elevate xbps-install -Suy "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$NAME"
+elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$NAME"
 
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK
