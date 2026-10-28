@@ -50,7 +50,7 @@ Do not install/remove sub-packages manually; Edit this profile and reinstall by 
 Profile được quản lý bởi pnix.
 Không nên tự ý gỡ gói con; hãy sửa profile này rồi cài lại bằng pnix-install.
 "
-FORCE="false"
+FORCE="true"
 '
 
 # ------------------------------------------------------------------------------

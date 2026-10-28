@@ -96,7 +96,7 @@ PROVIDES=""
 REPLACES=""
 BUILT_WITH="pnix"
 COMPRESSION="zstd"
-FORCE="false"
+FORCE="true"
 
 . "$CONF_FILE"
 
