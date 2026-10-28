@@ -10,15 +10,15 @@ fi
 DESTDIR="${DESTDIR:-}"
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${DESTDIR:-}${PREFIX}/bin"
-SCRIPTS=("init" "install" "remove" "gc")
+SCRIPTS=("init" "install" "remove" "gc" "list" "why")
 
 echo "==> Đang gỡ bỏ các symlink trong ${BINDIR}..."
 for s in "${SCRIPTS[@]}"; do
-  target="${BINDIR}/voix-${s}"
+  target="${BINDIR}/pnix-${s}"
   if [ -e "$target" ] || [ -L "$target" ]; then
     echo "Xóa: ${target}"
     rm -f "${target}"
   fi
 done
 
-echo "==> Đã gỡ bỏ toàn bộ lệnh voix-* khỏi hệ thống."
+echo "==> Đã gỡ bỏ toàn bộ lệnh pnix-* khỏi hệ thống."

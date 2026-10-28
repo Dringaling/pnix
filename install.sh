@@ -11,7 +11,7 @@ fi
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${DESTDIR:-}${PREFIX}/bin"
-SCRIPTS=("init" "install" "remove" "gc")
+SCRIPTS=("init" "install" "remove" "gc" "list" "why")
 
 echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
 chmod +x "${REPO_DIR}/bin"/*.sh
@@ -20,8 +20,8 @@ echo "==> Đảm bảo thư mục đích tồn tại: ${BINDIR}"
 mkdir -p "${BINDIR}"
 
 for s in "${SCRIPTS[@]}"; do
-  src="${REPO_DIR}/bin/voix-${s}.sh"
-  target="${BINDIR}/voix-${s}"
+  src="${REPO_DIR}/bin/pnix-${s}.sh"
+  target="${BINDIR}/pnix-${s}"
 
   if [ ! -f "$src" ]; then
     echo "Cảnh báo: Không tìm thấy file ${src}, bỏ qua." >&2
@@ -32,4 +32,4 @@ for s in "${SCRIPTS[@]}"; do
   ln -sf "${src}" "${target}"
 done
 
-echo "==> Đã cài đặt thành công toàn bộ lệnh voix-* vào ${BINDIR}"
+echo "==> Đã cài đặt thành công toàn bộ lệnh pnix-* vào ${BINDIR}"
