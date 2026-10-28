@@ -71,7 +71,7 @@ while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
 
   # Bóc tách tên gói gốc bỏ phần -version_revision
-  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "$pkg" | sed 's/-[0-9].*//')"
+  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
 
   # Đọc metadata tags của package
   tags="$(xbps-query -p tags "$pkg_name" 2> /dev/null || true)"
