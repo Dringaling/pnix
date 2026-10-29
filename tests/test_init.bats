@@ -218,3 +218,9 @@ EOF
 	[ "$status" -eq 0 ]
 	grep -q 'libmissing' "$PNIX_ROOT/cached_profiles/void/work.conf"
 }
+
+@test "init: template documents PRE_DEPS" {
+	run "$PNIX_ROOT/bin/pnix-init.sh"
+	[ "$status" -eq 0 ]
+	grep -q 'PRE_DEPS' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}

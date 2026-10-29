@@ -50,6 +50,9 @@ while IFS= read -r pkg; do
   # Only packages carrying this checkout's token belong to pnix.
   pnix_pkg_name_matches "$pkg_name" || continue
 
+  # Pre-requisite helpers are implementation details; hide them.
+  if pnix_stage_parent "$pkg_name" > /dev/null; then continue; fi
+
   # Look up the matching profile for VERSION / DESC / DEPS count.
   version="?"
   desc=""

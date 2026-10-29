@@ -173,3 +173,27 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 }
+
+@test "remove backend: pre-requisite helpers removed in reverse order" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=1
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-myapp-1.0_1 pnix-deadbeef00-myapp-r1-1.0_1 pnix-deadbeef00-myapp-r2-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	local args="$BATS_TEST_TMPDIR/backend-args" main r1 r2
+	main=$(grep -n 'xbps-remove -y pnix-deadbeef00-myapp$' "$args" | cut -d: -f1)
+	r2=$(grep -n 'xbps-remove -y pnix-deadbeef00-myapp-r2$' "$args" | cut -d: -f1)
+	r1=$(grep -n 'xbps-remove -y pnix-deadbeef00-myapp-r1$' "$args" | cut -d: -f1)
+	[ -n "$main" ] && [ -n "$r2" ] && [ -n "$r1" ]
+	[ "$main" -lt "$r2" ]
+	[ "$r2" -lt "$r1" ]
+}
+
+@test "remove backend: orphaned helpers are still removed" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=0
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-myapp-r1-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'xbps-remove -y pnix-deadbeef00-myapp-r1' "$BATS_TEST_TMPDIR/backend-args"
+}

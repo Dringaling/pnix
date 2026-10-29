@@ -191,3 +191,28 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"pnix-deadbeef00-weird"* ]]
 }
+
+@test "list backend: hides pre-requisite helpers" {
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-foo-r1-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" != *"pnix-deadbeef00-foo-r1"* ]]
+}
+
+@test "why backend: reports the pre-requisite stage" {
+	cat >"$PNIX_ROOT/profiles/void/repo.conf" <<EOF
+NAME=repo
+VERSION=1.0
+DESC=test
+DEPS=""
+PRE_DEPS="
+  void-repo-nonfree
+  ---
+  unrar
+"
+TAGS="pnix"
+EOF
+	run "$PNIX_ROOT/bin/pnix-why.sh" unrar
+	[[ "$output" == *"repo"* ]]
+	[[ "$output" == *"Stage   : 2"* ]]
+}

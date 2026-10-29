@@ -142,3 +142,17 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
 	! grep -q 'xbps-remove -yoO' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "gc backend: pre-requisite helpers follow their parent" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-foo-r1-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	! grep -q 'pnix-deadbeef00-foo-r1' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "gc backend: helpers removed when the parent profile is gone" {
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-r1-1.0_1 pnix-deadbeef00-ghost-r2-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	grep -q 'pnix-deadbeef00-foo-r1' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-deadbeef00-ghost-r2' "$BATS_TEST_TMPDIR/backend-args"
+}

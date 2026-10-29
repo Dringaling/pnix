@@ -131,6 +131,52 @@ pnix_pkg_name_matches() {
   return 1
 }
 
+# Split PRE_DEPS into ordered stages. Stages are separated by a line that holds
+# only "---"; comments and blank lines are dropped and whitespace collapsed.
+# Prints one "<stage>\t<packages>" line per non-empty stage, renumbered 1..N.
+pnix_pre_deps_stages() {
+  local raw="${1:-}"
+  [ -n "$raw" ] || return 0
+  printf '%s\n' "$raw" | awk '
+    BEGIN { stage = 1 }
+    {
+      line = $0
+      sub(/#.*/, "", line)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+      if (line == "") next
+      if (line == "---") { stage++; next }
+      pkgs[stage] = pkgs[stage] " " line
+    }
+    END {
+      n = 0
+      for (i = 1; i <= stage; i++) {
+        if (!(i in pkgs)) continue
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", pkgs[i])
+        if (pkgs[i] == "") continue
+        n++
+        printf "%d\t%s\n", n, pkgs[i]
+      }
+    }'
+}
+
+# Name of the pre-requisite helper metapackage for stage <n>.
+pnix_stage_pkg_name() {
+  local name="${1:-}" stage="${2:-}"
+  [ -n "$name" ] && [ -n "$stage" ] || return 1
+  printf '%s-r%s\n' "$name" "$stage"
+}
+
+# Parent package name of a helper ("<pkg>-r12" -> "<pkg>"); fails when <name>
+# is not a helper.
+pnix_stage_parent() {
+  local name="${1:-}"
+  if [[ "$name" =~ ^(.+)-r([0-9]+)$ ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+    return 0
+  fi
+  return 1
+}
+
 # Return 0 when the name (with or without the "pnix-" prefix) would shadow a
 # pnix command.
 pnix_name_is_reserved() {
@@ -154,8 +200,12 @@ conf_name_is_valid() {
   if pnix_name_is_reserved "$name"; then
     return 1
   fi
-  # "pnix-" + token + "-" + NAME must fit in 64 chars.
-  max=$((64 - 5 - PNIX_TOKEN_LEN - 1))
+  # Helper metapackages use the "-r<N>" suffix; keep it unambiguous.
+  if [[ "$name" =~ -r[0-9]+$ ]]; then
+    return 1
+  fi
+  # "pnix-" + token + "-" + NAME + "-rN" must fit in 64 chars.
+  max=$((64 - 5 - PNIX_TOKEN_LEN - 1 - 3))
   [ "${#name}" -le "$max" ]
 }
 

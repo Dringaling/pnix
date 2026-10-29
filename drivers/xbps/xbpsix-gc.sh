@@ -92,7 +92,17 @@ while IFS= read -r pkg; do
     continue
   fi
 
-  if [[ ! -v ACTIVE_PACKAGES["$pkg_name"] ]]; then
+  # Pre-requisite helpers (-rN) belong to the profile they were built for.
+  active=0
+  if [[ -v ACTIVE_PACKAGES["$pkg_name"] ]]; then
+    active=1
+  else
+    parent="$(pnix_stage_parent "$pkg_name" || true)"
+    if [ -n "$parent" ] && [[ -v ACTIVE_PACKAGES["$parent"] ]]; then
+      active=1
+    fi
+  fi
+  if [ "$active" -eq 0 ]; then
     TO_REMOVE+=("$pkg_name")
   fi
 done < <(xbps-query -m 2> /dev/null || true)

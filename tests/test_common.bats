@@ -207,9 +207,44 @@ teardown() {
 	conf_name_is_valid xfce
 	conf_name_is_valid fcitx5-lotus
 	conf_name_is_valid my_app.dev
-	# 48 chars is the limit: "pnix-" + token (10) + "-" + NAME <= 64.
-	conf_name_is_valid "$(printf 'a%.0s' $(seq 1 48))"
-	! conf_name_is_valid "$(printf 'a%.0s' $(seq 1 49))"
+	# 45 chars is the limit: "pnix-" + token (10) + "-" + NAME + "-rN" <= 64.
+	conf_name_is_valid "$(printf 'a%.0s' $(seq 1 45))"
+	! conf_name_is_valid "$(printf 'a%.0s' $(seq 1 46))"
+}
+
+@test "conf_name_is_valid: rejects names that collide with stage helpers" {
+	! conf_name_is_valid foo-r1
+	! conf_name_is_valid foo-r12
+}
+
+@test "pnix_pre_deps_stages: splits stages, drops comments and blanks" {
+	run pnix_pre_deps_stages "$(printf '\n  # group 1\n  repo-a repo-b\n  ---\n\n  unrar\n')"
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "$(printf '1\trepo-a repo-b')" ]
+	[ "${lines[1]}" = "$(printf '2\tunrar')" ]
+	[ "${#lines[@]}" -eq 2 ]
+}
+
+@test "pnix_pre_deps_stages: renumbers past empty stages" {
+	run pnix_pre_deps_stages "$(printf -- '---\n---\nonly\n')"
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "$(printf '1\tonly')" ]
+	[ "${#lines[@]}" -eq 1 ]
+}
+
+@test "pnix_pre_deps_stages: empty input prints nothing" {
+	run pnix_pre_deps_stages ""
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
+@test "pnix_stage_pkg_name: appends the stage suffix" {
+	[ "$(pnix_stage_pkg_name pnix-deadbeef00-xfce 2)" = "pnix-deadbeef00-xfce-r2" ]
+}
+
+@test "pnix_stage_parent: strips the stage suffix" {
+	[ "$(pnix_stage_parent pnix-deadbeef00-xfce-r12)" = "pnix-deadbeef00-xfce" ]
+	! pnix_stage_parent pnix-deadbeef00-xfce
 }
 
 @test "conf_name_is_valid: rejects bad names" {

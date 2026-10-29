@@ -19,4 +19,5 @@ Run `pacman -h` for the full list.
 
 - Sources the profile; NAME is required.
 - If `pnix-<token>-<NAME>` is installed, runs `elevate pacman -Rns --noconfirm` on it; otherwise logs and skips.
+- Then removes pre-requisite helpers `pnix-<token>-<NAME>-r<N>` in descending stage order.
 - Runs `post_remove()` if defined, then unsets it.

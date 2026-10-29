@@ -129,15 +129,15 @@ if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 6. BUILD METAPACKAGE
+# 6. BUILD HELPERS
 # ------------------------------------------------------------------------------
 DESTDIR="${TMP_DIR}/destdir"
 mkdir -p "$DESTDIR"
 
-# Normalize DEPS: strip comments/blank lines, append >=0 when no operator.
-CLEAN_DEPS=""
-if [ -n "${DEPS:-}" ]; then
-  CLEAN_DEPS=$(printf '%s\n' "$DEPS" \
+# Normalize a dependency string: strip comments/blank lines and append >=0 when
+# no operator is given. Used for DEPS and for every PRE_DEPS stage.
+normalize_deps() {
+  printf '%s\n' "${1:-}" \
     | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
     | awk '{
         for (i=1; i<=NF; i++) {
@@ -146,33 +146,40 @@ if [ -n "${DEPS:-}" ]; then
           }
           printf "%s ", $i
         }
-      }')
-fi
+      }'
+}
 
-CREATE_ARGS=()
-CREATE_ARGS+=("-A" "$ARCH")
-CREATE_ARGS+=("-n" "${PKG_NAME}-${PKG_VERSION}")
-CREATE_ARGS+=("-s" "$DESC")
-CREATE_ARGS+=("--compression" "$COMPRESSION")
+# Build one metapackage into the local repository and install it.
+# Args: name, version, description, normalized deps, long description.
+build_and_install() {
+  local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
+  local args=()
 
-[ -n "$CLEAN_DEPS" ] && CREATE_ARGS+=("-D" "$CLEAN_DEPS")
-[ -n "${TAGS:-}" ] && CREATE_ARGS+=("-t" "$TAGS")
-[ -n "${LONG_DESC:-}" ] && CREATE_ARGS+=("-S" "$LONG_DESC")
-[ -n "${MAINTAINER:-}" ] && CREATE_ARGS+=("-m" "$MAINTAINER")
-[ -n "${HOMEPAGE:-}" ] && CREATE_ARGS+=("-H" "$HOMEPAGE")
-[ -n "${LICENSE:-}" ] && CREATE_ARGS+=("-l" "$LICENSE")
-[ -n "${CONFLICTS:-}" ] && CREATE_ARGS+=("-C" "$CONFLICTS")
-[ -n "${PROVIDES:-}" ] && CREATE_ARGS+=("-P" "$PROVIDES")
-[ -n "${REPLACES:-}" ] && CREATE_ARGS+=("-R" "$REPLACES")
-[ -n "${BUILT_WITH:-}" ] && CREATE_ARGS+=("-B" "$BUILT_WITH")
+  args+=("-A" "$ARCH")
+  args+=("-n" "${pkg}-${ver}")
+  args+=("-s" "$desc")
+  args+=("--compression" "$COMPRESSION")
+  [ -n "$deps" ] && args+=("-D" "$deps")
+  [ -n "${TAGS:-}" ] && args+=("-t" "$TAGS")
+  [ -n "$long_desc" ] && args+=("-S" "$long_desc")
+  [ -n "${MAINTAINER:-}" ] && args+=("-m" "$MAINTAINER")
+  [ -n "${HOMEPAGE:-}" ] && args+=("-H" "$HOMEPAGE")
+  [ -n "${LICENSE:-}" ] && args+=("-l" "$LICENSE")
+  [ -n "${CONFLICTS:-}" ] && args+=("-C" "$CONFLICTS")
+  [ -n "${PROVIDES:-}" ] && args+=("-P" "$PROVIDES")
+  [ -n "${REPLACES:-}" ] && args+=("-R" "$REPLACES")
+  [ -n "${BUILT_WITH:-}" ] && args+=("-B" "$BUILT_WITH")
 
-log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
-(
-  cd "$TMP_DIR"
-  xbps-create "${CREATE_ARGS[@]}" "$DESTDIR"
-  log_info "Indexing local repository..."
-  xbps-rindex -a ./*.xbps
-)
+  log_info "Building metapackage: ${pkg}-${ver}"
+  (
+    cd "$TMP_DIR"
+    xbps-create "${args[@]}" "$DESTDIR"
+    log_info "Indexing local repository..."
+    xbps-rindex -a ./*.xbps
+  )
+  log_info "Installing via xbps-install: $pkg"
+  elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
+}
 
 # ------------------------------------------------------------------------------
 # 7. INSTALL
@@ -190,8 +197,24 @@ if [ "${FORCE:-false}" = "true" ]; then
   INSTALL_ARGS+=("-f")
 fi
 
-log_info "Installing via xbps-install..."
-elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$PKG_NAME"
+CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
+
+# Pre-requisite stages run in order, each in its own transaction, so a stage can
+# add repositories or tooling that later stages (and the profile) need.
+STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+if [ -n "$STAGE_TABLE" ]; then
+  while IFS=$'\t' read -r stage stage_deps; do
+    [ -n "$stage" ] || continue
+    helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+    if ! build_and_install "$helper" "$PKG_VERSION" \
+      "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
+      log_err "Pre-requisite stage $stage failed for '$NAME'."
+      exit 1
+    fi
+  done <<< "$STAGE_TABLE"
+fi
+
+build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"
 
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK

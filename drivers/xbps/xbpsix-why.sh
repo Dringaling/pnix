@@ -53,12 +53,27 @@ for conf in "${PROFILES_DIR}"/*.conf; do
   VERSION=""
   DESC=""
   DEPS=""
+  PRE_DEPS=""
   . "$conf" 2> /dev/null || true
 
   # Match TARGET as a whole token (optionally followed by a version operator).
   match=$(printf '%s\n' "${DEPS:-}" \
     | sed -e 's/#.*//' \
     | grep -E "(^|[[:space:]])${TARGET}([<>=~].*)?([[:space:]]|$)" || true)
+  stage_match=""
+
+  # Pre-requisite stages count too; report which stage declares the package.
+  if [ -z "$match" ] && [ -n "${PRE_DEPS:-}" ]; then
+    while IFS=$'\t' read -r st stage_deps; do
+      [ -n "$st" ] || continue
+      if printf '%s\n' "$stage_deps" \
+        | grep -Eq "(^|[[:space:]])${TARGET}([<>=~].*)?([[:space:]]|$)"; then
+        match="$TARGET"
+        stage_match="$st"
+        break
+      fi
+    done <<< "$(pnix_pre_deps_stages "$PRE_DEPS")"
+  fi
 
   if [ -n "$match" ]; then
     found=1
@@ -70,6 +85,9 @@ for conf in "${PROFILES_DIR}"/*.conf; do
     fi
     echo "  * Profile : ${NAME:-$(basename "$conf")}"
     echo "    Package : ${pkg_name:-?}"
+    if [ -n "$stage_match" ]; then
+      echo "    Stage   : $stage_match"
+    fi
     echo "    Version : ${VERSION:-1.0}"
     echo "    Status  : $status"
     echo "    Purpose : ${DESC:-no description}"

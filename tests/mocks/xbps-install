@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
 # Mock xbps-install for tests.
+# MOCK_FAIL_MATCH makes the call fail when its arguments contain the string,
+# which is how staged installs are tested.
 echo "xbps-install $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+if [ -n "${MOCK_FAIL_MATCH:-}" ] && [[ "$*" == *"$MOCK_FAIL_MATCH"* ]]; then
+	exit 1
+fi
 exit 0

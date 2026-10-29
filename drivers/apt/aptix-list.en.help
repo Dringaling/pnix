@@ -16,4 +16,5 @@ Run `apt-mark -h` / `dpkg -h` for the full flag list.
 ## Backend notes
 
 - Enumerates manually-installed packages (`apt-mark showmanual`) and keeps those named `pnix-<token>-*`.
+- Hides pre-requisite helpers (`-r<N>`).
 - STATUS is Active when the metapackage is installed, Unregistered otherwise.

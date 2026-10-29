@@ -110,6 +110,27 @@ else
   log_info "Metapackage '$NAME' is not installed; skipping removal."
 fi
 
+# Pre-requisite helpers are installed stage 1..N, so remove them in reverse
+# order. Discover them by name: the profile may have changed since install.
+while IFS= read -r helper; do
+  [ -n "$helper" ] || continue
+  log_info "Removing pre-requisite metapackage: $helper"
+  elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$helper" || {
+    log_err "Failed to remove pre-requisite metapackage '$helper'."
+    exit 1
+  }
+done < <(
+  xbps-query -m 2> /dev/null | while IFS= read -r pkg; do
+    [ -n "$pkg" ] || continue
+    name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
+    case "$name" in
+      "$PKG_NAME"-r[0-9]*)
+        printf '%s\t%s\n' "${name##*-r}" "$name"
+        ;;
+    esac
+  done | sort -rn | cut -f2
+)
+
 # ------------------------------------------------------------------------------
 # 6. POST-REMOVE HOOK
 # ------------------------------------------------------------------------------

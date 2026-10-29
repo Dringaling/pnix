@@ -26,7 +26,8 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 - Requires `NAME`, `VERSION`, `DESC`, and `DEPS` in the profile.
 - The installed package is named `pnix-<token>-<NAME>`; the prefix and the checkout's ownership token are added at build time, so profiles use bare names (`NAME="xfce"`).
 - Each build gets a new version (`<VERSION>.<epoch>`), so package managers upgrade in place; `FORCE="true"` only forces a reinstall at the same version.
-- Rejects `NAME` values outside `[a-z0-9+._-]` and names that shadow a pnix command (`init`, `install`, `remove`, `gc`, `list`, `why`).
+- `PRE_DEPS` (optional) declares ordered pre-requisite stages separated by `---`. Each stage is built as a helper metapackage `pnix-<token>-<NAME>-r<N>` and installed in its own transaction before the main metapackage, so a stage can add repositories or tooling the rest needs.
+- Rejects `NAME` values outside `[a-z0-9+._-]`, names longer than 45 chars (room for the stage suffix), names ending in `-r<digit>`, and names that shadow a pnix command (`init`, `install`, `remove`, `gc`, `list`, `why`).
 - Registers the profile in `profiles/<distro>/`: external file → symlinked; existing symlink → kept (repointed if needed); real file inside → moved to `cached_profiles/<distro>/` and re-linked.
 - On validation or backend failure, symlinks created during this run are rolled back.
 - With `-a`, profiles are processed independently; exit code is non-zero if any failed.

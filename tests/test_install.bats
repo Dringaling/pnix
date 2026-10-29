@@ -256,3 +256,49 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
 }
+
+@test "install backend: pre-requisite stages run in order" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS="main-dep"
+PRE_DEPS="
+  repo-a repo-b
+  ---
+  unrar
+"
+TAGS="pnix"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	local args="$BATS_TEST_TMPDIR/backend-args" r1 r2 main
+	grep -q -- '-n pnix-deadbeef00-myapp-r1-1.0.1700000000_1' "$args"
+	grep -q -- '-n pnix-deadbeef00-myapp-r2-1.0.1700000000_1' "$args"
+	r1=$(grep -n 'xbps-install .* pnix-deadbeef00-myapp-r1$' "$args" | cut -d: -f1)
+	r2=$(grep -n 'xbps-install .* pnix-deadbeef00-myapp-r2$' "$args" | cut -d: -f1)
+	main=$(grep -n 'xbps-install .* pnix-deadbeef00-myapp$' "$args" | cut -d: -f1)
+	[ -n "$r1" ] && [ -n "$r2" ] && [ -n "$main" ]
+	[ "$r1" -lt "$r2" ]
+	[ "$r2" -lt "$main" ]
+}
+
+@test "install backend: failing stage aborts before the main metapackage" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+PRE_DEPS="
+  repo-a
+  ---
+  unrar
+"
+TAGS="pnix"
+EOF
+	export MOCK_FAIL_MATCH="-r2"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	! grep -q -- '-n pnix-deadbeef00-myapp-1.0' "$BATS_TEST_TMPDIR/backend-args"
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp.conf" ]
+}

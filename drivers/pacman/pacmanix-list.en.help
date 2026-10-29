@@ -16,4 +16,5 @@ Run `pacman -h` for the full flag list.
 ## Backend notes
 
 - Enumerates explicitly-installed packages (`pacman -Qeq`) and keeps those named `pnix-<token>-*`.
+- Hides pre-requisite helpers (`-r<N>`).
 - STATUS is Active when the metapackage is installed, Unregistered otherwise.

@@ -1,7 +1,7 @@
 
 # pnix-list
 
-List pnix metapackages for the current distro with status, version, dependency count, and description.
+List pnix metapackages for the current distro with status, version, dependency count, and description. Pre-requisite helpers (`-r<N>`) are hidden.
 
 ## Usage
 
