@@ -156,3 +156,29 @@ EOF
 	grep -q 'pnix-deadbeef00-foo-r1' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'pnix-deadbeef00-ghost-r2' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "gc: real profile entry normalized into cached_profiles with symlink" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/foo.conf" ]
+	[ -L "$PNIX_ROOT/profiles/void/foo.conf" ]
+	grep -q '^NAME="foo"' "$PNIX_ROOT/cached_profiles/void/foo.conf"
+}
+
+@test "gc: --dry-run does not normalize real profile entries" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
+	[ -f "$PNIX_ROOT/profiles/void/foo.conf" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/foo.conf" ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/foo.conf" ]
+}
+
+@test "gc: real profile entry skipped when cached entry exists" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" fromprofiles
+	make_conf "$PNIX_ROOT/cached_profiles/void/foo.conf" fromcache
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	[ ! -L "$PNIX_ROOT/profiles/void/foo.conf" ]
+	grep -q '^NAME="fromcache"' "$PNIX_ROOT/cached_profiles/void/foo.conf"
+}

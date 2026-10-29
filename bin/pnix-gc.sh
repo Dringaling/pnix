@@ -24,9 +24,10 @@ export PNIX_ROOT
 pnix_detect_env
 
 PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
 UNUSED_DIR="${PNIX_ROOT}/unused/${PNIX_DISTRO}"
 
-mkdir -p "$PROFILES_DIR" "$UNUSED_DIR"
+mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 
 # ------------------------------------------------------------------------------
 # 3. XỬ LÝ THAM SỐ ĐẦU VÀO
@@ -97,6 +98,38 @@ if [ ${#BROKEN_LINKS[@]} -gt 0 ]; then
   done
 else
   echo "--> Không phát hiện symlink gãy nào."
+fi
+
+# profiles/ chỉ nên chứa symlink: file thật được đưa về cached_profiles/ rồi
+# link ngược lại. Trùng tên trong cached_profiles/ thì chỉ cảnh báo, không xoá.
+echo "==> [1b/3] Chuẩn hoá entry không phải symlink trong ${PROFILES_DIR}..."
+REAL_ENTRIES=()
+shopt -s nullglob
+for entry in "${PROFILES_DIR}"/*.conf; do
+  if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+    REAL_ENTRIES+=("$entry")
+  fi
+done
+shopt -u nullglob
+
+if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
+  for real in "${REAL_ENTRIES[@]}"; do
+    name="$(basename "$real")"
+    dest="${CACHED_DIR}/${name}"
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      log_warn "Bỏ qua '$name': đã có trong ${CACHED_DIR}."
+      continue
+    fi
+    if [ "$DRY_RUN" = true ]; then
+      echo "  [DRY-RUN] Sẽ chuyển '$name' vào ${CACHED_DIR} và tạo symlink."
+    else
+      mv "$real" "$dest"
+      ln -sfn "$dest" "${PROFILES_DIR}/${name}"
+      echo "--> Đã chuẩn hoá '$name': ${CACHED_DIR} + symlink."
+    fi
+  done
+else
+  echo "--> Mọi entry trong profiles/ đều là symlink."
 fi
 
 # ------------------------------------------------------------------------------

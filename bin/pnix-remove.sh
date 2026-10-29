@@ -161,6 +161,25 @@ archive_to_unused() {
   log_info "Archived: $dest"
 }
 
+# Move a real profile file from profiles/<distro>/ into cached_profiles/<distro>/,
+# so profiles/ only ever holds symlinks. On name collision keep the existing
+# cached entry and archive the incoming file instead (never lose data).
+# Sets MOVED_TO_CACHED to the new path on success.
+MOVED_TO_CACHED=""
+move_to_cached() {
+  local src="$1" name dest
+  name="$(basename "$src")"
+  dest="${CACHED_DIR}/${name}"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    log_warn "${CACHED_DIR} already has '$name'; archiving the profiles/ entry instead."
+    archive_to_unused "$src"
+    return 1
+  fi
+  mv "$src" "$dest"
+  MOVED_TO_CACHED="$dest"
+  return 0
+}
+
 # ------------------------------------------------------------------------------
 # 7. RESOLVE PROFILE
 # ------------------------------------------------------------------------------
@@ -193,7 +212,12 @@ if [ -n "$PROFILE_ENTRY" ]; then
     rm -f "$PROFILE_ENTRY"
     log_info "Removed symlink: $PROFILE_ENTRY"
   elif [ -f "$PROFILE_ENTRY" ]; then
-    archive_to_unused "$PROFILE_ENTRY"
+    # profiles/ must only hold symlinks: park the real file in cached_profiles/.
+    # It is archived into unused/ only when -u is given (handled below).
+    if move_to_cached "$PROFILE_ENTRY"; then
+      log_info "Moved into cached_profiles: $MOVED_TO_CACHED"
+      CONF_FILE="$MOVED_TO_CACHED"
+    fi
   fi
 else
   log_warn "No entry found in ${PROFILES_DIR} for this profile."
