@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock dpkg-query for tests.
+# Supports the field queries the drivers/tests may need:
+#   dpkg-query -W -f='${Section}' <pkg>
+#   dpkg-query -W -f='${Package}' <pkg>
+# Configure values with MOCK_SECTION (default: misc) and MOCK_DPKG_STATUS
+# (0 = installed, anything else = not installed).
+echo "dpkg-query $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+
+if [ "${MOCK_DPKG_STATUS:-0}" != "0" ]; then
+	exit 1
+fi
+
+fmt=""
+pkg=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-f=* | --showformat=*) fmt="${1#*=}" ;;
+	-W | --show) ;;
+	*) pkg="$1" ;;
+	esac
+	shift
+done
+
+case "$fmt" in
+*'${Section}'*) printf '%s\n' "${MOCK_SECTION:-misc}" ;;
+*'${Package}'*) printf '%s\n' "${pkg:-${MOCK_PACKAGE:-unknown}}" ;;
+*) printf '%s\n' "${pkg:-}" ;;
+esac
+exit 0

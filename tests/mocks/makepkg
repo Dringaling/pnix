@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock makepkg for tests.
+# Reads PKGBUILD in the current directory, records it next to the test artifacts
+# and produces a fake package file. Never enforces the root restriction.
+echo "makepkg $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+[ -f PKGBUILD ] || exit 1
+
+pkg="$(sed -n 's/^pkgname=//p' PKGBUILD | head -n 1)"
+ver="$(sed -n 's/^pkgver=//p' PKGBUILD | head -n 1)"
+[ -n "$pkg" ] && [ -n "$ver" ] || exit 1
+
+cp PKGBUILD "${BATS_TEST_TMPDIR:-/tmp}/PKGBUILD.${pkg}"
+: >"${pkg}-${ver}-1-any.pkg.tar.zst"
+exit 0

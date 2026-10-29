@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock equivs-build for tests.
+# Reads the control file in the current directory, records its Package/Version,
+# copies it next to the test artifacts and produces a fake .deb file.
+echo "equivs-build $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+control="${1:-control}"
+[ -f "$control" ] || exit 1
+
+pkg="$(sed -n 's/^Package: //p' "$control" | head -n 1)"
+ver="$(sed -n 's/^Version: //p' "$control" | head -n 1)"
+[ -n "$pkg" ] && [ -n "$ver" ] || exit 1
+
+cp "$control" "${BATS_TEST_TMPDIR:-/tmp}/apt-control.${pkg}"
+: >"${pkg}_${ver}_all.deb"
+exit 0

@@ -30,7 +30,7 @@ Run `pacman -h` for the full list.
 ## Behavior
 
 - Ensures makepkg is available; installs `base-devel` via pacman if missing.
-- `PRE_DEPS` staging is implemented for the xbps backend first; the pacman driver does not expand stages yet (phase 2).
+- `PRE_DEPS` stages become `pnix-<token>-<NAME>-r<N>` helper packages, each built in its own `build-<pkg>/` directory and installed in its own `pacman -U` transaction before the main metapackage.
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, joins with spaces for `depends=()`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.

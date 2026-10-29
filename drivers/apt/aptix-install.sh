@@ -121,68 +121,93 @@ PKG_VERSION="$(pnix_build_version "$VERSION")"
 SECTION="${SECTION:-pnix-$PKG_TOKEN}"
 
 # ------------------------------------------------------------------------------
-# 6. ENSURE equivs IS AVAILABLE
+# 6. BUILD HELPERS
 # ------------------------------------------------------------------------------
-if ! command -v equivs-build > /dev/null 2>&1; then
-  log_info "equivs-build not found; installing 'equivs'..."
-  elevate apt-get update -y
-  elevate apt-get install -y equivs
-fi
-
-# ------------------------------------------------------------------------------
-# 7. BUILD METAPACKAGE (equivs control file)
-# ------------------------------------------------------------------------------
-# Normalize DEPS: strip comments/blank lines, join with commas for Depends.
-CLEAN_DEPS=""
-if [ -n "${DEPS:-}" ]; then
-  CLEAN_DEPS=$(printf '%s\n' "$DEPS" \
+# Normalize a dependency string: strip comments/blank lines and join with commas.
+normalize_deps() {
+  printf '%s\n' "${1:-}" \
     | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
     | tr '\n' ' ' \
     | tr -s ' ' \
     | sed -e 's/^ //' -e 's/ $//' \
-    | tr ' ' ',')
-fi
+    | tr ' ' ','
+}
 
-CONTROL_FILE="${TMP_DIR}/control"
-{
-  echo "Section: ${SECTION}"
-  echo "Priority: ${PRIORITY}"
-  echo "Standards-Version: 4.6.0"
-  echo "Homepage: ${HOMEPAGE}"
-  echo "Package: ${PKG_NAME}"
-  echo "Version: ${PKG_VERSION}"
-  echo "Maintainer: ${MAINTAINER}"
-  echo "Architecture: ${ARCH}"
-  [ -n "$CLEAN_DEPS" ] && echo "Depends: ${CLEAN_DEPS}"
-  [ -n "${CONFLICTS:-}" ] && echo "Conflicts: ${CONFLICTS}"
-  [ -n "${PROVIDES:-}" ] && echo "Provides: ${PROVIDES}"
-  [ -n "${REPLACES:-}" ] && echo "Replaces: ${REPLACES}"
-  echo "Description: ${DESC}"
-  if [ -n "${LONG_DESC:-}" ]; then
-    printf '%s\n' "$LONG_DESC" | sed 's/^/ /'
+# Build one metapackage (equivs control file) and install it.
+# Args: name, version, description, normalized deps, long description.
+build_and_install() {
+  local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
+  local control="${TMP_DIR}/control.${pkg}"
+  local deb
+
+  {
+    echo "Section: ${SECTION}"
+    echo "Priority: ${PRIORITY}"
+    echo "Standards-Version: 4.6.0"
+    echo "Homepage: ${HOMEPAGE}"
+    echo "Package: ${pkg}"
+    echo "Version: ${ver}"
+    echo "Maintainer: ${MAINTAINER}"
+    echo "Architecture: ${ARCH}"
+    [ -n "$deps" ] && echo "Depends: ${deps}"
+    [ -n "${CONFLICTS:-}" ] && echo "Conflicts: ${CONFLICTS}"
+    [ -n "${PROVIDES:-}" ] && echo "Provides: ${PROVIDES}"
+    [ -n "${REPLACES:-}" ] && echo "Replaces: ${REPLACES}"
+    echo "Description: ${desc}"
+    if [ -n "$long_desc" ]; then
+      printf '%s\n' "$long_desc" | sed 's/^/ /'
+    fi
+  } > "$control"
+
+  log_info "Building metapackage: ${pkg}-${ver}"
+  (
+    cd "$TMP_DIR"
+    equivs-build "$(basename "$control")" > /dev/null
+  )
+
+  deb="$(find "$TMP_DIR" -maxdepth 1 -name "${pkg}_*.deb" -print -quit)"
+  if [ -z "$deb" ]; then
+    log_err "equivs-build did not produce a .deb file for '$pkg'."
+    return 1
   fi
-} > "$CONTROL_FILE"
 
-log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
-(
-  cd "$TMP_DIR"
-  equivs-build control > /dev/null
-)
+  log_info "Installing via apt-get: $pkg"
+  elevate apt-get install -y "${BACKEND_FLAGS[@]}" "$deb"
+}
 
-DEB_FILE="$(find "$TMP_DIR" -maxdepth 1 -name '*.deb' -print -quit)"
-if [ -z "$DEB_FILE" ]; then
-  log_err "equivs-build did not produce a .deb file."
-  exit 1
+# ------------------------------------------------------------------------------
+# 7. INSTALL
+# ------------------------------------------------------------------------------
+ensure_equivs() {
+  if ! command -v equivs-build > /dev/null 2>&1; then
+    log_info "equivs-build not found; installing 'equivs'..."
+    elevate apt-get update -y
+    elevate apt-get install -y equivs
+  fi
+}
+
+ensure_equivs
+
+CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
+
+# Pre-requisite stages run in order, each in its own transaction.
+STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+if [ -n "$STAGE_TABLE" ]; then
+  while IFS=$'\t' read -r stage stage_deps; do
+    [ -n "$stage" ] || continue
+    helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+    if ! build_and_install "$helper" "$PKG_VERSION" \
+      "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
+      log_err "Pre-requisite stage $stage failed for '$NAME'."
+      exit 1
+    fi
+  done <<< "$STAGE_TABLE"
 fi
 
-# ------------------------------------------------------------------------------
-# 8. INSTALL
-# ------------------------------------------------------------------------------
-log_info "Installing via apt-get..."
-elevate apt-get install -y "${BACKEND_FLAGS[@]}" "$DEB_FILE"
+build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"
 
 # ------------------------------------------------------------------------------
-# 9. POST-INSTALL HOOK
+# 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
 if declare -f post_install > /dev/null 2>&1; then
   log_info "Running post_install() for ${PKG_NAME}..."

@@ -30,7 +30,7 @@ Run `apt-get -h` for the full list.
 ## Behavior
 
 - Ensures equivs-build is available; installs `equivs` via apt if missing.
-- `PRE_DEPS` staging is implemented for the xbps backend first; the apt driver does not expand stages yet (phase 2).
+- `PRE_DEPS` stages become `pnix-<token>-<NAME>-r<N>` helper packages, each built from its own `control.<pkg>` and installed in its own `apt-get install` transaction before the main metapackage.
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, joins with commas for `Depends:`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.

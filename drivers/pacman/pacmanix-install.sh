@@ -132,63 +132,87 @@ if ! command -v makepkg > /dev/null 2>&1; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. BUILD METAPACKAGE (PKGBUILD)
+# 7. BUILD HELPERS
 # ------------------------------------------------------------------------------
-# Normalize DEPS: strip comments/blank lines, join with spaces.
-CLEAN_DEPS=""
-if [ -n "${DEPS:-}" ]; then
-  CLEAN_DEPS=$(printf '%s\n' "$DEPS" \
+# Normalize a dependency string: strip comments/blank lines, collapse spaces.
+normalize_deps() {
+  printf '%s\n' "${1:-}" \
     | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
     | tr '\n' ' ' \
     | tr -s ' ' \
-    | sed -e 's/^ //' -e 's/ $//')
-fi
+    | sed -e 's/^ //' -e 's/ $//'
+}
 
-PKGBUILD="${TMP_DIR}/PKGBUILD"
-{
-  echo "pkgname=${PKG_NAME}"
-  echo "pkgver=${PKG_VERSION}"
-  echo "pkgrel=1"
-  echo "pkgdesc=\"${DESC}\""
-  echo "arch=('${ARCH}')"
-  echo "url=\"${HOMEPAGE}\""
-  echo "license=('${LICENSE}')"
-  echo "packager=\"${MAINTAINER}\""
-  echo "depends=(${CLEAN_DEPS})"
-  # Token group is metadata only; the package name is the source of truth.
-  echo "groups=('pnix-${PKG_TOKEN}')"
-  [ -n "${CONFLICTS:-}" ] && echo "conflicts=(${CONFLICTS})"
-  [ -n "${PROVIDES:-}" ] && echo "provides=(${PROVIDES})"
-  [ -n "${REPLACES:-}" ] && echo "replaces=(${REPLACES})"
-  echo "options=('!strip' '!buildenv')"
-  echo ""
-  echo "package() {"
-  echo "  mkdir -p \"\$pkgdir/usr/share/pnix\""
-  echo "  echo \"${PKG_NAME}\" > \"\$pkgdir/usr/share/pnix/metapackage\""
-  if [ -n "${LONG_DESC:-}" ]; then
-    printf '  printf %%s\\\\n %s > "$pkgdir/usr/share/pnix/description"\n' \
-      "\"${LONG_DESC}\""
+# Build one metapackage (PKGBUILD) and install it.
+# Args: name, version, description, normalized deps, long description.
+build_and_install() {
+  local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
+  local build_dir="${TMP_DIR}/build-${pkg}" pkgfile
+
+  mkdir -p "$build_dir"
+  {
+    echo "pkgname=${pkg}"
+    echo "pkgver=${ver}"
+    echo "pkgrel=1"
+    echo "pkgdesc=\"${desc}\""
+    echo "arch=('${ARCH}')"
+    echo "url=\"${HOMEPAGE}\""
+    echo "license=('${LICENSE}')"
+    echo "packager=\"${MAINTAINER}\""
+    echo "depends=(${deps})"
+    # Token group is metadata only; the package name is the source of truth.
+    echo "groups=('pnix-${PKG_TOKEN}')"
+    [ -n "${CONFLICTS:-}" ] && echo "conflicts=(${CONFLICTS})"
+    [ -n "${PROVIDES:-}" ] && echo "provides=(${PROVIDES})"
+    [ -n "${REPLACES:-}" ] && echo "replaces=(${REPLACES})"
+    echo "options=('!strip' '!buildenv')"
+    echo ""
+    echo "package() {"
+    echo "  mkdir -p \"\$pkgdir/usr/share/pnix\""
+    echo "  echo \"${pkg}\" > \"\$pkgdir/usr/share/pnix/metapackage\""
+    if [ -n "$long_desc" ]; then
+      printf '  printf %%s\\\\n %s > "$pkgdir/usr/share/pnix/description"\n' \
+        "\"${long_desc}\""
+    fi
+    echo "}"
+  } > "${build_dir}/PKGBUILD"
+
+  log_info "Building metapackage: ${pkg}-${ver}"
+  (
+    cd "$build_dir"
+    makepkg -f --nodeps --noconfirm > /dev/null
+  )
+
+  pkgfile="$(find "$build_dir" -maxdepth 1 -name '*.pkg.tar.*' -print -quit)"
+  if [ -z "$pkgfile" ]; then
+    log_err "makepkg did not produce a package file for '$pkg'."
+    return 1
   fi
-  echo "}"
-} > "$PKGBUILD"
 
-log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
-(
-  cd "$TMP_DIR"
-  makepkg -f --nodeps --noconfirm > /dev/null
-)
-
-PKG_FILE="$(find "$TMP_DIR" -maxdepth 1 -name '*.pkg.tar.*' -print -quit)"
-if [ -z "$PKG_FILE" ]; then
-  log_err "makepkg did not produce a package file."
-  exit 1
-fi
+  log_info "Installing via pacman: $pkg"
+  elevate pacman -U --noconfirm "${BACKEND_FLAGS[@]}" "$pkgfile"
+}
 
 # ------------------------------------------------------------------------------
 # 8. INSTALL
 # ------------------------------------------------------------------------------
-log_info "Installing via pacman..."
-elevate pacman -U --noconfirm "${BACKEND_FLAGS[@]}" "$PKG_FILE"
+CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
+
+# Pre-requisite stages run in order, each in its own transaction.
+STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+if [ -n "$STAGE_TABLE" ]; then
+  while IFS=$'\t' read -r stage stage_deps; do
+    [ -n "$stage" ] || continue
+    helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+    if ! build_and_install "$helper" "$PKG_VERSION" \
+      "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
+      log_err "Pre-requisite stage $stage failed for '$NAME'."
+      exit 1
+    fi
+  done <<< "$STAGE_TABLE"
+fi
+
+build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"
 
 # ------------------------------------------------------------------------------
 # 9. POST-INSTALL HOOK

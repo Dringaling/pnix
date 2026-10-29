@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock pacman for tests.
+echo "pacman $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+
+case "$1" in
+-Qeq)
+	if [ -n "${MOCK_EXPLICIT_PKGS:-}" ]; then
+		for p in ${MOCK_EXPLICIT_PKGS}; do
+			printf '%s\n' "$p"
+		done
+	fi
+	exit 0
+	;;
+-Qdtq)
+	if [ -n "${MOCK_ORPHANS:-}" ]; then
+		for p in ${MOCK_ORPHANS}; do
+			printf '%s\n' "$p"
+		done
+	fi
+	exit 0
+	;;
+-Q | -Qi)
+	pkg="${2:-}"
+	if [ -n "${MOCK_PKG_INSTALLED:-}" ] && [ "${MOCK_PKG_INSTALLED}" = "1" ]; then
+		echo "$pkg 1.0-1"
+		exit 0
+	fi
+	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $pkg "* ]]; then
+		echo "$pkg 1.0-1"
+		exit 0
+	fi
+	exit 1
+	;;
+esac
+
+if [ -n "${MOCK_FAIL_MATCH:-}" ] && [[ "$*" == *"$MOCK_FAIL_MATCH"* ]]; then
+	exit 1
+fi
+exit 0
