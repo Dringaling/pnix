@@ -1,6 +1,6 @@
 # pacmanix-list (backend: pacman)
 
-Backend driver for `pnix-list` on Arch-based systems. Lists pnix metapackages (`meta-*`).
+Backend driver for `pnix-list` on Arch-based systems. Lists pnix metapackages (`pnix-*`).
 
 ## Usage
 
@@ -15,5 +15,5 @@ Run `pacman -h` for the full flag list.
 
 ## Backend notes
 
-- Enumerates explicitly-installed packages (`pacman -Qeq`) and keeps those named `meta-*`.
+- Enumerates explicitly-installed packages (`pacman -Qeq`) and keeps those named `pnix-*`.
 - STATUS is Active when the metapackage is installed, Unregistered otherwise.

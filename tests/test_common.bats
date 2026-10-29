@@ -1,10 +1,20 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+	pnix_test_setup
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 @test "elevate: root runs command directly" {
@@ -128,4 +138,41 @@ setup() {
 	run bash -c "source '$PNIX_ROOT/utils/common.sh'; id() { echo 0; }; elevate echo a b c"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a b c" ]
+}
+
+@test "pnix_pkg_name: adds the pnix- prefix" {
+	[ "$(pnix_pkg_name xfce)" = "pnix-xfce" ]
+}
+
+@test "pnix_pkg_name: is idempotent" {
+	[ "$(pnix_pkg_name pnix-xfce)" = "pnix-xfce" ]
+}
+
+@test "pnix_pkg_name: rejects empty input" {
+	run pnix_pkg_name ""
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_name_is_reserved: rejects pnix command names" {
+	pnix_name_is_reserved gc
+	pnix_name_is_reserved pnix-list
+	pnix_name_is_reserved install
+}
+
+@test "pnix_name_is_reserved: accepts ordinary names" {
+	! pnix_name_is_reserved xfce
+	! pnix_name_is_reserved my-gc
+}
+
+@test "conf_name_is_valid: accepts lowercase package names" {
+	conf_name_is_valid xfce
+	conf_name_is_valid fcitx5-lotus
+	conf_name_is_valid my_app.dev
+}
+
+@test "conf_name_is_valid: rejects bad names" {
+	! conf_name_is_valid "My App"
+	! conf_name_is_valid ""
+	! conf_name_is_valid "-leading"
+	! conf_name_is_valid gc
 }

@@ -18,7 +18,7 @@ Positional arguments map to `-o`, `-t`, `-v`.
 | `-l, --list` | List templates in `templates/<distro>/`. |
 | `-c, --cached` | List profiles in `cached_profiles/<distro>/`. |
 | `-t, --template <name>` | Template to use. Falls back to `DEFAULT_TEMPLATE_NAME`, then a built-in fallback. |
-| `-d, --duplicate <name>` | Duplicate a cached profile; `NAME` and `DESC` are rewritten. |
+| `-d, --duplicate <name>` | Duplicate a cached profile; `NAME` is set to the output base name and `DESC` is rewritten. |
 | `-v, --venv <path>` | Scan for missing `.so` libraries and add package suggestions to `DEPS`. |
 | `-h, --help` | Show this help. |
 
@@ -27,7 +27,8 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - Creates `cached_profiles/<distro>/`, `profiles/<distro>/`, `unused/<distro>/` if missing.
 - Writes the real `.conf` into `cached_profiles/<distro>/` and symlinks it into the current directory.
 - A valid real `.conf` in the current directory is moved into `cached_profiles/<distro>/` and re-linked.
-- Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`.
+- Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
+- `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no `pnix-` prefix (added at install time).
 - Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
 
 ## Examples

@@ -13,7 +13,7 @@ List pnix metapackages for the current distro with status, version, dependency c
 
 ## Output columns
 
-    NAME      Metapackage name.
+    NAME      Installed metapackage name (`pnix-<NAME>`).
     STATUS    Active (installed) or Unregistered (not installed).
     VERSION   Version from the matching profile.
     DEPS      Number of dependencies declared in the profile's DEPS.

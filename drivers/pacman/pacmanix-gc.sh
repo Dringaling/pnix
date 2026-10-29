@@ -65,8 +65,8 @@ TO_REMOVE=()
 while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
 
-  # Only consider packages whose name starts with "meta-" (pnix convention).
-  [[ "$pkg" == meta-* ]] || continue
+  # Only consider packages whose name starts with "pnix-" (pnix convention).
+  [[ "$pkg" == pnix-* ]] || continue
 
   if [[ ! -v ACTIVE_PACKAGES["$pkg"] ]]; then
     TO_REMOVE+=("$pkg")

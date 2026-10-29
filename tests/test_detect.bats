@@ -1,10 +1,25 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	export PNIX_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+	pnix_test_setup
+	# Detection tests exercise os-release; drop the suite-wide overrides.
+	unset PNIX_FORCE_DISTRO PNIX_FORCE_BACKEND
 	export TMP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
 	# shellcheck source=../utils/detect.sh
+	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/detect.sh
 	source "$PNIX_ROOT/utils/detect.sh"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 write_os_release() {
@@ -88,20 +103,20 @@ write_os_release() {
 	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
 		PNIX_FORCE_DISTRO=void \
 		PNIX_FORCE_BACKEND=apt \
-		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }
 
 @test "detect: missing os-release errors" {
 	run env PNIX_OS_RELEASE="$BATS_TEST_TMPDIR/nonexistent" \
-		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }
 
 @test "detect: unsupported distro errors" {
 	write_os_release 'ID=fedora'
 	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }
 
@@ -109,13 +124,13 @@ write_os_release() {
 	write_os_release 'ID=void'
 	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
 		PNIX_FORCE_DISTRO=fedora \
-		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }
 
 @test "detect: ID_LIKE with no supported token errors" {
 	write_os_release 'ID=unknown' 'ID_LIKE="fedora rhel"'
 	run env PNIX_OS_RELEASE="$TMP_OS_RELEASE" \
-		bash -c "source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/detect.sh'; pnix_detect_env"
 	[ "$status" -ne 0 ]
 }

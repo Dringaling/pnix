@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Shared BATS helpers for the pnix test suite.
+#
+# Every test runs inside a throw-away sandbox under $BATS_TEST_TMPDIR, which
+# bats creates and removes itself, so the suite only writes in /tmp.
+# Artifacts left behind by earlier runs (killed runs, backend build dirs) are
+# purged once per run from setup_file(); tests/cleanup.sh stays available as a
+# manual tool for the same purpose.
+
+# Remove artifacts left behind by previous runs. Call from setup_file().
+# The current run's bats tempdir is skipped so a purge never deletes the
+# sandbox of the run that is in progress.
+pnix_test_purge_leftovers() {
+  local root="${TMPDIR:-/tmp}" dir
+  rm -rf "${root}"/pnix-build-* "${root}"/pnix-tests-* 2> /dev/null || true
+  for dir in "${root}"/bats-run-*; do
+    if [ -d "$dir" ] && [ "$dir" != "${BATS_RUN_TMPDIR:-}" ]; then
+      rm -rf "$dir"
+    fi
+  done
+}
+
+# Record the repository state so teardown() can prove tests never write to it.
+pnix_test_snapshot_repo() {
+  REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  export REAL_ROOT
+  git -C "$REAL_ROOT" status --porcelain -- profiles cached_profiles unused templates \
+    > "$BATS_FILE_TMPDIR/repo.snapshot" 2> /dev/null || true
+}
+
+# Create the per-test sandbox and point pnix at it.
+pnix_test_setup() {
+  REAL_ROOT="${REAL_ROOT:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
+  export REAL_ROOT
+  export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
+  # Backend build dirs follow TMPDIR, so keep them inside the sandbox.
+  export TMPDIR="$BATS_TEST_TMPDIR/tmp"
+  mkdir -p "$PNIX_ROOT" "$TMPDIR"
+  cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+  if [ -d "$REAL_ROOT/templates" ]; then
+    cp -a "$REAL_ROOT/templates" "$PNIX_ROOT/"
+  fi
+  mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
+  export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+  # Ensure mocks are executable regardless of repo file modes.
+  chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2> /dev/null || true
+  export PNIX_FORCE_DISTRO=void
+  export PNIX_FORCE_BACKEND=xbps
+  export PNIX_NO_PROMPT=1
+  export PNIX_GC_BIN="$BATS_TEST_DIRNAME/mocks/pnix-gc"
+  # Mocks rely on these; bats does not export them to child processes.
+  export BATS_TEST_TMPDIR
+  export BATS_TEST_DIRNAME
+  export WORK="$BATS_TEST_TMPDIR/work"
+  mkdir -p "$WORK"
+  cd "$WORK" || return 1
+}
+
+# Fail when a test leaves files behind in the repository.
+pnix_test_assert_clean_repo() {
+  local current
+  current="$(mktemp)"
+  git -C "$REAL_ROOT" status --porcelain -- profiles cached_profiles unused templates \
+    > "$current" 2> /dev/null || true
+  if ! diff -u "$BATS_FILE_TMPDIR/repo.snapshot" "$current"; then
+    rm -f "$current"
+    echo "tests wrote into the repository; use the sandbox at \$PNIX_ROOT instead" >&2
+    return 1
+  fi
+  rm -f "$current"
+}

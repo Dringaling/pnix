@@ -27,7 +27,7 @@ Run `pacman -h` for the full list.
 ## Behavior
 
 - Ensures makepkg is available; installs `base-devel` via pacman if missing.
-- Builds in /tmp/pnix-build-XXXXXX (removed via trap).
+- Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, joins with spaces for `depends=()`.
-- Runs makepkg -f --nodeps --noconfirm → elevate pacman -U --noconfirm <pkg>.
-- Runs `post_install()` if defined, then unsets it.
+- Installs the metapackage as `pnix-<NAME>` (the prefix is added automatically).
+- Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

@@ -72,7 +72,7 @@ fi
 # ------------------------------------------------------------------------------
 # 4. TEMP DIR + TRAP
 # ------------------------------------------------------------------------------
-TMP_DIR="$(mktemp -d "/tmp/pnix-build-XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-build-XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM HUP
 
 # ------------------------------------------------------------------------------
@@ -85,12 +85,9 @@ VERSION=""
 ARCH="all"
 DESC=""
 DEPS=""
-REPOS=""
-TAGS="pnix metapackage"
 LONG_DESC=""
 MAINTAINER="pnix <pnix@localhost>"
 HOMEPAGE=""
-LICENSE=""
 CONFLICTS=""
 PROVIDES=""
 REPLACES=""
@@ -103,6 +100,13 @@ if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err "$CONF_FILE is missing NAME, VERSION or DESC."
   exit 1
 fi
+
+if ! conf_name_is_valid "$NAME"; then
+  log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+  exit 1
+fi
+
+PKG_NAME="$(pnix_pkg_name "$NAME")"
 
 # ------------------------------------------------------------------------------
 # 6. ENSURE equivs IS AVAILABLE
@@ -133,7 +137,7 @@ CONTROL_FILE="${TMP_DIR}/control"
   echo "Priority: ${PRIORITY}"
   echo "Standards-Version: 4.6.0"
   echo "Homepage: ${HOMEPAGE}"
-  echo "Package: ${NAME}"
+  echo "Package: ${PKG_NAME}"
   echo "Version: ${VERSION}"
   echo "Maintainer: ${MAINTAINER}"
   echo "Architecture: ${ARCH}"
@@ -147,7 +151,7 @@ CONTROL_FILE="${TMP_DIR}/control"
   fi
 } > "$CONTROL_FILE"
 
-log_info "Building metapackage: ${NAME}-${VERSION}"
+log_info "Building metapackage: ${PKG_NAME}-${VERSION}"
 (
   cd "$TMP_DIR"
   equivs-build control > /dev/null
@@ -169,9 +173,9 @@ elevate apt-get install -y "${BACKEND_FLAGS[@]}" "$DEB_FILE"
 # 9. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
 if declare -f post_install > /dev/null 2>&1; then
-  log_info "Running post_install() for ${NAME}..."
+  log_info "Running post_install() for ${PKG_NAME}..."
   post_install
   unset -f post_install 2> /dev/null || true
 fi
 
-log_info "Profile '${NAME}' installed successfully."
+log_info "Profile '${PKG_NAME}' installed successfully."

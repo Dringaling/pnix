@@ -36,13 +36,13 @@ printf "%-20s %-14s %-10s %-6s %-40s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
 printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
 
 # ------------------------------------------------------------------------------
-# 4. ITERATE MANUALLY-INSTALLED PACKAGES, FILTER BY meta- PREFIX
+# 4. ITERATE MANUALLY-INSTALLED PACKAGES, FILTER BY pnix- PREFIX
 # ------------------------------------------------------------------------------
 while IFS= read -r pkg_name; do
   [ -z "$pkg_name" ] && continue
 
-  # pnix metapackages follow the "meta-*" naming convention.
-  [[ "$pkg_name" == meta-* ]] || continue
+  # pnix metapackages follow the "pnix-*" naming convention.
+  [[ "$pkg_name" == pnix-* ]] || continue
 
   # Look up the matching profile for VERSION / DESC / DEPS count.
   version="?"
@@ -56,7 +56,8 @@ while IFS= read -r pkg_name; do
     DESC=""
     DEPS=""
     . "$conf" 2> /dev/null || true
-    if [ "${NAME:-}" = "$pkg_name" ]; then
+    conf_pkg="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
+    if [ "$conf_pkg" = "$pkg_name" ]; then
       version="${VERSION:-1.0}"
       desc="${DESC:-}"
       if [ -n "${DEPS:-}" ]; then

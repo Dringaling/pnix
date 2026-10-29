@@ -59,12 +59,14 @@ for conf in "${PROFILES_DIR}"/*.conf; do
 
   if [ -n "$match" ]; then
     found=1
-    if dpkg -s "${NAME:-}" > /dev/null 2>&1; then
+    pkg_name="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
+    if [ -n "$pkg_name" ] && dpkg -s "$pkg_name" > /dev/null 2>&1; then
       status="Active"
     else
       status="Unregistered"
     fi
     echo "  * Profile : ${NAME:-$(basename "$conf")}"
+    echo "    Package : ${pkg_name:-?}"
     echo "    Version : ${VERSION:-1.0}"
     echo "    Status  : $status"
     echo "    Purpose : ${DESC:-no description}"

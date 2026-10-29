@@ -1,28 +1,18 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	# Isolate each test in its own copy of the project so tests never
-	# pollute the real repo (profiles/, cached_profiles/, unused/).
-	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
-	mkdir -p "$PNIX_ROOT"
-	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
-	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
-	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
-	# Ensure mocks are executable regardless of repo file modes.
-	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
-	export PNIX_FORCE_DISTRO=void
-	export PNIX_FORCE_BACKEND=xbps
-	export PNIX_NO_PROMPT=1
-	# Point pnix-remove at the pnix-gc mock explicitly so GC tests are
-	# independent of PATH lookup / file mode quirks.
-	export PNIX_GC_BIN="$BATS_TEST_DIRNAME/mocks/pnix-gc"
-	# Mocks rely on these; bats does not export them to child processes.
-	export BATS_TEST_TMPDIR
-	export BATS_TEST_DIRNAME
-	export WORK="$BATS_TEST_TMPDIR/work"
-	mkdir -p "$WORK"
-	cd "$WORK"
+	pnix_test_setup
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 make_conf() {

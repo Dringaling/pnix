@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Clean up artifacts left behind by the BATS test suite.
+# Manual cleanup for pnix test artifacts.
+#
+# The test suite already cleans up after itself: every test runs in a sandbox
+# under $BATS_TEST_TMPDIR, backend build dirs follow $TMPDIR, and each run
+# purges leftovers from previous runs. Use this script only after an
+# interrupted run or to verify that nothing is left behind.
 #
 # Usage:
 #   tests/cleanup.sh            # remove test artifacts
@@ -7,8 +12,9 @@
 #   tests/cleanup.sh --all      # also remove tests/tmp and bats tempdirs
 #
 # Removes:
-#   - /tmp/pnix-build-*         (backend TMP_DIR leftovers)
-#   - /tmp/bats-run-*           (bats tempdirs from interrupted runs, --all)
+#   - $TMPDIR/pnix-build-*      (backend TMP_DIR leftovers)
+#   - $TMPDIR/pnix-tests-*      (reserved test sandbox prefix)
+#   - $TMPDIR/bats-run-*        (bats tempdirs from interrupted runs, --all)
 #   - tests/tmp/                (local scratch dir, --all)
 #   - stray .conf files in profiles/*, cached_profiles/*, unused/*
 #     that were created by tests (identified by test markers).
@@ -45,15 +51,16 @@ run() {
   removed=$((removed + 1))
 }
 
-# 1. Backend temp dirs.
-for d in /tmp/pnix-build-*; do
+# 1. Backend temp dirs and stale test sandboxes.
+TMP_ROOT="${TMPDIR:-/tmp}"
+for d in "$TMP_ROOT"/pnix-build-* "$TMP_ROOT"/pnix-tests-*; do
   [ -e "$d" ] || continue
   run rm -rf "$d"
 done
 
 # 2. Bats tempdirs (only if bats was interrupted).
 if [ "$CLEAN_ALL" -eq 1 ]; then
-  for d in /tmp/bats-run-*; do
+  for d in "$TMP_ROOT"/bats-run-*; do
     [ -e "$d" ] || continue
     run rm -rf "$d"
   done
@@ -65,12 +72,13 @@ if [ "$CLEAN_ALL" -eq 1 ] && [ -d "$ROOT/tests/tmp" ]; then
 fi
 
 # 4. Stray test .conf files across all distros.
-#    Tests use DESC="test profile" or DESC=test, and NAME=work / meta-work.
+#    Tests use DESC="test profile" or DESC=test, and NAME=work / pnix-work.
+#    The optional (meta-|pnix-) group also cleans artifacts from older runs.
 is_test_conf() {
   local f="$1"
   # Tolerate optional quotes, trailing whitespace, and CRLF line endings.
   grep -qE '^DESC="?test( profile)?"?[[:space:]]*$' "$f" 2> /dev/null && return 0
-  grep -qE '^NAME="?(meta-)?work"?[[:space:]]*$' "$f" 2> /dev/null && return 0
+  grep -qE '^NAME="?((meta|pnix)-)?work"?[[:space:]]*$' "$f" 2> /dev/null && return 0
   return 1
 }
 

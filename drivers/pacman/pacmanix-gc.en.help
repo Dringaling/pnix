@@ -24,6 +24,6 @@ Run `pacman -h` for the full flag list.
 ## What it does
 
 1. Enumerates explicitly-installed packages (`pacman -Qeq`).
-2. Keeps only those following the `meta-*` convention.
+2. Keeps only those following the `pnix-*` convention.
 3. Removes metapackages not in --active-list via `pacman -Rns --noconfirm`.
 4. Cleans orphans and cache via `pacman -Rns --noconfirm $(pacman -Qdtq)` and `pacman -Sc --noconfirm`.

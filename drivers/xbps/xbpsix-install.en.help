@@ -28,7 +28,7 @@ Run `xbps-install -h` for the full list.
 
 ## Behavior
 
-- Builds in /tmp/pnix-build-XXXXXX (removed via trap).
+- Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, appends `>=0` to bare names.
-- Runs xbps-create → xbps-rindex -a → elevate xbps-install -Suy.
-- Runs `post_install()` if defined, then unsets it.
+- Installs the metapackage as `pnix-<NAME>` (the prefix is added automatically).
+- Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

@@ -2,11 +2,19 @@ PREFIX ?= /usr/local
 BINDIR ?= $(DESTDIR)$(PREFIX)/bin
 SCRIPTS = init install remove gc list why
 
-.PHONY: all install uninstall
+.PHONY: all install uninstall test lint
 
 all:
 	@echo "Dùng 'sudo make install' để tạo symlink vào $(BINDIR)"
 	@echo "Dùng 'sudo make uninstall' để gỡ bỏ"
+	@echo "Dùng 'make test' để chạy bộ test BATS"
+
+test:
+	@bats tests/
+
+lint:
+	@shfmt -w .
+	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
 
 install:
 	@chmod +x bin/*.sh

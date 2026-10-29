@@ -72,7 +72,7 @@ fi
 # ------------------------------------------------------------------------------
 # 4. TEMP DIR + TRAP
 # ------------------------------------------------------------------------------
-TMP_DIR="$(mktemp -d "/tmp/pnix-build-XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-build-XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM HUP
 
 # ------------------------------------------------------------------------------
@@ -105,6 +105,13 @@ if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   exit 1
 fi
 
+if ! conf_name_is_valid "$NAME"; then
+  log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+  exit 1
+fi
+
+PKG_NAME="$(pnix_pkg_name "$NAME")"
+
 # Test hook: simulate a backend failure.
 if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
   log_err "Simulated backend failure (MOCK_BACKEND_FAIL=1)."
@@ -134,7 +141,7 @@ fi
 
 CREATE_ARGS=()
 CREATE_ARGS+=("-A" "$ARCH")
-CREATE_ARGS+=("-n" "${NAME}-${VERSION}")
+CREATE_ARGS+=("-n" "${PKG_NAME}-${VERSION}")
 CREATE_ARGS+=("-s" "$DESC")
 CREATE_ARGS+=("--compression" "$COMPRESSION")
 
@@ -149,7 +156,7 @@ CREATE_ARGS+=("--compression" "$COMPRESSION")
 [ -n "${REPLACES:-}" ] && CREATE_ARGS+=("-R" "$REPLACES")
 [ -n "${BUILT_WITH:-}" ] && CREATE_ARGS+=("-B" "$BUILT_WITH")
 
-log_info "Building metapackage: ${NAME}-${VERSION}"
+log_info "Building metapackage: ${PKG_NAME}-${VERSION}"
 (
   cd "$TMP_DIR"
   xbps-create "${CREATE_ARGS[@]}" "$DESTDIR"
@@ -174,15 +181,15 @@ if [ "${FORCE:-false}" = "true" ]; then
 fi
 
 log_info "Installing via xbps-install..."
-elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$NAME"
+elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$PKG_NAME"
 
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
 if declare -f post_install > /dev/null 2>&1; then
-  log_info "Running post_install() for ${NAME}..."
+  log_info "Running post_install() for ${PKG_NAME}..."
   post_install
   unset -f post_install 2> /dev/null || true
 fi
 
-log_info "Profile '${NAME}' installed successfully."
+log_info "Profile '${PKG_NAME}' installed successfully."

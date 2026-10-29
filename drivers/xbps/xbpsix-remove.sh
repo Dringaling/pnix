@@ -82,7 +82,12 @@ if [ -z "${NAME:-}" ]; then
   exit 1
 fi
 
-log_info "Profile: $(basename "$CONF_FILE") | Metapackage: $NAME"
+PKG_NAME="$(pnix_pkg_name "$NAME")" || {
+  log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+  exit 1
+}
+
+log_info "Profile: $(basename "$CONF_FILE") | Metapackage: $PKG_NAME"
 
 # ------------------------------------------------------------------------------
 # 5. REMOVE METAPACKAGE
@@ -93,10 +98,10 @@ if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
   exit 1
 fi
 
-if xbps-query "$NAME" > /dev/null 2>&1; then
-  log_info "Removing metapackage: $NAME"
-  elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$NAME"
-  log_info "Removed: $NAME"
+if xbps-query "$PKG_NAME" > /dev/null 2>&1; then
+  log_info "Removing metapackage: $PKG_NAME"
+  elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$PKG_NAME"
+  log_info "Removed: $PKG_NAME"
 else
   log_info "Metapackage '$NAME' is not installed; skipping removal."
 fi
@@ -105,9 +110,9 @@ fi
 # 6. POST-REMOVE HOOK
 # ------------------------------------------------------------------------------
 if declare -f post_remove > /dev/null 2>&1; then
-  log_info "Running post_remove() for ${NAME}..."
+  log_info "Running post_remove() for ${PKG_NAME}..."
   post_remove
   unset -f post_remove 2> /dev/null || true
 fi
 
-log_info "Profile '${NAME}' removed successfully."
+log_info "Profile '${PKG_NAME}' removed successfully."

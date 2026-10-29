@@ -25,6 +25,6 @@ Run `apt-get -h` / `apt-mark -h` for the full flag list.
 ## What it does
 
 1. Enumerates manually-installed packages (`apt-mark showmanual`).
-2. Keeps only those following the `meta-*` convention.
+2. Keeps only those following the `pnix-*` convention.
 3. Purges metapackages not in --active-list via `apt-get purge -y`.
 4. Cleans orphans and cache via `apt-get autoremove --purge -y` and `apt-get clean`.

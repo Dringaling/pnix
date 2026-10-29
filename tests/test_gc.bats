@@ -1,21 +1,18 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	# Isolate each test in its own copy of the project so tests never
-	# pollute the real repo (profiles/, cached_profiles/, unused/).
-	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
-	mkdir -p "$PNIX_ROOT"
-	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
-	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/unused/void"
-	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
-	# Ensure mocks are executable regardless of repo file modes.
-	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
-	export PNIX_FORCE_DISTRO=void
-	export PNIX_FORCE_BACKEND=xbps
-	# Mocks rely on these; bats does not export them to child processes.
-	export BATS_TEST_TMPDIR
-	export BATS_TEST_DIRNAME
+	pnix_test_setup
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 make_conf() {
@@ -50,8 +47,8 @@ EOF
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	make_conf "$PNIX_ROOT/profiles/void/bar.conf" bar
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
-	grep -q 'foo' "$BATS_TEST_TMPDIR/backend-args"
-	grep -q 'bar' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-foo' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-bar' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "gc: .conf missing NAME skipped" {
@@ -96,23 +93,23 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	local list
 	list=$(grep -o -- '--active-list=[^ ]*' "$BATS_TEST_TMPDIR/backend-args" | head -1)
-	[[ "$list" == *"foo"* ]]
+	[[ "$list" == *"pnix-foo"* ]]
 	[[ "$list" != *"bad"* ]]
 }
 
 @test "gc backend: orphan metapackage removed" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="foo-1.0_1 bar-2.0_1 baz-3.0_1"
-	export MOCK_PNIX_TAGS="foo baz"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-bar-2.0_1 pnix-baz-3.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
-	grep -q 'baz' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-baz' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "gc backend: --dry-run does not remove" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="foo-1.0_1 baz-3.0_1"
-	export MOCK_PNIX_TAGS="foo baz"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-baz-3.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
 	! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
 }

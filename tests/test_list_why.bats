@@ -1,19 +1,18 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	# Isolate each test in its own copy of the project so tests never
-	# pollute the real repo (profiles/, cached_profiles/, unused/).
-	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
-	mkdir -p "$PNIX_ROOT"
-	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
-	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
-	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
-	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
-	export PNIX_FORCE_DISTRO=void
-	export PNIX_FORCE_BACKEND=xbps
-	export BATS_TEST_TMPDIR
-	export BATS_TEST_DIRNAME
+	pnix_test_setup
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 make_conf() {
@@ -47,18 +46,18 @@ EOF
 }
 
 @test "list backend: filters by pnix tag" {
-	export MOCK_MANUAL_PKGS="foo-1.0_1 bar-2.0_1 baz-3.0_1"
-	export MOCK_PNIX_TAGS="foo baz"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-bar-2.0_1 pnix-baz-3.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
-	[[ "$output" == *"foo"* ]]
-	[[ "$output" == *"baz"* ]]
-	[[ "$output" != *"bar"* ]]
+	[[ "$output" == *"pnix-foo"* ]]
+	[[ "$output" == *"pnix-baz"* ]]
+	[[ "$output" != *"pnix-bar"* ]]
 }
 
 @test "list backend: counts DEPS" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
-	export MOCK_MANUAL_PKGS="foo-1.0_1"
-	export MOCK_PNIX_TAGS="foo"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"3"* ]]
 }
@@ -74,25 +73,25 @@ DEPS="a
 b"
 TAGS="pnix"
 EOF
-	export MOCK_MANUAL_PKGS="foo-1.0_1"
-	export MOCK_PNIX_TAGS="foo"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"2"* ]]
 }
 
 @test "list backend: Active status" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="foo-1.0_1"
-	export MOCK_PNIX_TAGS="foo"
-	export MOCK_INSTALLED="foo"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo"
+	export MOCK_INSTALLED="pnix-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"Active"* ]]
 }
 
 @test "list backend: Unregistered status" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="foo-1.0_1"
-	export MOCK_PNIX_TAGS="foo"
+	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
+	export MOCK_PNIX_TAGS="pnix-foo"
 	export MOCK_INSTALLED=""
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"Unregistered"* ]]
@@ -151,7 +150,7 @@ EOF
 
 @test "why backend: prints profile info" {
 	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc make"
-	export MOCK_INSTALLED="devtools"
+	export MOCK_INSTALLED="pnix-devtools"
 	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
 	[[ "$output" == *"devtools"* ]]
 	[[ "$output" == *"1.0"* ]]
@@ -187,14 +186,14 @@ EOF
 
 @test "list backend: NAME differs from package name" {
 	cat >"$PNIX_ROOT/profiles/void/weird.conf" <<EOF
-NAME=meta-weird
+NAME=weird
 VERSION=1.0
 DESC=test
 DEPS=""
 TAGS="pnix"
 EOF
-	export MOCK_MANUAL_PKGS="meta-weird-1.0_1"
-	export MOCK_PNIX_TAGS="meta-weird"
+	export MOCK_MANUAL_PKGS="pnix-weird-1.0_1"
+	export MOCK_PNIX_TAGS="pnix-weird"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
-	[[ "$output" == *"meta-weird"* ]]
+	[[ "$output" == *"pnix-weird"* ]]
 }

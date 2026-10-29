@@ -105,7 +105,10 @@ for conf in "${profile_files[@]}"; do
   # shellcheck source=/dev/null
   . "$conf"
   if [ -n "${NAME:-}" ]; then
-    ACTIVE_PACKAGES["$NAME"]=1
+    pkg="$(pnix_pkg_name "$NAME" 2> /dev/null || true)"
+    if [ -n "$pkg" ]; then
+      ACTIVE_PACKAGES["$pkg"]=1
+    fi
   fi
 done
 

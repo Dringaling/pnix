@@ -31,7 +31,7 @@ PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
 
 # Fallback template used when no template file is available.
-FALLBACK_TEMPLATE='NAME="meta-__NAME__"
+FALLBACK_TEMPLATE='NAME="__NAME__"
 VERSION="1.0_1"
 DESC="Metapackage dependencies for __NAME__"
 DEPS="
@@ -161,16 +161,21 @@ fi
 # ------------------------------------------------------------------------------
 # 6. VALIDATION HELPERS
 # ------------------------------------------------------------------------------
-# Check that a .conf file defines all required fields.
+# Check that a .conf file defines all required fields and a valid NAME.
+# Returns 0 when valid, 1 when fields are missing/unreadable, 2 when NAME is
+# invalid (bad charset, reserved command name, or too long once prefixed).
 conf_is_valid() {
-  local file="$1"
+  local file="$1" name
   [ -f "$file" ] || return 1
-  (
+  name="$(
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS TAGS; do
       [ -n "${!v+x}" ] || exit 1
     done
-  )
+    printf '%s\n' "$NAME"
+  )" || return 1
+  conf_name_is_valid "$name" || return 2
+  return 0
 }
 
 # ------------------------------------------------------------------------------
@@ -186,7 +191,6 @@ fi
 [[ "$CONF_FILENAME" != *.conf ]] && CONF_FILENAME="${CONF_FILENAME}.conf"
 
 BASE_NAME="$(basename "$CONF_FILENAME" .conf)"
-PKG_NAME="meta-${BASE_NAME}"
 
 # ------------------------------------------------------------------------------
 # 8. DUPLICATE MODE (-d / --duplicate)
@@ -208,7 +212,7 @@ if [ -n "$ARG_DUPLICATE" ]; then
   fi
 
   cp "$SRC_FILE" "$DEST_FILE"
-  sed -i "s|^NAME=.*|NAME=\"${PKG_NAME}\"|" "$DEST_FILE"
+  sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "$DEST_FILE"
   sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "$DEST_FILE"
 
   mkdir -p "$PROFILES_DIR"
@@ -243,7 +247,9 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
     esac
   fi
 
-  if conf_is_valid "$CONF_FILENAME"; then
+  valid_rc=0
+  conf_is_valid "$CONF_FILENAME" || valid_rc=$?
+  if [ "$valid_rc" -eq 0 ]; then
     # Real, valid file: move into cached_profiles and symlink back.
     DEST_FILE="${CACHED_DIR}/${CONF_FILENAME}"
     if [ -e "$DEST_FILE" ]; then
@@ -255,7 +261,11 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
     log_info "Moved existing '$CONF_FILENAME' into ${CACHED_DIR} and re-linked."
     exit 0
   else
-    log_err "'$CONF_FILENAME' exists but is missing required fields (NAME, VERSION, DESC, DEPS, TAGS)."
+    if [ "$valid_rc" -eq 2 ]; then
+      log_err "'$CONF_FILENAME' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+    else
+      log_err "'$CONF_FILENAME' exists but is missing required fields (NAME, VERSION, DESC, DEPS, TAGS)."
+    fi
     log_err "Please fix or remove it, or use a different output name (-o)."
     exit 1
   fi
@@ -353,9 +363,9 @@ fi
 
 # Normalize NAME / DESC
 if grep -q '^NAME=' "$DEST_FILE"; then
-  sed -i "s|^NAME=.*|NAME=\"${PKG_NAME}\"|" "$DEST_FILE"
+  sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "$DEST_FILE"
 else
-  sed -i "1i NAME=\"${PKG_NAME}\"" "$DEST_FILE"
+  sed -i "1i NAME=\"${BASE_NAME}\"" "$DEST_FILE"
 fi
 
 if grep -q '^DESC=' "$DEST_FILE"; then

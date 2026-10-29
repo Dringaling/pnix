@@ -1,24 +1,20 @@
 #!/usr/bin/env bats
 
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
 setup() {
-	# Isolate each test in its own copy of the project so tests never
-	# pollute the real repo (profiles/, cached_profiles/, unused/).
-	export REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
-	mkdir -p "$PNIX_ROOT"
-	cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
-	mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
-	export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
-	# Ensure mocks are executable regardless of repo file modes.
-	chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2>/dev/null || true
-	export PNIX_FORCE_DISTRO=void
-	export PNIX_FORCE_BACKEND=xbps
-	# Mocks rely on these; bats does not export them to child processes.
-	export BATS_TEST_TMPDIR
-	export BATS_TEST_DIRNAME
-	export WORK="$BATS_TEST_TMPDIR/work"
-	mkdir -p "$WORK"
-	cd "$WORK"
+	# Each test runs in its own sandbox under $BATS_TEST_TMPDIR; the real repo
+	# is never written to (teardown() asserts this).
+	pnix_test_setup
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
 }
 
 make_conf() {
@@ -170,8 +166,35 @@ EOF
 @test "install backend: TMP_DIR cleaned up" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
-	run bash -c "ls /tmp/pnix-build-* 2>/dev/null"
+	run bash -c "ls \"$TMPDIR\"/pnix-build-* 2>/dev/null"
 	[ "$status" -ne 0 ]
+}
+
+@test "install backend: package name is pnix-<NAME>" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- '-n pnix-myapp-1.0' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install: rejects NAME that shadows a pnix command" {
+	make_conf "$WORK/gc.conf" gc
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/gc.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"invalid NAME"* ]]
+}
+
+@test "install: rejects NAME outside the package charset" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME="My App"
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"invalid NAME"* ]]
 }
 
 @test "install backend: post_install hook executed" {

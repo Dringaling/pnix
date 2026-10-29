@@ -93,17 +93,22 @@ fi
 # ------------------------------------------------------------------------------
 # 6. HELPERS
 # ------------------------------------------------------------------------------
-# Validate that a .conf defines the required fields.
+# Validate that a .conf defines the required fields and a valid NAME.
+# Returns 0 when valid, 1 when fields are missing/unreadable, 2 when NAME is
+# invalid (bad charset, reserved command name, or too long once prefixed).
 conf_is_valid() {
-  local file="$1"
+  local file="$1" name
   [ -f "$file" ] || return 1
-  (
+  name="$(
     # shellcheck disable=SC1090
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS; do
       [ -n "${!v+x}" ] || exit 1
     done
-  )
+    printf '%s\n' "$NAME"
+  )" || return 1
+  conf_name_is_valid "$name" || return 2
+  return 0
 }
 
 # Resolve a user-supplied profile argument to an absolute path.
@@ -191,14 +196,19 @@ rollback_profile() {
 # Install a single profile. Returns the backend's exit code.
 install_one() {
   local conf="$1"
-  local name
+  local name rc=0
   name="$(basename "$conf")"
 
   CREATED_SYMLINK=0
   CREATED_CACHED_SYMLINK=0
 
-  if ! conf_is_valid "$conf"; then
-    log_err "'$name' is missing required fields (NAME, VERSION, DESC, DEPS)."
+  conf_is_valid "$conf" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    if [ "$rc" -eq 2 ]; then
+      log_err "'$name' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+    else
+      log_err "'$name' is missing required fields (NAME, VERSION, DESC, DEPS)."
+    fi
     return 1
   fi
 

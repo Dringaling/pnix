@@ -58,7 +58,8 @@ while IFS= read -r pkg; do
     DESC=""
     DEPS=""
     . "$conf" 2> /dev/null || true
-    if [ "${NAME:-}" = "$pkg_name" ]; then
+    conf_pkg="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
+    if [ "$conf_pkg" = "$pkg_name" ]; then
       version="${VERSION:-1.0}"
       desc="${DESC:-}"
       if [ -n "${DEPS:-}" ]; then

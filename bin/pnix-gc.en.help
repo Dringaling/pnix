@@ -15,7 +15,7 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
 ## What it does
 
 1. Removes broken symlinks in profiles/${PNIX_DISTRO}/.
-2. Collects the NAME of every valid profile into an active-package list.
+2. Collects every valid profile's package name (`pnix-<NAME>`) into an active-package list.
 3. Delegates to the backend driver, which removes pnix-tagged metapackages no longer backed by a profile and cleans orphans/cache.
 4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
 

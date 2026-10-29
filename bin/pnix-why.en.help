@@ -15,5 +15,5 @@ Trace which profile(s) declare a given package in their `DEPS`.
 
 - Scans every `.conf` in `profiles/${PNIX_DISTRO}/`.
 - Matches `<package_name>` as a whole token in `DEPS` (no substring matches).
-- For each match, prints the profile name, version, install status, purpose, and the resolved profile path.
+- For each match, prints the profile name, the installed package name (`pnix-<NAME>`), version, install status, purpose, and the resolved profile path.
 - If no profile declares the package, prints a "not found" notice.

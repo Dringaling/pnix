@@ -2,10 +2,18 @@
 # Mock xbps-query for tests.
 case "$1" in
 -m)
-	printf '%s\n' ${MOCK_MANUAL_PKGS:-}
+	if [ -n "${MOCK_MANUAL_PKGS:-}" ]; then
+		for p in ${MOCK_MANUAL_PKGS}; do
+			printf '%s\n' "$p"
+		done
+	fi
 	;;
 -oO)
-	printf '%s\n' ${MOCK_ORPHANS:-}
+	if [ -n "${MOCK_ORPHANS:-}" ]; then
+		for p in ${MOCK_ORPHANS}; do
+			printf '%s\n' "$p"
+		done
+	fi
 	;;
 -p)
 	prop="$2"

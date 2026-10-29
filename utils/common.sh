@@ -44,6 +44,53 @@ elevate() {
   return 1
 }
 
+# ------------------------------------------------------------------------------
+# Package identity helpers.
+#
+# A profile's NAME is a bare base name (e.g. "xfce"). The package that pnix
+# builds from it is always "pnix-<base>"; the prefix is added at build time so
+# profiles never have to repeat it.
+# ------------------------------------------------------------------------------
+
+# Map a profile NAME to its package name. Idempotent: "pnix-x" stays "pnix-x".
+pnix_pkg_name() {
+  local name="${1:-}"
+  if [ -z "$name" ]; then
+    return 1
+  fi
+  case "$name" in
+    pnix-*) printf '%s\n' "$name" ;;
+    *) printf 'pnix-%s\n' "$name" ;;
+  esac
+}
+
+# Return 0 when the name (with or without the "pnix-" prefix) would shadow a
+# pnix command.
+pnix_name_is_reserved() {
+  local name="${1:-}"
+  case "$name" in
+    pnix-*) name="${name#pnix-}" ;;
+  esac
+  case "$name" in
+    init | install | remove | gc | list | why) return 0 ;;
+  esac
+  return 1
+}
+
+# Validate a profile NAME: lowercase package charset, no CLI collision, and the
+# prefixed package name must stay within the backend's length limit.
+conf_name_is_valid() {
+  local name="${1:-}" pkg
+  if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
+    return 1
+  fi
+  if pnix_name_is_reserved "$name"; then
+    return 1
+  fi
+  pkg="$(pnix_pkg_name "$name")" || return 1
+  [ "${#pkg}" -le 64 ]
+}
+
 # Resolve the help language: PNIX_LANG -> LANG (normalized) -> en.
 _pnix_help_lang() {
   local lang=""
