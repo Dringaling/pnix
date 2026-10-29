@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # utils/detect.sh - Detect distro and package manager backend for pnix.
 #
 # Exposes:

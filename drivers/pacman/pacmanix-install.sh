@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
@@ -88,7 +90,7 @@ DEPS=""
 LONG_DESC=""
 MAINTAINER="pnix <pnix@localhost>"
 HOMEPAGE=""
-LICENSE="custom"
+LICENSE="CC0-1.0"
 CONFLICTS=""
 PROVIDES=""
 REPLACES=""
@@ -103,6 +105,12 @@ fi
 if ! conf_name_is_valid "$NAME"; then
   log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
   exit 1
+fi
+
+LICENSE="${LICENSE:-CC0-1.0}"
+if ! pnix_license_is_valid "$LICENSE"; then
+  log_warn "Invalid SPDX license identifier '$LICENSE'; falling back to CC0-1.0."
+  LICENSE="CC0-1.0"
 fi
 
 PKG_TOKEN="$(pnix_token_ensure)" || {

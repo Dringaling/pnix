@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # Shared BATS helpers for the pnix test suite.
 #
 # Every test runs inside a throw-away sandbox under $BATS_TEST_TMPDIR, which

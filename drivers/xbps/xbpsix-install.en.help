@@ -24,8 +24,10 @@ Run `xbps-install -h` for the full list.
     REPOS                        Extra repositories passed to xbps-install.
     PRE_DEPS                     Ordered pre-requisite stages, separated by a `---` line.
     TAGS                         Default: "pnix metapackage".
-    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES, BUILT_WITH, COMPRESSION
+    LONG_DESC, MAINTAINER, HOMEPAGE, CONFLICTS, PROVIDES, REPLACES, BUILT_WITH, COMPRESSION
                                  Forwarded to xbps-create.
+    LICENSE                      Single SPDX identifier (default: CC0-1.0), passed as `-l`.
+                                 Invalid values fall back to CC0-1.0 with a warning.
 
 ## Behavior
 

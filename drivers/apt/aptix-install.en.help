@@ -21,8 +21,11 @@ Run `apt-get -h` for the full list.
     NAME, VERSION, DESC, DEPS    Required.
     ARCH                         Default: all.
     TAGS                         Default: "pnix metapackage".
-    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES, SECTION, PRIORITY
+    LONG_DESC, MAINTAINER, HOMEPAGE, CONFLICTS, PROVIDES, REPLACES, SECTION, PRIORITY
                                  Forwarded to the equivs control file.
+    LICENSE                      Single SPDX identifier (default: CC0-1.0). Debian control
+                                 has no License field, so this stays metadata only until a
+                                 DEP-5 `copyright` file is shipped (phase 2).
 
 ## Behavior
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 
 load helper
 
@@ -301,4 +303,40 @@ EOF
 	[ "$status" -ne 0 ]
 	! grep -q -- '-n pnix-deadbeef00-myapp-1.0' "$BATS_TEST_TMPDIR/backend-args"
 	[ ! -L "$PNIX_ROOT/profiles/void/myapp.conf" ]
+}
+
+@test "install backend: defaults to the CC0-1.0 metadata license" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- '-l CC0-1.0' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install backend: keeps a custom SPDX license" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+LICENSE="MPL-2.0"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- '-l MPL-2.0' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install backend: invalid license falls back to CC0-1.0" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+LICENSE="GPL-3.0-or-later OR MIT"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- '-l CC0-1.0' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"Invalid SPDX"* ]]
 }

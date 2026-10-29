@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # utils/common.sh - Shared helpers for pnix: logging, privilege elevation, help.
 
 # Logging helpers. log_info -> stdout, log_warn/log_err -> stderr.
@@ -207,6 +209,12 @@ conf_name_is_valid() {
   # "pnix-" + token + "-" + NAME + "-rN" must fit in 64 chars.
   max=$((64 - 5 - PNIX_TOKEN_LEN - 1 - 3))
   [ "${#name}" -le "$max" ]
+}
+
+# Return 0 when the value looks like a single SPDX license identifier.
+# SPDX expressions (AND/OR/WITH) are not supported; use one id per profile.
+pnix_license_is_valid() {
+  [[ "${1:-}" =~ ^[A-Za-z0-9][A-Za-z0-9.+-]*$ ]]
 }
 
 # ------------------------------------------------------------------------------

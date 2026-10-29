@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 
 load helper
 
@@ -252,4 +254,18 @@ teardown() {
 	! conf_name_is_valid ""
 	! conf_name_is_valid "-leading"
 	! conf_name_is_valid gc
+}
+
+@test "pnix_license_is_valid: accepts SPDX identifiers" {
+	pnix_license_is_valid CC0-1.0
+	pnix_license_is_valid MPL-2.0
+	pnix_license_is_valid GPL-3.0-or-later
+	pnix_license_is_valid MIT
+}
+
+@test "pnix_license_is_valid: rejects expressions and blanks" {
+	! pnix_license_is_valid ""
+	! pnix_license_is_valid "GPL-3.0-or-later OR MIT"
+	! pnix_license_is_valid "GPL/3"
+	! pnix_license_is_valid " GPL-3.0-or-later"
 }

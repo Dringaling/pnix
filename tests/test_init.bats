@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 
 load helper
 
@@ -223,4 +225,10 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-init.sh"
 	[ "$status" -eq 0 ]
 	grep -q 'PRE_DEPS' "$PNIX_ROOT/cached_profiles/void/work.conf"
+}
+
+@test "init: template declares the CC0-1.0 metadata license" {
+	run "$PNIX_ROOT/bin/pnix-init.sh"
+	[ "$status" -eq 0 ]
+	grep -q '^LICENSE="CC0-1.0"' "$PNIX_ROOT/cached_profiles/void/work.conf"
 }

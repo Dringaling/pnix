@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # Mock doas for tests: run the command directly.
 exec "$@"

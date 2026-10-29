@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
@@ -41,7 +43,7 @@ TAGS="pnix metapackage"
 ARCH="noarch"
 MAINTAINER="pnix <pnix@localhost>"
 HOMEPAGE="https://github.com/Dringaling/pnix"
-LICENSE="GPLv3"
+LICENSE="CC0-1.0"
 BUILT_WITH="pnix-0.1"
 COMPRESSION="zstd"
 LONG_DESC="

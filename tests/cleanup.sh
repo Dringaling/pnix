@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # Manual cleanup for pnix test artifacts.
 #
 # The test suite already cleans up after itself: every test runs in a sandbox

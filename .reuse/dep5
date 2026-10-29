@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: pnix
+Upstream-Contact: Dringaling
+Source: https://github.com/Dringaling/pnix
+
+Files: profiles/* cached_profiles/* unused/* templates/*
+Copyright: 2026 Dringaling
+License: CC0-1.0
+
+Files: *
+Copyright: 2026 Dringaling
+License: MPL-2.0

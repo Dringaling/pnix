@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
 # Mock xbps-create for tests.
 echo "xbps-create $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
 exit 0

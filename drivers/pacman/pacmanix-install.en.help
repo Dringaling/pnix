@@ -21,8 +21,11 @@ Run `pacman -h` for the full list.
     NAME, VERSION, DESC, DEPS    Required.
     ARCH                         Default: any.
     TAGS                         Default: "pnix metapackage".
-    LONG_DESC, MAINTAINER, HOMEPAGE, LICENSE, CONFLICTS, PROVIDES, REPLACES
+    LONG_DESC, MAINTAINER, HOMEPAGE, CONFLICTS, PROVIDES, REPLACES
                                  Forwarded to the PKGBUILD.
+    LICENSE                      Single SPDX identifier (default: CC0-1.0), written to
+                                 `license=()`. `custom` is not used: the metapackage ships
+                                 no license file, which Arch would require.
 
 ## Behavior
 
