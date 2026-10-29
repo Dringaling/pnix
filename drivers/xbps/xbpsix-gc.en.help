@@ -27,5 +27,5 @@ Run `xbps-query -h` / `xbps-remove -h` for the full flag list.
 1. Enumerates manually-installed packages (`xbps-query -m`).
 2. Keeps only packages named `pnix-<token>-*`; `--force` accepts any token.
 3. Keeps `-r<N>` helpers while their parent profile is still active.
-4. Removes metapackages not in --active-list via `xbps-remove -y`.
+4. Removes metapackages not in --active-list via `xbps-remove -y` and drops their build records from `.pnix.state`.
 5. Cleans orphans and cache via `xbps-remove -yoO`.

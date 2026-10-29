@@ -46,6 +46,23 @@ elevate() {
   return 1
 }
 
+# Refuse to run as root: pnix owns files inside the repository (profiles/,
+# cached_profiles/, .pnix.state) and elevates only package-manager commands.
+# PNIX_FAKE_UID is a test hook; PNIX_ALLOW_ROOT=1 is for disposable containers.
+pnix_require_nonroot() {
+  local uid="${PNIX_FAKE_UID:-$(id -u)}"
+  if [ "$uid" -ne 0 ]; then
+    return 0
+  fi
+  if [ "${PNIX_ALLOW_ROOT:-0}" = "1" ]; then
+    log_warn "Running as root: repository files will be owned by root."
+    return 0
+  fi
+  log_err "Refusing to run as root: pnix manages files in this repository and elevates package-manager commands itself (sudo/doas)."
+  log_err "Run it as your normal user. Set PNIX_ALLOW_ROOT=1 only for disposable containers (makepkg still refuses root)."
+  return 1
+}
+
 # ------------------------------------------------------------------------------
 # Package identity helpers.
 #
@@ -99,6 +116,68 @@ pnix_token_ensure() {
   printf 'PNIX_TOKEN=%s\n' "$token" > "$tmp" || return 1
   mv -f "$tmp" "$file" || return 1
   printf '%s\n' "$token"
+}
+
+# Digest of a profile file, used to detect "nothing changed" between installs.
+pnix_conf_digest() {
+  local file
+  file="$(readlink -f "${1:-}")"
+  [ -f "$file" ] || return 1
+  if command -v sha256sum > /dev/null 2>&1; then
+    sha256sum -- "$file" | awk '{print $1}'
+  elif command -v shasum > /dev/null 2>&1; then
+    shasum -a 256 -- "$file" | awk '{print $1}'
+  else
+    return 1
+  fi
+}
+
+# Print "<digest> <version>" recorded for a package, or fail when unknown.
+pnix_record_get() {
+  local pkg="${1:-}" file line
+  [ -n "$pkg" ] || return 1
+  file="$(pnix_state_file)"
+  [ -r "$file" ] || return 1
+  line="$(grep -F "BUILD ${pkg} " "$file" 2> /dev/null | tail -n 1)"
+  [ -n "$line" ] || return 1
+  printf '%s\n' "${line#BUILD "${pkg}" }"
+}
+
+# Record "<digest> <version>" for a package, preserving the token and the
+# records of other packages. Rewrites the state file atomically.
+pnix_record_set() {
+  local pkg="${1:-}" digest="${2:-}" version="${3:-}" file tmp line
+  [ -n "$pkg" ] && [ -n "$digest" ] && [ -n "$version" ] || return 1
+  file="$(pnix_state_file)"
+  tmp="${file}.$$"
+  : > "$tmp" || return 1
+  if [ -r "$file" ]; then
+    while IFS= read -r line; do
+      case "$line" in
+        "BUILD ${pkg} "*) continue ;;
+      esac
+      printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+  fi
+  printf 'BUILD %s %s %s\n' "$pkg" "$digest" "$version" >> "$tmp"
+  mv -f "$tmp" "$file"
+}
+
+# Drop the build record of a package, preserving the token and other records.
+pnix_record_del() {
+  local pkg="${1:-}" file tmp line
+  [ -n "$pkg" ] || return 1
+  file="$(pnix_state_file)"
+  [ -r "$file" ] || return 0
+  tmp="${file}.$$"
+  : > "$tmp" || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      "BUILD ${pkg} "*) continue ;;
+    esac
+    printf '%s\n' "$line" >> "$tmp"
+  done < "$file"
+  mv -f "$tmp" "$file"
 }
 
 # Map a profile NAME to its package name: "pnix-<token>-<NAME>".

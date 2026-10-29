@@ -110,6 +110,9 @@ if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   else
     echo "--> Removing ${#TO_REMOVE[@]} unmanaged metapackage(s)..."
     elevate apt-get purge -y "${TO_REMOVE[@]}"
+    for pkg in "${TO_REMOVE[@]}"; do
+      pnix_record_del "$pkg" || log_warn "Cannot drop the build record for $pkg."
+    done
   fi
 else
   echo "--> System is in sync; no stale metapackages."

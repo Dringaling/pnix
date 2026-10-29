@@ -26,5 +26,5 @@ Run `apt-get -h` / `apt-mark -h` for the full flag list.
 
 1. Enumerates manually-installed packages (`apt-mark showmanual`).
 2. Keeps only packages named `pnix-<token>-*` (ownership token); `--force` accepts any token, and `-r<N>` helpers stay while their parent profile is active.
-3. Purges metapackages not in --active-list via `apt-get purge -y`.
+3. Purges metapackages not in --active-list via `apt-get purge -y` and drops their build records from `.pnix.state`.
 4. Cleans orphans and cache via `apt-get autoremove --purge -y` and `apt-get clean`.

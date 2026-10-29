@@ -118,6 +118,9 @@ if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   else
     echo "--> Đang gỡ bỏ ${#TO_REMOVE[@]} metapackage không còn quản lý..."
     elevate xbps-remove -y "${TO_REMOVE[@]}"
+    for pkg in "${TO_REMOVE[@]}"; do
+      pnix_record_del "$pkg" || log_warn "Cannot drop the build record for $pkg."
+    done
   fi
 else
   echo "--> Hệ thống đồng bộ, không có metapackage thừa."

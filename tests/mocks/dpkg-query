@@ -27,6 +27,7 @@ done
 case "$fmt" in
 *'${Section}'*) printf '%s\n' "${MOCK_SECTION:-misc}" ;;
 *'${Package}'*) printf '%s\n' "${pkg:-${MOCK_PACKAGE:-unknown}}" ;;
+*'${Version}'*) printf '%s\n' "${MOCK_PKG_VERSION:-1.0-1}" ;;
 *) printf '%s\n' "${pkg:-}" ;;
 esac
 exit 0

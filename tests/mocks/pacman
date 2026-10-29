@@ -24,11 +24,11 @@ case "$1" in
 -Q | -Qi)
 	pkg="${2:-}"
 	if [ -n "${MOCK_PKG_INSTALLED:-}" ] && [ "${MOCK_PKG_INSTALLED}" = "1" ]; then
-		echo "$pkg 1.0-1"
+		echo "$pkg ${MOCK_PKG_VERSION:-1.0-1}"
 		exit 0
 	fi
 	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $pkg "* ]]; then
-		echo "$pkg 1.0-1"
+		echo "$pkg ${MOCK_PKG_VERSION:-1.0-1}"
 		exit 0
 	fi
 	exit 1

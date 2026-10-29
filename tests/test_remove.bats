@@ -227,3 +227,42 @@ EOF
 	grep -q '^NAME="cachedsrc"' "$PNIX_ROOT/cached_profiles/void/myapp.conf"
 	[ -n "$(ls -A "$PNIX_ROOT/unused/void")" ]
 }
+
+write_state() {
+	cat >"$PNIX_ROOT/.pnix.state" <<STATE
+PNIX_TOKEN=deadbeef00
+BUILD pnix-deadbeef00-myapp aaa 1.0
+BUILD pnix-deadbeef00-myapp-r1 bbb 1.0
+BUILD pnix-deadbeef00-other ccc 1.0
+STATE
+}
+
+@test "remove backend: drops the build records of the profile and its helpers" {
+	make_conf "$WORK/myapp.conf"
+	write_state
+	export MOCK_PKG_INSTALLED=1
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-myapp-1.0_1 pnix-deadbeef00-myapp-r1-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q 'BUILD pnix-deadbeef00-myapp ' "$PNIX_ROOT/.pnix.state"
+	! grep -q 'BUILD pnix-deadbeef00-myapp-r1 ' "$PNIX_ROOT/.pnix.state"
+	grep -q 'BUILD pnix-deadbeef00-other ' "$PNIX_ROOT/.pnix.state"
+	grep -q '^PNIX_TOKEN=deadbeef00$' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "remove backend: keeps the build record when the backend fails" {
+	make_conf "$WORK/myapp.conf"
+	write_state
+	export MOCK_BACKEND_FAIL=1
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	grep -q 'BUILD pnix-deadbeef00-myapp ' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "remove backend: works when no state file exists" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=1
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$PNIX_ROOT/.pnix.state" ]
+}

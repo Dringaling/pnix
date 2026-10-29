@@ -340,3 +340,59 @@ EOF
 	grep -q -- '-l CC0-1.0' "$BATS_TEST_TMPDIR/backend-args"
 	[[ "$output" == *"Invalid SPDX"* ]]
 }
+
+@test "install: refuses to run as root" {
+	make_conf "$WORK/myapp.conf"
+	run env PNIX_FAKE_UID=0 "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Refusing to run as root"* ]]
+	[ ! -e "$BATS_TEST_TMPDIR/backend-args" ]
+}
+
+@test "install: PNIX_ALLOW_ROOT=1 permits root with a warning" {
+	make_conf "$WORK/myapp.conf"
+	run env PNIX_FAKE_UID=0 PNIX_ALLOW_ROOT=1 "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"owned by root"* ]]
+}
+
+@test "install backend: unchanged profile is skipped on the second run" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	local before
+	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000_1"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+	[ "$(wc -l <"$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+}
+
+@test "install backend: changed profile rebuilds" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000_1"
+	sed -i 's/^DEPS=.*/DEPS="extra"/' "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Building metapackage"* ]]
+}
+
+@test "install backend: FORCE=true rebuilds an unchanged profile" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+FORCE="true"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000_1"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Building metapackage"* ]]
+}

@@ -21,8 +21,10 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 
 ## Behavior
 
+- Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 - Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
 - Calls the backend first (which removes `pnix-<token>-<NAME>`, then its `-r<N>` pre-requisite helpers in reverse order); on failure the profile state is left unchanged.
+- On success, drops the `BUILD` records of the package and its helpers from `.pnix.state`, so a later install rebuilds instead of reporting "up to date".
 - `profiles/<distro>/` only ever holds symlinks: a symlink entry is removed; a real file entry is first moved into `cached_profiles/<distro>/` (the profile is deactivated, data kept).
 - With `-u`, the real file in `cached_profiles/<distro>/` or the current directory is archived into `unused/<distro>/` and any dangling cached symlink is removed. A name collision in `cached_profiles/` keeps the cached entry and archives the incoming file instead.
 - Without `--gc`, prompts `[y/N]` before running `pnix-gc`.

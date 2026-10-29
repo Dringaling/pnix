@@ -126,6 +126,42 @@ PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
   log_err "Cannot derive the package name for '$NAME'."
   exit 1
 }
+# Installed version of a package, or nothing when it is not installed.
+pkg_installed_version() {
+  xbps-query -p pkgver "$1" 2> /dev/null
+}
+
+DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
+  log_err "Cannot compute a digest for $CONF_FILE."
+  exit 1
+}
+
+# Idempotency: skip the whole build when the profile and its helpers are
+# unchanged since the last successful install (FORCE=true overrides).
+if [ "${FORCE:-false}" != "true" ]; then
+  RECORD="$(pnix_record_get "$PKG_NAME" || true)"
+  if [ -n "$RECORD" ]; then
+    rec_digest="${RECORD%% *}"
+    rec_version="${RECORD#* }"
+    skip=0
+    if [ "$rec_digest" = "$DIGEST" ] && [ "$(pkg_installed_version "$PKG_NAME")" = "$rec_version" ]; then
+      skip=1
+      while IFS=$'\t' read -r stage _; do
+        [ -n "$stage" ] || continue
+        helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+        if [ "$(pkg_installed_version "$helper")" != "$rec_version" ]; then
+          skip=0
+          break
+        fi
+      done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+    fi
+    if [ "$skip" -eq 1 ]; then
+      log_info "Profile '$NAME' is up to date (${PKG_NAME} ${rec_version}); nothing to do."
+      exit 0
+    fi
+  fi
+fi
+
 PKG_VERSION="$(pnix_build_version "$VERSION")_$(pnix_version_rev "$VERSION")"
 # Token tag is metadata only; the package name is the source of truth.
 TAGS="${TAGS:+$TAGS }pnix-${PKG_TOKEN}"
@@ -233,4 +269,5 @@ if declare -f post_install > /dev/null 2>&1; then
   unset -f post_install 2> /dev/null || true
 fi
 
+pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn "Cannot record the build digest in $(pnix_state_file)."
 log_info "Profile '${PKG_NAME}' installed successfully."

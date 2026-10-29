@@ -182,3 +182,29 @@ EOF
 	[ "$r1" -lt "$r2" ]
 	[ "$r2" -lt "$main" ]
 }
+
+@test "apt: unchanged profile is skipped on the second run" {
+	make_conf "$WORK/app.conf"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local before
+	before="$(grep -c '^\(equivs-build\|apt-get install\)' "$BATS_TEST_TMPDIR/backend-args")"
+	export MOCK_PKG_VERSION="1.0.1700000000"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+	[ "$(grep -c '^\(equivs-build\|apt-get install\)' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+}
+
+@test "pacman: unchanged profile is skipped on the second run" {
+	make_conf "$WORK/app.conf"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local before
+	before="$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")"
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+	[ "$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+}

@@ -121,6 +121,7 @@ while IFS= read -r helper; do
     log_err "Failed to remove pre-requisite metapackage '$helper'."
     exit 1
   }
+  pnix_record_del "$helper" || log_warn "Cannot drop the build record for $helper."
 done < <(
   xbps-query -m 2> /dev/null | while IFS= read -r pkg; do
     [ -n "$pkg" ] || continue
@@ -132,6 +133,8 @@ done < <(
     esac
   done | sort -rn | cut -f2
 )
+
+pnix_record_del "$PKG_NAME" || log_warn "Cannot drop the build record for $PKG_NAME."
 
 # ------------------------------------------------------------------------------
 # 6. POST-REMOVE HOOK

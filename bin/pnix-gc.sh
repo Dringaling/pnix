@@ -24,6 +24,7 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
+pnix_require_nonroot || exit 1
 
 PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
 CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"

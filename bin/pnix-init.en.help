@@ -28,6 +28,7 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - Writes the real `.conf` into `cached_profiles/<distro>/` and symlinks it into the current directory.
 - A valid real `.conf` in the current directory is moved into `cached_profiles/<distro>/` and re-linked.
 - Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
+- Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 - `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no prefix (added at install time).
 - Creates `.pnix.state` (gitignored) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`.
 - The generated profile uses `LICENSE="CC0-1.0"` (SPDX metadata for the metapackage) and documents `PRE_DEPS`: ordered pre-requisite stages separated by a `---` line, installed one transaction each before the metapackage.

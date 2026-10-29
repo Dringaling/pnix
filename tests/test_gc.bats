@@ -184,3 +184,30 @@ EOF
 	[ ! -L "$PNIX_ROOT/profiles/void/foo.conf" ]
 	grep -q '^NAME="fromcache"' "$PNIX_ROOT/cached_profiles/void/foo.conf"
 }
+
+@test "gc backend: drops build records of removed packages only" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-baz-3.0_1"
+	cat >"$PNIX_ROOT/.pnix.state" <<STATE
+PNIX_TOKEN=deadbeef00
+BUILD pnix-deadbeef00-foo aaa 1.0
+BUILD pnix-deadbeef00-baz bbb 3.0
+STATE
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	! grep -q 'BUILD pnix-deadbeef00-baz ' "$PNIX_ROOT/.pnix.state"
+	grep -q 'BUILD pnix-deadbeef00-foo ' "$PNIX_ROOT/.pnix.state"
+	grep -q '^PNIX_TOKEN=deadbeef00$' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "gc backend: --dry-run keeps build records" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-baz-3.0_1"
+	cat >"$PNIX_ROOT/.pnix.state" <<STATE
+PNIX_TOKEN=deadbeef00
+BUILD pnix-deadbeef00-baz bbb 3.0
+STATE
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
+	[ "$status" -eq 0 ]
+	grep -q 'BUILD pnix-deadbeef00-baz ' "$PNIX_ROOT/.pnix.state"
+}

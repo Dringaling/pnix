@@ -269,3 +269,77 @@ teardown() {
 	! pnix_license_is_valid "GPL/3"
 	! pnix_license_is_valid " GPL-3.0-or-later"
 }
+
+@test "pnix_conf_digest: stable for same content, changes with content" {
+	local f="$BATS_TEST_TMPDIR/p.conf" a b
+	printf 'NAME=x\n' >"$f"
+	a="$(pnix_conf_digest "$f")"
+	b="$(pnix_conf_digest "$f")"
+	[ -n "$a" ]
+	[ "$a" = "$b" ]
+	printf 'NAME=y\n' >"$f"
+	[ "$(pnix_conf_digest "$f")" != "$a" ]
+}
+
+@test "pnix_record_set/get: round-trip, preserve token, replace own record" {
+	printf 'PNIX_TOKEN=deadbeef00\n' >"$PNIX_ROOT/.pnix.state"
+	pnix_record_set pkg-a abc 1.0
+	pnix_record_set pkg-b def 2.0
+	[ "$(pnix_record_get pkg-a)" = "abc 1.0" ]
+	[ "$(pnix_record_get pkg-b)" = "def 2.0" ]
+	run pnix_record_get missing
+	[ "$status" -eq 1 ]
+	grep -q '^PNIX_TOKEN=deadbeef00$' "$PNIX_ROOT/.pnix.state"
+	pnix_record_set pkg-a xyz 1.1
+	[ "$(pnix_record_get pkg-a)" = "xyz 1.1" ]
+	[ "$(grep -c 'BUILD pkg-a ' "$PNIX_ROOT/.pnix.state")" -eq 1 ]
+}
+
+@test "pnix_record_del: drops only the given record and keeps the token" {
+	printf 'PNIX_TOKEN=deadbeef00\n' >"$PNIX_ROOT/.pnix.state"
+	pnix_record_set pkg-a abc 1.0
+	pnix_record_set pkg-b def 2.0
+	run pnix_record_del pkg-a
+	[ "$status" -eq 0 ]
+	run pnix_record_get pkg-a
+	[ "$status" -eq 1 ]
+	[ "$(pnix_record_get pkg-b)" = "def 2.0" ]
+	grep -q '^PNIX_TOKEN=deadbeef00$' "$PNIX_ROOT/.pnix.state"
+	! grep -q 'BUILD pkg-a ' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "pnix_record_del: keeps stage records of another package" {
+	printf 'PNIX_TOKEN=deadbeef00\n' >"$PNIX_ROOT/.pnix.state"
+	pnix_record_set pkg-a abc 1.0
+	pnix_record_set pkg-a-r1 def 1.0
+	pnix_record_del pkg-a
+	[ "$(pnix_record_get pkg-a-r1)" = "def 1.0" ]
+}
+
+@test "pnix_record_del: unknown package or missing state is a no-op" {
+	local before
+	printf 'PNIX_TOKEN=deadbeef00\n' >"$PNIX_ROOT/.pnix.state"
+	pnix_record_set pkg-b def 2.0
+	before="$(cat "$PNIX_ROOT/.pnix.state")"
+	run pnix_record_del pkg-missing
+	[ "$status" -eq 0 ]
+	[ "$(cat "$PNIX_ROOT/.pnix.state")" = "$before" ]
+	rm -f "$PNIX_ROOT/.pnix.state"
+	run pnix_record_del pkg-b
+	[ "$status" -eq 0 ]
+	[ ! -e "$PNIX_ROOT/.pnix.state" ]
+}
+
+@test "pnix_record_del: rejects an empty package name" {
+	run pnix_record_del ""
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_require_nonroot: rejects root unless PNIX_ALLOW_ROOT=1" {
+	run env PNIX_FAKE_UID=0 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_require_nonroot"
+	[ "$status" -ne 0 ]
+	run env PNIX_FAKE_UID=0 PNIX_ALLOW_ROOT=1 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_require_nonroot"
+	[ "$status" -eq 0 ]
+	run env PNIX_FAKE_UID=1000 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_require_nonroot"
+	[ "$status" -eq 0 ]
+}

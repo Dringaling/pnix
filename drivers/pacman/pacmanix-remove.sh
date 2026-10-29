@@ -107,6 +107,29 @@ else
   log_info "Metapackage '$PKG_NAME' is not installed; skipping removal."
 fi
 
+# Pre-requisite helpers are installed stage 1..N, so remove them in reverse
+# order. Discover them by name: the profile may have changed since install.
+while IFS= read -r helper; do
+  [ -n "$helper" ] || continue
+  log_info "Removing pre-requisite metapackage: $helper"
+  elevate pacman -Rns --noconfirm "${BACKEND_FLAGS[@]}" "$helper" || {
+    log_err "Failed to remove pre-requisite metapackage '$helper'."
+    exit 1
+  }
+  pnix_record_del "$helper" || log_warn "Cannot drop the build record for $helper."
+done < <(
+  pacman -Qeq 2> /dev/null | while IFS= read -r pkg; do
+    [ -n "$pkg" ] || continue
+    case "$pkg" in
+      "$PKG_NAME"-r[0-9]*)
+        printf '%s\t%s\n' "${pkg##*-r}" "$pkg"
+        ;;
+    esac
+  done | sort -rn | cut -f2
+)
+
+pnix_record_del "$PKG_NAME" || log_warn "Cannot drop the build record for $PKG_NAME."
+
 # ------------------------------------------------------------------------------
 # 6. POST-REMOVE HOOK
 # ------------------------------------------------------------------------------

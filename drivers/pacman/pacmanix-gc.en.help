@@ -26,5 +26,5 @@ Run `pacman -h` for the full flag list.
 
 1. Enumerates explicitly-installed packages (`pacman -Qeq`).
 2. Keeps only packages named `pnix-<token>-*`; `--force` accepts any token, and `-r<N>` helpers stay while their parent profile is active.
-3. Removes metapackages not in --active-list via `pacman -Rns --noconfirm`.
+3. Removes metapackages not in --active-list via `pacman -Rns --noconfirm` and drops their build records from `.pnix.state`.
 4. Cleans orphans and cache via `pacman -Rns --noconfirm $(pacman -Qdtq)` and `pacman -Sc --noconfirm`.
