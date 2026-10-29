@@ -170,11 +170,39 @@ EOF
 	[ "$status" -ne 0 ]
 }
 
-@test "install backend: package name is pnix-<NAME>" {
+@test "install backend: package name carries the ownership token" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	grep -q -- '-n pnix-myapp-1.0' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q -- '-n pnix-deadbeef00-myapp-1.0.1700000000_1' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install backend: tags include the ownership token" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- 'pnix-deadbeef00' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install backend: FORCE defaults to off" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- ' -f ' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install backend: FORCE=true passes -f" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+FORCE="true"
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- ' -f ' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "install: rejects NAME that shadows a pnix command" {

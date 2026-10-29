@@ -9,14 +9,15 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
 ## Options
 
     -n, --dry-run    Simulate only; print planned changes without deleting anything.
+    -f, --force      Also remove pnix-looking packages that carry a different ownership token.
     -u, --unused     Also purge all archived profiles in unused/${PNIX_DISTRO}/.
     -h, --help       Show this help message.
 
 ## What it does
 
 1. Removes broken symlinks in profiles/${PNIX_DISTRO}/.
-2. Collects every valid profile's package name (`pnix-<NAME>`) into an active-package list.
-3. Delegates to the backend driver, which removes pnix-tagged metapackages no longer backed by a profile and cleans orphans/cache.
+2. Collects every valid profile's package name (`pnix-<token>-<NAME>`) into an active-package list.
+3. Delegates to the backend driver, which removes `pnix-<token>-*` metapackages no longer backed by a profile and cleans orphans/cache.
 4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
 
 ## Examples
@@ -25,3 +26,4 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
     pnix-gc --dry-run --unused
     pnix-gc
     pnix-gc --unused
+    pnix-gc --force

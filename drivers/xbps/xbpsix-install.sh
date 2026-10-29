@@ -96,7 +96,7 @@ PROVIDES=""
 REPLACES=""
 BUILT_WITH="pnix"
 COMPRESSION="zstd"
-FORCE="true"
+FORCE=""
 
 . "$CONF_FILE"
 
@@ -110,7 +110,17 @@ if ! conf_name_is_valid "$NAME"; then
   exit 1
 fi
 
-PKG_NAME="$(pnix_pkg_name "$NAME")"
+PKG_TOKEN="$(pnix_token_ensure)" || {
+  log_err "Cannot read the ownership token from $(pnix_state_file)"
+  exit 1
+}
+PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
+  log_err "Cannot derive the package name for '$NAME'."
+  exit 1
+}
+PKG_VERSION="$(pnix_build_version "$VERSION")_$(pnix_version_rev "$VERSION")"
+# Token tag is metadata only; the package name is the source of truth.
+TAGS="${TAGS:+$TAGS }pnix-${PKG_TOKEN}"
 
 # Test hook: simulate a backend failure.
 if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
@@ -141,7 +151,7 @@ fi
 
 CREATE_ARGS=()
 CREATE_ARGS+=("-A" "$ARCH")
-CREATE_ARGS+=("-n" "${PKG_NAME}-${VERSION}")
+CREATE_ARGS+=("-n" "${PKG_NAME}-${PKG_VERSION}")
 CREATE_ARGS+=("-s" "$DESC")
 CREATE_ARGS+=("--compression" "$COMPRESSION")
 
@@ -156,7 +166,7 @@ CREATE_ARGS+=("--compression" "$COMPRESSION")
 [ -n "${REPLACES:-}" ] && CREATE_ARGS+=("-R" "$REPLACES")
 [ -n "${BUILT_WITH:-}" ] && CREATE_ARGS+=("-B" "$BUILT_WITH")
 
-log_info "Building metapackage: ${PKG_NAME}-${VERSION}"
+log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
 (
   cd "$TMP_DIR"
   xbps-create "${CREATE_ARGS[@]}" "$DESTDIR"

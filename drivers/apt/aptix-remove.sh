@@ -83,7 +83,11 @@ if [ -z "${NAME:-}" ]; then
   exit 1
 fi
 
-PKG_NAME="$(pnix_pkg_name "$NAME")" || {
+PKG_TOKEN="$(pnix_token)" || {
+  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  exit 1
+}
+PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
   log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
   exit 1
 }

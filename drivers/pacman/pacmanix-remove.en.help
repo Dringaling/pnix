@@ -18,5 +18,5 @@ Run `pacman -h` for the full list.
 ## Behavior
 
 - Sources the profile; NAME is required.
-- If installed (`pacman -Q NAME`), runs `elevate pacman -Rns --noconfirm NAME`; otherwise logs and skips.
+- If `pnix-<token>-<NAME>` is installed, runs `elevate pacman -Rns --noconfirm` on it; otherwise logs and skips.
 - Runs `post_remove()` if defined, then unsets it.

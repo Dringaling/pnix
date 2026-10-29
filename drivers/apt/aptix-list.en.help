@@ -1,6 +1,6 @@
 # aptix-list (backend: apt)
 
-Backend driver for `pnix-list` on Debian-based systems. Lists pnix metapackages (`pnix-*`).
+Backend driver for `pnix-list` on Debian-based systems. Lists metapackages owned by this checkout.
 
 ## Usage
 
@@ -15,5 +15,5 @@ Run `apt-mark -h` / `dpkg -h` for the full flag list.
 
 ## Backend notes
 
-- Enumerates manually-installed packages (`apt-mark showmanual`) and keeps those named `pnix-*`.
+- Enumerates manually-installed packages (`apt-mark showmanual`) and keeps those named `pnix-<token>-*`.
 - STATUS is Active when the metapackage is installed, Unregistered otherwise.

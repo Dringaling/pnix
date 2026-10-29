@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Mock xbps-uhelper for tests.
+# Strips the trailing -<version> segment only; package names may contain digits
+# (the ownership token is hex), so earlier segments must not be cut.
 if [ "$1" = "getpkgname" ]; then
-	echo "${2%%-[0-9]*}"
+	pkgver="${2##*-}"
+	case "$pkgver" in
+	[0-9]*) printf '%s\n' "${2%-"$pkgver"}" ;;
+	*) printf '%s\n' "$2" ;;
+	esac
 	exit 0
 fi
 exit 1

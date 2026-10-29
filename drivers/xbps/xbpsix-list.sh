@@ -36,15 +36,19 @@ printf "%-20s %-14s %-10s %-6s %-40s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
 printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
 
 # ------------------------------------------------------------------------------
-# 4. ITERATE MANUALLY-INSTALLED PACKAGES, FILTER BY pnix TAG
+# 4. ITERATE MANUALLY-INSTALLED PACKAGES, FILTER BY OWNERSHIP TOKEN
 # ------------------------------------------------------------------------------
+pnix_token > /dev/null || {
+  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  exit 1
+}
 while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
 
   pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
 
-  tags="$(xbps-query -p tags "$pkg_name" 2> /dev/null || true)"
-  [[ "$tags" =~ (^|[[:space:]])pnix($|[[:space:]]) ]] || continue
+  # Only packages carrying this checkout's token belong to pnix.
+  pnix_pkg_name_matches "$pkg_name" || continue
 
   # Look up the matching profile for VERSION / DESC / DEPS count.
   version="?"

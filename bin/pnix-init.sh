@@ -44,6 +44,12 @@ mkdir -p \
   "${PNIX_ROOT}/profiles/${PNIX_DISTRO}" \
   "${PNIX_ROOT}/unused/${PNIX_DISTRO}"
 
+# Create the ownership token once; every package name derives from it.
+if ! pnix_token_ensure > /dev/null; then
+  log_err "Cannot create the ownership token in $(pnix_state_file)"
+  exit 1
+fi
+
 # ------------------------------------------------------------------------------
 # 6. HAND OFF TO BACKEND DRIVER
 # ------------------------------------------------------------------------------

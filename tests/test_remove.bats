@@ -137,7 +137,15 @@ EOF
 	export MOCK_PKG_INSTALLED=1
 	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'xbps-remove -y pnix-deadbeef00-myapp' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "remove backend: only queries the token-prefixed name" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=0
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "remove backend: uninstalled package skipped" {

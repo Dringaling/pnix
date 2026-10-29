@@ -22,7 +22,7 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 ## Behavior
 
 - Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
-- Calls the backend first; on failure the profile state is left unchanged.
+- Calls the backend first (which removes `pnix-<token>-<NAME>`); on failure the profile state is left unchanged.
 - On success: a symlink entry is removed; a real file entry is archived into `unused/<distro>/`; with `-u`, the real file in `cached_profiles/<distro>/` or the current directory is archived and any dangling cached symlink is removed.
 - Without `--gc`, prompts `[y/N]` before running `pnix-gc`.
 

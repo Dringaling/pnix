@@ -18,5 +18,5 @@ Run `apt-get -h` for the full list.
 ## Behavior
 
 - Sources the profile; NAME is required.
-- If installed (`dpkg -s NAME`), runs `elevate apt-get purge -y NAME`; otherwise logs and skips.
+- If `pnix-<token>-<NAME>` is installed, runs `elevate apt-get purge -y` on it; otherwise logs and skips.
 - Runs `post_remove()` if defined, then unsets it.

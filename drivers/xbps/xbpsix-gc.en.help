@@ -4,18 +4,18 @@ Backend driver for `pnix-gc` on Void Linux. Invoked by the frontend; not usually
 
 ## Usage
 
-    xbpsix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run]
+    xbpsix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run] [--force]
 
 ## Options
 
     --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
     -n, --dry-run        Simulate only; print planned changes.
+    -f, --force          Also remove pnix-looking packages with a different ownership token.
     -h, --help           Show this help message.
 
 ## xbps commands used
 
     xbps-query -m        List manually-installed packages.
-    xbps-query -p tags   Read the `tags` property of a package.
     xbps-query -oO       List orphaned packages.
     xbps-remove -y       Remove a package.
     xbps-remove -yoO     Remove orphans and clean the cache.
@@ -25,6 +25,6 @@ Run `xbps-query -h` / `xbps-remove -h` for the full flag list.
 ## What it does
 
 1. Enumerates manually-installed packages (`xbps-query -m`).
-2. Keeps only those tagged `pnix`.
-3. Removes tagged metapackages not in --active-list via `xbps-remove -y`.
+2. Keeps only packages named `pnix-<token>-*`; `--force` accepts any token.
+3. Removes metapackages not in --active-list via `xbps-remove -y`.
 4. Cleans orphans and cache via `xbps-remove -yoO`.

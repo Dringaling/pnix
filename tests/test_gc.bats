@@ -47,8 +47,8 @@ EOF
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	make_conf "$PNIX_ROOT/profiles/void/bar.conf" bar
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
-	grep -q 'pnix-foo' "$BATS_TEST_TMPDIR/backend-args"
-	grep -q 'pnix-bar' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-deadbeef00-foo' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-deadbeef00-bar' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "gc: .conf missing NAME skipped" {
@@ -93,25 +93,42 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	local list
 	list=$(grep -o -- '--active-list=[^ ]*' "$BATS_TEST_TMPDIR/backend-args" | head -1)
-	[[ "$list" == *"pnix-foo"* ]]
+	[[ "$list" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$list" != *"bad"* ]]
 }
 
 @test "gc backend: orphan metapackage removed" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-bar-2.0_1 pnix-baz-3.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-2.0_1 pnix-deadbeef00-baz-3.0_1"
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
-	grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
-	grep -q 'pnix-baz' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-deadbeef00-baz' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "gc backend: --dry-run does not remove" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-baz-3.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-baz-3.0_1"
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
 	! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "gc backend: foreign token is skipped with a warning" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	! grep -q 'pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"different ownership token"* || "$output" == *"khác token"* ]]
+}
+
+@test "gc backend: --force removes foreign tokens" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --force
+	grep -q 'xbps-remove -y pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "gc: --force forwarded to backend" {
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --force
+	grep -q -- '--force' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "gc backend: orphans cleaned" {

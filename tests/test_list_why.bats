@@ -45,19 +45,17 @@ EOF
 	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-list" ]
 }
 
-@test "list backend: filters by pnix tag" {
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1 pnix-bar-2.0_1 pnix-baz-3.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo pnix-baz"
+@test "list backend: filters by ownership token" {
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-2.0_1 pnix-0123456789-baz-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
-	[[ "$output" == *"pnix-foo"* ]]
-	[[ "$output" == *"pnix-baz"* ]]
-	[[ "$output" != *"pnix-bar"* ]]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"pnix-deadbeef00-bar"* ]]
+	[[ "$output" != *"pnix-0123456789-baz"* ]]
 }
 
 @test "list backend: counts DEPS" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"3"* ]]
 }
@@ -73,25 +71,22 @@ DEPS="a
 b"
 TAGS="pnix"
 EOF
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"2"* ]]
 }
 
 @test "list backend: Active status" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo"
-	export MOCK_INSTALLED="pnix-foo"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"Active"* ]]
 }
 
 @test "list backend: Unregistered status" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
-	export MOCK_MANUAL_PKGS="pnix-foo-1.0_1"
-	export MOCK_PNIX_TAGS="pnix-foo"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED=""
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[[ "$output" == *"Unregistered"* ]]
@@ -150,7 +145,7 @@ EOF
 
 @test "why backend: prints profile info" {
 	make_conf "$PNIX_ROOT/profiles/void/devtools.conf" devtools "gcc make"
-	export MOCK_INSTALLED="pnix-devtools"
+	export MOCK_INSTALLED="pnix-deadbeef00-devtools"
 	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
 	[[ "$output" == *"devtools"* ]]
 	[[ "$output" == *"1.0"* ]]
@@ -192,8 +187,7 @@ DESC=test
 DEPS=""
 TAGS="pnix"
 EOF
-	export MOCK_MANUAL_PKGS="pnix-weird-1.0_1"
-	export MOCK_PNIX_TAGS="pnix-weird"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-weird-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh"
-	[[ "$output" == *"pnix-weird"* ]]
+	[[ "$output" == *"pnix-deadbeef00-weird"* ]]
 }

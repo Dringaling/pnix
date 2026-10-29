@@ -28,7 +28,8 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - Writes the real `.conf` into `cached_profiles/<distro>/` and symlinks it into the current directory.
 - A valid real `.conf` in the current directory is moved into `cached_profiles/<distro>/` and re-linked.
 - Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
-- `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no `pnix-` prefix (added at install time).
+- `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no prefix (added at install time).
+- Creates `.pnix.state` (gitignored) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`.
 - Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
 
 ## Examples

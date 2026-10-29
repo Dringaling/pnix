@@ -54,3 +54,4 @@ Desktop.ini
 profiles/*.conf
 .shellcheckrc
 AGENTS.md
+.pnix.state

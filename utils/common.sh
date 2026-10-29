@@ -48,20 +48,87 @@ elevate() {
 # Package identity helpers.
 #
 # A profile's NAME is a bare base name (e.g. "xfce"). The package that pnix
-# builds from it is always "pnix-<base>"; the prefix is added at build time so
-# profiles never have to repeat it.
+# builds is "pnix-<token>-<base>", where <token> is a random string owned by this
+# checkout. The token makes the package name impossible to confuse with another
+# project's package, and doubles as the marker written to backend metadata.
 # ------------------------------------------------------------------------------
 
-# Map a profile NAME to its package name. Idempotent: "pnix-x" stays "pnix-x".
+# Length of the ownership token, in hex chars. Changing this renames every
+# package, so treat it as fixed.
+PNIX_TOKEN_LEN=10
+
+# Path to the local state file that holds the ownership token.
+pnix_state_file() {
+  printf '%s\n' "${PNIX_ROOT:-}/.pnix.state"
+}
+
+# Print the ownership token if it exists. Returns 1 when missing.
+# PNIX_TOKEN overrides the stored token (tests or manual control).
+pnix_token() {
+  local file line
+  if [ -n "${PNIX_TOKEN:-}" ]; then
+    printf '%s\n' "$PNIX_TOKEN"
+    return 0
+  fi
+  file="$(pnix_state_file)"
+  if [ -r "$file" ]; then
+    line="$(sed -n 's/^PNIX_TOKEN=//p' "$file" | head -n 1)"
+    if [ -n "$line" ]; then
+      printf '%s\n' "$line"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+# Print the ownership token, creating it on first use.
+pnix_token_ensure() {
+  local file token tmp
+  if token="$(pnix_token)"; then
+    printf '%s\n' "$token"
+    return 0
+  fi
+  token="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c "$PNIX_TOKEN_LEN")"
+  if [ "${#token}" -ne "$PNIX_TOKEN_LEN" ]; then
+    return 1
+  fi
+  file="$(pnix_state_file)"
+  tmp="${file}.$$"
+  printf 'PNIX_TOKEN=%s\n' "$token" > "$tmp" || return 1
+  mv -f "$tmp" "$file" || return 1
+  printf '%s\n' "$token"
+}
+
+# Map a profile NAME to its package name: "pnix-<token>-<NAME>".
 pnix_pkg_name() {
-  local name="${1:-}"
+  local name="${1:-}" token="${2:-}"
   if [ -z "$name" ]; then
     return 1
   fi
+  if [ -z "$token" ]; then
+    token="$(pnix_token)" || return 1
+  fi
   case "$name" in
-    pnix-*) printf '%s\n' "$name" ;;
-    *) printf 'pnix-%s\n' "$name" ;;
+    "pnix-${token}-"*) printf '%s\n' "$name" ;;
+    *) printf 'pnix-%s-%s\n' "$token" "$name" ;;
   esac
+}
+
+# Return 0 when <name> looks like a pnix package name.
+# Second argument "any" accepts any well-formed token (recovery mode, --force).
+pnix_pkg_name_matches() {
+  local name="${1:-}" mode="${2:-token}" token re
+  [ -n "$name" ] || return 1
+  if [ "$mode" = "any" ]; then
+    re="^pnix-[0-9a-f]{${PNIX_TOKEN_LEN}}-[a-z0-9]"
+    [[ "$name" =~ $re ]]
+    return
+  fi
+  token="$(pnix_token)" || return 1
+  case "$name" in
+    "pnix-${token}-"?*) return 0 ;;
+  esac
+  return 1
 }
 
 # Return 0 when the name (with or without the "pnix-" prefix) would shadow a
@@ -80,15 +147,57 @@ pnix_name_is_reserved() {
 # Validate a profile NAME: lowercase package charset, no CLI collision, and the
 # prefixed package name must stay within the backend's length limit.
 conf_name_is_valid() {
-  local name="${1:-}" pkg
+  local name="${1:-}" max
   if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
     return 1
   fi
   if pnix_name_is_reserved "$name"; then
     return 1
   fi
-  pkg="$(pnix_pkg_name "$name")" || return 1
-  [ "${#pkg}" -le 64 ]
+  # "pnix-" + token + "-" + NAME must fit in 64 chars.
+  max=$((64 - 5 - PNIX_TOKEN_LEN - 1))
+  [ "${#name}" -le "$max" ]
+}
+
+# ------------------------------------------------------------------------------
+# Build version helpers. Every build gets a version higher than the previous one
+# ("<base>.<epoch>"), so package managers upgrade in place and profiles no
+# longer need FORCE="true".
+# ------------------------------------------------------------------------------
+
+# Base version without the revision suffix ("1.0_1" -> "1.0").
+pnix_version_base() {
+  local v="${1:-}"
+  case "$v" in
+    *_*) printf '%s\n' "${v%_*}" ;;
+    *) printf '%s\n' "$v" ;;
+  esac
+}
+
+# Revision suffix ("1.0_3" -> "3"); defaults to 1.
+pnix_version_rev() {
+  local v="${1:-}"
+  case "$v" in
+    *_*) printf '%s\n' "${v##*_}" ;;
+    *) printf '1\n' ;;
+  esac
+}
+
+# Build timestamp. PNIX_BUILD_EPOCH makes builds deterministic in tests.
+pnix_build_epoch() {
+  if [ -n "${PNIX_BUILD_EPOCH:-}" ]; then
+    printf '%s\n' "$PNIX_BUILD_EPOCH"
+    return 0
+  fi
+  date +%s
+}
+
+# Package version for this build: "<base>.<epoch>".
+pnix_build_version() {
+  local base
+  base="$(pnix_version_base "${1:-}")"
+  [ -n "$base" ] || return 1
+  printf '%s.%s\n' "$base" "$(pnix_build_epoch)"
 }
 
 # Resolve the help language: PNIX_LANG -> LANG (normalized) -> en.

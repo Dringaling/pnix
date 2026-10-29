@@ -140,17 +140,56 @@ teardown() {
 	[ "$output" = "a b c" ]
 }
 
-@test "pnix_pkg_name: adds the pnix- prefix" {
-	[ "$(pnix_pkg_name xfce)" = "pnix-xfce" ]
+@test "pnix_pkg_name: prefixes with the ownership token" {
+	[ "$(pnix_pkg_name xfce)" = "pnix-deadbeef00-xfce" ]
 }
 
-@test "pnix_pkg_name: is idempotent" {
-	[ "$(pnix_pkg_name pnix-xfce)" = "pnix-xfce" ]
+@test "pnix_pkg_name: is idempotent for the current token" {
+	[ "$(pnix_pkg_name pnix-deadbeef00-xfce)" = "pnix-deadbeef00-xfce" ]
 }
 
 @test "pnix_pkg_name: rejects empty input" {
 	run pnix_pkg_name ""
 	[ "$status" -eq 1 ]
+}
+
+@test "pnix_pkg_name_matches: accepts the current token only" {
+	pnix_pkg_name_matches pnix-deadbeef00-xfce
+	! pnix_pkg_name_matches pnix-0123456789-xfce
+	! pnix_pkg_name_matches xfce
+}
+
+@test "pnix_pkg_name_matches: any mode accepts foreign tokens" {
+	pnix_pkg_name_matches pnix-0123456789-xfce any
+	! pnix_pkg_name_matches xfce any
+}
+
+@test "pnix_token: prefers PNIX_TOKEN" {
+	[ "$(pnix_token)" = "deadbeef00" ]
+}
+
+@test "pnix_token: reads the state file" {
+	unset PNIX_TOKEN
+	printf 'PNIX_TOKEN=0123456789\n' >"$PNIX_ROOT/.pnix.state"
+	[ "$(pnix_token)" = "0123456789" ]
+}
+
+@test "pnix_token_ensure: creates a 10-hex token once" {
+	unset PNIX_TOKEN
+	rm -f "$PNIX_ROOT/.pnix.state"
+	local first second
+	first="$(pnix_token_ensure)"
+	second="$(pnix_token_ensure)"
+	[[ "$first" =~ ^[0-9a-f]{10}$ ]]
+	[ "$first" = "$second" ]
+	grep -q "^PNIX_TOKEN=$first$" "$PNIX_ROOT/.pnix.state"
+}
+
+@test "pnix_build_version: appends the build epoch" {
+	[ "$(pnix_build_version 1.0_1)" = "1.0.1700000000" ]
+	[ "$(pnix_version_base 1.0_1)" = "1.0" ]
+	[ "$(pnix_version_rev 1.0_3)" = "3" ]
+	[ "$(pnix_version_rev 1.0)" = "1" ]
 }
 
 @test "pnix_name_is_reserved: rejects pnix command names" {
@@ -168,6 +207,9 @@ teardown() {
 	conf_name_is_valid xfce
 	conf_name_is_valid fcitx5-lotus
 	conf_name_is_valid my_app.dev
+	# 48 chars is the limit: "pnix-" + token (10) + "-" + NAME <= 64.
+	conf_name_is_valid "$(printf 'a%.0s' $(seq 1 48))"
+	! conf_name_is_valid "$(printf 'a%.0s' $(seq 1 49))"
 }
 
 @test "conf_name_is_valid: rejects bad names" {

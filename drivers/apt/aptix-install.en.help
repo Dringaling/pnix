@@ -29,5 +29,6 @@ Run `apt-get -h` for the full list.
 - Ensures equivs-build is available; installs `equivs` via apt if missing.
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, joins with commas for `Depends:`.
-- Installs the metapackage as `pnix-<NAME>` (the prefix is added automatically).
+- Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.
+- Sets `Section: pnix-<token>` as ownership metadata (the name is the identity).
 - Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

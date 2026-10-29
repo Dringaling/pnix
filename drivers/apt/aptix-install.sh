@@ -91,7 +91,7 @@ HOMEPAGE=""
 CONFLICTS=""
 PROVIDES=""
 REPLACES=""
-SECTION="misc"
+SECTION=""
 PRIORITY="optional"
 
 . "$CONF_FILE"
@@ -106,7 +106,17 @@ if ! conf_name_is_valid "$NAME"; then
   exit 1
 fi
 
-PKG_NAME="$(pnix_pkg_name "$NAME")"
+PKG_TOKEN="$(pnix_token_ensure)" || {
+  log_err "Cannot read the ownership token from $(pnix_state_file)"
+  exit 1
+}
+PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
+  log_err "Cannot derive the package name for '$NAME'."
+  exit 1
+}
+PKG_VERSION="$(pnix_build_version "$VERSION")"
+# Token section is metadata only; the package name is the source of truth.
+SECTION="${SECTION:-pnix-$PKG_TOKEN}"
 
 # ------------------------------------------------------------------------------
 # 6. ENSURE equivs IS AVAILABLE
@@ -138,7 +148,7 @@ CONTROL_FILE="${TMP_DIR}/control"
   echo "Standards-Version: 4.6.0"
   echo "Homepage: ${HOMEPAGE}"
   echo "Package: ${PKG_NAME}"
-  echo "Version: ${VERSION}"
+  echo "Version: ${PKG_VERSION}"
   echo "Maintainer: ${MAINTAINER}"
   echo "Architecture: ${ARCH}"
   [ -n "$CLEAN_DEPS" ] && echo "Depends: ${CLEAN_DEPS}"
@@ -151,7 +161,7 @@ CONTROL_FILE="${TMP_DIR}/control"
   fi
 } > "$CONTROL_FILE"
 
-log_info "Building metapackage: ${PKG_NAME}-${VERSION}"
+log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
 (
   cd "$TMP_DIR"
   equivs-build control > /dev/null

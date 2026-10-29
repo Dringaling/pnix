@@ -41,6 +41,9 @@ for arg in "$@"; do
       DRY_RUN=true
       PASSTHRU_ARGS+=("$arg")
       ;;
+    -f | --force)
+      PASSTHRU_ARGS+=("$arg")
+      ;;
     -u | --unused)
       CLEAN_UNUSED=true
       ;;
@@ -61,6 +64,14 @@ if [ "$DRY_RUN" = true ]; then
   echo " [CHẾ ĐỘ DRY-RUN] Chỉ mô phỏng và kiểm tra, không ghi đè hay xóa hệ thống"
   echo "======================================================================"
 fi
+
+# Token sở hữu quyết định tên package của mọi profile. Thiếu token thì không
+# thể lập active-list an toàn, nên dừng lại thay vì coi tất cả là rác.
+PNIX_TOKEN="$(pnix_token)" || {
+  log_err "Không tìm thấy token sở hữu trong $(pnix_state_file); chạy 'pnix-init' trước."
+  exit 1
+}
+export PNIX_TOKEN
 
 # ------------------------------------------------------------------------------
 # 4. KIỂM TRA SYMLINK HỎNG TRONG PROFILES/

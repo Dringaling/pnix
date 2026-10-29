@@ -30,5 +30,6 @@ Run `xbps-install -h` for the full list.
 
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, appends `>=0` to bare names.
-- Installs the metapackage as `pnix-<NAME>` (the prefix is added automatically).
+- Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>_<rev>` (a new version every build, so upgrades happen without FORCE).
+- Adds the ownership tag `pnix-<token>` to TAGS (metadata only; the name is the identity).
 - Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

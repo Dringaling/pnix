@@ -29,6 +29,7 @@ fi
 # ------------------------------------------------------------------------------
 ACTIVE_LIST=""
 DRY_RUN=false
+FORCE=false
 
 for arg in "$@"; do
   case "$arg" in
@@ -37,6 +38,9 @@ for arg in "$@"; do
       ;;
     -n | --dry-run)
       DRY_RUN=true
+      ;;
+    -f | --force)
+      FORCE=true
       ;;
     -h | --help)
       show_help "$(basename "$0")"
@@ -48,6 +52,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+TOKEN="$(pnix_token)" || {
+  log_err "Không tìm thấy token sở hữu trong $(pnix_state_file); chạy 'pnix-init' trước."
+  exit 1
+}
 
 # Chuyển danh sách active thành mảng để tra cứu nhanh
 declare -A ACTIVE_PACKAGES=()
@@ -64,7 +73,7 @@ fi
 # ------------------------------------------------------------------------------
 # 3. ĐỐI CHIẾU VÀ TÌM METAPACKAGE THỪA
 # ------------------------------------------------------------------------------
-echo "==> [1/2] Đối chiếu metapackage 'pnix' với danh sách profile đang kích hoạt..."
+echo "==> [1/2] Đối chiếu metapackage 'pnix-${TOKEN}-*' với danh sách profile đang kích hoạt..."
 TO_REMOVE=()
 
 while IFS= read -r pkg; do
@@ -73,14 +82,18 @@ while IFS= read -r pkg; do
   # Bóc tách tên gói gốc bỏ phần -version_revision
   pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
 
-  # Đọc metadata tags của package
-  tags="$(xbps-query -p tags "$pkg_name" 2> /dev/null || true)"
+  # Chỉ gói mang đúng token sở hữu mới thuộc pnix; --force chấp nhận token bất kỳ
+  if [ "$FORCE" = true ]; then
+    pnix_pkg_name_matches "$pkg_name" any || continue
+  elif ! pnix_pkg_name_matches "$pkg_name"; then
+    case "$pkg_name" in
+      pnix-*) log_warn "Bỏ qua '$pkg_name': tên giống của pnix nhưng khác token sở hữu." ;;
+    esac
+    continue
+  fi
 
-  # Kiểm tra tag 'pnix'
-  if [[ "$tags" =~ (^|[[:space:]])pnix($|[[:space:]]) ]]; then
-    if [[ ! -v ACTIVE_PACKAGES["$pkg_name"] ]]; then
-      TO_REMOVE+=("$pkg_name")
-    fi
+  if [[ ! -v ACTIVE_PACKAGES["$pkg_name"] ]]; then
+    TO_REMOVE+=("$pkg_name")
   fi
 done < <(xbps-query -m 2> /dev/null || true)
 

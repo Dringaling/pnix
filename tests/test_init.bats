@@ -25,6 +25,13 @@ teardown() {
 	[ "$status" -eq 0 ]
 }
 
+@test "init: creates the ownership token file" {
+	run env -u PNIX_TOKEN "$PNIX_ROOT/bin/pnix-init.sh"
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/.pnix.state" ]
+	grep -Eq '^PNIX_TOKEN=[0-9a-f]{10}$' "$PNIX_ROOT/.pnix.state"
+}
+
 @test "init: creates workspace directories" {
 	run "$PNIX_ROOT/bin/pnix-init.sh"
 	[ -d "$PNIX_ROOT/cached_profiles/void" ]

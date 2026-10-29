@@ -105,7 +105,15 @@ if ! conf_name_is_valid "$NAME"; then
   exit 1
 fi
 
-PKG_NAME="$(pnix_pkg_name "$NAME")"
+PKG_TOKEN="$(pnix_token_ensure)" || {
+  log_err "Cannot read the ownership token from $(pnix_state_file)"
+  exit 1
+}
+PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
+  log_err "Cannot derive the package name for '$NAME'."
+  exit 1
+}
+PKG_VERSION="$(pnix_build_version "$VERSION")"
 
 # ------------------------------------------------------------------------------
 # 6. ENSURE makepkg IS AVAILABLE
@@ -131,7 +139,7 @@ fi
 PKGBUILD="${TMP_DIR}/PKGBUILD"
 {
   echo "pkgname=${PKG_NAME}"
-  echo "pkgver=${VERSION}"
+  echo "pkgver=${PKG_VERSION}"
   echo "pkgrel=1"
   echo "pkgdesc=\"${DESC}\""
   echo "arch=('${ARCH}')"
@@ -139,6 +147,8 @@ PKGBUILD="${TMP_DIR}/PKGBUILD"
   echo "license=('${LICENSE}')"
   echo "packager=\"${MAINTAINER}\""
   echo "depends=(${CLEAN_DEPS})"
+  # Token group is metadata only; the package name is the source of truth.
+  echo "groups=('pnix-${PKG_TOKEN}')"
   [ -n "${CONFLICTS:-}" ] && echo "conflicts=(${CONFLICTS})"
   [ -n "${PROVIDES:-}" ] && echo "provides=(${PROVIDES})"
   [ -n "${REPLACES:-}" ] && echo "replaces=(${REPLACES})"
@@ -154,7 +164,7 @@ PKGBUILD="${TMP_DIR}/PKGBUILD"
   echo "}"
 } > "$PKGBUILD"
 
-log_info "Building metapackage: ${PKG_NAME}-${VERSION}"
+log_info "Building metapackage: ${PKG_NAME}-${PKG_VERSION}"
 (
   cd "$TMP_DIR"
   makepkg -f --nodeps --noconfirm > /dev/null

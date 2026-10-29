@@ -24,6 +24,7 @@ pnix_mark_backend_called "$(basename "$0" .sh)"
 # ------------------------------------------------------------------------------
 ACTIVE_LIST=""
 DRY_RUN=false
+FORCE=false
 
 for arg in "$@"; do
   case "$arg" in
@@ -32,6 +33,9 @@ for arg in "$@"; do
       ;;
     -n | --dry-run)
       DRY_RUN=true
+      ;;
+    -f | --force)
+      FORCE=true
       ;;
     -h | --help)
       show_help "$(basename "$0")"
@@ -43,6 +47,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+pnix_token > /dev/null || {
+  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  exit 1
+}
 
 declare -A ACTIVE_PACKAGES=()
 for pkg in $ACTIVE_LIST; do
@@ -65,8 +74,15 @@ TO_REMOVE=()
 while IFS= read -r pkg; do
   [ -z "$pkg" ] && continue
 
-  # Only consider packages whose name starts with "pnix-" (pnix convention).
-  [[ "$pkg" == pnix-* ]] || continue
+  # Only packages carrying this checkout's token belong to pnix.
+  if [ "$FORCE" = true ]; then
+    pnix_pkg_name_matches "$pkg" any || continue
+  elif ! pnix_pkg_name_matches "$pkg"; then
+    case "$pkg" in
+      pnix-*) log_warn "Skipping '$pkg': pnix-like name with a different ownership token." ;;
+    esac
+    continue
+  fi
 
   if [[ ! -v ACTIVE_PACKAGES["$pkg"] ]]; then
     TO_REMOVE+=("$pkg")
