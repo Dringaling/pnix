@@ -68,10 +68,7 @@ fi
 
 # Read a setting from the environment, then .pnix.config, then the default.
 pnix_edit_cfg() {
-  local key="$1" default="${2:-}" value
-  value="${!key:-}"
-  [ -n "$value" ] || value="$(pnix_config_get "$key" || true)"
-  printf '%s\n' "${value:-$default}"
+  pnix_setting "${1:-}" "${2:-}"
 }
 
 INTERACTIVE=0

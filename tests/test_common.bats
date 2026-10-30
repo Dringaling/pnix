@@ -588,3 +588,10 @@ EOF
 	run pnix_reject_recursive_flags apt --yes
 	[ "$status" -eq 0 ]
 }
+
+@test "pnix_setting: env > .pnix.config > default" {
+	printf 'PNIX_TEST_KEY=from-config\n' >"$PNIX_ROOT/.pnix.config"
+	[ "$(pnix_setting PNIX_TEST_KEY fallback)" = "from-config" ]
+	[ "$(PNIX_TEST_KEY=from-env pnix_setting PNIX_TEST_KEY fallback)" = "from-env" ]
+	[ "$(pnix_setting PNIX_MISSING_KEY fallback)" = "fallback" ]
+}

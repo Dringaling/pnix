@@ -39,19 +39,15 @@ fi
 # ------------------------------------------------------------------------------
 # 3. SETTINGS
 # ------------------------------------------------------------------------------
-SRC_DIR="${PNIX_SRC_DIR:-}"
-if [ -z "$SRC_DIR" ]; then
-  SRC_DIR="$(pnix_config_get PNIX_SRC_DIR || true)"
-fi
-SRC_DIR="${SRC_DIR:-$HOME/void-packages}"
+SRC_DIR="$(pnix_setting PNIX_SRC_DIR "$HOME/void-packages")"
 SRC_DIR="${SRC_DIR%/}"
-SRC_REPO="${PNIX_SRC_REPO:-https://github.com/void-linux/void-packages}"
-SRC_UPDATE="${SRC_UPDATE:-${PNIX_SRC_UPDATE:-false}}"
-SRC_ALLOW_RESTRICTED="${SRC_ALLOW_RESTRICTED:-true}"
-SRC_KEEP_BINPKGS="${SRC_KEEP_BINPKGS:-true}"
-SRC_CLEAN="${SRC_CLEAN:-build}"
-SRC_FORCE="${PNIX_SRC_FORCE:-0}"
-MIN_FREE_MB="${PNIX_SRC_MIN_FREE_MB:-5120}"
+SRC_REPO="$(pnix_setting PNIX_SRC_REPO "https://github.com/void-linux/void-packages")"
+SRC_UPDATE="${SRC_UPDATE:-$(pnix_setting PNIX_SRC_UPDATE false)}"
+SRC_ALLOW_RESTRICTED="${SRC_ALLOW_RESTRICTED:-$(pnix_setting PNIX_SRC_ALLOW_RESTRICTED true)}"
+SRC_KEEP_BINPKGS="${SRC_KEEP_BINPKGS:-$(pnix_setting PNIX_SRC_KEEP_BINPKGS true)}"
+SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN build)}"
+SRC_FORCE="$(pnix_setting PNIX_SRC_FORCE 0)"
+MIN_FREE_MB="$(pnix_setting PNIX_SRC_MIN_FREE_MB 5120)"
 
 src_info() { printf '[INFO][pnix:src] %s\n' "$*"; }
 src_warn() { printf '[WARN][pnix:src] %s\n' "$*" >&2; }

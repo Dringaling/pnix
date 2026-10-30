@@ -272,3 +272,14 @@ SRC_UPDATE=true'
 	grep -q ' clean' "$ARGS"
 	! grep -q ' zap' "$ARGS"
 }
+
+@test "src: .pnix.config can set source defaults" {
+	make_checkout "$SRC"
+	printf 'PNIX_SRC_KEEP_BINPKGS=false\nPNIX_SRC_ALLOW_RESTRICTED=false\n' >"$PNIX_ROOT/.pnix.config"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$SRC/etc/conf.pnix" ]
+	[ -z "$(find "$SRC/hostdir/binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
+	grep -q 'xbps-rindex -c' "$BATS_TEST_TMPDIR/backend-args"
+}

@@ -189,8 +189,7 @@ pnix_gc_confirm() {
   esac
 }
 
-SRC_DIR="${PNIX_SRC_DIR:-$(pnix_config_get PNIX_SRC_DIR || true)}"
-SRC_DIR="${SRC_DIR:-$HOME/void-packages}"
+SRC_DIR="$(pnix_setting PNIX_SRC_DIR "$HOME/void-packages")"
 if [ -x "${SRC_DIR}/xbps-src" ]; then
   if [ "$DRY_RUN" = true ]; then
     echo "==> [3/3] Workspace xbps-src: ${SRC_DIR} ($(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}'))"

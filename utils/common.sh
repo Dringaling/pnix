@@ -614,6 +614,16 @@ pnix_config_get() {
   printf '%s\n' "$value"
 }
 
+# Read a setting with precedence: environment > .pnix.config > default.
+# Usage: pnix_setting <KEY> [default]
+pnix_setting() {
+  local key="${1:-}" default="${2:-}" value
+  [ -n "$key" ] || return 1
+  value="${!key:-}"
+  [ -n "$value" ] || value="$(pnix_config_get "$key" || true)"
+  printf '%s\n' "${value:-$default}"
+}
+
 # Resolve the help language: PNIX_LANG env -> .pnix.config -> en.
 # No system LANG fallback: the checkout's config decides the interface language.
 _pnix_help_lang() {

@@ -101,15 +101,19 @@ BUILT_WITH="pnix"
 COMPRESSION="zstd"
 FORCE=""
 SRC_DEPS=""
-SRC_UPDATE=false
-SRC_ALLOW_RESTRICTED=true
-SRC_KEEP_BINPKGS=true
-SRC_CLEAN=build
+SRC_UPDATE=""
+SRC_ALLOW_RESTRICTED=""
+SRC_KEEP_BINPKGS=""
+SRC_CLEAN=""
 
 . "$CONF_FILE"
 # Optional hooks live next to the profile: <name>-hooks.sh.
 pnix_load_conf_hooks "$CONF_FILE" || true
 
+SRC_UPDATE="${SRC_UPDATE:-$(pnix_setting PNIX_SRC_UPDATE false)}"
+SRC_ALLOW_RESTRICTED="${SRC_ALLOW_RESTRICTED:-$(pnix_setting PNIX_SRC_ALLOW_RESTRICTED true)}"
+SRC_KEEP_BINPKGS="${SRC_KEEP_BINPKGS:-$(pnix_setting PNIX_SRC_KEEP_BINPKGS true)}"
+SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN build)}"
 SRC_LIST="$(pnix_src_deps_list "${SRC_DEPS:-}")" || exit 1
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then

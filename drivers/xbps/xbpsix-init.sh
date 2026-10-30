@@ -195,9 +195,7 @@ conf_is_valid() {
 # Offer to open the new profile in pnix-edit (interactive only).
 prompt_open_editor() {
   local stem="$1" answer enabled
-  enabled="${PNIX_EDIT_AFTER_INIT:-}"
-  [ -n "$enabled" ] || enabled="$(pnix_config_get PNIX_EDIT_AFTER_INIT || true)"
-  enabled="${enabled:-1}"
+  enabled="$(pnix_setting PNIX_EDIT_AFTER_INIT 1)"
   [ "$enabled" = "0" ] && return 0
   [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 0
   if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then

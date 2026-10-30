@@ -200,3 +200,19 @@ EOF
 	[ "$status" -eq 0 ]
 	[ ! -e "$EDITOR_ARGS" ]
 }
+
+@test "edit: config file can hide the keymap" {
+	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
+	printf 'PNIX_EDIT_HELP=0\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf '' | '$PNIX_ROOT/bin/pnix-edit.sh' myapp"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"quick keys"* ]]
+	[ -s "$EDITOR_ARGS" ]
+}
+
+@test "init: config file can disable the editor prompt" {
+	printf 'PNIX_EDIT_AFTER_INIT=0\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf '' | '$PNIX_ROOT/bin/pnix-init.sh'"
+	[ "$status" -eq 0 ]
+	[ ! -e "$EDITOR_ARGS" ]
+}

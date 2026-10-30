@@ -1,0 +1,60 @@
+# Environment-only switches
+
+These variables are **not** read from `.pnix.config`. They are one-off
+overrides, safety switches, or test hooks, and must be exported in the
+environment (or passed with `env VAR=value pnix-...`). See `.pnix.config` for
+the persistent settings (help language, editor, source builds).
+
+## Runtime / safety
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_TOKEN` | `PNIX_TOKEN=deadbeef00` | Override the checkout's ownership token instead of reading `.pnix.state`. Useful for recovery/testing; prefer `.pnix.state`. |
+| `PNIX_ALLOW_ROOT` | `PNIX_ALLOW_ROOT=1` | Allow running as root (disposable containers). Without it, `pnix-init/install/remove/gc` refuse EUID 0. `makepkg` still refuses root. |
+| `PNIX_NO_PROMPT` | `PNIX_NO_PROMPT=1` | Never prompt. Destructive questions (e.g. xbps-src cleanup in `pnix-gc`) answer **no**. Used by the test suite and by `pnix-remove` non-interactive flows. |
+| `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
+
+## Source builds (Void/xbps)
+
+These override the `.pnix.config` defaults for one command. Profile fields
+(`SRC_UPDATE`, `SRC_ALLOW_RESTRICTED`, ...) take precedence over both.
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_SRC_DIR` | `PNIX_SRC_DIR=/var/tmp/void-packages` | Use a different `void-packages` checkout (tests use a sandbox). |
+| `PNIX_SRC_REPO` | `PNIX_SRC_REPO=file:///tmp/vp` | Clone URL when the checkout is missing. |
+| `PNIX_SRC_UPDATE` | `PNIX_SRC_UPDATE=true` | `git pull --ff-only` before building (skipped if the tree is dirty). |
+| `PNIX_SRC_FORCE` | `PNIX_SRC_FORCE=1` | Rebuild source packages even when versions match. |
+| `PNIX_SRC_MIN_FREE_MB` | `PNIX_SRC_MIN_FREE_MB=0` | Free-space warning threshold in MB; `0` disables it. |
+| `PNIX_SRC_ALLOW_RESTRICTED` | `PNIX_SRC_ALLOW_RESTRICTED=false` | Allow restricted templates via `etc/conf.pnix`. |
+| `PNIX_SRC_KEEP_BINPKGS` | `PNIX_SRC_KEEP_BINPKGS=false` | Keep built `.xbps` files in `hostdir/binpkgs`. |
+| `PNIX_SRC_CLEAN` | `PNIX_SRC_CLEAN=none` | `build`, `none`, or `zap` after building. |
+
+## Editor
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_EDITOR` | `PNIX_EDITOR=nvim` | Editor command for `pnix-edit` (overrides `.pnix.config`). |
+| `PNIX_MICRO_BIN` | `PNIX_MICRO_BIN=/path/to/micro` | Explicit micro binary. |
+
+`PNIX_EDIT_HELP`, `PNIX_EDIT_HOOKS` and `PNIX_EDIT_AFTER_INIT` are normal
+settings (environment or `.pnix.config`).
+
+## Tests and detection hooks (do not use in normal workflows)
+
+| Variable | Example | Used by |
+| --- | --- | --- |
+| `PNIX_FORCE_DISTRO` | `PNIX_FORCE_DISTRO=debian` | Override distro detection in tests. |
+| `PNIX_FORCE_BACKEND` | `PNIX_FORCE_BACKEND=apt` | Override backend detection in tests. |
+| `PNIX_OS_RELEASE` | `PNIX_OS_RELEASE=/tmp/os-release` | Alternate `os-release` file for `utils/detect.sh` tests. |
+| `PNIX_GC_BIN` | `PNIX_GC_BIN=tests/mocks/pnix-gc` | Replace the `pnix-gc` binary invoked by `pnix-remove`. |
+| `PNIX_ASSUME_TTY` | `PNIX_ASSUME_TTY=1` | Pretend stdin is a TTY (test prompts without a terminal). |
+| `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` tests). |
+
+## Test harness exports
+
+`tests/helper.bash` exports deterministic values for every test:
+`PNIX_TOKEN=deadbeef00`, `PNIX_BUILD_EPOCH=1700000000`, `PNIX_NO_PROMPT=1`,
+`PNIX_GC_BIN=tests/mocks/pnix-gc`, `PNIX_SRC_DIR=$BATS_TEST_TMPDIR/src`,
+`PNIX_SRC_MIN_FREE_MB=0`, plus `PNIX_FORCE_DISTRO`/`PNIX_FORCE_BACKEND`.
+Tests may override them per case (e.g. `PNIX_EDITOR`, `PNIX_ASSUME_TTY`).
