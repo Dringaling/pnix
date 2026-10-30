@@ -46,7 +46,7 @@ not usually called directly. Void/xbps only.
     build         Ensure repo/bootstrap and build only (no install, no record);
                   prints the resulting .xbps path.
     status        Print template version, installed version and record.
-    clean         xbps-src clean + clean-repocache (used by pnix-gc --src).
+    clean         xbps-src clean + clean-repocache (used by pnix-gc prompts).
     purge         xbps-src zap + purge-distfiles; --binpkgs also deletes the
-                  local binary repository (used by pnix-gc --src-purge).
+                  local binary repository (used by pnix-gc prompts).
     conf-restore  Run the etc/conf.pnix restore hook manually.

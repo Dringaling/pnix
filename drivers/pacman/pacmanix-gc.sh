@@ -36,6 +36,9 @@ for arg in "$@"; do
     -n | --dry-run)
       DRY_RUN=true
       ;;
+    -y | --yes | --no-confirm)
+      # Accepted for frontend compatibility; this backend has no prompts.
+      ;;
     -h | --help)
       show_help "$(basename "$0")"
       exit 0

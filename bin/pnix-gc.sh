@@ -37,8 +37,6 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 # 3. XỬ LÝ THAM SỐ ĐẦU VÀO
 # ------------------------------------------------------------------------------
 CLEAN_UNUSED=false
-CLEAN_SRC=false
-PURGE_SRC=false
 DRY_RUN=false
 PASSTHRU_ARGS=()
 
@@ -51,15 +49,16 @@ for arg in "$@"; do
     -f | --force)
       PASSTHRU_ARGS+=("$arg")
       ;;
+    -y | --yes | --no-confirm)
+      PASSTHRU_ARGS+=("$arg")
+      ;;
     -u | --unused)
       CLEAN_UNUSED=true
       ;;
-    --src)
-      CLEAN_SRC=true
-      ;;
-    --src-purge)
-      CLEAN_SRC=true
-      PURGE_SRC=true
+    --)
+      shift
+      PASSTHRU_ARGS+=("$@")
+      break
       ;;
     -h | --help)
       show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-gc"
@@ -224,45 +223,6 @@ if [ "$CLEAN_UNUSED" = true ]; then
     fi
   else
     echo "--> Thư mục unused/ hiện đang rỗng."
-  fi
-fi
-
-# ------------------------------------------------------------------------------
-# 8. DỌN WORKSPACE XBPS-SRC (NẾU CÓ CỜ --src / --src-purge)
-# ------------------------------------------------------------------------------
-if [ "$CLEAN_SRC" = true ]; then
-  SRC_DIR="${PNIX_SRC_DIR:-$(pnix_config_get PNIX_SRC_DIR || true)}"
-  SRC_DIR="${SRC_DIR:-$HOME/void-packages}"
-  if [ "$PNIX_BACKEND" != "xbps" ]; then
-    log_warn "Bỏ qua --src: chỉ backend xbps (Void) hỗ trợ build từ source."
-  elif [ ! -x "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" ]; then
-    log_warn "Không tìm thấy driver xbpsix-src.sh; bỏ qua --src."
-  elif [ ! -x "${SRC_DIR}/xbps-src" ]; then
-    echo "--> Không có xbps-src tại ${SRC_DIR}; bỏ qua."
-  elif [ "$DRY_RUN" = true ]; then
-    echo "==> [Bổ sung] Workspace xbps-src: ${SRC_DIR} ($(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}'))"
-    if [ "$PURGE_SRC" = true ]; then
-      echo "  [DRY-RUN] Sẽ chạy 'xbps-src zap' + 'purge-distfiles' và xoá hostdir/binpkgs, etc/conf.pnix."
-    else
-      echo "  [DRY-RUN] Sẽ chạy 'xbps-src clean' + 'clean-repocache'."
-    fi
-  elif [ "$PURGE_SRC" = true ]; then
-    if [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
-      printf "[?] Xoá masterdir, distfiles cũ và binpkgs của xbps-src tại %s? [y/N] " "$SRC_DIR"
-      read -r answer || answer=""
-      case "$answer" in
-        y | Y | yes | YES) ;;
-        *)
-          echo "--> Bỏ qua --src-purge."
-          PURGE_SRC=false
-          ;;
-      esac
-    fi
-    if [ "$PURGE_SRC" = true ]; then
-      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" purge --binpkgs || log_warn "xbps-src purge gặp lỗi."
-    fi
-  else
-    "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" clean || log_warn "xbps-src clean gặp lỗi."
   fi
 fi
 

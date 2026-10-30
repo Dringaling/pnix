@@ -33,6 +33,8 @@ fi
 ACTIVE_LIST=""
 DRY_RUN=false
 FORCE=false
+ASSUME_YES=false
+NO_CONFIRM=false
 
 for arg in "$@"; do
   case "$arg" in
@@ -45,6 +47,12 @@ for arg in "$@"; do
     -f | --force)
       FORCE=true
       ;;
+    -y | --yes)
+      ASSUME_YES=true
+      ;;
+    --no-confirm)
+      NO_CONFIRM=true
+      ;;
     -h | --help)
       show_help "$(basename "$0")"
       exit 0
@@ -55,6 +63,10 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+if [ "$ASSUME_YES" = true ] && [ "$NO_CONFIRM" = true ]; then
+  log_warn "-y/--yes and --no-confirm were both given; --no-confirm wins (no cleanup questions)."
+fi
 
 TOKEN="$(pnix_token)" || {
   log_err "Không tìm thấy token sở hữu trong $(pnix_state_file); chạy 'pnix-init' trước."
@@ -150,6 +162,59 @@ if [ "$DRY_RUN" = true ]; then
 else
   echo "--> Đang dọn thư viện mồ côi và làm sạch cache gói..."
   elevate xbps-remove -yoO
+fi
+
+# ------------------------------------------------------------------------------
+# 5. DỌN WORKSPACE XBPS-SRC (hỏi xác nhận, trừ khi -y/--no-confirm được truyền)
+# ------------------------------------------------------------------------------
+# Returns 0 when the user agrees, 1 otherwise. Precedence:
+#   --no-confirm (always no) > -y/--yes (always yes) > prompt (default no).
+# PNIX_NO_PROMPT=1 skips the prompt and answers "no" (safe).
+pnix_gc_confirm() {
+  local prompt="$1" answer=""
+  if [ "$NO_CONFIRM" = true ]; then
+    return 1
+  fi
+  if [ "$ASSUME_YES" = true ]; then
+    return 0
+  fi
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    return 1
+  fi
+  printf '%s [y/N] ' "$prompt"
+  read -r answer || answer=""
+  case "$answer" in
+    y | Y | yes | YES) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+SRC_DIR="${PNIX_SRC_DIR:-$(pnix_config_get PNIX_SRC_DIR || true)}"
+SRC_DIR="${SRC_DIR:-$HOME/void-packages}"
+if [ -x "${SRC_DIR}/xbps-src" ]; then
+  if [ "$DRY_RUN" = true ]; then
+    echo "==> [3/3] Workspace xbps-src: ${SRC_DIR} ($(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}'))"
+    echo "  [DRY-RUN] Hỏi (mặc định Không): dọn build directory bằng 'xbps-src clean' + 'clean-repocache'."
+    echo "  [DRY-RUN] Hỏi (mặc định Không): xoá masterdir/distfiles cũ/binpkgs bằng 'zap' + 'purge-distfiles'."
+  else
+    do_clean=false
+    do_purge=false
+    if pnix_gc_confirm "Dọn build directory của xbps-src tại ${SRC_DIR}?"; then
+      do_clean=true
+    fi
+    if pnix_gc_confirm "Xoá masterdir, distfiles cũ và binpkgs của xbps-src tại ${SRC_DIR}?"; then
+      do_purge=true
+    fi
+    if [ "$do_purge" = true ]; then
+      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" purge --binpkgs || log_warn "xbps-src purge gặp lỗi."
+    elif [ "$do_clean" = true ]; then
+      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" clean || log_warn "xbps-src clean gặp lỗi."
+    else
+      echo "--> Bỏ qua dọn workspace xbps-src."
+    fi
+  fi
+else
+  echo "--> Không có xbps-src tại ${SRC_DIR}; bỏ qua dọn workspace."
 fi
 
 echo ""

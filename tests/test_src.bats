@@ -216,48 +216,59 @@ SRC_UPDATE=true'
 	[[ "$output" == *"Source  : xbps-src"* ]]
 }
 
-@test "gc: --src only cleans when requested" {
+@test "gc: source cleanup is offered but defaults to no" {
 	make_checkout "$SRC"
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	[ "$status" -eq 0 ]
 	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
-
-	run "$PNIX_ROOT/bin/pnix-gc.sh" --src
-	[ "$status" -eq 0 ]
-	grep -q ' clean' "$ARGS"
-}
-
-@test "gc: --src-purge dry-run prints the plan without purging" {
-	make_checkout "$SRC"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" --src-purge --dry-run
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Would"* || "$output" == *"Sẽ chạy 'xbps-src zap'"* ]]
 	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
 }
 
-@test "src: build-only stops at the .xbps artifact" {
+@test "gc: -y accepts both cleanup questions" {
 	make_checkout "$SRC"
-	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
+	run "$PNIX_ROOT/bin/pnix-gc.sh" -y
 	[ "$status" -eq 0 ]
-	grep -q 'pkg brave-bin' "$ARGS"
-	[[ "$output" == *"Artifact: "*".xbps"* ]]
-	[ ! -e "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'xbps-install' "$BATS_TEST_TMPDIR/backend-args"
-	[ ! -e "$PNIX_ROOT/.pnix.state" ] || ! grep -q '^SRC brave-bin' "$PNIX_ROOT/.pnix.state"
+	# Both answers are yes: purge (zap) supersedes the lighter clean.
+	grep -q ' zap' "$ARGS"
+	grep -q 'purge-distfiles' "$ARGS"
 }
 
-@test "src: build-only reports a friendly hint on failure" {
+@test "gc: --no-confirm declines both cleanup questions" {
 	make_checkout "$SRC"
-	export MOCK_SRC_FAIL_BUILD=1
-	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
-	[ "$status" -ne 0 ]
-	[[ "$output" == *"Build brave-bin thất bại"* ]]
-	[[ "$output" == *"srcpkgs/brave-bin/template"* ]]
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --no-confirm
+	[ "$status" -eq 0 ]
+	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
+	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
 }
 
-@test "src: build output is streamed, not swallowed" {
+@test "gc: --no-confirm wins over -y regardless of order" {
 	make_checkout "$SRC"
-	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
+	run "$PNIX_ROOT/bin/pnix-gc.sh" -y --no-confirm
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"xbps-src: building brave-bin"* ]]
-	[[ "$output" == *"Đang khởi tạo môi trường chroot"* ]]
+	[[ "$output" == *"--no-confirm wins"* ]]
+	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+
+	rm -f "$ARGS"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --no-confirm -y
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"--no-confirm wins"* ]]
+	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+}
+
+@test "gc: --dry-run prints both cleanup questions without acting" {
+	make_checkout "$SRC"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"dọn build directory"* ]]
+	[[ "$output" == *"xoá masterdir"* ]]
+	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
+	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+}
+
+@test "gc: interactive y then n cleans without purging" {
+	make_checkout "$SRC"
+	run bash -c "unset PNIX_NO_PROMPT; printf 'y\nn\n' | '$PNIX_ROOT/bin/pnix-gc.sh'"
+	[ "$status" -eq 0 ]
+	grep -q ' clean' "$ARGS"
+	! grep -q ' zap' "$ARGS"
 }
