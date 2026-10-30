@@ -27,7 +27,6 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../utils/common.sh
-# shellcheck disable=SC1091
 . "${ROOT}/utils/common.sh"
 pnix_trap_errors
 

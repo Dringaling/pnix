@@ -19,10 +19,8 @@ export PNIX_ROOT
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
 # shellcheck source=../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 # ------------------------------------------------------------------------------

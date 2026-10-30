@@ -6,7 +6,6 @@ set -Eeuo pipefail
 # Tự động lấy đường dẫn tuyệt đối của thư mục chứa script
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=utils/common.sh
-# shellcheck disable=SC1091
 . "${REPO_DIR}/utils/common.sh"
 pnix_trap_errors
 

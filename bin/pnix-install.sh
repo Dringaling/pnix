@@ -19,10 +19,8 @@ export PNIX_ROOT
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
 # shellcheck source=../utils/detect.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
-# shellcheck disable=SC1091
 . "${PNIX_ROOT}/utils/common.sh"
 
 # ------------------------------------------------------------------------------
@@ -104,7 +102,6 @@ conf_is_valid() {
   local file="$1" name
   [ -f "$file" ] || return 1
   name="$(
-    # shellcheck disable=SC1090
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS; do
       [ -n "${!v+x}" ] || exit 1
