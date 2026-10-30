@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Editors offered by scripts/install-configure.sh during installation.
+# One entry per line: command|display name|short note
+# Only lightweight, common editors belong here. Every command is probed with
+# `command -v`; entries that are not installed are skipped automatically.
+# Lines starting with `#` and blank lines are ignored.
+micro|micro|terminal, the bundled editor
+nano|GNU nano|simple terminal editor
+vim|Vim|terminal, modal
+nvim|Neovim|terminal, modal
+vi|vi|POSIX fallback
+hx|Helix|terminal, modal
+kak|Kakoune|terminal, modal
+mcedit|mcedit|Midnight Commander editor
+ne|ne|nice editor, terminal
+emacs|GNU Emacs|terminal or GUI
+geany|Geany|lightweight GUI
+code|Visual Studio Code|GUI
+codium|VSCodium|GUI, telemetry-free build

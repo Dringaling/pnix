@@ -39,6 +39,9 @@ pnix_test_setup() {
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$PNIX_ROOT" "$TMPDIR"
   cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+  if [ -d "$REAL_ROOT/scripts" ]; then
+    cp -a "$REAL_ROOT/scripts" "$PNIX_ROOT/"
+  fi
   if [ -d "$REAL_ROOT/templates" ]; then
     cp -a "$REAL_ROOT/templates" "$PNIX_ROOT/"
   fi

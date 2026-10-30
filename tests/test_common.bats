@@ -595,3 +595,87 @@ EOF
 	[ "$(PNIX_TEST_KEY=from-env pnix_setting PNIX_TEST_KEY fallback)" = "from-env" ]
 	[ "$(pnix_setting PNIX_MISSING_KEY fallback)" = "fallback" ]
 }
+
+@test "pnix_config_set: updates a key and preserves comments and other keys" {
+	cat >"$PNIX_ROOT/.pnix.config" <<'CFG'
+# keep me
+PNIX_LANG=en
+PNIX_EDITOR=vim
+CFG
+	pnix_config_set PNIX_EDITOR nano
+	[ "$(pnix_config_get PNIX_EDITOR)" = "nano" ]
+	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
+	grep -q '^# keep me$' "$PNIX_ROOT/.pnix.config"
+	[ "$(grep -c '^PNIX_EDITOR=' "$PNIX_ROOT/.pnix.config")" -eq 1 ]
+}
+
+@test "pnix_config_set: uncomments a key" {
+	printf '# PNIX_LANG=en\n# note\n' >"$PNIX_ROOT/.pnix.config"
+	pnix_config_set PNIX_LANG vi
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
+	grep -q '^# note$' "$PNIX_ROOT/.pnix.config"
+}
+
+@test "pnix_config_set: appends a missing key" {
+	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	pnix_config_set PNIX_EDITOR vim
+	tail -n 1 "$PNIX_ROOT/.pnix.config" | grep -qx 'PNIX_EDITOR=vim'
+}
+
+@test "pnix_config_set: an empty value comments the key out" {
+	printf 'PNIX_EDITOR=vim\nPNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	pnix_config_set PNIX_EDITOR ""
+	run pnix_config_get PNIX_EDITOR
+	[ "$status" -eq 1 ]
+	grep -q '^# PNIX_EDITOR=$' "$PNIX_ROOT/.pnix.config"
+	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
+}
+
+@test "pnix_config_set: rejects unsafe key names" {
+	run pnix_config_set 'BAD KEY' value
+	[ "$status" -eq 1 ]
+	run pnix_config_set '1KEY' value
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_config_set: keeps the file mode" {
+	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	chmod 600 "$PNIX_ROOT/.pnix.config"
+	pnix_config_set PNIX_LANG vi
+	[ "$(stat -c %a "$PNIX_ROOT/.pnix.config")" = "600" ]
+}
+
+@test "pnix_detect_editors: filters by PATH and keeps list order" {
+	list="$BATS_TEST_TMPDIR/editors.list"
+	fake="$BATS_TEST_TMPDIR/fakebin"
+	mkdir -p "$fake"
+	printf '#!/bin/sh\nexit 0\n' >"$fake/vim"
+	printf '#!/bin/sh\nexit 0\n' >"$fake/nano"
+	chmod +x "$fake/vim" "$fake/nano"
+	cat >"$list" <<'LIST'
+# comment
+nano|GNU nano|simple
+vim|Vim|modal
+nvim|Neovim|modal
+LIST
+	run env PATH="$fake" "$BASH" -c "source '$PNIX_ROOT/utils/common.sh'; pnix_detect_editors '$list'"
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "nano|GNU nano|simple" ]
+	[ "${lines[1]}" = "vim|Vim|modal" ]
+	[ "${#lines[@]}" -eq 2 ]
+}
+
+@test "pnix_bundled_micro: finds the architecture slot, then the flat slot" {
+	arch="$(uname -m)"
+	mkdir -p "$PNIX_ROOT/vendor/micro/$arch"
+	printf '#!/bin/sh\nexit 0\n' >"$PNIX_ROOT/vendor/micro/$arch/micro"
+	chmod +x "$PNIX_ROOT/vendor/micro/$arch/micro"
+	[ "$(pnix_bundled_micro)" = "$PNIX_ROOT/vendor/micro/$arch/micro" ]
+	rm -f "$PNIX_ROOT/vendor/micro/$arch/micro"
+	run pnix_bundled_micro
+	[ "$status" -eq 1 ]
+	mkdir -p "$PNIX_ROOT/vendor/micro"
+	printf '#!/bin/sh\nexit 0\n' >"$PNIX_ROOT/vendor/micro/micro"
+	chmod +x "$PNIX_ROOT/vendor/micro/micro"
+	[ "$(pnix_bundled_micro)" = "$PNIX_ROOT/vendor/micro/micro" ]
+}

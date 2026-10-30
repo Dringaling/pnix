@@ -216,3 +216,29 @@ EOF
 	[ "$status" -eq 0 ]
 	[ ! -e "$EDITOR_ARGS" ]
 }
+
+@test "edit: PNIX_EDITOR=@bundled uses the bundled micro binary" {
+	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
+	arch="$(uname -m)"
+	bundle="$PNIX_ROOT/vendor/micro/$arch/micro"
+	mkdir -p "$(dirname "$bundle")"
+	cat >"$bundle" <<BUNDLE
+#!/usr/bin/env bash
+printf '%s\\n' "\$*" >>"$EDITOR_ARGS"
+exit 0
+BUNDLE
+	chmod +x "$bundle"
+	printf 'PNIX_EDITOR=@bundled\n' >"$PNIX_ROOT/.pnix.config"
+	run env -u PNIX_EDITOR "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
+	[ "$status" -eq 0 ]
+	[ "$(cat "$EDITOR_ARGS")" = "$PNIX_ROOT/profiles/void/myapp/myapp.conf" ]
+}
+
+@test "edit: @bundled fails clearly when no bundled binary exists" {
+	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
+	printf 'PNIX_EDITOR=@bundled\n' >"$PNIX_ROOT/.pnix.config"
+	run env -u PNIX_EDITOR "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"No editor found"* ]]
+	[ ! -e "$EDITOR_ARGS" ]
+}

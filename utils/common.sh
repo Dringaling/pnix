@@ -614,6 +614,47 @@ pnix_config_get() {
   printf '%s\n' "$value"
 }
 
+# Update or append a KEY=VALUE line in .pnix.config (or a given file),
+# preserving comments and other keys. An empty value comments the key out.
+# Usage: pnix_config_set <KEY> <value> [file]
+pnix_config_set() {
+  local key="${1:-}" value="${2:-}" file="${3:-}" tmp line replaced=0
+  [ -n "$key" ] || return 1
+  [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  file="${file:-$(pnix_config_file)}"
+  mkdir -p "$(dirname "$file")" || return 1
+  [ -f "$file" ] || : > "$file"
+  tmp="${file}.$$"
+  : > "$tmp" || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "$replaced" -eq 0 ] && [[ "$line" =~ ^[[:space:]]*${key}[[:space:]]*= ]]; then
+      if [ -n "$value" ]; then
+        printf '%s=%s\n' "$key" "$value" >> "$tmp"
+      else
+        printf '# %s=\n' "$key" >> "$tmp"
+      fi
+      replaced=1
+      continue
+    fi
+    if [ "$replaced" -eq 0 ] && [[ "$line" =~ ^[[:space:]]*#[[:space:]]*${key}[[:space:]]*= ]]; then
+      if [ -n "$value" ]; then
+        printf '%s=%s\n' "$key" "$value" >> "$tmp"
+        replaced=1
+      fi
+      printf '%s\n' "$line" >> "$tmp"
+      continue
+    fi
+    printf '%s\n' "$line" >> "$tmp"
+  done < "$file"
+  if [ "$replaced" -eq 0 ] && [ -n "$value" ]; then
+    printf '%s=%s\n' "$key" "$value" >> "$tmp"
+  fi
+  if [ -e "$file" ]; then
+    chmod --reference="$file" "$tmp" 2> /dev/null || true
+  fi
+  mv -f "$tmp" "$file"
+}
+
 # Read a setting with precedence: environment > .pnix.config > default.
 # Usage: pnix_setting <KEY> [default]
 pnix_setting() {
@@ -622,6 +663,57 @@ pnix_setting() {
   value="${!key:-}"
   [ -n "$value" ] || value="$(pnix_config_get "$key" || true)"
   printf '%s\n' "${value:-$default}"
+}
+
+# Path to the list of editors offered by the installer.
+pnix_editor_list_file() {
+  printf '%s\n' "${PNIX_ROOT:-}/utils/editors.list"
+}
+
+# Print the bundled micro binary when it is executable.
+# Checks the architecture slot first, then the flat fallback slot.
+pnix_bundled_micro() {
+  local arch candidate
+  arch="$(uname -m)"
+  for candidate in \
+    "${PNIX_ROOT:-}/vendor/micro/${arch}/micro" \
+    "${PNIX_ROOT:-}/vendor/micro/micro"; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Print editors from the list that are installed, as "command|label|note".
+# File order is preserved, so the list doubles as the preference order.
+# Returns 1 when the list cannot be read.
+# Usage: pnix_detect_editors [listfile]
+pnix_detect_editors() {
+  local file="${1:-}" cmd label note
+  file="${file:-$(pnix_editor_list_file)}"
+  [ -r "$file" ] || return 1
+  while IFS='|' read -r cmd label note || [ -n "$cmd" ]; do
+    case "$cmd" in
+      '' | '#'*) continue ;;
+    esac
+    [ -n "$label" ] || label="$cmd"
+    command -v "$cmd" > /dev/null 2>&1 || continue
+    printf '%s|%s|%s\n' "$cmd" "$label" "$note"
+  done < "$file"
+}
+
+# Print the languages offered by the installer as "code|label" lines.
+pnix_languages() {
+  printf '%s\n' \
+    'en|English' \
+    'vi|Tiếng Việt' \
+    'zh|中文' \
+    'ja|日本語' \
+    'fr|Français' \
+    'de|Deutsch' \
+    'es|Español'
 }
 
 # Resolve the help language: PNIX_LANG env -> .pnix.config -> en.

@@ -19,7 +19,7 @@ BINDIR="${DESTDIR:-}${PREFIX}/bin"
 SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit")
 
 echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
-chmod +x "${REPO_DIR}/bin"/*.sh
+chmod +x "${REPO_DIR}/bin"/*.sh "${REPO_DIR}/scripts"/*.sh
 
 echo "==> Đảm bảo thư mục đích tồn tại: ${BINDIR}"
 mkdir -p "${BINDIR}"
@@ -36,5 +36,8 @@ for s in "${SCRIPTS[@]}"; do
   echo "Symlink: ${src} -> ${target}"
   ln -sf "${src}" "${target}"
 done
+
+echo "==> Cấu hình ngôn ngữ hiển thị và editor mặc định..."
+PNIX_ROOT="${REPO_DIR}" "${REPO_DIR}/scripts/install-configure.sh"
 
 echo "==> Đã cài đặt thành công toàn bộ lệnh pnix-* vào ${BINDIR}"

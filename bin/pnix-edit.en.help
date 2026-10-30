@@ -26,12 +26,16 @@ open the editor or `n` to cancel.
 
 `pnix-edit` uses the first available editor:
 
-1. `PNIX_EDITOR`
+1. `PNIX_EDITOR` (environment, then `.pnix.config`)
 2. `VISUAL`
 3. `EDITOR`
 4. `PNIX_MICRO_BIN`
 5. bundled `vendor/micro/<arch>/micro`, then `vendor/micro/micro`
 6. `micro`, then `nano`, then `vi` from `PATH`
+
+Set `PNIX_EDITOR=@bundled` to always use the bundled micro regardless of
+`VISUAL`/`EDITOR` or editors in `PATH`. `make configure` offers the bundled
+binary plus every editor listed in `utils/editors.list` that is installed.
 
 The bundled micro binary is used offline and must be executable for the current
 architecture.
@@ -47,7 +51,7 @@ architecture.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `PNIX_EDITOR` | unset | Preferred editor command. |
+| `PNIX_EDITOR` | unset | Preferred editor command, or `@bundled`. |
 | `PNIX_EDIT_HELP` | `1` | `0` hides the keymap screen by default. |
 | `PNIX_EDIT_HOOKS` | `1` | `0` never asks about hooks after editing a conf. |
 | `PNIX_MICRO_BIN` | unset | Explicit path to a micro binary. |

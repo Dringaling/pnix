@@ -34,7 +34,7 @@ These override the `.pnix.config` defaults for one command. Profile fields
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
-| `PNIX_EDITOR` | `PNIX_EDITOR=nvim` | Editor command for `pnix-edit` (overrides `.pnix.config`). |
+| `PNIX_EDITOR` | `PNIX_EDITOR=nvim` | Editor command for `pnix-edit` (overrides `.pnix.config`). `@bundled` forces the vendored micro. |
 | `PNIX_MICRO_BIN` | `PNIX_MICRO_BIN=/path/to/micro` | Explicit micro binary. |
 
 `PNIX_EDIT_HELP`, `PNIX_EDIT_HOOKS` and `PNIX_EDIT_AFTER_INIT` are normal

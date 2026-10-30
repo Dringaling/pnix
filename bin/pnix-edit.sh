@@ -153,6 +153,11 @@ choose_editor() {
   local candidate arch
   candidate="${PNIX_EDITOR:-}"
   [ -n "$candidate" ] || candidate="$(pnix_edit_cfg PNIX_EDITOR "")"
+  if [ "$candidate" = "@bundled" ]; then
+    candidate="$(pnix_bundled_micro)" || return 1
+    printf '%s\n' "$candidate"
+    return 0
+  fi
   if [ -n "$candidate" ]; then
     printf '%s\n' "$candidate"
     return 0

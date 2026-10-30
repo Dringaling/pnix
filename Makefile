@@ -4,27 +4,32 @@ PREFIX ?= /usr/local
 BINDIR ?= $(DESTDIR)$(PREFIX)/bin
 SCRIPTS = init install remove gc list why edit
 
-.PHONY: all install uninstall test lint
+.PHONY: all install uninstall test lint configure
 
 all:
 	@echo "Dùng 'sudo make install' để tạo symlink vào $(BINDIR)"
 	@echo "Dùng 'sudo make uninstall' để gỡ bỏ"
+	@echo "Dùng 'make configure' để chọn lại ngôn ngữ và editor"
 	@echo "Dùng 'make test' để chạy bộ test BATS"
+
+configure:
+	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/install-configure.sh
 
 test:
 	@bats tests/
 
 lint:
 	@shfmt -w .
-	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh install.sh uninstall.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
+	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh scripts/*.sh install.sh uninstall.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
 
 install:
-	@chmod +x bin/*.sh
+	@chmod +x bin/*.sh scripts/*.sh
 	@mkdir -p $(BINDIR)
 	@for s in $(SCRIPTS); do \
 		echo "Symlink: bin/pnix-$$s.sh -> $(BINDIR)/pnix-$$s"; \
 		ln -sf $(CURDIR)/bin/pnix-$$s.sh $(BINDIR)/pnix-$$s; \
 	done
+	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/install-configure.sh
 	@echo "==> Đã cài đặt thành công toàn bộ lệnh pnix-* vào $(BINDIR)"
 
 uninstall:
