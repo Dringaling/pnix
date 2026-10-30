@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils/common.sh
+# shellcheck disable=SC1091
+. "${REPO_DIR}/utils/common.sh"
+pnix_trap_errors
 
 # Kiểm tra quyền root
 if [ "${EUID:-$(id -u)}" -ne 0 ]; then

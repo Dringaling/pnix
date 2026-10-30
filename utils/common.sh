@@ -16,6 +16,21 @@ log_err() {
   printf '[ERROR] %s\n' "$*" >&2
 }
 
+# Report the command that aborted the script under `set -e`.
+# Called by the ERR trap installed by pnix_trap_errors.
+_pnix_on_err() {
+  local status="$1" line="$2" cmd="$3" src="$4"
+  log_err "Command failed (exit ${status}) at ${src}:${line}: ${cmd}"
+  log_err "Aborting. Re-run with 'bash -x' for a full trace."
+}
+
+# Install a diagnostic ERR trap. Requires `set -E` (errtrace) so the trap also
+# runs inside functions, command substitutions and subshells. Commands whose
+# failure is handled (`if`, `&&`, `||`, `!`, `elif`) do not trigger it.
+pnix_trap_errors() {
+  trap '_pnix_on_err "$?" "$LINENO" "$BASH_COMMAND" "${BASH_SOURCE[0]:-}"' ERR
+}
+
 # Run a command with root privileges.
 # - If already root: run directly.
 # - Else prefer sudo, then doas.

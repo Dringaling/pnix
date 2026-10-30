@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------
 # 1. ĐỊNH VỊ THƯ MỤC DỰ ÁN & NẠP THƯ VIỆN
@@ -19,6 +19,7 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
+pnix_trap_errors
 
 # Test hook: record the arguments this driver was invoked with so tests can
 # assert on what pnix-gc forwarded (mirrors the xbps-remove mock behavior).

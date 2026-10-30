@@ -25,6 +25,38 @@ teardown() {
 	[ "$output" = "hello" ]
 }
 
+@test "pnix_trap_errors: reports the failing command and aborts" {
+	run bash -c "set -Eeuo pipefail; source '$PNIX_ROOT/utils/common.sh'; pnix_trap_errors; f() { false; }; f; echo NOT-REACHED"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Command failed"* ]]
+	[[ "$output" == *"false"* ]]
+	[[ "$output" != *"NOT-REACHED"* ]]
+}
+
+@test "pnix_trap_errors: handled failures stay silent" {
+	run bash -c "set -Eeuo pipefail; source '$PNIX_ROOT/utils/common.sh'; pnix_trap_errors; f() { false; }; if f; then :; fi; f || true; ! false; g=\$(f || true); echo OK"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"OK"* ]]
+	[[ "$output" != *"Command failed"* ]]
+}
+
+@test "pnix_trap_errors: a failing script aborts with a diagnostic" {
+	cat >"$BATS_TEST_TMPDIR/boom.sh" <<EOF
+#!/usr/bin/env bash
+set -Eeuo pipefail
+source "$PNIX_ROOT/utils/common.sh"
+pnix_trap_errors
+grep -q 'definitely-not-here' /etc/hostname
+echo NOT-REACHED
+EOF
+	run bash "$BATS_TEST_TMPDIR/boom.sh"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Command failed"* ]]
+	[[ "$output" == *"boom.sh:"* ]]
+	[[ "$output" == *"grep -q"* ]]
+	[[ "$output" != *"NOT-REACHED"* ]]
+}
+
 @test "elevate: non-root with sudo uses sudo" {
 	run bash -c "source '$PNIX_ROOT/utils/common.sh'; id() { echo 1000; }; elevate echo hello"
 	[ "$status" -eq 0 ]

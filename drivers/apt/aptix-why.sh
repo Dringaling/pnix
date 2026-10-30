@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
 
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
@@ -16,6 +16,7 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
+pnix_trap_errors
 pnix_mark_backend_called "$(basename "$0" .sh)"
 
 PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"

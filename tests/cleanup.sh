@@ -23,9 +23,14 @@
 #
 # Safe: never touches files that don't match the test markers.
 
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../utils/common.sh
+# shellcheck disable=SC1091
+. "${ROOT}/utils/common.sh"
+pnix_trap_errors
+
 DRY_RUN=0
 CLEAN_ALL=0
 for arg in "$@"; do

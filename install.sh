@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
+
+# Tự động lấy đường dẫn tuyệt đối của thư mục chứa script
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils/common.sh
+# shellcheck disable=SC1091
+. "${REPO_DIR}/utils/common.sh"
+pnix_trap_errors
 
 # Kiểm tra quyền root
 if [ "${EUID:-$(id -u)}" -ne 0 ]; then
   echo "Lỗi: Cần quyền root để cài đặt vào /usr/local/bin. Vui lòng chạy: sudo ./install.sh" >&2
   exit 1
 fi
-
-# Tự động lấy đường dẫn tuyệt đối của thư mục chứa script
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${DESTDIR:-}${PREFIX}/bin"
 SCRIPTS=("init" "install" "remove" "gc" "list" "why")

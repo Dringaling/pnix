@@ -16,7 +16,7 @@ test:
 
 lint:
 	@shfmt -w .
-	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
+	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh install.sh uninstall.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
 
 install:
 	@chmod +x bin/*.sh

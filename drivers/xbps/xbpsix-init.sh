@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT & LOAD LIBRARIES
@@ -19,6 +19,7 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 
 pnix_detect_env
+pnix_trap_errors
 
 # Test hook: record that this backend driver was invoked.
 pnix_mark_backend_called "xbpsix-init"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-set -euo pipefail
+set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT (resolve symlinks)
@@ -29,6 +29,7 @@ export PNIX_ROOT
 # 3. DETECT ENVIRONMENT
 # ------------------------------------------------------------------------------
 pnix_detect_env
+pnix_trap_errors
 
 # ------------------------------------------------------------------------------
 # 4. HELP
