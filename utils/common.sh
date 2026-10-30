@@ -337,13 +337,54 @@ pnix_build_version() {
   printf '%s.%s\n' "$base" "$(pnix_build_epoch)"
 }
 
-# Resolve the help language: PNIX_LANG -> LANG (normalized) -> en.
+# Path to the per-checkout config file (gitignored, optional).
+pnix_config_file() {
+  printf '%s\n' "${PNIX_ROOT:-}/.pnix.config"
+}
+
+# Print the value of a KEY=VALUE entry from .pnix.config.
+# The file is parsed, never executed: comments and blank lines are skipped,
+# whitespace around the key and value is trimmed, and optional single/double
+# quotes around the value are stripped. Prints the last match; returns 1 when
+# the file or the key is missing.
+# Usage: pnix_config_get <KEY>
+pnix_config_get() {
+  local key="${1:-}" file line name value
+  [ -n "$key" ] || return 1
+  file="$(pnix_config_file)"
+  [ -r "$file" ] || return 1
+  value=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    line="${line%%#*}"
+    case "$line" in
+      *=*) ;;
+      *) continue ;;
+    esac
+    name="${line%%=*}"
+    name="$(printf '%s\n' "$name" | tr -d '[:space:]')"
+    [ "$name" = "$key" ] || continue
+    value="${line#*=}"
+    value="$(printf '%s\n' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    value="${value%\"}"
+    value="${value#\"}"
+    value="${value%\'}"
+    value="${value#\'}"
+  done < "$file"
+  [ -n "$value" ] || return 1
+  printf '%s\n' "$value"
+}
+
+# Resolve the help language: PNIX_LANG env -> .pnix.config -> en.
+# No system LANG fallback: the checkout's config decides the interface language.
 _pnix_help_lang() {
   local lang=""
   if [ -n "${PNIX_LANG:-}" ]; then
     lang="$PNIX_LANG"
-  elif [ -n "${LANG:-}" ]; then
-    lang="$LANG"
+  else
+    lang="$(pnix_config_get PNIX_LANG || true)"
   fi
   # Normalize: strip encoding (after '.') and territory (after '_').
   lang="${lang%%.*}"
@@ -355,10 +396,12 @@ _pnix_help_lang() {
 }
 
 # Print a help file for the given script name, honoring language fallback.
+# A trailing ".sh" is stripped, so callers may pass "$(basename "$0")" directly.
 # Usage: _pnix_print_help_file <script_name> <search_dir>
 # Returns 0 if a file was printed, 1 otherwise.
 _pnix_print_help_file() {
   local name="$1" dir="$2" lang candidate
+  name="${name%.sh}"
   lang="$(_pnix_help_lang)"
 
   candidate="${dir}/${name}.${lang}.help"
@@ -393,7 +436,7 @@ pnix_mark_backend_called() {
 # Returns 0 on success, 1 if no help file could be found.
 show_help() {
   local name="$1" search_dir="${2:-}" backend_name="${3:-}"
-  local bin_dir backend_dir="" found=0
+  local bin_dir backend_dir="" self_dir found=0
 
   if [ -n "$search_dir" ]; then
     bin_dir="$search_dir"
@@ -408,7 +451,12 @@ show_help() {
     backend_dir="${PNIX_ROOT}/drivers/${PNIX_BACKEND}"
   fi
 
+  # A driver invoked directly keeps its help next to itself, not in bin/.
+  self_dir="$(dirname "$0")"
+
   if _pnix_print_help_file "$name" "$bin_dir"; then
+    found=1
+  elif [ "$self_dir" != "$bin_dir" ] && _pnix_print_help_file "$name" "$self_dir"; then
     found=1
   fi
 

@@ -77,22 +77,96 @@ teardown() {
 	[[ "$output" == *"VI HELP"* ]]
 }
 
-@test "show_help: LANG selects language" {
+@test "show_help: .pnix.config selects language" {
 	local dir="$BATS_TEST_TMPDIR/help"
 	mkdir -p "$dir"
 	echo "VI HELP" >"$dir/pnix-test.vi.help"
 	echo "EN HELP" >"$dir/pnix-test.en.help"
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; LANG=vi_VN.UTF-8 show_help pnix-test '$dir'"
+	printf 'PNIX_LANG=vi\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_LANG LANG; show_help pnix-test '$dir'"
 	[[ "$output" == *"VI HELP"* ]]
 }
 
-@test "show_help: PNIX_LANG takes precedence over LANG" {
+@test "show_help: .pnix.config normalizes the language code" {
 	local dir="$BATS_TEST_TMPDIR/help"
 	mkdir -p "$dir"
 	echo "VI HELP" >"$dir/pnix-test.vi.help"
 	echo "EN HELP" >"$dir/pnix-test.en.help"
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_LANG=vi LANG=en_US.UTF-8 show_help pnix-test '$dir'"
+	printf 'PNIX_LANG="vi_VN.UTF-8"\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_LANG LANG; show_help pnix-test '$dir'"
 	[[ "$output" == *"VI HELP"* ]]
+}
+
+@test "show_help: PNIX_LANG env overrides .pnix.config" {
+	local dir="$BATS_TEST_TMPDIR/help"
+	mkdir -p "$dir"
+	echo "VI HELP" >"$dir/pnix-test.vi.help"
+	echo "EN HELP" >"$dir/pnix-test.en.help"
+	printf 'PNIX_LANG=vi\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_LANG=en show_help pnix-test '$dir'"
+	[[ "$output" == *"EN HELP"* ]]
+}
+
+@test "show_help: .pnix.config without PNIX_LANG falls back to en" {
+	local dir="$BATS_TEST_TMPDIR/help"
+	mkdir -p "$dir"
+	echo "VI HELP" >"$dir/pnix-test.vi.help"
+	echo "EN HELP" >"$dir/pnix-test.en.help"
+	printf '# PNIX_LANG=vi\nSOMETHING_ELSE=1\n' >"$PNIX_ROOT/.pnix.config"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_LANG LANG; show_help pnix-test '$dir'"
+	[[ "$output" == *"EN HELP"* ]]
+}
+
+@test "show_help: system LANG no longer selects the language" {
+	local dir="$BATS_TEST_TMPDIR/help"
+	mkdir -p "$dir"
+	echo "VI HELP" >"$dir/pnix-test.vi.help"
+	echo "EN HELP" >"$dir/pnix-test.en.help"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_LANG; LANG=vi_VN.UTF-8 show_help pnix-test '$dir'"
+	[[ "$output" == *"EN HELP"* ]]
+}
+
+@test "pnix_config_get: parses KEY=VALUE lines, comments and quotes" {
+	printf '# comment\nPNIX_LANG = "vi"\nACTION=install\n' >"$PNIX_ROOT/.pnix.config"
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
+	[ "$(pnix_config_get ACTION)" = "install" ]
+	run pnix_config_get MISSING
+	[ "$status" -eq 1 ]
+	run pnix_config_get ""
+	[ "$status" -eq 1 ]
+	rm -f "$PNIX_ROOT/.pnix.config"
+	run pnix_config_get PNIX_LANG
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_config_get: last value wins and inline comments are ignored" {
+	printf 'PNIX_LANG=vi\nPNIX_LANG=en # english please\n' >"$PNIX_ROOT/.pnix.config"
+	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
+}
+
+@test "show_help: strips the .sh suffix from the script name" {
+	local dir="$BATS_TEST_TMPDIR/help"
+	mkdir -p "$dir"
+	echo "PNIX HELP" >"$dir/pnix-test.en.help"
+	echo "BACKEND HELP" >"$dir/xbpsix-test.en.help"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; show_help pnix-test.sh '$dir' xbpsix-test.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"PNIX HELP"* ]]
+	[[ "$output" == *"BACKEND HELP"* ]]
+}
+
+@test "show_help: running bin/<cmd>.sh directly prints frontend and backend help" {
+	run "$PNIX_ROOT/bin/pnix-install.sh" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"# pnix-install"* ]]
+	[[ "$output" == *"# xbpsix-install"* ]]
+}
+
+@test "show_help: running a driver directly prints its own help" {
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-gc.sh" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"# xbpsix-gc"* ]]
+	[[ "$output" != *"No help file found"* ]]
 }
 
 @test "show_help: falls back to en when no lang set" {
