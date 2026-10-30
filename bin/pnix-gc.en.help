@@ -11,8 +11,9 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
     -n, --dry-run    Simulate only; print planned changes without deleting anything.
     -f, --force      Also remove pnix-looking packages that carry a different ownership token.
     -u, --unused     Also purge all archived profiles in unused/${PNIX_DISTRO}/.
-    -y, --yes        Assume "yes" for backend confirmation prompts.
-    --no-confirm     Never ask; answer "no" to backend prompts (wins over -y).
+    -y, --yes, --assume-yes, --no-confirm
+                     Assume "yes" for backend confirmation prompts.
+    --assume-no      Assume "no" for backend prompts (wins over the yes flags).
     -h, --help       Show this help message.
     --               Pass the remaining flags to the backend driver.
 

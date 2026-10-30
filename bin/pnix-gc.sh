@@ -49,7 +49,7 @@ for arg in "$@"; do
     -f | --force)
       PASSTHRU_ARGS+=("$arg")
       ;;
-    -y | --yes | --no-confirm)
+    -y | --yes | --assume-yes | --no-confirm | --assume-no)
       PASSTHRU_ARGS+=("$arg")
       ;;
     -u | --unused)

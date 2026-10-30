@@ -49,6 +49,7 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
 # ------------------------------------------------------------------------------
 DO_ALL=false
 DO_LINK=false
+DO_OVERWRITE=false
 POSITIONAL=()
 BACKEND_FLAGS=()
 
@@ -64,6 +65,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -l | --link)
       DO_LINK=true
+      shift
+      ;;
+    -o | --overwrite)
+      DO_OVERWRITE=true
       shift
       ;;
     --)
@@ -115,40 +120,127 @@ resolve_conf() {
 }
 
 # Import an external .conf into cached_profiles/<distro>/<stem>/.
-# Moves the .conf, links a sibling <stem>-hooks.sh (when present) into the same
-# directory, and records what is needed to undo the move if the build fails.
+# Copies the .conf and a sibling <stem>-hooks.sh (when present); the caller's
+# files are never modified. Re-running with identical content reuses the cached
+# copy; different content asks before replacing it (Enter = no).
 IMPORTED_DIR=""
 IMPORTED_CONF=""
 IMPORTED_HOOKS=""
-IMPORTED_ORIG=""
-IMPORTED_LINK=""
+IMPORTED_NEW=0
+# Ask before replacing an existing cached profile whose content differs.
+# Enter (and any answer other than y/yes) keeps the cached copy.
+# --overwrite skips the question; non-interactive runs default to "no".
+pnix_import_overwrite_ok() {
+  local dir="${1:-}" answer=""
+  if [ "$DO_OVERWRITE" = true ]; then
+    return 0
+  fi
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    return 1
+  fi
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+    return 1
+  fi
+  printf 'Cached profile at %s differs from the source. Overwrite it? [y/N] ' "$dir"
+  read -r answer || answer=""
+  case "$answer" in
+    y | Y | yes | YES) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 import_profile() {
-  local conf="$1" stem dir src_hooks
+  local conf="$1" stem dir src_hooks cached_hooks move_source=0
+  local tmp_conf tmp_hooks
+  # Files already inside profiles/ are pnix-managed entries: move them.
+  # External caller files are only copied and must stay untouched.
+  case "$conf" in
+    "${PROFILES_DIR}"/*) move_source=1 ;;
+  esac
   stem="$(pnix_conf_stem "$conf")"
   dir="${CACHED_DIR}/${stem}"
+  src_hooks="$(dirname "$conf")/${stem}-hooks.sh"
+  cached_hooks="${dir}/${stem}-hooks.sh"
   if [ -e "$dir" ] || [ -L "$dir" ]; then
-    log_err "Cached profile '${stem}' already exists at $dir; remove it first or rename NAME."
-    return 1
+    if [ -f "${dir}/${stem}.conf" ] && cmp -s "$conf" "${dir}/${stem}.conf" \
+      && { [ ! -f "$src_hooks" ] || { [ -f "$cached_hooks" ] && cmp -s "$src_hooks" "$cached_hooks"; }; }; then
+      IMPORTED_DIR="$dir"
+      IMPORTED_CONF="${dir}/${stem}.conf"
+      IMPORTED_NEW=0
+      log_info "Profile already imported at ${dir}; source left unchanged."
+      return 0
+    fi
+    if ! pnix_import_overwrite_ok "$dir"; then
+      log_err "Cached profile '${stem}' already exists at $dir with different content."
+      log_err "Source left unchanged. Answer y, or re-run with --overwrite, to replace the cached copy."
+      return 1
+    fi
+    tmp_conf="${dir}/.${stem}.conf.new.$$"
+    tmp_hooks="${dir}/.${stem}-hooks.sh.new.$$"
+    if ! cp --preserve=mode,timestamps "$conf" "$tmp_conf"; then
+      rm -f "$tmp_conf"
+      return 1
+    fi
+    if [ -f "$src_hooks" ] && ! cp --preserve=mode,timestamps "$src_hooks" "$tmp_hooks"; then
+      rm -f "$tmp_conf" "$tmp_hooks"
+      return 1
+    fi
+    if ! mv -f "$tmp_conf" "${dir}/${stem}.conf"; then
+      rm -f "$tmp_conf" "$tmp_hooks"
+      return 1
+    fi
+    if [ -f "$src_hooks" ]; then
+      if ! mv -f "$tmp_hooks" "$cached_hooks"; then
+        return 1
+      fi
+      IMPORTED_HOOKS="$cached_hooks"
+      log_info "Overwrote hooks file: ${cached_hooks} (source left unchanged)"
+    else
+      rm -f "$cached_hooks"
+      IMPORTED_HOOKS=""
+    fi
+    if [ "$move_source" -eq 1 ]; then
+      rm -f "$conf"
+      [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
+    fi
+    IMPORTED_DIR="$dir"
+    IMPORTED_CONF="${dir}/${stem}.conf"
+    IMPORTED_NEW=0
+    log_info "Overwrote cached profile at ${dir} (source left unchanged)"
+    return 0
   fi
   if [ -e "${CACHED_DIR}/${stem}.conf" ] || [ -L "${CACHED_DIR}/${stem}.conf" ]; then
     log_err "A flat cached profile already exists at ${CACHED_DIR}/${stem}.conf; run pnix-gc or remove it first."
     return 1
   fi
-  src_hooks="$(dirname "$conf")/${stem}-hooks.sh"
   mkdir -p "$dir" || return 1
-  mv "$conf" "${dir}/${stem}.conf" || return 1
+  if ! cp --preserve=mode,timestamps "$conf" "${dir}/${stem}.conf"; then
+    rm -f "${dir}/${stem}.conf"
+    rmdir "$dir" 2> /dev/null || true
+    return 1
+  fi
   IMPORTED_DIR="$dir"
   IMPORTED_CONF="${dir}/${stem}.conf"
-  IMPORTED_ORIG="$conf"
-  # Keep the caller's path usable: replace the moved file with a symlink.
-  ln -sfn "$IMPORTED_CONF" "$IMPORTED_ORIG"
-  IMPORTED_LINK="$IMPORTED_ORIG"
+  IMPORTED_NEW=1
   if [ -f "$src_hooks" ]; then
-    ln -sfn "$src_hooks" "${dir}/${stem}-hooks.sh"
+    if ! cp --preserve=mode,timestamps "$src_hooks" "${dir}/${stem}-hooks.sh"; then
+      rm -f "${dir}/${stem}-hooks.sh" "${dir}/${stem}.conf"
+      rmdir "$dir" 2> /dev/null || true
+      IMPORTED_DIR=""
+      IMPORTED_CONF=""
+      IMPORTED_NEW=0
+      return 1
+    fi
     IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
-    log_info "Linked hooks file: ${dir}/${stem}-hooks.sh -> $src_hooks"
+    log_info "Copied hooks file: ${dir}/${stem}-hooks.sh (source left unchanged)"
   fi
-  log_info "Imported profile into ${dir}"
+  if [ "$move_source" -eq 1 ]; then
+    rm -f "$conf"
+    [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
+    log_info "Imported profile into ${dir} (moved from ${PROFILES_DIR})"
+  else
+    log_info "Imported profile into ${dir} (source left unchanged)"
+  fi
   return 0
 }
 
@@ -209,17 +301,12 @@ rollback_profile() {
     rm -f "$entry"
     log_warn "Rolled back symlink: $entry"
   fi
-  if [ -n "$IMPORTED_DIR" ]; then
-    if [ -n "$IMPORTED_LINK" ] && [ -L "$IMPORTED_LINK" ]; then
-      rm -f "$IMPORTED_LINK"
-    fi
+  # Only remove files this run copied; a reused cached profile is left alone.
+  if [ "$IMPORTED_NEW" -eq 1 ] && [ -n "$IMPORTED_DIR" ]; then
     if [ -n "$IMPORTED_HOOKS" ]; then
       rm -f "$IMPORTED_HOOKS"
     fi
-    if [ -n "$IMPORTED_ORIG" ] && [ -f "$IMPORTED_CONF" ]; then
-      mv "$IMPORTED_CONF" "$IMPORTED_ORIG" || true
-      log_warn "Restored external profile: $IMPORTED_ORIG"
-    fi
+    [ -z "$IMPORTED_CONF" ] || rm -f "$IMPORTED_CONF"
     rmdir "$IMPORTED_DIR" 2> /dev/null || true
   fi
 }
@@ -233,8 +320,7 @@ install_one() {
   IMPORTED_DIR=""
   IMPORTED_CONF=""
   IMPORTED_HOOKS=""
-  IMPORTED_ORIG=""
-  IMPORTED_LINK=""
+  IMPORTED_NEW=0
   REGISTERED_CONF="$conf"
   REGISTERED_ENTRY=""
 

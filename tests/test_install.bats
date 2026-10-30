@@ -63,15 +63,76 @@ EOF
 	[ "$status" -eq 1 ]
 }
 
-@test "install: external file is imported into a profile directory" {
+@test "install: external file is copied into a profile directory" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
 	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
 	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$PNIX_ROOT/cached_profiles/void/myapp" ]
-	[ -L "$WORK/myapp.conf" ]
-	[ "$(readlink -f "$WORK/myapp.conf")" = "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
+	# The caller's file is never replaced by a symlink or moved.
+	[ -f "$WORK/myapp.conf" ]
+	[ ! -L "$WORK/myapp.conf" ]
+	cmp -s "$WORK/myapp.conf" "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+}
+
+@test "install: non-interactive changed conf is rejected without --overwrite" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"already exists"* ]]
+	[[ "$output" == *"different content"* ]]
+	[[ "$output" == *"--overwrite"* ]]
+	[ ! -L "$WORK/myapp.conf" ]
+	! grep -q 'changed' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+}
+
+@test "install: interactive overwrite prompt defaults to no" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
+	printf '\n' >"$BATS_TEST_TMPDIR/input"
+	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
+		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Overwrite it? [y/N]"* ]]
+	! grep -q 'changed' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+	[ ! -L "$WORK/myapp.conf" ]
+}
+
+@test "install: interactive overwrite prompt accepts y" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
+	printf 'y\n' >"$BATS_TEST_TMPDIR/input"
+	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
+		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
+	[ "$status" -eq 0 ]
+	grep -q 'changed' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+	[ ! -L "$WORK/myapp.conf" ]
+	cmp -s "$WORK/myapp.conf" "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+}
+
+@test "install: --overwrite replaces the cached conf and hooks" {
+	make_conf "$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { :; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
+	printf 'post_install() { :; }\n# v2\n' >"$WORK/myapp-hooks.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --overwrite "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'changed' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+	grep -q '# v2' "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh"
+	[ ! -L "$WORK/myapp.conf" ]
+	[ ! -L "$WORK/myapp-hooks.sh" ]
 }
 
 @test "install: flat symlink in profiles is upgraded to a directory entry" {
@@ -378,7 +439,7 @@ EOF
 	[ "$status" -eq 0 ]
 	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000_1"
 	sed -i 's/^DEPS=.*/DEPS="extra"/' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
-	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" myapp
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Building metapackage"* ]]
 }
@@ -409,6 +470,10 @@ EOF
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/hooks_file_ran" ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
+	[ ! -L "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
+	[ -f "$WORK/myapp-hooks.sh" ]
+	[ ! -L "$WORK/myapp-hooks.sh" ]
+	cmp -s "$WORK/myapp-hooks.sh" "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh"
 }
 
 @test "install: hooks file wins over an inline hook with the same name" {

@@ -40,7 +40,7 @@ for arg in "$@"; do
     -f | --force)
       FORCE=true
       ;;
-    -y | --yes | --no-confirm)
+    -y | --yes | --assume-yes | --no-confirm | --assume-no)
       # Accepted for frontend compatibility; this backend has no prompts.
       ;;
     -h | --help)

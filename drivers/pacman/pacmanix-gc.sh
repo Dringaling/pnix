@@ -36,7 +36,7 @@ for arg in "$@"; do
     -n | --dry-run)
       DRY_RUN=true
       ;;
-    -y | --yes | --no-confirm)
+    -y | --yes | --assume-yes | --no-confirm | --assume-no)
       # Accepted for frontend compatibility; this backend has no prompts.
       ;;
     -h | --help)

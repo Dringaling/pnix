@@ -34,7 +34,7 @@ ACTIVE_LIST=""
 DRY_RUN=false
 FORCE=false
 ASSUME_YES=false
-NO_CONFIRM=false
+ASSUME_NO=false
 
 for arg in "$@"; do
   case "$arg" in
@@ -47,11 +47,11 @@ for arg in "$@"; do
     -f | --force)
       FORCE=true
       ;;
-    -y | --yes)
+    -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=true
       ;;
-    --no-confirm)
-      NO_CONFIRM=true
+    --assume-no)
+      ASSUME_NO=true
       ;;
     -h | --help)
       show_help "$(basename "$0")"
@@ -64,8 +64,8 @@ for arg in "$@"; do
   esac
 done
 
-if [ "$ASSUME_YES" = true ] && [ "$NO_CONFIRM" = true ]; then
-  log_warn "-y/--yes and --no-confirm were both given; --no-confirm wins (no cleanup questions)."
+if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
+  log_warn "-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins (no cleanup questions)."
 fi
 
 TOKEN="$(pnix_token)" || {
@@ -165,14 +165,15 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 5. DỌN WORKSPACE XBPS-SRC (hỏi xác nhận, trừ khi -y/--no-confirm được truyền)
+# 5. DỌN WORKSPACE XBPS-SRC (hỏi xác nhận, trừ khi -y/--assume-no được truyền)
 # ------------------------------------------------------------------------------
 # Returns 0 when the user agrees, 1 otherwise. Precedence:
-#   --no-confirm (always no) > -y/--yes (always yes) > prompt (default no).
+#   --assume-no (always no) > -y/--yes/--assume-yes/--no-confirm (always yes)
+#   > prompt (default no).
 # PNIX_NO_PROMPT=1 skips the prompt and answers "no" (safe).
 pnix_gc_confirm() {
   local prompt="$1" answer=""
-  if [ "$NO_CONFIRM" = true ]; then
+  if [ "$ASSUME_NO" = true ]; then
     return 1
   fi
   if [ "$ASSUME_YES" = true ]; then

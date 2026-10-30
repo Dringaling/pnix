@@ -31,6 +31,22 @@ pnix_trap_errors() {
   trap '_pnix_on_err "$?" "$LINENO" "$BASH_COMMAND" "${BASH_SOURCE[0]:-}"' ERR
 }
 
+# Remove a temporary build directory created by mktemp as "${TMPDIR}/pnix-build-XXXXXX".
+# Safe for EXIT/INT/TERM traps: an empty or unset value is a no-op, and only
+# basenames starting with "pnix-build-" are removed, so a bad variable can never
+# turn into `rm -rf ""`, `rm -rf /` or delete the current directory.
+# Usage: pnix_cleanup_tmpdir "${TMP_DIR:-}"
+pnix_cleanup_tmpdir() {
+  local dir="${1:-}"
+  [ -n "$dir" ] || return 0
+  [ -d "$dir" ] || return 0
+  case "$(basename "$dir")" in
+    pnix-build-*) ;;
+    *) return 0 ;;
+  esac
+  rm -rf -- "$dir"
+}
+
 # Run a command with root privileges.
 # - If already root: run directly.
 # - Else prefer sudo, then doas.

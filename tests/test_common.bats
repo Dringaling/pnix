@@ -679,3 +679,25 @@ LIST
 	chmod +x "$PNIX_ROOT/vendor/micro/micro"
 	[ "$(pnix_bundled_micro)" = "$PNIX_ROOT/vendor/micro/micro" ]
 }
+
+@test "pnix_cleanup_tmpdir: ignores empty, missing and unrelated paths" {
+	run pnix_cleanup_tmpdir ""
+	[ "$status" -eq 0 ]
+	run pnix_cleanup_tmpdir "/tmp/does-not-exist-pnix"
+	[ "$status" -eq 0 ]
+	mkdir -p "$BATS_TEST_TMPDIR/keep-me"
+	pnix_cleanup_tmpdir "$BATS_TEST_TMPDIR/keep-me"
+	[ -d "$BATS_TEST_TMPDIR/keep-me" ]
+	pnix_cleanup_tmpdir "."
+	[ -d "$WORK" ]
+	pnix_cleanup_tmpdir "/"
+	[ -d "/" ]
+}
+
+@test "pnix_cleanup_tmpdir: removes only mktemp pnix-build directories" {
+	dir="$BATS_TEST_TMPDIR/pnix-build-test"
+	mkdir -p "$dir/sub"
+	touch "$dir/sub/file"
+	pnix_cleanup_tmpdir "$dir"
+	[ ! -e "$dir" ]
+}

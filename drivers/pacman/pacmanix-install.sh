@@ -76,7 +76,7 @@ fi
 # 4. TEMP DIR + TRAP
 # ------------------------------------------------------------------------------
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-build-XXXXXX")"
-trap 'rm -rf "$TMP_DIR"' EXIT INT TERM HUP
+trap 'pnix_cleanup_tmpdir "${TMP_DIR:-}"' EXIT INT TERM HUP
 
 # ------------------------------------------------------------------------------
 # 5. LOAD PROFILE

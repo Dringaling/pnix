@@ -5,19 +5,21 @@ Backend driver for `pnix-gc` on Void Linux. Invoked by the frontend; not usually
 ## Usage
 
     xbpsix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run] [--force]
-                 [-y | --no-confirm]
+                 [-y | --assume-yes | --no-confirm | --assume-no]
 
     # via the frontend:
     pnix-gc -y
     pnix-gc --no-confirm
+    pnix-gc --assume-no
 
 ## Options
 
     --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
     -n, --dry-run        Simulate only; print planned changes.
     -f, --force          Also remove pnix-looking packages with a different ownership token.
-    -y, --yes            Answer "yes" to both xbps-src cleanup questions.
-    --no-confirm         Never ask; answer "no" to both (wins over -y).
+    -y, --yes, --assume-yes, --no-confirm
+                         Answer "yes" to both xbps-src cleanup questions.
+    --assume-no          Answer "no" to both (wins over the yes flags).
     -h, --help           Show this help message.
 
 ## xbps commands used
@@ -39,5 +41,6 @@ Run `xbps-query -h` / `xbps-remove -h` for the full flag list.
 6. When a xbps-src checkout exists, asks two questions: (a) clean the build
    directory (`xbps-src clean` + `clean-repocache`), (b) purge the masterdir,
    old distfiles and binpkgs (`zap` + `purge-distfiles`). Both default to No;
-   `-y` accepts both, `--no-confirm` declines both (even with -y), and
-   `PNIX_NO_PROMPT=1` skips the prompts answering No. The clone is never deleted.
+   `-y`/`--yes`/`--assume-yes`/`--no-confirm` accept both, `--assume-no`
+   declines both (and wins if a yes flag is also given), and `PNIX_NO_PROMPT=1`
+   skips the prompts answering No. The clone is never deleted.

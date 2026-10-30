@@ -224,35 +224,36 @@ SRC_UPDATE=true'
 	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
 }
 
-@test "gc: -y accepts both cleanup questions" {
+@test "gc: -y, --yes, --assume-yes and --no-confirm accept both cleanup questions" {
 	make_checkout "$SRC"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" -y
-	[ "$status" -eq 0 ]
-	# Both answers are yes: purge (zap) supersedes the lighter clean.
-	grep -q ' zap' "$ARGS"
-	grep -q 'purge-distfiles' "$ARGS"
+	for flag in -y --yes --assume-yes --no-confirm; do
+		rm -f "$ARGS"
+		run "$PNIX_ROOT/bin/pnix-gc.sh" "$flag"
+		[ "$status" -eq 0 ]
+		# Both answers are yes: purge (zap) supersedes the lighter clean.
+		grep -q ' zap' "$ARGS"
+		grep -q 'purge-distfiles' "$ARGS"
+	done
 }
 
-@test "gc: --no-confirm declines both cleanup questions" {
+@test "gc: --assume-no declines both cleanup questions" {
 	make_checkout "$SRC"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" --no-confirm
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --assume-no
 	[ "$status" -eq 0 ]
 	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
 	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
 }
 
-@test "gc: --no-confirm wins over -y regardless of order" {
+@test "gc: --assume-no wins over yes flags regardless of order" {
 	make_checkout "$SRC"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" -y --no-confirm
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"--no-confirm wins"* ]]
-	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
-
-	rm -f "$ARGS"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" --no-confirm -y
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"--no-confirm wins"* ]]
-	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+	for args in "-y --assume-no" "--no-confirm --assume-no" "--assume-no -y"; do
+		rm -f "$ARGS"
+		# shellcheck disable=SC2086
+		run "$PNIX_ROOT/bin/pnix-gc.sh" $args
+		[ "$status" -eq 0 ]
+		[[ "$output" == *"--assume-no wins"* ]]
+		[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+	done
 }
 
 @test "gc: --dry-run prints both cleanup questions without acting" {
