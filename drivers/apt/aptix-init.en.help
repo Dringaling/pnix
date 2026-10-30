@@ -14,6 +14,7 @@ Run `apt-file -h` for the full flag list.
 
 ## Backend notes
 
+- Offers to open the new profile in `pnix-edit` on interactive runs.
 - Venv scanning uses `apt-file` to resolve missing `.so` libraries to packages.
 - Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first non-hooks file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`. The hooks stub comes from `pnix-profile-hooks.sh.template` when present.
 - Real profile: `cached_profiles/<distro>/<name>/<name>.conf` + optional `<name>-hooks.sh`; active symlink: `profiles/<distro>/<name>`; current-dir symlink: `./<name>`.

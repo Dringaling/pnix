@@ -16,7 +16,7 @@ if [ "${EUID:-$(id -u)}" -ne 0 ]; then
 fi
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${DESTDIR:-}${PREFIX}/bin"
-SCRIPTS=("init" "install" "remove" "gc" "list" "why")
+SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit")
 
 echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
 chmod +x "${REPO_DIR}/bin"/*.sh

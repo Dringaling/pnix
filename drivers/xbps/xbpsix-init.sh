@@ -192,6 +192,25 @@ conf_is_valid() {
   return 0
 }
 
+# Offer to open the new profile in pnix-edit (interactive only).
+prompt_open_editor() {
+  local stem="$1" answer enabled
+  enabled="${PNIX_EDIT_AFTER_INIT:-}"
+  [ -n "$enabled" ] || enabled="$(pnix_config_get PNIX_EDIT_AFTER_INIT || true)"
+  enabled="${enabled:-1}"
+  [ "$enabled" = "0" ] && return 0
+  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 0
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+    return 0
+  fi
+  printf '[?] Open the new profile in the editor? [Y/n] '
+  read -r answer || answer=""
+  case "$answer" in
+    n | N | no | NO) return 0 ;;
+  esac
+  "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn "Editor exited with an error."
+}
+
 # ------------------------------------------------------------------------------
 # 7. DETERMINE OUTPUT FILENAME
 # ------------------------------------------------------------------------------
@@ -249,6 +268,7 @@ if [ -n "$ARG_DUPLICATE" ]; then
   log_info "Duplicated '${SRC_STEM}' -> '${BASE_NAME}'"
   log_info "Cached:  $DEST_DIR"
   log_info "Profile: ${PROFILES_DIR}/${BASE_NAME}"
+  prompt_open_editor "$BASE_NAME"
   exit 0
 fi
 
@@ -331,6 +351,7 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   if [ ! -f "${DEST_DIR}/${BASE_NAME}-hooks.sh" ] && pnix_conf_has_inline_hooks "${DEST_DIR}/${CONF_FILENAME}"; then
     log_info "Tip: move post_install()/post_remove() into ${DEST_DIR}/${BASE_NAME}-hooks.sh."
   fi
+  prompt_open_editor "$BASE_NAME"
   exit 0
 fi
 
@@ -493,3 +514,4 @@ fi
 log_info "Created: ${DEST_DIR}"
 log_info "Hooks:   ${HOOKS_FILE}"
 log_info "Edit the profile, then run: pnix-install ${BASE_NAME}"
+prompt_open_editor "$BASE_NAME"

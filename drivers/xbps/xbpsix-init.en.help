@@ -14,6 +14,7 @@ Run `xlocate -h` for the full flag list.
 
 ## Backend notes
 
+- Offers to open the new profile in `pnix-edit` on interactive runs.
 - Venv scanning uses `xlocate` to resolve missing `.so` libraries to packages.
 - The generated `.conf` documents `SRC_DEPS` (xbps-src source builds) and the auto-installed `xbps-src-tools` profile; see `xbpsix-src.en.help`.
 - Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first non-hooks file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`. The hooks stub comes from `pnix-profile-hooks.sh.template` when present.

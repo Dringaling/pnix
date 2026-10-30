@@ -91,36 +91,9 @@ fi
 # ------------------------------------------------------------------------------
 # 6. HELPERS
 # ------------------------------------------------------------------------------
-# Resolve a user-supplied profile argument to its .conf path.
-# Search order: literal path -> profiles/<distro>/<name>/<name>.conf ->
-# profiles/<distro>/<name>.conf -> cached_profiles/<distro>/<name>/<name>.conf ->
-# cached_profiles/<distro>/<name>.conf.
+# Resolve a user-supplied profile argument to its real .conf path.
 resolve_conf() {
-  local arg="$1" name base
-  if [ -f "$arg" ]; then
-    readlink -f "$arg"
-    return 0
-  fi
-  name="$arg"
-  [[ "$name" != *.conf ]] && name="${name}.conf"
-  base="${name%.conf}"
-  if [ -f "${PROFILES_DIR}/${base}/${name}" ]; then
-    readlink -f "${PROFILES_DIR}/${base}/${name}"
-    return 0
-  fi
-  if [ -f "${PROFILES_DIR}/${name}" ]; then
-    readlink -f "${PROFILES_DIR}/${name}"
-    return 0
-  fi
-  if [ -f "${CACHED_DIR}/${base}/${name}" ]; then
-    readlink -f "${CACHED_DIR}/${base}/${name}"
-    return 0
-  fi
-  if [ -f "${CACHED_DIR}/${name}" ]; then
-    readlink -f "${CACHED_DIR}/${name}"
-    return 0
-  fi
-  return 1
+  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR"
 }
 
 # Find the entry in profiles/<distro>/ for a given conf (symlink, dir or file).

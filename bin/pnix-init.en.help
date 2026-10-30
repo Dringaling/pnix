@@ -34,6 +34,7 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - Creates `.pnix.state` (gitignored) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`.
 - The generated profile uses `LICENSE="CC0-1.0"` (SPDX metadata for the metapackage) and documents `PRE_DEPS`: ordered pre-requisite stages separated by a `---` line, installed one transaction each before the metapackage.
 - Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
+- After creating or migrating a profile, offers to open it in `pnix-edit` (interactive runs; Enter = yes). Skip with `PNIX_NO_PROMPT=1` or `PNIX_EDIT_AFTER_INIT=0`.
 
 ## Examples
 

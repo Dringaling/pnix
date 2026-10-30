@@ -1,0 +1,72 @@
+# pnix-edit
+
+Open a pnix profile (or its hooks file) in a terminal editor, with beginner-friendly defaults.
+
+## Usage
+
+```
+pnix-edit [OPTIONS] <name|name.conf|name-hooks>
+```
+
+- `<name>` or `<name>.conf` edits the profile's `.conf`.
+- `<name>-hooks` or `<name>-hooks.sh` edits the hooks file; if it does not exist it is created from the hooks template and then opened.
+- The file is opened by its real path, so symlinked/imported profiles are edited in place.
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-n, --no-help` | Skip the keymap screen and open the editor immediately. |
+| `-h, --help` | Show this help. |
+
+The keymap screen is shown by default when running interactively; press Enter to
+open the editor or `n` to cancel.
+
+## Editor selection
+
+`pnix-edit` uses the first available editor:
+
+1. `PNIX_EDITOR`
+2. `VISUAL`
+3. `EDITOR`
+4. `PNIX_MICRO_BIN`
+5. bundled `vendor/micro/<arch>/micro`, then `vendor/micro/micro`
+6. `micro`, then `nano`, then `vi` from `PATH`
+
+The bundled micro binary is used offline and must be executable for the current
+architecture.
+
+## After editing
+
+- The file is checked with `bash -n`; a syntax error is reported and the file is kept.
+- After editing a `.conf`, pnix asks whether to edit (or create) its hooks file.
+  Only `pnix-edit` asks this.
+- A tip reminds you to run `pnix-install <name>` to apply the changes.
+
+## Configuration (`.pnix.config` or environment)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `PNIX_EDITOR` | unset | Preferred editor command. |
+| `PNIX_EDIT_HELP` | `1` | `0` hides the keymap screen by default. |
+| `PNIX_EDIT_HOOKS` | `1` | `0` never asks about hooks after editing a conf. |
+| `PNIX_MICRO_BIN` | unset | Explicit path to a micro binary. |
+
+## micro quick keys
+
+```
+Save            Ctrl+S        Exit             Ctrl+Q
+Copy/Paste/Cut  Ctrl+C/V/X    Undo/Redo        Ctrl+Z / Ctrl+Y
+Find / next     Ctrl+F / Ctrl+N                Command palette  Ctrl+E
+Help            Ctrl+G        Toggle comment   Ctrl+/
+Indent          Tab / Shift+Tab
+```
+
+## Examples
+
+```bash
+pnix-edit xfce
+pnix-edit xfce.conf
+pnix-edit xfce-hooks
+pnix-edit -n xfce
+```

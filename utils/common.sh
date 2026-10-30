@@ -453,6 +453,41 @@ pnix_profile_confs() {
   )
 }
 
+# Resolve a user-supplied profile argument to its real .conf path.
+# Search order: literal path -> <profiles>/<name>/<name>.conf ->
+# <profiles>/<name>.conf -> <cached>/<name>/<name>.conf -> <cached>/<name>.conf.
+# Usage: pnix_resolve_conf <name-or-path> [profiles_dir] [cached_dir]
+pnix_resolve_conf() {
+  local arg="${1:-}" profiles="${2:-}" cached="${3:-}" name base
+  [ -n "$arg" ] || return 1
+  if [ -f "$arg" ]; then
+    readlink -f "$arg"
+    return 0
+  fi
+  profiles="${profiles:-${PNIX_ROOT:-}/profiles/${PNIX_DISTRO:-}}"
+  cached="${cached:-${PNIX_ROOT:-}/cached_profiles/${PNIX_DISTRO:-}}"
+  name="$arg"
+  [[ "$name" != *.conf ]] && name="${name}.conf"
+  base="${name%.conf}"
+  if [ -f "${profiles}/${base}/${name}" ]; then
+    readlink -f "${profiles}/${base}/${name}"
+    return 0
+  fi
+  if [ -f "${profiles}/${name}" ]; then
+    readlink -f "${profiles}/${name}"
+    return 0
+  fi
+  if [ -f "${cached}/${base}/${name}" ]; then
+    readlink -f "${cached}/${base}/${name}"
+    return 0
+  fi
+  if [ -f "${cached}/${name}" ]; then
+    readlink -f "${cached}/${name}"
+    return 0
+  fi
+  return 1
+}
+
 # Print the hooks file that belongs to a profile .conf (it may not exist yet).
 pnix_conf_hooks() {
   local conf="${1:-}" dir base

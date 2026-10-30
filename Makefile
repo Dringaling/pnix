@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 PREFIX ?= /usr/local
 BINDIR ?= $(DESTDIR)$(PREFIX)/bin
-SCRIPTS = init install remove gc list why
+SCRIPTS = init install remove gc list why edit
 
 .PHONY: all install uninstall test lint
 

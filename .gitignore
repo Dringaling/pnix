@@ -55,3 +55,5 @@ profiles/*.conf
 .shellcheckrc
 AGENTS.md
 .pnix.state
+/vendor/micro/*/micro
+/vendor/micro/micro
