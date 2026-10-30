@@ -301,3 +301,44 @@ EOF
 	grep -q 'xbps-remove -y pnix-deadbeef00-myapp' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q -- '-R' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "remove: HOOKS=false skips post_remove and warns" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=false\n' >>"$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_remove() { touch "$BATS_TEST_TMPDIR/remove_disabled_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/remove_disabled_ran" ]
+	[[ "$output" == *"Hooks disabled (HOOKS=false)"* ]]
+	[[ "$output" == *"post_remove() will not run"* ]]
+}
+
+@test "remove: --no-hooks overrides HOOKS=true" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=true\n' >>"$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_remove() { touch "$BATS_TEST_TMPDIR/remove_flag_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-remove.sh" --no-hooks "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/remove_flag_ran" ]
+	[[ "$output" == *"Hooks disabled (--no-hooks)"* ]]
+}
+
+@test "remove: --no-hooks skips a broken hooks file" {
+	make_conf "$WORK/myapp.conf"
+	printf 'post_remove() { echo broken\n' >"$WORK/myapp-hooks.sh"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" --no-hooks "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"syntax error"* ]]
+}
+
+@test "remove: --no-hooks is not forwarded to the backend" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=1
+	run "$PNIX_ROOT/bin/pnix-remove.sh" --no-hooks "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+}

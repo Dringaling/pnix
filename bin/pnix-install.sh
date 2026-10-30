@@ -50,6 +50,8 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
 DO_ALL=false
 DO_LINK=false
 DO_OVERWRITE=false
+ASSUME_YES=false
+ASSUME_NO=false
 POSITIONAL=()
 BACKEND_FLAGS=()
 
@@ -71,6 +73,18 @@ while [[ $# -gt 0 ]]; do
       DO_OVERWRITE=true
       shift
       ;;
+    -y | --yes | --assume-yes | --no-confirm)
+      ASSUME_YES=true
+      shift
+      ;;
+    --assume-no)
+      ASSUME_NO=true
+      shift
+      ;;
+    --no-hooks)
+      export PNIX_NO_HOOKS=1
+      shift
+      ;;
     --)
       shift
       BACKEND_FLAGS=("$@")
@@ -90,6 +104,10 @@ done
 if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
   show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
   exit 1
+fi
+
+if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
+  log_warn "-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins."
 fi
 
 # ------------------------------------------------------------------------------
@@ -311,9 +329,40 @@ rollback_profile() {
   fi
 }
 
+# Print a profile WARNING and ask before installing. Enter keeps the default
+# "no". PNIX_NO_PROMPT/non-TTY also uses that default, so unattended runs must
+# pass -y/--yes to accept a warning.
+pnix_confirm_profile_warning() {
+  local stem="$1" warning="$2" answer=""
+  [ -n "${warning//[[:space:]]/}" ] || return 0
+  pnix_print_warning "$warning"
+  if [ "$ASSUME_NO" = true ]; then
+    log_err "Profile '${stem}' declares a WARNING; refusing to install (--assume-no)."
+    return 1
+  fi
+  if [ "$ASSUME_YES" = true ]; then
+    return 0
+  fi
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
+    || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+    log_err "Profile '${stem}' declares a WARNING; not installing (default answer is no)."
+    log_err "Review it and re-run with -y (or --yes) to accept."
+    return 1
+  fi
+  printf "Continue installing '%s'? [y/N] " "$stem"
+  read -r answer || answer=""
+  case "$answer" in
+    y | Y | yes | YES) return 0 ;;
+    *)
+      log_info "Skipped profile '${stem}'."
+      return 1
+      ;;
+  esac
+}
+
 # Install a single profile. Returns the backend's exit code.
 install_one() {
-  local conf="$1" stem hooks rc=0
+  local conf="$1" stem hooks warning rc=0
   stem="$(pnix_conf_stem "$conf")"
 
   CREATED_SYMLINK=0
@@ -334,23 +383,30 @@ install_one() {
     return 1
   fi
 
+  warning="$(pnix_conf_field "$conf" WARNING || true)"
+  pnix_confirm_profile_warning "$stem" "$warning" || return 1
+
   if ! register_profile "$conf"; then
     return 1
   fi
 
-  hooks="$(pnix_conf_hooks "$REGISTERED_CONF")"
-  if [ -f "$hooks" ] && ! pnix_bash_syntax_ok "$hooks"; then
-    log_err "Hooks file has a syntax error: $hooks"
-    rollback_profile
-    return 1
-  fi
+  # Hooks disabled by --no-hooks or HOOKS=false: skip validation and tips.
+  # The driver still warns when the profile actually defines hooks.
+  if pnix_hooks_enabled "$(pnix_conf_field "$conf" HOOKS || true)"; then
+    hooks="$(pnix_conf_hooks "$REGISTERED_CONF")"
+    if [ -f "$hooks" ] && ! pnix_bash_syntax_ok "$hooks"; then
+      log_err "Hooks file has a syntax error: $hooks"
+      rollback_profile
+      return 1
+    fi
 
-  # Both layouts are valid; nudge towards the directory layout and split hooks.
-  if [ "$(dirname "$REGISTERED_CONF")" = "$CACHED_DIR" ]; then
-    log_info "Tip: store this profile as ${CACHED_DIR}/${stem}/${stem}.conf and keep hooks in ${stem}-hooks.sh."
-  fi
-  if [ ! -f "$hooks" ] && pnix_conf_has_inline_hooks "$REGISTERED_CONF"; then
-    log_info "Tip: move post_install()/post_remove() into ${hooks} so they can be shellchecked and tested."
+    # Both layouts are valid; nudge towards the directory layout and split hooks.
+    if [ "$(dirname "$REGISTERED_CONF")" = "$CACHED_DIR" ]; then
+      log_info "Tip: store this profile as ${CACHED_DIR}/${stem}/${stem}.conf and keep hooks in ${stem}-hooks.sh."
+    fi
+    if [ ! -f "$hooks" ] && pnix_conf_has_inline_hooks "$REGISTERED_CONF"; then
+      log_info "Tip: move post_install()/post_remove() into ${hooks} so they can be shellchecked and tested."
+    fi
   fi
 
   log_info "Installing profile: ${stem}"

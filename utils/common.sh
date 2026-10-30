@@ -16,6 +16,17 @@ log_err() {
   printf '[ERROR] %s\n' "$*" >&2
 }
 
+# Print a user-authored warning, prefixing every line with [WARN].
+# Empty input is a no-op. Multi-line profile WARNING fields keep their line
+# breaks instead of collapsing into one log line.
+pnix_print_warning() {
+  local text="${1:-}" line
+  [ -n "$text" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    log_warn "$line"
+  done <<< "$text"
+}
+
 # Report the command that aborted the script under `set -e`.
 # Called by the ERR trap installed by pnix_trap_errors.
 _pnix_on_err() {
@@ -530,6 +541,22 @@ pnix_bash_syntax_ok() {
   bash -n "$file" > /dev/null 2>&1
 }
 
+# Print a field from a profile .conf without leaking variables into the caller.
+# The file must already pass `bash -n`; it is sourced in a subshell and only the
+# requested value is printed. Returns 1 when the file is missing or the name is
+# invalid; a missing field prints an empty line.
+# Usage: pnix_conf_field <conf> <VAR>
+pnix_conf_field() {
+  local conf="${1:-}" name="${2:-}"
+  [ -f "$conf" ] || return 1
+  [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  (
+    # shellcheck source=/dev/null
+    . "$conf" > /dev/null 2>&1 || exit 1
+    printf '%s\n' "${!name:-}"
+  )
+}
+
 # Source the <name>-hooks.sh file that sits next to a profile .conf.
 # Returns 0 when a hooks file was loaded, 1 when there is none.
 pnix_load_conf_hooks() {
@@ -547,6 +574,42 @@ pnix_conf_has_inline_hooks() {
   local conf="${1:-}"
   [ -f "$conf" ] || return 1
   grep -Eq '^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)' "$conf"
+}
+
+# Return 0 when a profile defines post_install()/post_remove(), inline in the
+# .conf or in the sibling hooks file.
+pnix_conf_has_hooks() {
+  local conf="${1:-}" hooks
+  [ -f "$conf" ] || return 1
+  pnix_conf_has_inline_hooks "$conf" && return 0
+  hooks="$(pnix_conf_hooks "$conf")" || return 1
+  [ -f "$hooks" ] || return 1
+  grep -Eq '^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)' "$hooks"
+}
+
+# Return 0 when the HOOKS value is one the driver understands.
+# Usage: pnix_hooks_setting_valid [value]
+pnix_hooks_setting_valid() {
+  local value="${1:-}"
+  value="${value,,}"
+  case "$value" in
+    '' | true | 1 | yes | on | false | 0 | no | off) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Return 0 when hooks may run. PNIX_NO_HOOKS=1 (the --no-hooks flag) wins over
+# the profile's HOOKS field. Missing/empty HOOKS keeps hooks enabled;
+# false/0/no/off disables them. Callers should warn on invalid values.
+# Usage: pnix_hooks_enabled [HOOKS value]
+pnix_hooks_enabled() {
+  local value="${1:-true}"
+  [ "${PNIX_NO_HOOKS:-0}" = "1" ] && return 1
+  value="${value,,}"
+  case "$value" in
+    false | 0 | no | off) return 1 ;;
+  esac
+  return 0
 }
 
 # ------------------------------------------------------------------------------

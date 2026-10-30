@@ -11,8 +11,9 @@ the persistent settings (help language, editor, source builds).
 | --- | --- | --- |
 | `PNIX_TOKEN` | `PNIX_TOKEN=deadbeef00` | Override the checkout's ownership token instead of reading `.pnix.state`. Useful for recovery/testing; prefer `.pnix.state`. |
 | `PNIX_ALLOW_ROOT` | `PNIX_ALLOW_ROOT=1` | Allow running as root (disposable containers). Without it, `pnix-init/install/remove/gc` refuse EUID 0. `makepkg` still refuses root. |
-| `PNIX_NO_PROMPT` | `PNIX_NO_PROMPT=1` | Never prompt. Destructive questions (e.g. xbps-src cleanup in `pnix-gc`) answer **no**. Used by the test suite and by `pnix-remove` non-interactive flows. |
+| `PNIX_NO_PROMPT` | `PNIX_NO_PROMPT=1` | Never prompt; use the safe default (**no action**) instead of proceeding, even for prompts that show `[Y/n]` interactively. Use `-y`/`--yes` to accept a profile `WARNING` in automation. Used by the test suite and by non-interactive flows. |
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
+| `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
 
 ## Source builds (Void/xbps)
 

@@ -273,3 +273,10 @@ EOF
 	! grep -qE '^post_install\(\)' "$conf"
 	! grep -qE '^post_remove\(\)' "$conf"
 }
+
+@test "init: template enables HOOKS and documents WARNING" {
+	run "$PNIX_ROOT/bin/pnix-init.sh"
+	local conf="$PNIX_ROOT/cached_profiles/void/work/work.conf"
+	grep -qx 'HOOKS=true' "$conf"
+	grep -q '^# WARNING=' "$conf"
+}

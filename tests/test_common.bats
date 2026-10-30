@@ -701,3 +701,64 @@ LIST
 	pnix_cleanup_tmpdir "$dir"
 	[ ! -e "$dir" ]
 }
+
+@test "pnix_conf_field: reads a field without leaking variables" {
+	conf="$BATS_TEST_TMPDIR/sample.conf"
+	cat >"$conf" <<'CONF'
+NAME="sample"
+WARNING="first line
+second line"
+HOOKS=false
+CONF
+	[ "$(pnix_conf_field "$conf" HOOKS)" = "false" ]
+	[[ "$(pnix_conf_field "$conf" WARNING)" == *"second line"* ]]
+	[ "$(pnix_conf_field "$conf" MISSING)" = "" ]
+	[ -z "${HOOKS:-}" ]
+	[ -z "${NAME:-}" ]
+}
+
+@test "pnix_hooks_setting_valid: accepts true/false spellings only" {
+	for v in '' true TRUE 1 yes on false FALSE 0 no off; do
+		pnix_hooks_setting_valid "$v"
+	done
+	run pnix_hooks_setting_valid maybe
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_hooks_enabled: defaults on, false variants off, env wins" {
+	unset PNIX_NO_HOOKS
+	pnix_hooks_enabled ""
+	pnix_hooks_enabled true
+	pnix_hooks_enabled maybe
+	for v in false FALSE 0 no NO off OFF; do
+		run pnix_hooks_enabled "$v"
+		[ "$status" -eq 1 ]
+	done
+	run env PNIX_NO_HOOKS=1 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_hooks_enabled true"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_conf_has_hooks: detects inline and hooks-file functions" {
+	conf="$BATS_TEST_TMPDIR/sample.conf"
+	printf 'NAME=sample\n' >"$conf"
+	run pnix_conf_has_hooks "$conf"
+	[ "$status" -eq 1 ]
+	printf 'post_install() { :; }\n' >>"$conf"
+	pnix_conf_has_hooks "$conf"
+	printf 'NAME=sample\n' >"$conf"
+	printf 'post_remove() { :; }\n' >"$BATS_TEST_TMPDIR/sample-hooks.sh"
+	pnix_conf_has_hooks "$conf"
+	printf 'echo nothing\n' >"$BATS_TEST_TMPDIR/sample-hooks.sh"
+	run pnix_conf_has_hooks "$conf"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_print_warning: prefixes every non-empty line" {
+	run pnix_print_warning "first
+second"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"[WARN] first"* ]]
+	[[ "$output" == *"[WARN] second"* ]]
+	run pnix_print_warning ""
+	[ -z "$output" ]
+}

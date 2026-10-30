@@ -67,6 +67,10 @@ while [[ $# -gt 0 ]]; do
       DO_GC=true
       shift
       ;;
+    --no-hooks)
+      export PNIX_NO_HOOKS=1
+      shift
+      ;;
     --)
       shift
       BACKEND_FLAGS=("$@")
@@ -193,10 +197,14 @@ if [ ! -x "$DRIVER" ]; then
   exit 1
 fi
 
-HOOKS_FILE="$(pnix_conf_hooks "$CONF_FILE")"
-if [ -f "$HOOKS_FILE" ] && ! pnix_bash_syntax_ok "$HOOKS_FILE"; then
-  log_err "Hooks file has a syntax error: $HOOKS_FILE"
-  exit 1
+# Hooks disabled by --no-hooks or HOOKS=false: skip validation; the driver
+# warns when the profile defines hooks and does not run them.
+if pnix_hooks_enabled "$(pnix_conf_field "$CONF_FILE" HOOKS || true)"; then
+  HOOKS_FILE="$(pnix_conf_hooks "$CONF_FILE")"
+  if [ -f "$HOOKS_FILE" ] && ! pnix_bash_syntax_ok "$HOOKS_FILE"; then
+    log_err "Hooks file has a syntax error: $HOOKS_FILE"
+    exit 1
+  fi
 fi
 
 log_info "Removing profile: ${PROFILE_STEM}"

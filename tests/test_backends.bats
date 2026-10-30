@@ -208,3 +208,23 @@ EOF
 	[[ "$output" == *"up to date"* ]]
 	[ "$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
 }
+
+@test "backend drivers: --no-hooks is consumed, not forwarded" {
+	make_conf "$WORK/app.conf"
+	run env PNIX_FORCE_DISTRO=void PNIX_FORCE_BACKEND=xbps \
+		"$PNIX_ROOT/drivers/xbps/xbpsix-install.sh" --no-hooks "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+
+	rm -f "$BATS_TEST_TMPDIR/backend-args"
+	run env PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+		"$PNIX_ROOT/drivers/apt/aptix-install.sh" --no-hooks "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+
+	rm -f "$BATS_TEST_TMPDIR/backend-args"
+	run env PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
+		"$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" --no-hooks "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+}

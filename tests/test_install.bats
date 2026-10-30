@@ -539,3 +539,141 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Tip: move post_install()/post_remove()"* ]]
 }
+
+@test "install: WARNING is printed and -y accepts it" {
+	make_conf "$WORK/myapp.conf"
+	printf 'WARNING="Uses the VUR repo; not supported by Void."\n' >>"$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" -y "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"[WARN] Uses the VUR repo"* ]]
+	[[ "$output" != *"Continue installing"* ]]
+	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
+}
+
+@test "install: WARNING defaults to no on Enter and leaves no side effects" {
+	make_conf "$WORK/myapp.conf"
+	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
+	printf '\n' >"$BATS_TEST_TMPDIR/input"
+	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
+		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Continue installing 'myapp'? [y/N]"* ]]
+	[[ "$output" == *"Skipped profile 'myapp'"* ]]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+}
+
+@test "install: WARNING accepts an interactive y" {
+	make_conf "$WORK/myapp.conf"
+	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
+	printf 'y\n' >"$BATS_TEST_TMPDIR/input"
+	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
+		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
+	[ "$status" -eq 0 ]
+	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
+}
+
+@test "install: WARNING aborts non-interactive runs without -y" {
+	make_conf "$WORK/myapp.conf"
+	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"default answer is no"* ]]
+	[[ "$output" == *"re-run with -y"* ]]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp" ]
+}
+
+@test "install: --assume-no wins over -y for WARNING" {
+	make_conf "$WORK/myapp.conf"
+	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" -y --assume-no "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"--assume-no wins"* ]]
+	[[ "$output" == *"refusing to install (--assume-no)"* ]]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+}
+
+@test "install: -a skips a declined WARNING and continues" {
+	make_conf "$PNIX_ROOT/profiles/void/a.conf" a
+	printf 'WARNING="third-party repo"\n' >>"$PNIX_ROOT/profiles/void/a.conf"
+	make_conf "$PNIX_ROOT/profiles/void/b.conf" b
+	run "$PNIX_ROOT/bin/pnix-install.sh" -a
+	[ "$status" -ne 0 ]
+	[ ! -L "$PNIX_ROOT/profiles/void/a" ]
+	[ -L "$PNIX_ROOT/profiles/void/b" ]
+}
+
+@test "install: HOOKS=false skips hooks and warns" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=false\n' >>"$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { touch "$BATS_TEST_TMPDIR/hooks_disabled_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/hooks_disabled_ran" ]
+	[[ "$output" == *"Hooks disabled (HOOKS=false)"* ]]
+	[[ "$output" == *"post_install() will not run"* ]]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
+}
+
+@test "install: --no-hooks overrides HOOKS=true" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=true\n' >>"$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { touch "$BATS_TEST_TMPDIR/hooks_flag_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" --no-hooks "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/hooks_flag_ran" ]
+	[[ "$output" == *"Hooks disabled (--no-hooks)"* ]]
+}
+
+@test "install: --no-hooks skips a broken hooks file" {
+	make_conf "$WORK/myapp.conf"
+	printf 'post_install() { echo broken\n' >"$WORK/myapp-hooks.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --no-hooks "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"syntax error"* ]]
+}
+
+@test "install: HOOKS=false skips a broken hooks file" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=false\n' >>"$WORK/myapp.conf"
+	printf 'post_install() { echo broken\n' >"$WORK/myapp-hooks.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"syntax error"* ]]
+}
+
+@test "install: HOOKS=false also disables inline hooks" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+HOOKS=false
+post_install() { touch "$BATS_TEST_TMPDIR/inline_disabled_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/inline_disabled_ran" ]
+	[[ "$output" == *"Hooks disabled (HOOKS=false)"* ]]
+}
+
+@test "install: --no-hooks and -y are not forwarded to the backend" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --no-hooks -y "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q -- ' -y' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "install: no hooks means no disabled warning" {
+	make_conf "$WORK/myapp.conf"
+	printf 'HOOKS=false\n' >>"$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Hooks disabled"* ]]
+}

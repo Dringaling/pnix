@@ -42,6 +42,10 @@ while [[ $# -gt 0 ]]; do
       show_help "$(basename "$0")"
       exit 0
       ;;
+    --no-hooks)
+      export PNIX_NO_HOOKS=1
+      shift
+      ;;
     --)
       shift
       BACKEND_FLAGS=("$@")
@@ -83,6 +87,7 @@ trap 'pnix_cleanup_tmpdir "${TMP_DIR:-}"' EXIT INT TERM HUP
 # ------------------------------------------------------------------------------
 unset -f post_install 2> /dev/null || true
 
+HOOKS=""
 NAME=""
 VERSION=""
 ARCH="all"
@@ -98,8 +103,27 @@ SECTION=""
 PRIORITY="optional"
 
 . "$CONF_FILE"
-# Optional hooks live next to the profile: <name>-hooks.sh.
-pnix_load_conf_hooks "$CONF_FILE" || true
+
+# Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
+HOOKS_ENABLED=true
+HOOKS_DISABLED_REASON=""
+if ! pnix_hooks_setting_valid "${HOOKS:-}"; then
+  log_warn "Invalid HOOKS='${HOOKS}' in $CONF_FILE; hooks stay enabled."
+fi
+if ! pnix_hooks_enabled "${HOOKS:-true}"; then
+  HOOKS_ENABLED=false
+  if [ "${PNIX_NO_HOOKS:-0}" = "1" ]; then
+    HOOKS_DISABLED_REASON="--no-hooks"
+  else
+    HOOKS_DISABLED_REASON="HOOKS=false"
+  fi
+  if pnix_conf_has_hooks "$CONF_FILE"; then
+    log_warn "Hooks disabled (${HOOKS_DISABLED_REASON}) for ${NAME:-$CONF_FILE}; post_install() will not run."
+  fi
+else
+  # Optional hooks live next to the profile: <name>-hooks.sh.
+  pnix_load_conf_hooks "$CONF_FILE" || true
+fi
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err "$CONF_FILE is missing NAME, VERSION or DESC."
@@ -248,7 +272,7 @@ build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
-if declare -f post_install > /dev/null 2>&1; then
+if [ "$HOOKS_ENABLED" = true ] && declare -f post_install > /dev/null 2>&1; then
   log_info "Running post_install() for ${PKG_NAME}..."
   post_install
   unset -f post_install 2> /dev/null || true

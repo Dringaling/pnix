@@ -4,7 +4,9 @@ Backend driver for `pnix-install` on Arch-based systems. Builds a metapackage wi
 
 ## Usage
 
-    pacmanix-install <profile.conf> [-- pacman-flags]
+    pacmanix-install <profile.conf> [--no-hooks] [-- pacman-flags]
+
+    --no-hooks   Skip post_install() for this run (wins over HOOKS).
 
 ## pacman -U flags (after `--`)
 
@@ -27,6 +29,8 @@ Run `pacman -h` for the full list.
                                  `license=()`. `custom` is not used: the metapackage ships
                                  no license file, which Arch would require.
 
+    HOOKS                        Run post_install() (default: true); false disables it.
+
 ## Behavior
 
 - Ensures makepkg is available; installs `base-devel` via pacman if missing.
@@ -35,4 +39,4 @@ Run `pacman -h` for the full list.
 - Normalizes DEPS: strips comments/blank lines, joins with spaces for `depends=()`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.
 - Adds `groups=('pnix-<token>')` as ownership metadata (the name is the identity).
-- Loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+- `HOOKS` (default true) controls `post_install()`: `HOOKS=false` or `--no-hooks` skips it and logs a warning when hooks exist. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

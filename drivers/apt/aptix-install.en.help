@@ -4,7 +4,9 @@ Backend driver for `pnix-install` on Debian-based systems. Builds a metapackage 
 
 ## Usage
 
-    aptix-install <profile.conf> [-- apt-get-flags]
+    aptix-install <profile.conf> [--no-hooks] [-- apt-get-flags]
+
+    --no-hooks   Skip post_install() for this run (wins over HOOKS).
 
 ## apt-get install flags (after `--`)
 
@@ -27,6 +29,8 @@ Run `apt-get -h` for the full list.
                                  has no License field, so this stays metadata only until a
                                  DEP-5 `copyright` file is shipped (phase 2).
 
+    HOOKS                        Run post_install() (default: true); false disables it.
+
 ## Behavior
 
 - Ensures equivs-build is available; installs `equivs` via apt if missing.
@@ -35,4 +39,4 @@ Run `apt-get -h` for the full list.
 - Normalizes DEPS: strips comments/blank lines, joins with commas for `Depends:`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.
 - Sets `Section: pnix-<token>` as ownership metadata (the name is the identity).
-- Loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+- `HOOKS` (default true) controls `post_install()`: `HOOKS=false` or `--no-hooks` skips it and logs a warning when hooks exist. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

@@ -4,7 +4,9 @@ Backend driver for `pnix-remove` on Debian-based systems. Purges the metapackage
 
 ## Usage
 
-    aptix-remove <profile.conf> [-- apt-get-flags]
+    aptix-remove <profile.conf> [--no-hooks] [-- apt-get-flags]
+
+    --no-hooks   Skip post_remove() for this run (wins over HOOKS).
 
 ## apt-get purge flags (after `--`)
 
@@ -22,4 +24,4 @@ Run `apt-get -h` for the full list.
 - If `pnix-<token>-<NAME>` is installed, runs `elevate apt-get purge -y` on it; otherwise logs and skips.
 - Then purges pre-requisite helpers `pnix-<token>-<NAME>-r<N>` in descending stage order.
 - Drops the build records of the package and its helpers from `.pnix.state`.
-- Loads `<name>-hooks.sh` from the profile directory when present (inline hooks in the `.conf` still work), runs `post_remove()` if defined, then unsets it.
+- `HOOKS` (default true) controls `post_remove()`: `HOOKS=false` or `--no-hooks` skips it and logs a warning when hooks exist. When enabled, loads `<name>-hooks.sh` from the profile directory when present (inline hooks in the `.conf` still work), runs `post_remove()` if defined, then unsets it.
