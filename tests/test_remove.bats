@@ -281,3 +281,23 @@ EOF
 	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
 	[ -d "$PNIX_ROOT/cached_profiles/void/myapp" ]
 }
+
+@test "remove backend: rejects recursive removal flags" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=1
+	for flag in -R --recursive -Rs; do
+		run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf" -- "$flag"
+		[ "$status" -ne 0 ]
+		[[ "$output" == *"Refusing recursive/dependency removal"* ]]
+	done
+	[ ! -e "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "remove backend: normal removal never passes recursive flags" {
+	make_conf "$WORK/myapp.conf"
+	export MOCK_PKG_INSTALLED=1
+	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'xbps-remove -y pnix-deadbeef00-myapp' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q -- '-R' "$BATS_TEST_TMPDIR/backend-args"
+}

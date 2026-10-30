@@ -72,6 +72,8 @@ if [ ! -f "$CONF_FILE" ]; then
   exit 1
 fi
 
+pnix_reject_recursive_flags pacman "${BACKEND_FLAGS[@]}" || exit 1
+
 # ------------------------------------------------------------------------------
 # 4. LOAD PROFILE
 # ------------------------------------------------------------------------------
@@ -104,7 +106,7 @@ log_info "Profile: $(basename "$CONF_FILE") | Metapackage: $PKG_NAME"
 # ------------------------------------------------------------------------------
 if pacman -Q "$PKG_NAME" > /dev/null 2>&1; then
   log_info "Removing metapackage: $PKG_NAME"
-  elevate pacman -Rns --noconfirm "${BACKEND_FLAGS[@]}" "$PKG_NAME"
+  elevate pacman -Rn --noconfirm "${BACKEND_FLAGS[@]}" "$PKG_NAME"
   log_info "Removed: $PKG_NAME"
 else
   log_info "Metapackage '$PKG_NAME' is not installed; skipping removal."
@@ -115,7 +117,7 @@ fi
 while IFS= read -r helper; do
   [ -n "$helper" ] || continue
   log_info "Removing pre-requisite metapackage: $helper"
-  elevate pacman -Rns --noconfirm "${BACKEND_FLAGS[@]}" "$helper" || {
+  elevate pacman -Rn --noconfirm "${BACKEND_FLAGS[@]}" "$helper" || {
     log_err "Failed to remove pre-requisite metapackage '$helper'."
     exit 1
   }

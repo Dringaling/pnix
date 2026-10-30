@@ -78,6 +78,27 @@ pnix_require_nonroot() {
   return 1
 }
 
+# Refuse recursive/dependency removal flags forwarded by the user.
+# pnix-remove may only remove its own metapackage and helpers; orphan cleanup is
+# pnix-gc's job. Never allow xbps-remove -R, pacman -Rs/-Rns, apt autoremove, ...
+# Usage: pnix_reject_recursive_flags <backend> [flags...]
+pnix_reject_recursive_flags() {
+  local backend="${1:-}" flag
+  shift || true
+  for flag in "$@"; do
+    case "$backend:$flag" in
+      xbps:-R* | xbps:--recursive*) ;;
+      pacman:-s | pacman:-[!-]*s* | pacman:--recursive*) ;;
+      apt:--autoremove* | apt:--auto-remove*) ;;
+      *) continue ;;
+    esac
+    log_err "Refusing recursive/dependency removal flag '$flag'."
+    log_err "pnix-remove only removes its own metapackage and helpers; orphan cleanup belongs to pnix-gc."
+    return 1
+  done
+  return 0
+}
+
 # ------------------------------------------------------------------------------
 # Package identity helpers.
 #
@@ -147,40 +168,88 @@ pnix_conf_digest() {
   fi
 }
 
-# Print "<digest> <version>" recorded for a package, or fail when unknown.
-pnix_record_get() {
-  local pkg="${1:-}" file line
+# Digest of a whole profile: <name>.conf plus <name>-hooks.sh when present.
+# Used for install idempotency so editing hooks also triggers a rebuild.
+pnix_profile_digest() {
+  local conf="${1:-}" hooks
+  [ -f "$conf" ] || return 1
+  hooks="$(pnix_conf_hooks "$conf")" || return 1
+  {
+    printf 'conf\n'
+    cat -- "$conf" || return 1
+    if [ -f "$hooks" ]; then
+      printf '\nhooks\n'
+      cat -- "$hooks" || return 1
+    fi
+  } | _pnix_sha256_stdin
+}
+
+# sha256 of stdin (used by pnix_profile_digest).
+_pnix_sha256_stdin() {
+  if command -v sha256sum > /dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  elif command -v shasum > /dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    return 1
+  fi
+}
+
+# Normalized, de-duplicated names from SRC_DEPS (comments/blank lines ignored).
+# Returns 1 on an invalid package name.
+pnix_src_deps_list() {
+  local raw="${1:-}" line name
+  local -A seen=()
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    for name in $line; do
+      [ -n "$name" ] || continue
+      if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
+        log_err "Invalid SRC_DEPS entry '$name': use bare lowercase package names."
+        return 1
+      fi
+      if [ -z "${seen[$name]:-}" ]; then
+        seen["$name"]=1
+        printf '%s\n' "$name"
+      fi
+    done
+  done <<< "$raw"
+}
+
+# Generic state records: one "<KIND> <pkg> <rest...>" line per package.
+_pnix_record_get_kind() {
+  local kind="$1" pkg="$2" file line
   [ -n "$pkg" ] || return 1
   file="$(pnix_state_file)"
   [ -r "$file" ] || return 1
-  line="$(grep -F "BUILD ${pkg} " "$file" 2> /dev/null | tail -n 1)"
+  line="$(grep -F "${kind} ${pkg} " "$file" 2> /dev/null | tail -n 1)"
   [ -n "$line" ] || return 1
-  printf '%s\n' "${line#BUILD "${pkg}" }"
+  printf '%s\n' "${line#"${kind} ${pkg} "}"
 }
 
-# Record "<digest> <version>" for a package, preserving the token and the
-# records of other packages. Rewrites the state file atomically.
-pnix_record_set() {
-  local pkg="${1:-}" digest="${2:-}" version="${3:-}" file tmp line
-  [ -n "$pkg" ] && [ -n "$digest" ] && [ -n "$version" ] || return 1
+# Replace the record of <pkg> with "<KIND> <pkg> <rest>", preserving the token
+# and the records of other packages. Rewrites the state file atomically.
+_pnix_record_set_kind() {
+  local kind="$1" pkg="$2" rest="$3" file tmp line
+  [ -n "$pkg" ] && [ -n "$rest" ] || return 1
   file="$(pnix_state_file)"
   tmp="${file}.$$"
   : > "$tmp" || return 1
   if [ -r "$file" ]; then
     while IFS= read -r line; do
       case "$line" in
-        "BUILD ${pkg} "*) continue ;;
+        "${kind} ${pkg} "*) continue ;;
       esac
       printf '%s\n' "$line" >> "$tmp"
     done < "$file"
   fi
-  printf 'BUILD %s %s %s\n' "$pkg" "$digest" "$version" >> "$tmp"
+  printf '%s %s %s\n' "$kind" "$pkg" "$rest" >> "$tmp"
   mv -f "$tmp" "$file"
 }
 
-# Drop the build record of a package, preserving the token and other records.
-pnix_record_del() {
-  local pkg="${1:-}" file tmp line
+# Drop the record of <pkg>, preserving the token and other records.
+_pnix_record_del_kind() {
+  local kind="$1" pkg="$2" file tmp line
   [ -n "$pkg" ] || return 1
   file="$(pnix_state_file)"
   [ -r "$file" ] || return 0
@@ -188,11 +257,43 @@ pnix_record_del() {
   : > "$tmp" || return 1
   while IFS= read -r line; do
     case "$line" in
-      "BUILD ${pkg} "*) continue ;;
+      "${kind} ${pkg} "*) continue ;;
     esac
     printf '%s\n' "$line" >> "$tmp"
   done < "$file"
   mv -f "$tmp" "$file"
+}
+
+# Print "<digest> <version>" recorded for a package, or fail when unknown.
+pnix_record_get() {
+  _pnix_record_get_kind BUILD "${1:-}"
+}
+
+# Record "<digest> <version>" for a package.
+pnix_record_set() {
+  local pkg="${1:-}" digest="${2:-}" version="${3:-}"
+  [ -n "$pkg" ] && [ -n "$digest" ] && [ -n "$version" ] || return 1
+  _pnix_record_set_kind BUILD "$pkg" "$digest $version"
+}
+
+# Drop the build record of a package.
+pnix_record_del() {
+  _pnix_record_del_kind BUILD "${1:-}"
+}
+
+# Source-build records: "SRC <pkg> <version> <repo dir>".
+pnix_src_record_get() {
+  _pnix_record_get_kind SRC "${1:-}"
+}
+
+pnix_src_record_set() {
+  local pkg="${1:-}" version="${2:-}" repo="${3:-}"
+  [ -n "$pkg" ] && [ -n "$version" ] && [ -n "$repo" ] || return 1
+  _pnix_record_set_kind SRC "$pkg" "$version $repo"
+}
+
+pnix_src_record_del() {
+  _pnix_record_del_kind SRC "${1:-}"
 }
 
 # Map a profile NAME to its package name: "pnix-<token>-<NAME>".

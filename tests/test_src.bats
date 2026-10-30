@@ -1,0 +1,263 @@
+#!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
+setup() {
+	pnix_test_setup
+	SRC="$PNIX_SRC_DIR"
+	ARGS="$BATS_TEST_TMPDIR/src-args"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
+}
+
+make_conf() {
+	local path="$1" name="${2:-myapp}" extra="${3:-}"
+	cat >"$path" <<EOF
+NAME="$name"
+VERSION="1.0"
+DESC="test profile"
+DEPS="base-pkg"
+TAGS="pnix"
+$extra
+EOF
+}
+
+make_checkout() {
+	local dir="$1"
+	mkdir -p "$dir/etc"
+	cp "$BATS_TEST_DIRNAME/mocks/xbps-src" "$dir/xbps-src"
+	chmod +x "$dir/xbps-src"
+}
+
+# Build a local git repo that can be cloned without network.
+make_src_repo() {
+	local repo="$BATS_TEST_TMPDIR/void-packages-src"
+	mkdir -p "$repo"
+	cp "$BATS_TEST_DIRNAME/mocks/xbps-src" "$repo/xbps-src"
+	chmod +x "$repo/xbps-src"
+	git -C "$repo" init -q
+	git -C "$repo" add .
+	git -C "$repo" -c user.email=test@example.com -c user.name=test commit -qm init
+	printf 'file://%s\n' "$repo"
+}
+
+@test "src: profiles without SRC_DEPS never call xbps-src" {
+	make_conf "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$ARGS" ] || ! grep -q 'xbps-src' "$ARGS"
+}
+
+@test "src: invalid SRC_DEPS names abort the install" {
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin>=1"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Invalid SRC_DEPS entry"* ]]
+}
+
+@test "src: SRC_DEPS are added to DEPS and built/installed in order" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	export MOCK_SRC_NONFREE="brave-bin"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'pkg brave-bin' "$ARGS"
+	grep -q -- 'xbps-install -y --repository=.*/nonfree brave-bin' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q -- '-D .*brave-bin>=0' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pnix-deadbeef00-xbps-src-tools' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "src: tooling profile is provisioned and linked" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf" ]
+	[ -L "$PNIX_ROOT/profiles/void/xbps-src-tools" ]
+	grep -q 'git' "$PNIX_ROOT/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf"
+}
+
+@test "src: an existing checkout is reused (no clone)" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	export PNIX_SRC_REPO="file://$BATS_TEST_TMPDIR/does-not-exist"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Dùng lại void-packages"* ]]
+}
+
+@test "src: a missing checkout is cloned with --depth=1" {
+	repo="$(make_src_repo)"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	export PNIX_SRC_REPO="$repo"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -x "$SRC/xbps-src" ]
+	[ -d "$SRC/.git" ]
+	grep -q 'binary-bootstrap' "$ARGS"
+}
+
+@test "src: a directory without xbps-src is rejected" {
+	mkdir -p "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"không có xbps-src"* ]]
+}
+
+@test "src: restricted config is temporary and restored" {
+	make_checkout "$SRC"
+	printf 'XBPS_MAKEJOBS=4\n' >"$SRC/etc/conf"
+	before="$(sha256sum "$SRC/etc/conf" | awk '{print $1}')"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q -- '-c pnix pkg brave-bin' "$ARGS"
+	[ ! -e "$SRC/etc/conf.pnix" ]
+	[ "$(sha256sum "$SRC/etc/conf" | awk '{print $1}')" = "$before" ]
+}
+
+@test "src: SRC_ALLOW_RESTRICTED=false skips etc/conf.pnix" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
+SRC_ALLOW_RESTRICTED=false'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$SRC/etc/conf.pnix" ]
+	! grep -q -- '-c pnix' "$ARGS"
+}
+
+@test "src: a failed build still restores etc/conf.pnix" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	export MOCK_SRC_FAIL_BUILD=1
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$SRC/etc/conf.pnix" ]
+	[ ! -e "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'brave-bin' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "src: an up-to-date package is not rebuilt" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	before="$(grep -c 'pkg brave-bin' "$ARGS")"
+	export MOCK_INSTALLED="brave-bin" MOCK_PKG_VERSION="1.2.3_1"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ "$(grep -c 'pkg brave-bin' "$ARGS")" -eq "$before" ]
+}
+
+@test "src: SRC_KEEP_BINPKGS=false removes the package and prunes the index" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
+SRC_KEEP_BINPKGS=false'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -z "$(find "$SRC/hostdir/binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
+	grep -q 'xbps-rindex -c' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "src: SRC_CLEAN controls the post-build cleanup" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
+SRC_CLEAN=none'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q ' clean' "$ARGS"
+
+	rm -rf "$SRC" "$ARGS" "$BATS_TEST_TMPDIR/backend-args"
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp2.conf" myapp2 'SRC_DEPS="brave-bin"
+SRC_CLEAN=zap'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp2.conf"
+	[ "$status" -eq 0 ]
+	grep -q ' zap' "$ARGS"
+}
+
+@test "src: a dirty checkout is never pulled" {
+	make_checkout "$SRC"
+	git -C "$SRC" init -q
+	git -C "$SRC" add .
+	git -C "$SRC" -c user.email=test@example.com -c user.name=test commit -qm init
+	printf 'local change\n' >"$SRC/LOCAL"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
+SRC_UPDATE=true'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Bỏ qua git pull"* ]]
+}
+
+@test "src: unknown template aborts before building" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="ghost-pkg"'
+	export MOCK_SRC_MISSING="ghost-pkg"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Không có template cho 'ghost-pkg'"* ]]
+	! grep -q 'pkg ghost-pkg' "$ARGS"
+}
+
+@test "src: why reports the xbps-src source of a package" {
+	make_checkout "$SRC"
+	make_conf "$PNIX_ROOT/profiles/void/desktop.conf" desktop 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-why.sh" brave-bin
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Source  : xbps-src"* ]]
+}
+
+@test "gc: --src only cleans when requested" {
+	make_checkout "$SRC"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
+
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --src
+	[ "$status" -eq 0 ]
+	grep -q ' clean' "$ARGS"
+}
+
+@test "gc: --src-purge dry-run prints the plan without purging" {
+	make_checkout "$SRC"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --src-purge --dry-run
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Would"* || "$output" == *"Sẽ chạy 'xbps-src zap'"* ]]
+	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
+}
+
+@test "src: build-only stops at the .xbps artifact" {
+	make_checkout "$SRC"
+	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
+	[ "$status" -eq 0 ]
+	grep -q 'pkg brave-bin' "$ARGS"
+	[[ "$output" == *"Artifact: "*".xbps"* ]]
+	[ ! -e "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'xbps-install' "$BATS_TEST_TMPDIR/backend-args"
+	[ ! -e "$PNIX_ROOT/.pnix.state" ] || ! grep -q '^SRC brave-bin' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "src: build-only reports a friendly hint on failure" {
+	make_checkout "$SRC"
+	export MOCK_SRC_FAIL_BUILD=1
+	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Build brave-bin thất bại"* ]]
+	[[ "$output" == *"srcpkgs/brave-bin/template"* ]]
+}
+
+@test "src: build output is streamed, not swallowed" {
+	make_checkout "$SRC"
+	run env SRC_CLEAN=none "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" build brave-bin
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"xbps-src: building brave-bin"* ]]
+	[[ "$output" == *"Đang khởi tạo môi trường chroot"* ]]
+}

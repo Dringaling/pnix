@@ -22,6 +22,7 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 ## Behavior
 
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
+- Never removes recursively: `-R`, `-Rs`, `-Rns`, `pacman -Rs`, `apt-get autoremove` are rejected. Only pnix metapackages and their `-rN` helpers are removed; orphan cleanup belongs to `pnix-gc`.
 - Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
 - Calls the backend first (which removes `pnix-<token>-<NAME>`, then its `-r<N>` pre-requisite helpers in reverse order); on failure the profile state is left unchanged.
 - On success, drops the `BUILD` records of the package and its helpers from `.pnix.state`, so a later install rebuilds instead of reporting "up to date".

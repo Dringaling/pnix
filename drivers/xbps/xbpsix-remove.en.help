@@ -17,6 +17,7 @@ Run `xbps-remove -h` for the full list.
 
 ## Behavior
 
+- Never removes recursively: recursive/dependency flags (`-R`, `-Rs`, `-Rns`, `pacman -Rs`, `apt-get autoremove`) are rejected. Orphan cleanup belongs to `pnix-gc`.
 - Sources the profile; NAME is required.
 - If `pnix-<token>-<NAME>` is installed, runs `elevate xbps-remove -y` on it; otherwise logs and skips.
 - Then removes installed pre-requisite helpers `pnix-<token>-<NAME>-r<N>` in descending stage order.

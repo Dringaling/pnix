@@ -100,10 +100,17 @@ REPLACES=""
 BUILT_WITH="pnix"
 COMPRESSION="zstd"
 FORCE=""
+SRC_DEPS=""
+SRC_UPDATE=false
+SRC_ALLOW_RESTRICTED=true
+SRC_KEEP_BINPKGS=true
+SRC_CLEAN=build
 
 . "$CONF_FILE"
 # Optional hooks live next to the profile: <name>-hooks.sh.
 pnix_load_conf_hooks "$CONF_FILE" || true
+
+SRC_LIST="$(pnix_src_deps_list "${SRC_DEPS:-}")" || exit 1
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err "$CONF_FILE is missing NAME, VERSION or DESC."
@@ -134,7 +141,7 @@ pkg_installed_version() {
   xbps-query -p pkgver "$1" 2> /dev/null
 }
 
-DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
+DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   log_err "Cannot compute a digest for $CONF_FILE."
   exit 1
 }
@@ -157,6 +164,17 @@ if [ "${FORCE:-false}" != "true" ]; then
           break
         fi
       done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+      if [ "$skip" -eq 1 ] && [ -n "$SRC_LIST" ]; then
+        while IFS= read -r spkg; do
+          [ -n "$spkg" ] || continue
+          srec="$(pnix_src_record_get "$spkg" || true)"
+          sver="${srec%% *}"
+          if [ -z "$srec" ] || [ "$(pkg_installed_version "$spkg")" != "$sver" ]; then
+            skip=0
+            break
+          fi
+        done <<< "$SRC_LIST"
+      fi
     fi
     if [ "$skip" -eq 1 ]; then
       log_info "Profile '$NAME' is up to date (${PKG_NAME} ${rec_version}); nothing to do."
@@ -228,6 +246,33 @@ build_and_install() {
   elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
 }
 
+# Ensure the build-tooling profile exists and is installed. The profile is a
+# normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
+ensure_src_tooling() {
+  local templates_dir cached_dir profiles_dir dir conf tmpl
+  templates_dir="${PNIX_ROOT}/templates/${PNIX_DISTRO}"
+  cached_dir="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
+  profiles_dir="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+  dir="${cached_dir}/xbps-src-tools"
+  conf="${dir}/xbps-src-tools.conf"
+  tmpl="${templates_dir}/xbps-src-tools.conf.template"
+
+  if [ ! -f "$conf" ]; then
+    if [ ! -f "$tmpl" ]; then
+      log_err "Missing build tooling template: $tmpl"
+      return 1
+    fi
+    mkdir -p "$dir"
+    cp "$tmpl" "$conf"
+    log_info "Created build tooling profile: $conf"
+  fi
+  mkdir -p "$profiles_dir"
+  ln -sfn "$dir" "${profiles_dir}/xbps-src-tools"
+
+  log_info "Installing build tooling profile: pnix-<token>-xbps-src-tools"
+  "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"
+}
+
 # ------------------------------------------------------------------------------
 # 7. INSTALL
 # ------------------------------------------------------------------------------
@@ -259,6 +304,28 @@ if [ -n "$STAGE_TABLE" ]; then
       exit 1
     fi
   done <<< "$STAGE_TABLE"
+fi
+
+if [ -n "$SRC_LIST" ]; then
+  ensure_src_tooling || {
+    log_err "Cannot install the xbps-src build tooling profile."
+    exit 1
+  }
+  export SRC_UPDATE SRC_ALLOW_RESTRICTED SRC_KEEP_BINPKGS SRC_CLEAN
+  mapfile -t SRC_PKGS <<< "$SRC_LIST"
+  log_info "Building source package(s): $(printf '%s ' "${SRC_PKGS[@]}")"
+  "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-src.sh" run "${SRC_PKGS[@]}" || {
+    log_err "Source build failed for '$NAME'."
+    exit 1
+  }
+  # The source packages are now real dependencies of the metapackage.
+  while IFS= read -r spkg; do
+    [ -n "$spkg" ] || continue
+    case " $CLEAN_DEPS " in
+      *" ${spkg}>=0 "*) ;;
+      *) CLEAN_DEPS="${CLEAN_DEPS}${spkg}>=0 " ;;
+    esac
+  done <<< "$SRC_LIST"
 fi
 
 build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"

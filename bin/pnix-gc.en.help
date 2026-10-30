@@ -11,6 +11,9 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
     -n, --dry-run    Simulate only; print planned changes without deleting anything.
     -f, --force      Also remove pnix-looking packages that carry a different ownership token.
     -u, --unused     Also purge all archived profiles in unused/${PNIX_DISTRO}/.
+    --src            Also clean the xbps-src build directories (Void only).
+    --src-purge      Also zap the masterdir, purge obsolete distfiles and delete
+                     local binary packages (Void only; asks for confirmation).
     -h, --help       Show this help message.
 
 ## What it does
@@ -20,6 +23,9 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
 2. Collects every valid profile's package name (`pnix-<token>-<NAME>`) into an active-package list.
 3. Delegates to the backend driver, which removes `pnix-<token>-*` metapackages no longer backed by a profile (dropping their build records from `.pnix.state`) and cleans orphans/cache. Pre-requisite helpers (`-r<N>`) stay while their parent profile is active.
 4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
+5. With --src, runs `xbps-src clean` + `clean-repocache`; with --src-purge also
+   `zap` + `purge-distfiles`, removes `hostdir/binpkgs` and any leftover
+   `etc/conf.pnix`. The clone itself is never deleted.
 
 ## Examples
 

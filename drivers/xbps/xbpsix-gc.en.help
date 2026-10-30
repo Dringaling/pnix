@@ -11,6 +11,8 @@ Backend driver for `pnix-gc` on Void Linux. Invoked by the frontend; not usually
     --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
     -n, --dry-run        Simulate only; print planned changes.
     -f, --force          Also remove pnix-looking packages with a different ownership token.
+    --src                Clean xbps-src build directories (build + repocache).
+    --src-purge          Zap the masterdir, purge distfiles and remove binpkgs.
     -h, --help           Show this help message.
 
 ## xbps commands used

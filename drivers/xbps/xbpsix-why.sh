@@ -56,6 +56,7 @@ while IFS= read -r conf; do
   DESC=""
   DEPS=""
   PRE_DEPS=""
+  SRC_DEPS=""
   . "$conf" 2> /dev/null || true
 
   # Match TARGET as a whole token (optionally followed by a version operator).
@@ -63,6 +64,17 @@ while IFS= read -r conf; do
     | sed -e 's/#.*//' \
     | grep -E "(^|[[:space:]])${TARGET}([<>=~].*)?([[:space:]]|$)" || true)
   stage_match=""
+  src_match=""
+
+  # Source-built packages (SRC_DEPS) are declared separately.
+  if [ -z "$match" ] && [ -n "${SRC_DEPS:-}" ]; then
+    if printf '%s\n' "$SRC_DEPS" \
+      | sed -e 's/#.*//' \
+      | grep -Eq "(^|[[:space:]])${TARGET}([[:space:]]|$)"; then
+      match="$TARGET"
+      src_match=1
+    fi
+  fi
 
   # Pre-requisite stages count too; report which stage declares the package.
   if [ -z "$match" ] && [ -n "${PRE_DEPS:-}" ]; then
@@ -89,6 +101,9 @@ while IFS= read -r conf; do
     echo "    Package : ${pkg_name:-?}"
     if [ -n "$stage_match" ]; then
       echo "    Stage   : $stage_match"
+    fi
+    if [ -n "$src_match" ]; then
+      echo "    Source  : xbps-src ($(pnix_src_record_get "$TARGET" 2> /dev/null | awk '{print $1}' || true))"
     fi
     echo "    Version : ${VERSION:-1.0}"
     echo "    Status  : $status"

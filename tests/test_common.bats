@@ -524,3 +524,67 @@ EOF
 	run pnix_conf_has_inline_hooks "$BATS_TEST_TMPDIR/missing.conf"
 	[ "$status" -eq 1 ]
 }
+
+@test "pnix_profile_digest: stable per content and changes with hooks" {
+	local dir="$BATS_TEST_TMPDIR/prof/xfce" conf
+	mkdir -p "$dir"
+	conf="$dir/xfce.conf"
+	printf 'NAME=xfce\n' >"$conf"
+	a="$(pnix_profile_digest "$conf")"
+	b="$(pnix_profile_digest "$conf")"
+	[ -n "$a" ]
+	[ "$a" = "$b" ]
+	printf 'post_install() { :; }\n' >"$dir/xfce-hooks.sh"
+	c="$(pnix_profile_digest "$conf")"
+	[ "$c" != "$a" ]
+	printf '# hook note\npost_install() { :; }\n' >"$dir/xfce-hooks.sh"
+	[ "$(pnix_profile_digest "$conf")" != "$c" ]
+}
+
+@test "pnix_src_deps_list: strips comments, dedupes and validates names" {
+	run pnix_src_deps_list "$(printf 'brave-bin google-chrome\n# note\nbrave-bin\n')"
+	[ "$status" -eq 0 ]
+	[ "$(printf '%s\n' "$output" | wc -l)" -eq 2 ]
+	[[ "$output" == *"brave-bin"* ]]
+	[[ "$output" == *"google-chrome"* ]]
+	run pnix_src_deps_list "brave-bin>=1"
+	[ "$status" -eq 1 ]
+	run pnix_src_deps_list "Bad Name"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_src_record_set/get/del: independent from BUILD records" {
+	printf 'PNIX_TOKEN=deadbeef00\n' >"$PNIX_ROOT/.pnix.state"
+	pnix_record_set pnix-tok-xfce aaa 1.0
+	pnix_src_record_set brave-bin 1.2.3 /repo/nonfree
+	[ "$(pnix_src_record_get brave-bin)" = "1.2.3 /repo/nonfree" ]
+	[ "$(pnix_record_get pnix-tok-xfce)" = "aaa 1.0" ]
+	run pnix_src_record_get pnix-tok-xfce
+	[ "$status" -eq 1 ]
+	pnix_src_record_del brave-bin
+	run pnix_src_record_get brave-bin
+	[ "$status" -eq 1 ]
+	[ "$(pnix_record_get pnix-tok-xfce)" = "aaa 1.0" ]
+	grep -q '^PNIX_TOKEN=deadbeef00$' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "pnix_reject_recursive_flags: rejects dangerous backend flags" {
+	run pnix_reject_recursive_flags xbps -R
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags xbps -Rns
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags xbps --recursive
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags xbps -y -v
+	[ "$status" -eq 0 ]
+	run pnix_reject_recursive_flags pacman -Rs
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags pacman -Rns
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags pacman -Rn --noconfirm
+	[ "$status" -eq 0 ]
+	run pnix_reject_recursive_flags apt --autoremove
+	[ "$status" -eq 1 ]
+	run pnix_reject_recursive_flags apt --yes
+	[ "$status" -eq 0 ]
+}

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock xbps-src for tests. Runs with cwd = $PNIX_SRC_DIR.
+echo "xbps-src $*" >>"${BATS_TEST_TMPDIR:-/tmp}/src-args"
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-c)
+		shift 2
+		;;
+	-*)
+		shift
+		;;
+	*)
+		break
+		;;
+	esac
+done
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+show)
+	pkg="${1:-}"
+	if [ -n "${MOCK_SRC_MISSING:-}" ] && [[ " ${MOCK_SRC_MISSING} " == *" ${pkg} "* ]]; then
+		exit 1
+	fi
+	printf 'pkgname: %s\nversion: %s\nrevision: 1\n' "$pkg" "${MOCK_SRC_VERSION:-1.2.3}"
+	;;
+pkg)
+	pkg="${1:-}"
+	echo "xbps-src: building ${pkg}"
+	if [ "${MOCK_SRC_FAIL_BUILD:-0}" = "1" ] || [[ " ${MOCK_SRC_FAIL_PKGS:-} " == *" ${pkg} "* ]]; then
+		exit 1
+	fi
+	repo="hostdir/binpkgs"
+	if [[ " ${MOCK_SRC_NONFREE:-} " == *" ${pkg} "* ]]; then
+		repo="${repo}/nonfree"
+	fi
+	mkdir -p "$repo"
+	: >"${repo}/${pkg}-${MOCK_SRC_VERSION:-1.2.3}_1.x86_64.xbps"
+	;;
+binary-bootstrap)
+	echo "xbps-src: bootstrapping masterdir"
+	mkdir -p "masterdir-$(uname -m)"
+	;;
+zap)
+	rm -rf masterdir-*
+	;;
+esac
+
+exit 0

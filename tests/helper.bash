@@ -54,6 +54,10 @@ pnix_test_setup() {
   # the version. Tests that exercise token creation must unset PNIX_TOKEN.
   export PNIX_TOKEN=deadbeef00
   export PNIX_BUILD_EPOCH=1700000000
+  # Source builds: keep the xbps-src workspace inside the sandbox and never warn
+  # about disk space during tests.
+  export PNIX_SRC_DIR="$BATS_TEST_TMPDIR/src"
+  export PNIX_SRC_MIN_FREE_MB=0
   # Mocks rely on these; bats does not export them to child processes.
   export BATS_TEST_TMPDIR
   export BATS_TEST_DIRNAME

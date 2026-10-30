@@ -1,0 +1,52 @@
+# xbpsix-src (backend: xbps)
+
+Helper driver that builds packages with `xbps-src` and installs the resulting
+binary packages. Called by `pnix-install` when a profile declares `SRC_DEPS`;
+not usually called directly. Void/xbps only.
+
+## Usage
+
+    xbpsix-src run <package>...
+    xbpsix-src build <package>...
+    xbpsix-src status <package>...
+    xbpsix-src clean
+    xbpsix-src purge [--binpkgs]
+    xbpsix-src conf-restore
+
+## Settings (profile or environment)
+
+    SRC_DEPS                Profile field: packages to build from source.
+    SRC_UPDATE              git pull --ff-only before building (default: false).
+    SRC_ALLOW_RESTRICTED    Allow restricted templates (default: true).
+    SRC_KEEP_BINPKGS        Keep built .xbps in hostdir/binpkgs (default: true).
+    SRC_CLEAN               build | none | zap (default: build).
+    PNIX_SRC_DIR            void-packages checkout (default: ~/void-packages).
+    PNIX_SRC_REPO           Clone URL (default: void-linux/void-packages).
+    PNIX_SRC_FORCE=1        Rebuild even when the version is unchanged.
+    PNIX_SRC_MIN_FREE_MB    Warn below this free space (default: 5120).
+
+## Workspace
+
+- Reuses `$PNIX_SRC_DIR` when it already contains `xbps-src`; only clones
+  `--depth=1` when the directory is missing.
+- Never edits the user's `etc/conf`. When `SRC_ALLOW_RESTRICTED=true` it writes
+  a temporary `etc/conf.pnix` and runs `./xbps-src -c pnix ...`; an exit hook
+  restores the directory right after the build (also on failure).
+- Builds into `hostdir/binpkgs[/nonfree]`; binary packages are kept unless
+  `SRC_KEEP_BINPKGS=false` (then the file is removed and `xbps-rindex -c` prunes
+  the index).
+- The repository is not registered in `/etc/xbps.d`; installs pass
+  `--repository=<repo>` explicitly.
+
+## Commands
+
+    run           Ensure repo/bootstrap, build and install each package, then
+                  clean according to SRC_CLEAN. Source-build records are written
+                  to .pnix.state as "SRC <pkg> <version> <repo>".
+    build         Ensure repo/bootstrap and build only (no install, no record);
+                  prints the resulting .xbps path.
+    status        Print template version, installed version and record.
+    clean         xbps-src clean + clean-repocache (used by pnix-gc --src).
+    purge         xbps-src zap + purge-distfiles; --binpkgs also deletes the
+                  local binary repository (used by pnix-gc --src-purge).
+    conf-restore  Run the etc/conf.pnix restore hook manually.
