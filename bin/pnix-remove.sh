@@ -91,18 +91,29 @@ fi
 # ------------------------------------------------------------------------------
 # 6. HELPERS
 # ------------------------------------------------------------------------------
-# Resolve a user-supplied profile argument to an absolute path.
-# Search order: literal path -> profiles/<distro>/ -> cached_profiles/<distro>/.
+# Resolve a user-supplied profile argument to its .conf path.
+# Search order: literal path -> profiles/<distro>/<name>/<name>.conf ->
+# profiles/<distro>/<name>.conf -> cached_profiles/<distro>/<name>/<name>.conf ->
+# cached_profiles/<distro>/<name>.conf.
 resolve_conf() {
-  local arg="$1" name
+  local arg="$1" name base
   if [ -f "$arg" ]; then
     readlink -f "$arg"
     return 0
   fi
   name="$arg"
   [[ "$name" != *.conf ]] && name="${name}.conf"
+  base="${name%.conf}"
+  if [ -f "${PROFILES_DIR}/${base}/${name}" ]; then
+    readlink -f "${PROFILES_DIR}/${base}/${name}"
+    return 0
+  fi
   if [ -f "${PROFILES_DIR}/${name}" ]; then
     readlink -f "${PROFILES_DIR}/${name}"
+    return 0
+  fi
+  if [ -f "${CACHED_DIR}/${base}/${name}" ]; then
+    readlink -f "${CACHED_DIR}/${base}/${name}"
     return 0
   fi
   if [ -f "${CACHED_DIR}/${name}" ]; then
@@ -112,33 +123,35 @@ resolve_conf() {
   return 1
 }
 
-# Find the entry in profiles/<distro>/ that corresponds to a given conf file.
-# Prints the entry path (may be a symlink or a real file) or nothing.
+# Find the entry in profiles/<distro>/ for a given conf (symlink, dir or file).
 find_profile_entry() {
-  local conf="$1" name link
-  name="$(basename "$conf")"
+  local conf="$1" stem entry resolved
+  stem="$(pnix_conf_stem "$conf")"
 
-  if [ -e "${PROFILES_DIR}/${name}" ] || [ -L "${PROFILES_DIR}/${name}" ]; then
-    printf '%s\n' "${PROFILES_DIR}/${name}"
-    return 0
-  fi
-
-  shopt -s nullglob
-  for link in "${PROFILES_DIR}"/*.conf; do
-    if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$conf" ]; then
-      printf '%s\n' "$link"
-      shopt -u nullglob
+  for candidate in "${PROFILES_DIR}/${stem}" "${PROFILES_DIR}/${stem}.conf"; do
+    if [ -e "$candidate" ] || [ -L "$candidate" ]; then
+      printf '%s\n' "$candidate"
       return 0
     fi
   done
-  shopt -u nullglob
+
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    resolved="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
+    if [ "$(readlink -f "$resolved")" = "$(readlink -f "$conf")" ]; then
+      printf '%s\n' "$entry"
+      return 0
+    fi
+  done < <(
+    shopt -s nullglob
+    printf '%s\n' "${PROFILES_DIR}"/*
+  )
 
   return 1
 }
 
-# Move a real file into unused/<distro>/, adding a unique suffix on collision.
-# The suffix is inserted before the .conf extension so globs like
-# 'myapp*.conf' still match archived copies.
+# Move a real profile (directory or flat file) into unused/<distro>/, adding a
+# unique suffix on collision.
 archive_to_unused() {
   local src="$1" base stem ext dest suffix
   base="$(basename "$src")"
@@ -151,10 +164,10 @@ archive_to_unused() {
       ;;
   esac
   dest="${UNUSED_DIR}/${base}"
-  if [ -e "$dest" ]; then
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
     suffix="$(date +%s)-$$"
     dest="${UNUSED_DIR}/${stem}.${suffix}${ext}"
-    while [ -e "$dest" ]; do
+    while [ -e "$dest" ] || [ -L "$dest" ]; do
       suffix="${suffix}-x"
       dest="${UNUSED_DIR}/${stem}.${suffix}${ext}"
     done
@@ -163,22 +176,28 @@ archive_to_unused() {
   log_info "Archived: $dest"
 }
 
-# Move a real profile file from profiles/<distro>/ into cached_profiles/<distro>/,
-# so profiles/ only ever holds symlinks. On name collision keep the existing
-# cached entry and archive the incoming file instead (never lose data).
-# Sets MOVED_TO_CACHED to the new path on success.
+# Move a real profile entry from profiles/<distro>/ into cached_profiles/:
+# a directory entry moves as a directory, a flat file becomes <stem>/<stem>.conf.
+# On collision keep the existing cached profile and archive the incoming entry.
+# Sets MOVED_TO_CACHED to the new conf path on success.
 MOVED_TO_CACHED=""
 move_to_cached() {
-  local src="$1" name dest
-  name="$(basename "$src")"
-  dest="${CACHED_DIR}/${name}"
+  local src="$1" stem dest
+  stem="$(pnix_conf_stem "$src")"
+  dest="${CACHED_DIR}/${stem}"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
-    log_warn "${CACHED_DIR} already has '$name'; archiving the profiles/ entry instead."
+    log_warn "${CACHED_DIR} already has '${stem}'; archiving the profiles/ entry instead."
     archive_to_unused "$src"
     return 1
   fi
-  mv "$src" "$dest"
-  MOVED_TO_CACHED="$dest"
+  if [ -d "$src" ]; then
+    mv "$src" "$dest"
+    MOVED_TO_CACHED="${dest}/${stem}.conf"
+  else
+    mkdir -p "$dest"
+    mv "$src" "${dest}/${stem}.conf"
+    MOVED_TO_CACHED="${dest}/${stem}.conf"
+  fi
   return 0
 }
 
@@ -191,6 +210,7 @@ CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
 }
 
 PROFILE_ENTRY="$(find_profile_entry "$CONF_FILE" || true)"
+PROFILE_STEM="$(pnix_conf_stem "$CONF_FILE")"
 
 # ------------------------------------------------------------------------------
 # 8. HAND OFF TO BACKEND DRIVER
@@ -200,9 +220,15 @@ if [ ! -x "$DRIVER" ]; then
   exit 1
 fi
 
-log_info "Removing profile: $(basename "$CONF_FILE")"
+HOOKS_FILE="$(pnix_conf_hooks "$CONF_FILE")"
+if [ -f "$HOOKS_FILE" ] && ! pnix_bash_syntax_ok "$HOOKS_FILE"; then
+  log_err "Hooks file has a syntax error: $HOOKS_FILE"
+  exit 1
+fi
+
+log_info "Removing profile: ${PROFILE_STEM}"
 if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
-  log_err "Backend failed for '$(basename "$CONF_FILE")'. Profile state left unchanged."
+  log_err "Backend failed for '${PROFILE_STEM}'. Profile state left unchanged."
   exit 1
 fi
 
@@ -213,8 +239,8 @@ if [ -n "$PROFILE_ENTRY" ]; then
   if [ -L "$PROFILE_ENTRY" ]; then
     rm -f "$PROFILE_ENTRY"
     log_info "Removed symlink: $PROFILE_ENTRY"
-  elif [ -f "$PROFILE_ENTRY" ]; then
-    # profiles/ must only hold symlinks: park the real file in cached_profiles/.
+  elif [ -e "$PROFILE_ENTRY" ]; then
+    # profiles/ must only hold symlinks: park the real entry in cached_profiles/.
     # It is archived into unused/ only when -u is given (handled below).
     if move_to_cached "$PROFILE_ENTRY"; then
       log_info "Moved into cached_profiles: $MOVED_TO_CACHED"
@@ -225,22 +251,24 @@ else
   log_warn "No entry found in ${PROFILES_DIR} for this profile."
 fi
 
-if [ "$DO_UNUSED" = true ]; then
-  # Archive the real file if it lives in cached_profiles/ or the current dir.
-  if [ -f "$CONF_FILE" ] && [ ! -L "$CONF_FILE" ]; then
-    case "$CONF_FILE" in
-      "${CACHED_DIR}"/* | "${PWD}"/*)
-        archive_to_unused "$CONF_FILE"
-        ;;
-    esac
-  fi
+# The profile unit is the directory (or legacy flat file) that backs the conf.
+PROFILE_UNIT=""
+if [ -d "${CACHED_DIR}/${PROFILE_STEM}" ]; then
+  PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}"
+elif [ -f "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
+  PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}.conf"
+elif [ -f "$CONF_FILE" ] && [ ! -L "$CONF_FILE" ]; then
+  PROFILE_UNIT="$CONF_FILE"
+fi
 
-  # Drop any dangling symlink left in cached_profiles/.
-  local_name="$(basename "$CONF_FILE")"
-  if [ -L "${CACHED_DIR}/${local_name}" ]; then
-    rm -f "${CACHED_DIR}/${local_name}"
-    log_info "Removed cached symlink: ${CACHED_DIR}/${local_name}"
-  fi
+if [ "$DO_UNUSED" = true ] && [ -n "$PROFILE_UNIT" ]; then
+  archive_to_unused "$PROFILE_UNIT"
+fi
+
+# Drop a dangling legacy symlink left in cached_profiles/.
+if [ -L "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
+  rm -f "${CACHED_DIR}/${PROFILE_STEM}.conf"
+  log_info "Removed cached symlink: ${CACHED_DIR}/${PROFILE_STEM}.conf"
 fi
 
 # ------------------------------------------------------------------------------
@@ -281,4 +309,4 @@ else
   esac
 fi
 
-log_info "Profile '$(basename "$CONF_FILE")' removed."
+log_info "Profile '${PROFILE_STEM}' removed."

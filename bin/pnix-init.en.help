@@ -1,11 +1,11 @@
 # pnix-init
 
-Initialize a pnix workspace and generate a `.conf` profile from a template, a cached profile, or a venv scan.
+Initialize a pnix workspace and generate a profile directory (`<name>.conf` + `<name>-hooks.sh`) from a template, a cached profile, or a venv scan.
 
 ## Usage
 
 ```
-pnix-init [OPTIONS] [output.conf] [template] [venv]
+pnix-init [OPTIONS] [output] [template] [venv]
 ```
 
 Positional arguments map to `-o`, `-t`, `-v`.
@@ -14,19 +14,20 @@ Positional arguments map to `-o`, `-t`, `-v`.
 
 | Flag | Description |
 | --- | --- |
-| `-o, --output <file>` | Output `.conf` filename. Defaults to `<current_dir>.conf`. |
-| `-l, --list` | List templates in `templates/<distro>/`. |
-| `-c, --cached` | List profiles in `cached_profiles/<distro>/`. |
+| `-o, --output <name>` | Profile name. Defaults to `<current_dir>.conf`; stored as `<name>/<name>.conf`. |
+| `-l, --list` | List templates in `templates/<distro>/` and cached profiles in `cached_profiles/<distro>/`. |
 | `-t, --template <name>` | Template to use. Falls back to `DEFAULT_TEMPLATE_NAME`, then a built-in fallback. |
-| `-d, --duplicate <name>` | Duplicate a cached profile; `NAME` is set to the output base name and `DESC` is rewritten. |
+| `-d, --duplicate <name>` | Duplicate a cached profile directory (conf and hooks); `NAME`/`DESC` are rewritten. |
 | `-v, --venv <path>` | Scan for missing `.so` libraries and add package suggestions to `DEPS`. |
 | `-h, --help` | Show this help. |
 
 ## Behavior
 
 - Creates `cached_profiles/<distro>/`, `profiles/<distro>/`, `unused/<distro>/` if missing.
-- Writes the real `.conf` into `cached_profiles/<distro>/` and symlinks it into the current directory.
-- A valid real `.conf` in the current directory is moved into `cached_profiles/<distro>/` and re-linked.
+- Creates a profile directory `cached_profiles/<distro>/<name>/` holding the real `<name>.conf` and a `<name>-hooks.sh` stub, then symlinks that directory into `profiles/<distro>/` and into the current directory (`./<name>/`).
+- A valid legacy `<name>.conf` (plus an optional sibling `<name>-hooks.sh`) in the current directory is moved into a profile directory and re-linked.
+- Hooks live in `<name>-hooks.sh` (not in the `.conf`) so they can be shellchecked and tested on their own; the file marks the `[settings]` and `[hooks]` sections. Hooks written inline in the `.conf` still work.
+- The `.conf` uses `[mandatory]` / `[optional]` section markers for readability.
 - Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 - `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no prefix (added at install time).

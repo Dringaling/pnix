@@ -60,9 +60,8 @@ while IFS= read -r pkg; do
   version="?"
   desc=""
   dep_count=0
-  shopt -s nullglob
-  for conf in "${PROFILES_DIR}"/*.conf; do
-    [ -e "$conf" ] || continue
+  while IFS= read -r conf; do
+    [ -n "$conf" ] || continue
     NAME=""
     VERSION=""
     DESC=""
@@ -79,8 +78,7 @@ while IFS= read -r pkg; do
       fi
       break
     fi
-  done
-  shopt -u nullglob
+  done < <(pnix_profile_confs "$PROFILES_DIR")
 
   if xbps-query "$pkg_name" > /dev/null 2>&1; then
     status="Active"

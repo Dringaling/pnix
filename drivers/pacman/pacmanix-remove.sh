@@ -80,6 +80,8 @@ unset -f post_remove 2> /dev/null || true
 NAME=""
 
 . "$CONF_FILE"
+# Optional hooks live next to the profile: <name>-hooks.sh.
+pnix_load_conf_hooks "$CONF_FILE" || true
 
 if [ -z "${NAME:-}" ]; then
   log_err "$CONF_FILE is missing NAME."

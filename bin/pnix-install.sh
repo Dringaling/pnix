@@ -48,7 +48,6 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
 # 5. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
 DO_ALL=false
-DO_CACHED=false
 DO_LINK=false
 POSITIONAL=()
 BACKEND_FLAGS=()
@@ -61,10 +60,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     -a | --all)
       DO_ALL=true
-      shift
-      ;;
-    -c | --cached)
-      DO_CACHED=true
       shift
       ;;
     -l | --link)
@@ -96,11 +91,13 @@ fi
 # 6. HELPERS
 # ------------------------------------------------------------------------------
 # Validate that a .conf defines the required fields and a valid NAME.
-# Returns 0 when valid, 1 when fields are missing/unreadable, 2 when NAME is
-# invalid (bad charset, reserved command name, or too long once prefixed).
+# Returns 0 when valid, 1 when fields are missing/unreadable or the file is not
+# valid bash, 2 when NAME is invalid (bad charset, reserved command name, or too
+# long once prefixed).
 conf_is_valid() {
   local file="$1" name
   [ -f "$file" ] || return 1
+  pnix_bash_syntax_ok "$file" || return 1
   name="$(
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS; do
@@ -112,18 +109,29 @@ conf_is_valid() {
   return 0
 }
 
-# Resolve a user-supplied profile argument to an absolute path.
-# Search order: literal path -> profiles/<distro>/ -> cached_profiles/<distro>/.
+# Resolve a user-supplied profile argument to its .conf path.
+# Search order: literal path -> profiles/<distro>/<name>/<name>.conf ->
+# profiles/<distro>/<name>.conf -> cached_profiles/<distro>/<name>/<name>.conf ->
+# cached_profiles/<distro>/<name>.conf.
 resolve_conf() {
-  local arg="$1" name
+  local arg="$1" name base
   if [ -f "$arg" ]; then
     readlink -f "$arg"
     return 0
   fi
   name="$arg"
   [[ "$name" != *.conf ]] && name="${name}.conf"
+  base="${name%.conf}"
+  if [ -f "${PROFILES_DIR}/${base}/${name}" ]; then
+    readlink -f "${PROFILES_DIR}/${base}/${name}"
+    return 0
+  fi
   if [ -f "${PROFILES_DIR}/${name}" ]; then
     readlink -f "${PROFILES_DIR}/${name}"
+    return 0
+  fi
+  if [ -f "${CACHED_DIR}/${base}/${name}" ]; then
+    readlink -f "${CACHED_DIR}/${base}/${name}"
     return 0
   fi
   if [ -f "${CACHED_DIR}/${name}" ]; then
@@ -133,82 +141,136 @@ resolve_conf() {
   return 1
 }
 
-# Ensure the profile is registered under profiles/<distro>/.
-# Sets CREATED_SYMLINK=1 when a new symlink was created (for rollback).
-CREATED_SYMLINK=0
-CREATED_CACHED_SYMLINK=0
+# Import an external .conf into cached_profiles/<distro>/<stem>/.
+# Moves the .conf, links a sibling <stem>-hooks.sh (when present) into the same
+# directory, and records what is needed to undo the move if the build fails.
+IMPORTED_DIR=""
+IMPORTED_CONF=""
+IMPORTED_HOOKS=""
+IMPORTED_ORIG=""
+IMPORTED_LINK=""
+import_profile() {
+  local conf="$1" stem dir src_hooks
+  stem="$(pnix_conf_stem "$conf")"
+  dir="${CACHED_DIR}/${stem}"
+  if [ -e "$dir" ] || [ -L "$dir" ]; then
+    log_err "Cached profile '${stem}' already exists at $dir; remove it first or rename NAME."
+    return 1
+  fi
+  if [ -e "${CACHED_DIR}/${stem}.conf" ] || [ -L "${CACHED_DIR}/${stem}.conf" ]; then
+    log_err "A flat cached profile already exists at ${CACHED_DIR}/${stem}.conf; run pnix-gc or remove it first."
+    return 1
+  fi
+  src_hooks="$(dirname "$conf")/${stem}-hooks.sh"
+  mkdir -p "$dir" || return 1
+  mv "$conf" "${dir}/${stem}.conf" || return 1
+  IMPORTED_DIR="$dir"
+  IMPORTED_CONF="${dir}/${stem}.conf"
+  IMPORTED_ORIG="$conf"
+  # Keep the caller's path usable: replace the moved file with a symlink.
+  ln -sfn "$IMPORTED_CONF" "$IMPORTED_ORIG"
+  IMPORTED_LINK="$IMPORTED_ORIG"
+  if [ -f "$src_hooks" ]; then
+    ln -sfn "$src_hooks" "${dir}/${stem}-hooks.sh"
+    IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
+    log_info "Linked hooks file: ${dir}/${stem}-hooks.sh -> $src_hooks"
+  fi
+  log_info "Imported profile into ${dir}"
+  return 0
+}
 
+# Ensure the profile is registered under profiles/<distro>/.
+# Sets REGISTERED_CONF/REGISTERED_ENTRY for the build and cleanup steps.
+# CREATED_SYMLINK=1 marks a new symlink so a failed build can roll it back.
+CREATED_SYMLINK=0
+REGISTERED_CONF=""
+REGISTERED_ENTRY=""
 register_profile() {
-  local conf="$1"
-  local name entry
-  name="$(basename "$conf")"
-  entry="${PROFILES_DIR}/${name}"
+  local conf="$1" stem target entry legacy
+  stem="$(pnix_conf_stem "$conf")"
+  entry="${PROFILES_DIR}/${stem}"
+  legacy="${PROFILES_DIR}/${stem}.conf"
+
+  case "$conf" in
+    "${CACHED_DIR}/${stem}/"*)
+      target="$(dirname "$conf")"
+      ;;
+    "${CACHED_DIR}"/*)
+      # Flat cached profile (older layout): keep the entry pointed at the file.
+      target="$conf"
+      entry="$legacy"
+      ;;
+    *)
+      import_profile "$conf" || return 1
+      conf="$IMPORTED_CONF"
+      target="$IMPORTED_DIR"
+      ;;
+  esac
+
+  # Directory layout: drop a stale flat symlink left by an older install.
+  if [ "$target" = "$IMPORTED_DIR" ] && [ -L "$legacy" ]; then
+    rm -f "$legacy"
+    log_info "Replaced flat entry '$legacy' with the profile directory."
+  fi
 
   if [ -L "$entry" ]; then
-    # Already a symlink: keep it, but repoint if it targets a different file.
-    if [ "$(readlink -f "$entry")" != "$conf" ]; then
-      ln -sfn "$conf" "$entry"
+    if [ "$(readlink -f "$entry")" != "$(readlink -f "$target")" ]; then
+      ln -sfn "$target" "$entry"
     fi
-  elif [ -f "$entry" ]; then
-    # Real file inside profiles/: move into cached_profiles and link back.
-    if [ "$(readlink -f "$entry")" = "$conf" ]; then
-      local dest="${CACHED_DIR}/${name}"
-      if [ -e "$dest" ]; then
-        log_err "Cannot move '$name': destination already exists at $dest"
-        return 1
-      fi
-      mv "$entry" "$dest"
-      ln -sfn "$dest" "$entry"
-      log_info "Moved '$name' into ${CACHED_DIR} and re-linked."
-    fi
+  elif [ -e "$entry" ]; then
+    log_err "Cannot register '${stem}': '$entry' already exists and is not a symlink (run pnix-gc)."
+    return 1
   else
-    ln -sfn "$conf" "$entry"
+    ln -sfn "$target" "$entry"
     CREATED_SYMLINK=1
   fi
 
-  if [ "$DO_CACHED" = true ]; then
-    local cached_entry="${CACHED_DIR}/${name}"
-    if [ ! -e "$cached_entry" ] && [ ! -L "$cached_entry" ]; then
-      ln -sfn "$conf" "$cached_entry"
-      CREATED_CACHED_SYMLINK=1
-    fi
-  fi
-
+  REGISTERED_CONF="$conf"
+  REGISTERED_ENTRY="$entry"
   return 0
 }
 
 rollback_profile() {
-  local conf="$1"
-  local name entry cached_entry
-  name="$(basename "$conf")"
-  entry="${PROFILES_DIR}/${name}"
-  cached_entry="${CACHED_DIR}/${name}"
-
+  local entry="${REGISTERED_ENTRY:-}"
   if [ "$CREATED_SYMLINK" -eq 1 ] && [ -L "$entry" ]; then
     rm -f "$entry"
     log_warn "Rolled back symlink: $entry"
   fi
-  if [ "$CREATED_CACHED_SYMLINK" -eq 1 ] && [ -L "$cached_entry" ]; then
-    rm -f "$cached_entry"
-    log_warn "Rolled back symlink: $cached_entry"
+  if [ -n "$IMPORTED_DIR" ]; then
+    if [ -n "$IMPORTED_LINK" ] && [ -L "$IMPORTED_LINK" ]; then
+      rm -f "$IMPORTED_LINK"
+    fi
+    if [ -n "$IMPORTED_HOOKS" ]; then
+      rm -f "$IMPORTED_HOOKS"
+    fi
+    if [ -n "$IMPORTED_ORIG" ] && [ -f "$IMPORTED_CONF" ]; then
+      mv "$IMPORTED_CONF" "$IMPORTED_ORIG" || true
+      log_warn "Restored external profile: $IMPORTED_ORIG"
+    fi
+    rmdir "$IMPORTED_DIR" 2> /dev/null || true
   fi
 }
 
 # Install a single profile. Returns the backend's exit code.
 install_one() {
-  local conf="$1"
-  local name rc=0
-  name="$(basename "$conf")"
+  local conf="$1" stem hooks rc=0
+  stem="$(pnix_conf_stem "$conf")"
 
   CREATED_SYMLINK=0
-  CREATED_CACHED_SYMLINK=0
+  IMPORTED_DIR=""
+  IMPORTED_CONF=""
+  IMPORTED_HOOKS=""
+  IMPORTED_ORIG=""
+  IMPORTED_LINK=""
+  REGISTERED_CONF="$conf"
+  REGISTERED_ENTRY=""
 
   conf_is_valid "$conf" || rc=$?
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 2 ]; then
-      log_err "'$name' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+      log_err "'${stem}.conf' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
     else
-      log_err "'$name' is missing required fields (NAME, VERSION, DESC, DEPS)."
+      log_err "'${stem}.conf' is missing required fields (NAME, VERSION, DESC, DEPS) or is not valid bash."
     fi
     return 1
   fi
@@ -217,20 +279,29 @@ install_one() {
     return 1
   fi
 
-  log_info "Installing profile: $name"
-  if ! "$DRIVER" "$conf" "${BACKEND_FLAGS[@]}"; then
-    log_err "Backend failed for '$name'."
-    rollback_profile "$conf"
+  hooks="$(pnix_conf_hooks "$REGISTERED_CONF")"
+  if [ -f "$hooks" ] && ! pnix_bash_syntax_ok "$hooks"; then
+    log_err "Hooks file has a syntax error: $hooks"
+    rollback_profile
+    return 1
+  fi
+
+  log_info "Installing profile: ${stem}"
+  if ! "$DRIVER" "$REGISTERED_CONF" "${BACKEND_FLAGS[@]}"; then
+    log_err "Backend failed for '${stem}'."
+    rollback_profile
     return 1
   fi
 
   if [ "$DO_LINK" = true ]; then
-    local target="${PWD}/${name}"
+    local link_name target
+    link_name="$(basename "$REGISTERED_ENTRY")"
+    target="${PWD}/${link_name}"
     if [ -e "$target" ] || [ -L "$target" ]; then
       log_warn "Skipping link: '$target' already exists."
     else
-      ln -sfn "$conf" "$target"
-      log_info "Linked: $target -> $conf"
+      ln -sfn "$(readlink -f "$REGISTERED_ENTRY")" "$target"
+      log_info "Linked: $target -> $(readlink -f "$REGISTERED_ENTRY")"
     fi
   fi
 
@@ -248,9 +319,7 @@ fi
 EXIT_CODE=0
 
 if [ "$DO_ALL" = true ]; then
-  shopt -s nullglob
-  profiles=("${PROFILES_DIR}"/*.conf)
-  shopt -u nullglob
+  mapfile -t profiles < <(pnix_profile_confs "$PROFILES_DIR")
 
   if [ ${#profiles[@]} -eq 0 ]; then
     log_warn "No profiles found in ${PROFILES_DIR}"
@@ -258,11 +327,7 @@ if [ "$DO_ALL" = true ]; then
   fi
 
   for prof in "${profiles[@]}"; do
-    if [ ! -e "$prof" ]; then
-      log_warn "Skipping broken symlink: $prof"
-      continue
-    fi
-    if ! install_one "$(readlink -f "$prof")"; then
+    if ! install_one "$prof"; then
       EXIT_CODE=1
     fi
   done

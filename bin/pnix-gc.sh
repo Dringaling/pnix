@@ -84,7 +84,7 @@ export PNIX_TOKEN
 echo "==> [1/3] Quét symlink hỏng trong ${PROFILES_DIR}..."
 BROKEN_LINKS=()
 shopt -s nullglob
-for link in "${PROFILES_DIR}"/*.conf; do
+for link in "${PROFILES_DIR}"/*; do
   if [ -L "$link" ] && [ ! -e "$link" ]; then
     BROKEN_LINKS+=("$link")
   fi
@@ -104,13 +104,14 @@ else
   echo "--> Không phát hiện symlink gãy nào."
 fi
 
-# profiles/ chỉ nên chứa symlink: file thật được đưa về cached_profiles/ rồi
-# link ngược lại. Trùng tên trong cached_profiles/ thì chỉ cảnh báo, không xoá.
+# profiles/ chỉ nên chứa symlink: thư mục/file thật được đưa về
+# cached_profiles/<distro>/<name>/ rồi link ngược lại. Trùng tên thì chỉ cảnh
+# báo, không xoá.
 echo "==> [1b/3] Chuẩn hoá entry không phải symlink trong ${PROFILES_DIR}..."
 REAL_ENTRIES=()
 shopt -s nullglob
-for entry in "${PROFILES_DIR}"/*.conf; do
-  if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+for entry in "${PROFILES_DIR}"/*; do
+  if { [ -d "$entry" ] || [ -f "$entry" ]; } && [ ! -L "$entry" ]; then
     REAL_ENTRIES+=("$entry")
   fi
 done
@@ -118,19 +119,26 @@ shopt -u nullglob
 
 if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
   for real in "${REAL_ENTRIES[@]}"; do
-    name="$(basename "$real")"
-    dest="${CACHED_DIR}/${name}"
+    stem="$(pnix_conf_stem "$real")"
+    dest="${CACHED_DIR}/${stem}"
     if [ -e "$dest" ] || [ -L "$dest" ]; then
-      log_warn "Bỏ qua '$name': đã có trong ${CACHED_DIR}."
+      log_warn "Bỏ qua '${stem}': đã có trong ${CACHED_DIR}. (${real})"
       continue
     fi
     if [ "$DRY_RUN" = true ]; then
-      echo "  [DRY-RUN] Sẽ chuyển '$name' vào ${CACHED_DIR} và tạo symlink."
-    else
-      mv "$real" "$dest"
-      ln -sfn "$dest" "${PROFILES_DIR}/${name}"
-      echo "--> Đã chuẩn hoá '$name': ${CACHED_DIR} + symlink."
+      echo "  [DRY-RUN] Sẽ chuyển '${stem}' vào ${dest} và tạo symlink."
+      continue
     fi
+    mkdir -p "$dest"
+    if [ -d "$real" ]; then
+      # A real directory: merge its conf/hooks into the cached profile dir.
+      cp -a "$real"/. "$dest"/
+      rm -rf "$real"
+    else
+      mv "$real" "${dest}/${stem}.conf"
+    fi
+    ln -sfn "$dest" "${PROFILES_DIR}/${stem}"
+    echo "--> Đã chuẩn hoá '${stem}': ${dest} + symlink."
   done
 else
   echo "--> Mọi entry trong profiles/ đều là symlink."
@@ -141,13 +149,10 @@ fi
 # ------------------------------------------------------------------------------
 echo "==> [2/3] Lập danh sách package hợp lệ từ profiles/..."
 declare -A ACTIVE_PACKAGES=()
-shopt -s nullglob
-profile_files=("${PROFILES_DIR}"/*.conf)
-shopt -u nullglob
-
-for conf in "${profile_files[@]}"; do
+while IFS= read -r conf; do
+  [ -n "$conf" ] || continue
   # Bỏ qua nếu file là symlink gãy
-  [ ! -e "$conf" ] && continue
+  [ -e "$conf" ] || continue
 
   NAME=""
   # shellcheck source=/dev/null
@@ -158,7 +163,7 @@ for conf in "${profile_files[@]}"; do
       ACTIVE_PACKAGES["$pkg"]=1
     fi
   fi
-done
+done < <(pnix_profile_confs "$PROFILES_DIR")
 
 set +u
 TOTAL_PROFILES=${#ACTIVE_PACKAGES[@]}

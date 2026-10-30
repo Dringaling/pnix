@@ -21,4 +21,4 @@ Run `apt-get -h` for the full list.
 - If `pnix-<token>-<NAME>` is installed, runs `elevate apt-get purge -y` on it; otherwise logs and skips.
 - Then purges pre-requisite helpers `pnix-<token>-<NAME>-r<N>` in descending stage order.
 - Drops the build records of the package and its helpers from `.pnix.state`.
-- Runs `post_remove()` if defined, then unsets it.
+- Loads `<name>-hooks.sh` from the profile directory when present (inline hooks in the `.conf` still work), runs `post_remove()` if defined, then unsets it.

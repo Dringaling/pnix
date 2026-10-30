@@ -22,7 +22,7 @@ make_conf() {
 	cat >"$path" <<EOF
 NAME=$name
 VERSION=1.0
-DESC=test profile
+DESC="test profile"
 DEPS="$deps"
 TAGS="pnix"
 EOF
@@ -217,4 +217,24 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-why.sh" unrar
 	[[ "$output" == *"repo"* ]]
 	[[ "$output" == *"Stage   : 2"* ]]
+}
+
+@test "list backend: reads profiles stored in directories" {
+	mkdir -p "$PNIX_ROOT/profiles/void/foo"
+	make_conf "$PNIX_ROOT/profiles/void/foo/foo.conf" foo "a b"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"test profile"* ]]
+	[[ "$output" == *"2"* ]]
+}
+
+@test "why backend: finds profiles stored in directories" {
+	mkdir -p "$PNIX_ROOT/profiles/void/foo"
+	make_conf "$PNIX_ROOT/profiles/void/foo/foo.conf" foo "target-pkg>=1"
+	run "$PNIX_ROOT/bin/pnix-why.sh" target-pkg
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"profil"* || "$output" == *"Profile"* ]]
+	[[ "$output" == *"profiles/void/foo/foo.conf"* ]]
 }

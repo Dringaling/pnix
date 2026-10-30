@@ -9,15 +9,14 @@ pnix-install <name>.conf [pnix-flags] -- [backend-flags]
 pnix-install -a [pnix-flags] -- [backend-flags]
 ```
 
-`<name>.conf` may be a path, or a bare name resolved from `profiles/<distro>/` or `cached_profiles/<distro>/`.
+`<name>` may be a bare profile name or a path to a `.conf`. Both directory profiles (`cached_profiles/<distro>/<name>/<name>.conf`) and legacy flat `.conf` files are accepted.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-a, --all` | Install every profile in `profiles/<distro>/`. |
-| `-c, --cached` | Also symlink the profile into `cached_profiles/<distro>/`. |
-| `-l, --link` | After a successful install, symlink the profile into the current directory (skipped if the name exists). |
+| `-a, --all` | Install every profile in `profiles/<distro>/` (directories and legacy flat files). |
+| `-l, --link` | After a successful install, symlink the profile directory into the current directory (skipped if the name exists). |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend (e.g. `-Suy`). |
 
@@ -31,8 +30,10 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 - `LICENSE` is the metapackage's SPDX metadata (default `CC0-1.0`). Only a single identifier is accepted (`MPL-2.0`, `GPL-3.0-or-later`, `MIT`, ...); expressions such as `A OR B` fall back to `CC0-1.0` with a warning. It is not the license of the pnix scripts (those are MPL-2.0) and Debian packages have no `License` control field.
 - `PRE_DEPS` (optional) declares ordered pre-requisite stages separated by `---`. Each stage is built as a helper metapackage `pnix-<token>-<NAME>-r<N>` and installed in its own transaction before the main metapackage, so a stage can add repositories or tooling the rest needs.
 - Rejects `NAME` values outside `[a-z0-9+._-]`, names longer than 45 chars (room for the stage suffix), names ending in `-r<digit>`, and names that shadow a pnix command (`init`, `install`, `remove`, `gc`, `list`, `why`).
-- Registers the profile in `profiles/<distro>/`: external file → symlinked; existing symlink → kept (repointed if needed); real file inside → moved to `cached_profiles/<distro>/` and re-linked.
-- On validation or backend failure, symlinks created during this run are rolled back.
+- An external `.conf` is imported: `<name>/<name>.conf` is created under `cached_profiles/<distro>/`, a sibling `<name>-hooks.sh` is linked into it, and the caller's path becomes a symlink to the imported file.
+- Registers the profile as `profiles/<distro>/<name>` → the profile directory; a legacy flat `profiles/<distro>/<name>.conf` symlink is replaced.
+- Hooks in `<name>-hooks.sh` are syntax-checked before the backend runs; inline hooks in the `.conf` still work, but the hooks file wins when both define the same function.
+- On validation, hooks or backend failure, the imported profile is moved back and created symlinks are rolled back.
 - With `-a`, profiles are processed independently; exit code is non-zero if any failed.
 
 ## Examples

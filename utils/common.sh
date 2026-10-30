@@ -312,6 +312,83 @@ pnix_license_is_valid() {
 }
 
 # ------------------------------------------------------------------------------
+# Profile layout helpers.
+#
+# A profile is a directory in cached_profiles/<distro>/<name>/ holding
+# <name>.conf and, optionally, <name>-hooks.sh. profiles/<distro>/<name> is a
+# symlink to that directory. Flat <name>.conf entries (external files or older
+# layouts) are still accepted everywhere.
+# ------------------------------------------------------------------------------
+
+# Print the .conf path for a profiles/cached entry (directory or flat file).
+# Returns 1 when the entry is missing or a broken symlink.
+pnix_entry_conf() {
+  local entry="${1:-}" base
+  [ -n "$entry" ] || return 1
+  base="$(basename "$entry")"
+  if [ -d "$entry" ]; then
+    base="${base%.conf}"
+    printf '%s\n' "${entry}/${base}.conf"
+  elif [ -f "$entry" ]; then
+    printf '%s\n' "$entry"
+  else
+    return 1
+  fi
+}
+
+# Print every readable profile .conf under a profiles/<distro> directory.
+# Directory profiles and flat <name>.conf entries are both listed.
+pnix_profile_confs() {
+  local dir="${1:-}" entry conf
+  [ -d "$dir" ] || return 0
+  (
+    shopt -s nullglob
+    for entry in "$dir"/*; do
+      conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
+      [ -f "$conf" ] || continue
+      printf '%s\n' "$conf"
+    done
+  )
+}
+
+# Print the hooks file that belongs to a profile .conf (it may not exist yet).
+pnix_conf_hooks() {
+  local conf="${1:-}" dir base
+  [ -n "$conf" ] || return 1
+  dir="$(dirname "$conf")"
+  base="$(basename "$conf")"
+  base="${base%.conf}"
+  printf '%s\n' "${dir}/${base}-hooks.sh"
+}
+
+# Print the profile name (NAME default, package suffix) implied by a conf path.
+pnix_conf_stem() {
+  local conf="${1:-}" base
+  [ -n "$conf" ] || return 1
+  base="$(basename "$conf")"
+  printf '%s\n' "${base%.conf}"
+}
+
+# Return 0 when a bash file parses (used to reject broken .conf/hooks files
+# before they are sourced).
+pnix_bash_syntax_ok() {
+  local file="${1:-}"
+  [ -f "$file" ] || return 1
+  bash -n "$file" > /dev/null 2>&1
+}
+
+# Source the <name>-hooks.sh file that sits next to a profile .conf.
+# Returns 0 when a hooks file was loaded, 1 when there is none.
+pnix_load_conf_hooks() {
+  local conf="${1:-}" hooks
+  hooks="$(pnix_conf_hooks "$conf")" || return 1
+  [ -f "$hooks" ] || return 1
+  # shellcheck source=/dev/null
+  . "$hooks"
+  return 0
+}
+
+# ------------------------------------------------------------------------------
 # Build version helpers. Every build gets a version higher than the previous one
 # ("<base>.<epoch>"), so package managers upgrade in place and profiles no
 # longer need FORCE="true".

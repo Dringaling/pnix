@@ -63,30 +63,33 @@ EOF
 	[ "$status" -eq 1 ]
 }
 
-@test "install: external file creates symlink in profiles" {
+@test "install: external file is imported into a profile directory" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
-	[ -L "$PNIX_ROOT/profiles/void/myapp.conf" ]
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
+	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ -L "$WORK/myapp.conf" ]
+	[ "$(readlink -f "$WORK/myapp.conf")" = "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
 }
 
-@test "install: existing symlink in profiles preserved" {
+@test "install: flat symlink in profiles is upgraded to a directory entry" {
 	make_conf "$WORK/myapp.conf"
 	ln -s "$WORK/myapp.conf" "$PNIX_ROOT/profiles/void/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" myapp
-	[ -L "$PNIX_ROOT/profiles/void/myapp.conf" ]
+	[ "$status" -eq 0 ]
+	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
 }
 
-@test "install: real file in profiles moved to cached_profiles" {
+@test "install: real file in profiles is moved into a cached profile directory" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" myapp
-	[ -f "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
-	[ -L "$PNIX_ROOT/profiles/void/myapp.conf" ]
-}
-
-@test "install: -c creates symlink in cached_profiles" {
-	make_conf "$WORK/myapp.conf"
-	run "$PNIX_ROOT/bin/pnix-install.sh" -c "$WORK/myapp.conf"
-	[ -e "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
+	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
 }
 
 @test "install: missing NAME rolls back symlink" {
@@ -142,11 +145,11 @@ EOF
 	[ "$status" -ne 0 ]
 }
 
-@test "install: -c when symlink already exists is idempotent" {
+@test "install: re-running with the imported path is idempotent" {
 	make_conf "$WORK/myapp.conf"
-	run "$PNIX_ROOT/bin/pnix-install.sh" -c "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	run "$PNIX_ROOT/bin/pnix-install.sh" -c "$WORK/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 }
 
@@ -374,7 +377,7 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000_1"
-	sed -i 's/^DEPS=.*/DEPS="extra"/' "$WORK/myapp.conf"
+	sed -i 's/^DEPS=.*/DEPS="extra"/' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Building metapackage"* ]]
@@ -395,4 +398,45 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Building metapackage"* ]]
+}
+
+@test "install: hooks file post_install is executed" {
+	make_conf "$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { touch "$BATS_TEST_TMPDIR/hooks_file_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/hooks_file_ran" ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
+}
+
+@test "install: hooks file wins over an inline hook with the same name" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+post_install() { touch "$BATS_TEST_TMPDIR/inline_ran"; }
+EOF
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { touch "$BATS_TEST_TMPDIR/hooks_ran"; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/hooks_ran" ]
+	[ ! -e "$BATS_TEST_TMPDIR/inline_ran" ]
+}
+
+@test "install: broken hooks file aborts and rolls back" {
+	make_conf "$WORK/myapp.conf"
+	printf 'post_install() { echo broken\n' >"$WORK/myapp-hooks.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"syntax error"* ]]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ -f "$WORK/myapp.conf" ]
+	[ ! -L "$WORK/myapp.conf" ]
 }

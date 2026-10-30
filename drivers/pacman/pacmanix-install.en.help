@@ -35,4 +35,4 @@ Run `pacman -h` for the full list.
 - Normalizes DEPS: strips comments/blank lines, joins with spaces for `depends=()`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.
 - Adds `groups=('pnix-<token>')` as ownership metadata (the name is the identity).
-- Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+- Loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

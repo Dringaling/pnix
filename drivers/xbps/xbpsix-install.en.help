@@ -36,4 +36,4 @@ Run `xbps-install -h` for the full list.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>_<rev>` (a new version every build, so upgrades happen without FORCE).
 - Adds the ownership tag `pnix-<token>` to TAGS (metadata only; the name is the identity).
 - Pre-requisite stages are built as `pnix-<token>-<NAME>-r<N>` and installed first, one transaction per stage (create -> rindex -> install), so a stage can enable repositories used by later stages.
-- Runs `post_install()` if defined, then unsets it. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+- Loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

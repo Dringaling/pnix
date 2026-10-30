@@ -159,13 +159,14 @@ EOF
 	grep -q 'pnix-deadbeef00-ghost-r2' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "gc: real profile entry normalized into cached_profiles with symlink" {
+@test "gc: real profile entry normalized into a cached profile directory" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	[ "$status" -eq 0 ]
-	[ -f "$PNIX_ROOT/cached_profiles/void/foo.conf" ]
-	[ -L "$PNIX_ROOT/profiles/void/foo.conf" ]
-	grep -q '^NAME="foo"' "$PNIX_ROOT/cached_profiles/void/foo.conf"
+	[ -f "$PNIX_ROOT/cached_profiles/void/foo/foo.conf" ]
+	[ -L "$PNIX_ROOT/profiles/void/foo" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/foo.conf" ]
+	grep -q '^NAME="foo"' "$PNIX_ROOT/cached_profiles/void/foo/foo.conf"
 }
 
 @test "gc: --dry-run does not normalize real profile entries" {
@@ -178,11 +179,13 @@ EOF
 
 @test "gc: real profile entry skipped when cached entry exists" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" fromprofiles
-	make_conf "$PNIX_ROOT/cached_profiles/void/foo.conf" fromcache
+	mkdir -p "$PNIX_ROOT/cached_profiles/void/foo"
+	make_conf "$PNIX_ROOT/cached_profiles/void/foo/foo.conf" fromcache
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/profiles/void/foo.conf" ]
 	[ ! -L "$PNIX_ROOT/profiles/void/foo.conf" ]
-	grep -q '^NAME="fromcache"' "$PNIX_ROOT/cached_profiles/void/foo.conf"
+	grep -q '^NAME="fromcache"' "$PNIX_ROOT/cached_profiles/void/foo/foo.conf"
 }
 
 @test "gc backend: drops build records of removed packages only" {
@@ -210,4 +213,14 @@ STATE
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
 	[ "$status" -eq 0 ]
 	grep -q 'BUILD pnix-deadbeef00-baz ' "$PNIX_ROOT/.pnix.state"
+}
+
+@test "gc backend: directory profiles count as active" {
+	mkdir -p "$PNIX_ROOT/profiles/void/foo"
+	make_conf "$PNIX_ROOT/profiles/void/foo/foo.conf" foo
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-baz-3.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	! grep -q 'xbps-remove -y pnix-deadbeef00-foo' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'xbps-remove -y pnix-deadbeef00-baz' "$BATS_TEST_TMPDIR/backend-args"
 }

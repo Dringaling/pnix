@@ -45,9 +45,8 @@ echo "==> Tracing package '$TARGET'..."
 echo ""
 
 found=0
-shopt -s nullglob
-for conf in "${PROFILES_DIR}"/*.conf; do
-  [ -e "$conf" ] || continue
+while IFS= read -r conf; do
+  [ -n "$conf" ] || continue
 
   NAME=""
   VERSION=""
@@ -94,8 +93,7 @@ for conf in "${PROFILES_DIR}"/*.conf; do
     echo "    Path    : $(readlink -f "$conf")"
     echo "    --------------------------------------------------"
   fi
-done
-shopt -u nullglob
+done < <(pnix_profile_confs "$PROFILES_DIR")
 
 if [ "$found" -eq 0 ]; then
   echo "  -> No profile declares package '$TARGET'."

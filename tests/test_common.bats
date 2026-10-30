@@ -355,6 +355,66 @@ EOF
 	! pnix_stage_parent pnix-deadbeef00-xfce
 }
 
+@test "pnix_entry_conf: resolves directory and flat entries" {
+	local dir="$BATS_TEST_TMPDIR/layout"
+	mkdir -p "$dir/myapp"
+	printf 'NAME=myapp\n' >"$dir/myapp/myapp.conf"
+	printf 'NAME=flat\n' >"$dir/flat.conf"
+	ln -s "$BATS_TEST_TMPDIR/missing" "$dir/broken"
+	[ "$(pnix_entry_conf "$dir/myapp")" = "$dir/myapp/myapp.conf" ]
+	[ "$(pnix_entry_conf "$dir/flat.conf")" = "$dir/flat.conf" ]
+	run pnix_entry_conf "$dir/broken"
+	[ "$status" -eq 1 ]
+	run pnix_entry_conf "$dir/missing"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_profile_confs: lists directory and flat profiles, skips broken links" {
+	local dir="$BATS_TEST_TMPDIR/profiles"
+	mkdir -p "$dir/myapp"
+	printf 'NAME=myapp\n' >"$dir/myapp/myapp.conf"
+	printf 'NAME=flat\n' >"$dir/flat.conf"
+	ln -s "$BATS_TEST_TMPDIR/missing" "$dir/broken"
+	run pnix_profile_confs "$dir"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"$dir/myapp/myapp.conf"* ]]
+	[[ "$output" == *"$dir/flat.conf"* ]]
+	[[ "$output" != *"broken"* ]]
+}
+
+@test "pnix_conf_hooks/pnix_conf_stem: derive hooks path and name" {
+	local conf="$BATS_TEST_TMPDIR/prof/xfce/xfce.conf"
+	[ "$(pnix_conf_hooks "$conf")" = "$BATS_TEST_TMPDIR/prof/xfce/xfce-hooks.sh" ]
+	[ "$(pnix_conf_stem "$conf")" = "xfce" ]
+}
+
+@test "pnix_load_conf_hooks: sources the sibling hooks file" {
+	local dir="$BATS_TEST_TMPDIR/prof/xfce" conf
+	mkdir -p "$dir"
+	conf="$dir/xfce.conf"
+	printf 'NAME=xfce\n' >"$conf"
+	run pnix_load_conf_hooks "$conf"
+	[ "$status" -eq 1 ]
+	printf 'post_install() { :; }\n' >"$dir/xfce-hooks.sh"
+	run pnix_load_conf_hooks "$conf"
+	[ "$status" -eq 0 ]
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$conf'; pnix_load_conf_hooks '$conf'; declare -f post_install"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"post_install"* ]]
+}
+
+@test "pnix_bash_syntax_ok: accepts valid bash and rejects broken syntax" {
+	local good="$BATS_TEST_TMPDIR/good.sh" bad="$BATS_TEST_TMPDIR/bad.sh"
+	printf 'post_install() { echo ok; }\n' >"$good"
+	printf 'post_install() { echo broken\n' >"$bad"
+	run pnix_bash_syntax_ok "$good"
+	[ "$status" -eq 0 ]
+	run pnix_bash_syntax_ok "$bad"
+	[ "$status" -ne 0 ]
+	run pnix_bash_syntax_ok "$BATS_TEST_TMPDIR/missing.sh"
+	[ "$status" -eq 1 ]
+}
+
 @test "conf_name_is_valid: rejects bad names" {
 	! conf_name_is_valid "My App"
 	! conf_name_is_valid ""

@@ -1,10 +1,10 @@
 # pacmanix-init (backend: pacman)
 
-Backend driver for `pnix-init` on Arch-based systems. Generates a `.conf` profile from a template, a cached profile, or a venv scan.
+Backend driver for `pnix-init` on Arch-based systems. Generates a profile directory (`<name>.conf` + `<name>-hooks.sh`) from a template, a cached profile, or a venv scan.
 
 ## Usage
 
-    pacmanix-init [OPTIONS] [output.conf] [template] [venv]
+    pacmanix-init [OPTIONS] [output] [template] [venv]
 
 ## pacman tools used
 
@@ -15,5 +15,5 @@ Run `pacman -h` for the full flag list.
 ## Backend notes
 
 - Venv scanning uses `pacman -F` to resolve missing `.so` libraries to packages.
-- Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`.
-- Real profile: `cached_profiles/<distro>/<name>.conf`; active symlink: `profiles/<distro>/<name>.conf`; current-dir symlink: `./<name>.conf`.
+- Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first non-hooks file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`. The hooks stub comes from `pnix-profile-hooks.sh.template` when present.
+- Real profile: `cached_profiles/<distro>/<name>/<name>.conf` + optional `<name>-hooks.sh`; active symlink: `profiles/<distro>/<name>`; current-dir symlink: `./<name>`.

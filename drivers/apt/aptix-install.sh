@@ -98,6 +98,8 @@ SECTION=""
 PRIORITY="optional"
 
 . "$CONF_FILE"
+# Optional hooks live next to the profile: <name>-hooks.sh.
+pnix_load_conf_hooks "$CONF_FILE" || true
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err "$CONF_FILE is missing NAME, VERSION or DESC."

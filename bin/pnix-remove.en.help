@@ -8,13 +8,13 @@ Deactivate a profile, remove its metapackage via the backend driver, and optiona
 pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 ```
 
-`<name>.conf` may be a path, or a bare name resolved from `profiles/<distro>/` or `cached_profiles/<distro>/`.
+`<name>` may be a bare profile name or a path to a `.conf`. Directory profiles and legacy flat `.conf` files are both supported.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-u, --unused` | Move the real profile file (from `cached_profiles/<distro>/` or the current directory) into `unused/<distro>/`. A timestamp suffix is added on collision. |
+| `-u, --unused` | Move the real profile directory (or legacy flat file) into `unused/<distro>/`, hooks included. A timestamp suffix is added on collision. |
 | `--gc` | Run `pnix-gc` automatically after a successful removal. |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend. |
@@ -25,8 +25,9 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 - Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
 - Calls the backend first (which removes `pnix-<token>-<NAME>`, then its `-r<N>` pre-requisite helpers in reverse order); on failure the profile state is left unchanged.
 - On success, drops the `BUILD` records of the package and its helpers from `.pnix.state`, so a later install rebuilds instead of reporting "up to date".
-- `profiles/<distro>/` only ever holds symlinks: a symlink entry is removed; a real file entry is first moved into `cached_profiles/<distro>/` (the profile is deactivated, data kept).
-- With `-u`, the real file in `cached_profiles/<distro>/` or the current directory is archived into `unused/<distro>/` and any dangling cached symlink is removed. A name collision in `cached_profiles/` keeps the cached entry and archives the incoming file instead.
+- `profiles/<distro>/` only ever holds symlinks: a symlink entry is removed; a real directory/file entry is first moved into `cached_profiles/<distro>/` (the profile is deactivated, data kept).
+- With `-u`, the cached profile directory (or a flat `.conf`) is archived into `unused/<distro>/`, including `<name>-hooks.sh`, and any dangling cached symlink is removed. A name collision keeps the cached profile and archives the incoming entry instead.
+- `post_remove()` is loaded from `<name>-hooks.sh` when present; inline hooks in the `.conf` still work.
 - Without `--gc`, prompts `[y/N]` before running `pnix-gc`.
 
 ## Examples

@@ -200,31 +200,32 @@ EOF
 	grep -q 'xbps-remove -y pnix-deadbeef00-myapp-r1' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "remove: real file in profiles is parked in cached_profiles" {
+@test "remove: real file in profiles is parked in a cached profile directory" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-remove.sh" myapp
 	[ "$status" -eq 0 ]
 	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
-	[ -f "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
-	[ ! -e "$PNIX_ROOT/unused/void/myapp.conf" ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
+	[ -z "$(ls -A "$PNIX_ROOT/unused/void")" ]
 }
 
-@test "remove: -u archives a real entry from profiles" {
+@test "remove: -u archives a real entry from profiles as a directory" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-remove.sh" -u myapp
 	[ "$status" -eq 0 ]
 	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
-	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
-	[ -f "$PNIX_ROOT/unused/void/myapp.conf" ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ -f "$PNIX_ROOT/unused/void/myapp/myapp.conf" ]
 }
 
 @test "remove: cached collision archives the incoming profiles entry" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf" profilesrc
-	make_conf "$PNIX_ROOT/cached_profiles/void/myapp.conf" cachedsrc
+	mkdir -p "$PNIX_ROOT/cached_profiles/void/myapp"
+	make_conf "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" cachedsrc
 	run "$PNIX_ROOT/bin/pnix-remove.sh" myapp
 	[ "$status" -eq 0 ]
 	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
-	grep -q '^NAME="cachedsrc"' "$PNIX_ROOT/cached_profiles/void/myapp.conf"
+	grep -q '^NAME="cachedsrc"' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
 	[ -n "$(ls -A "$PNIX_ROOT/unused/void")" ]
 }
 
@@ -265,4 +266,18 @@ STATE
 	run "$PNIX_ROOT/bin/pnix-remove.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ ! -e "$PNIX_ROOT/.pnix.state" ]
+}
+
+@test "remove backend: hooks file post_remove is executed" {
+	mkdir -p "$PNIX_ROOT/cached_profiles/void/myapp"
+	make_conf "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+	cat >"$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" <<EOF
+post_remove() { touch "$BATS_TEST_TMPDIR/hooks_remove_ran"; }
+EOF
+	ln -s "../../cached_profiles/void/myapp" "$PNIX_ROOT/profiles/void/myapp"
+	run "$PNIX_ROOT/bin/pnix-remove.sh" myapp
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/hooks_remove_ran" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ -d "$PNIX_ROOT/cached_profiles/void/myapp" ]
 }

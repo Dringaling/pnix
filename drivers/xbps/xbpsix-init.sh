@@ -56,6 +56,26 @@ Không nên tự ý gỡ gói con; hãy sửa profile này rồi cài lại bằ
 FORCE="true"
 '
 
+# Hooks stub used when no hooks template exists.
+FALLBACK_HOOKS='# Hooks for the __NAME__ profile (sourced by the backend drivers).
+#
+# [settings]
+# Hooks run as the invoking user after the backend finished. They see NAME,
+# PKG_NAME and PKG_VERSION. A non-zero exit aborts the run.
+#
+# [hooks]
+# Define only the hooks this profile needs; remove or comment the rest.
+# Keep logic here (not in <name>.conf) so it can be shellchecked and tested.
+
+# post_install() {
+#   echo "--> POST_INSTALL for ${PKG_NAME}"
+# }
+
+# post_remove() {
+#   echo "--> POST_REMOVE for ${PKG_NAME}"
+# }
+'
+
 # ------------------------------------------------------------------------------
 # 3. HELP
 # ------------------------------------------------------------------------------
@@ -72,17 +92,12 @@ ARG_VENV=""
 ARG_OUTPUT=""
 ARG_DUPLICATE=""
 DO_LIST=false
-DO_CACHED=false
 POSITIONAL=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -l | --list)
       DO_LIST=true
-      shift
-      ;;
-    -c | --cached)
-      DO_CACHED=true
       shift
       ;;
     -t | --template)
@@ -137,27 +152,22 @@ if [ "$DO_LIST" = true ]; then
   shopt -u nullglob
   if [ ${#templates[@]} -eq 0 ]; then
     echo "(templates/ directory is empty)"
-    exit 0
   fi
   for t in "${templates[@]}"; do
     echo "  - $(basename "$t")"
   done
-  exit 0
-fi
-
-if [ "$DO_CACHED" = true ]; then
+  echo ""
   echo "Cached profiles available in: ${CACHED_DIR}"
   echo "--------------------------------------------------"
-  shopt -s nullglob
-  cached=("${CACHED_DIR}"/*.conf)
-  shopt -u nullglob
-  if [ ${#cached[@]} -eq 0 ]; then
-    echo "(cached_profiles/ directory is empty)"
-    exit 0
-  fi
-  for c in "${cached[@]}"; do
+  cached_count=0
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
     echo "  - $(basename "$c")"
-  done
+    cached_count=$((cached_count + 1))
+  done < <(pnix_profile_confs "$CACHED_DIR")
+  if [ "$cached_count" -eq 0 ]; then
+    echo "(cached_profiles/ directory is empty)"
+  fi
   exit 0
 fi
 
@@ -170,6 +180,7 @@ fi
 conf_is_valid() {
   local file="$1" name
   [ -f "$file" ] || return 1
+  pnix_bash_syntax_ok "$file" || return 1
   name="$(
     . "$file" > /dev/null 2>&1 || exit 1
     for v in NAME VERSION DESC DEPS TAGS; do
@@ -196,85 +207,130 @@ fi
 BASE_NAME="$(basename "$CONF_FILENAME" .conf)"
 
 # ------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # 8. DUPLICATE MODE (-d / --duplicate)
 # ------------------------------------------------------------------------------
 if [ -n "$ARG_DUPLICATE" ]; then
-  SRC_NAME="$ARG_DUPLICATE"
-  [[ "$SRC_NAME" != *.conf ]] && SRC_NAME="${SRC_NAME}.conf"
-  SRC_FILE="${CACHED_DIR}/${SRC_NAME}"
-
+  SRC_STEM="${ARG_DUPLICATE%.conf}"
+  SRC_DIR="${CACHED_DIR}/${SRC_STEM}"
+  SRC_FILE="${SRC_DIR}/${SRC_STEM}.conf"
+  SRC_HOOKS="${SRC_DIR}/${SRC_STEM}-hooks.sh"
+  if [ ! -f "$SRC_FILE" ]; then
+    # Legacy flat cached profile.
+    SRC_DIR=""
+    SRC_FILE="${CACHED_DIR}/${SRC_STEM}.conf"
+    SRC_HOOKS="${CACHED_DIR}/${SRC_STEM}-hooks.sh"
+  fi
   if [ ! -f "$SRC_FILE" ]; then
     log_err "Profile '$ARG_DUPLICATE' not found in ${CACHED_DIR}"
     exit 1
   fi
 
-  DEST_FILE="${CACHED_DIR}/${CONF_FILENAME}"
-  if [ -e "$DEST_FILE" ]; then
-    log_err "Destination already exists: $DEST_FILE"
+  DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
+  if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENAME}" ]; then
+    log_err "Destination already exists: ${DEST_DIR}"
     exit 1
   fi
 
-  cp "$SRC_FILE" "$DEST_FILE"
-  sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "$DEST_FILE"
-  sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "$DEST_FILE"
+  mkdir -p "$DEST_DIR"
+  cp "$SRC_FILE" "${DEST_DIR}/${CONF_FILENAME}"
+  if [ -f "$SRC_HOOKS" ]; then
+    cp "$SRC_HOOKS" "${DEST_DIR}/${BASE_NAME}-hooks.sh"
+  fi
+  sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "${DEST_DIR}/${CONF_FILENAME}"
+  sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "${DEST_DIR}/${CONF_FILENAME}"
 
   mkdir -p "$PROFILES_DIR"
-  ln -sfn "$DEST_FILE" "${PROFILES_DIR}/${CONF_FILENAME}"
-
-  if [ ! -e "$CONF_FILENAME" ]; then
-    ln -sfn "$DEST_FILE" "${PWD}/${CONF_FILENAME}"
+  ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
+  if [ ! -e "${PWD}/${BASE_NAME}" ] && [ ! -L "${PWD}/${BASE_NAME}" ]; then
+    ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
   fi
 
-  log_info "Duplicated '${SRC_NAME}' -> '${CONF_FILENAME}'"
-  log_info "Cached:  $DEST_FILE"
-  log_info "Profile: ${PROFILES_DIR}/${CONF_FILENAME}"
+  log_info "Duplicated '${SRC_STEM}' -> '${BASE_NAME}'"
+  log_info "Cached:  $DEST_DIR"
+  log_info "Profile: ${PROFILES_DIR}/${BASE_NAME}"
   exit 0
 fi
 
 # ------------------------------------------------------------------------------
-# 9. HANDLE EXISTING .conf IN CURRENT DIRECTORY
+# 9. HANDLE EXISTING PROFILE IN THE CURRENT DIRECTORY
 # ------------------------------------------------------------------------------
+# A profile is a directory in cached_profiles/<distro>/<name>/ holding
+# <name>.conf and (optionally) <name>-hooks.sh; the current directory gets a
+# symlink to that directory. Legacy <name>.conf entries are migrated.
+CURRENT_DIR_LINK="${PWD}/${BASE_NAME}"
+CONF_FILE=""
+
+if [ -L "$CURRENT_DIR_LINK" ]; then
+  link_target="$(readlink -f "$CURRENT_DIR_LINK" 2> /dev/null || true)"
+  case "$link_target" in
+    "${CACHED_DIR}"/*)
+      log_info "'${BASE_NAME}/' already linked to ${link_target}; nothing to do."
+      exit 0
+      ;;
+    *)
+      log_err "'${BASE_NAME}/' already exists as a symlink in the current directory."
+      exit 1
+      ;;
+  esac
+fi
+
 if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   if [ -L "$CONF_FILENAME" ]; then
-    # Idempotent: a symlink already pointing into cached_profiles is fine.
     link_target="$(readlink -f "$CONF_FILENAME" 2> /dev/null || true)"
     case "$link_target" in
+      "${CACHED_DIR}/${BASE_NAME}/${CONF_FILENAME}")
+        log_info "'$CONF_FILENAME' already linked to ${link_target}; nothing to do."
+        exit 0
+        ;;
+      "${CACHED_DIR}/${CONF_FILENAME}")
+        # Legacy flat cached file: rebuild the directory layout around it.
+        CONF_FILE="$link_target"
+        rm -f "$CONF_FILENAME"
+        ;;
       "${CACHED_DIR}"/*)
         log_info "'$CONF_FILENAME' already linked to ${link_target}; nothing to do."
         exit 0
         ;;
       *)
-        log_err "'$CONF_FILENAME' already exists as a symlink in current directory."
+        log_err "'$CONF_FILENAME' is a symlink outside ${CACHED_DIR}; refusing to move it."
         exit 1
         ;;
     esac
+  else
+    CONF_FILE="$CONF_FILENAME"
   fi
 
   valid_rc=0
-  conf_is_valid "$CONF_FILENAME" || valid_rc=$?
-  if [ "$valid_rc" -eq 0 ]; then
-    # Real, valid file: move into cached_profiles and symlink back.
-    DEST_FILE="${CACHED_DIR}/${CONF_FILENAME}"
-    if [ -e "$DEST_FILE" ]; then
-      log_err "Cannot move '$CONF_FILENAME': destination already exists at $DEST_FILE"
-      exit 1
-    fi
-    mv "$CONF_FILENAME" "$DEST_FILE"
-    ln -sfn "$DEST_FILE" "${PWD}/${CONF_FILENAME}"
-    log_info "Moved existing '$CONF_FILENAME' into ${CACHED_DIR} and re-linked."
-    exit 0
-  else
+  conf_is_valid "$CONF_FILE" || valid_rc=$?
+  if [ "$valid_rc" -ne 0 ]; then
     if [ "$valid_rc" -eq 2 ]; then
-      log_err "'$CONF_FILENAME' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+      log_err "'${BASE_NAME}.conf' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
     else
-      log_err "'$CONF_FILENAME' exists but is missing required fields (NAME, VERSION, DESC, DEPS, TAGS)."
+      log_err "'${BASE_NAME}.conf' exists but is invalid (missing NAME, VERSION, DESC, DEPS, TAGS or bad bash syntax)."
     fi
     log_err "Please fix or remove it, or use a different output name (-o)."
     exit 1
   fi
+
+  DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
+  if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
+    log_err "Cannot migrate '${CONF_FILENAME}': destination already exists at $DEST_DIR"
+    exit 1
+  fi
+  mkdir -p "$DEST_DIR"
+  mv "$CONF_FILE" "${DEST_DIR}/${CONF_FILENAME}"
+  if [ -f "${PWD}/${BASE_NAME}-hooks.sh" ]; then
+    mv "${PWD}/${BASE_NAME}-hooks.sh" "${DEST_DIR}/${BASE_NAME}-hooks.sh"
+  fi
+  ln -sfn "${DEST_DIR}/${CONF_FILENAME}" "${PWD}/${CONF_FILENAME}"
+  ln -sfn "$DEST_DIR" "$CURRENT_DIR_LINK"
+  mkdir -p "$PROFILES_DIR"
+  ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
+  log_info "Moved existing '${CONF_FILENAME}' into ${DEST_DIR} and re-linked."
+  exit 0
 fi
 
-# ------------------------------------------------------------------------------
 # 10. SELECT TEMPLATE
 # ------------------------------------------------------------------------------
 SELECTED_TEMPLATE=""
@@ -298,7 +354,13 @@ elif [ -f "${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}" ]; then
   SELECTED_TEMPLATE="${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}"
 else
   shopt -s nullglob
-  first_file=("${TEMPLATES_DIR}"/*)
+  first_file=()
+  for cand in "${TEMPLATES_DIR}"/*; do
+    case "$cand" in
+      *-hooks.sh.template) continue ;;
+    esac
+    first_file+=("$cand")
+  done
   shopt -u nullglob
   if [ ${#first_file[@]} -gt 0 ]; then
     SELECTED_TEMPLATE="${first_file[0]}"
@@ -348,16 +410,20 @@ if [ -n "$ARG_VENV" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 12. CREATE .conf IN CACHED_DIR
 # ------------------------------------------------------------------------------
-DEST_FILE="${CACHED_DIR}/${CONF_FILENAME}"
-if [ -e "$DEST_FILE" ]; then
-  log_err "Destination already exists: $DEST_FILE"
+# 12. CREATE PROFILE DIRECTORY IN CACHED_DIR
+# ------------------------------------------------------------------------------
+DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
+DEST_FILE="${DEST_DIR}/${CONF_FILENAME}"
+if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENAME}" ]; then
+  log_err "Destination already exists: $DEST_DIR"
   exit 1
 fi
 
+mkdir -p "$DEST_DIR"
+
 if [ -n "$SELECTED_TEMPLATE" ]; then
-  log_info "Creating '$CONF_FILENAME' from template '$(basename "$SELECTED_TEMPLATE")'..."
+  log_info "Creating '${CONF_FILENAME}' from template '$(basename "$SELECTED_TEMPLATE")'..."
   cp "$SELECTED_TEMPLATE" "$DEST_FILE"
 else
   log_info "No template found. Using built-in fallback template."
@@ -390,11 +456,37 @@ if [ -n "$SUGGESTIONS" ]; then
   ' "$DEST_FILE" > "${DEST_FILE}.tmp" && mv "${DEST_FILE}.tmp" "$DEST_FILE"
 fi
 
-# ------------------------------------------------------------------------------
-# 13. SYMLINK INTO CURRENT DIRECTORY
-# ------------------------------------------------------------------------------
-ln -sfn "$DEST_FILE" "${PWD}/${CONF_FILENAME}"
+# Hooks file: template when available, built-in stub otherwise.
+HOOKS_FILE="${DEST_DIR}/${BASE_NAME}-hooks.sh"
+SELECTED_HOOKS_TEMPLATE=""
+for cand in \
+  "${TEMPLATES_DIR}/pnix-profile-hooks.sh.template" \
+  "${TEMPLATES_DIR}/pnix-hooks.sh.template"; do
+  if [ -f "$cand" ]; then
+    SELECTED_HOOKS_TEMPLATE="$cand"
+    break
+  fi
+done
+if [ -n "$SELECTED_HOOKS_TEMPLATE" ]; then
+  cp "$SELECTED_HOOKS_TEMPLATE" "$HOOKS_FILE"
+else
+  printf '%s' "$FALLBACK_HOOKS" > "$HOOKS_FILE"
+fi
+sed -i "s|__NAME__|${BASE_NAME}|g" "$HOOKS_FILE"
 
-log_info "Created: $DEST_FILE"
-log_info "Linked:  ${PWD}/${CONF_FILENAME}"
-log_info "Edit the file, then run: pnix-install ${CONF_FILENAME}"
+# ------------------------------------------------------------------------------
+# 13. LINK THE PROFILE DIRECTORY INTO profiles/ AND THE CURRENT DIRECTORY
+# ------------------------------------------------------------------------------
+mkdir -p "$PROFILES_DIR"
+ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
+
+if [ -e "${PWD}/${BASE_NAME}" ] || [ -L "${PWD}/${BASE_NAME}" ]; then
+  log_warn "Skipping link: '${PWD}/${BASE_NAME}' already exists."
+else
+  ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
+  log_info "Linked:  ${PWD}/${BASE_NAME} -> ${DEST_DIR}"
+fi
+
+log_info "Created: ${DEST_DIR}"
+log_info "Hooks:   ${HOOKS_FILE}"
+log_info "Edit the profile, then run: pnix-install ${BASE_NAME}"
