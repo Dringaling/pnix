@@ -251,7 +251,7 @@ else
   log_warn "No entry found in ${PROFILES_DIR} for this profile."
 fi
 
-# The profile unit is the directory (or legacy flat file) that backs the conf.
+# The profile unit is the directory (or single-file .conf) that backs the conf.
 PROFILE_UNIT=""
 if [ -d "${CACHED_DIR}/${PROFILE_STEM}" ]; then
   PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}"
@@ -265,7 +265,7 @@ if [ "$DO_UNUSED" = true ] && [ -n "$PROFILE_UNIT" ]; then
   archive_to_unused "$PROFILE_UNIT"
 fi
 
-# Drop a dangling legacy symlink left in cached_profiles/.
+# Drop a dangling single-file symlink left in cached_profiles/.
 if [ -L "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
   rm -f "${CACHED_DIR}/${PROFILE_STEM}.conf"
   log_info "Removed cached symlink: ${CACHED_DIR}/${PROFILE_STEM}.conf"

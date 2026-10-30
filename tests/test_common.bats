@@ -509,3 +509,18 @@ EOF
 	run env PNIX_FAKE_UID=1000 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_require_nonroot"
 	[ "$status" -eq 0 ]
 }
+
+@test "pnix_conf_has_inline_hooks: detects only real function definitions" {
+	local conf="$BATS_TEST_TMPDIR/inline.conf"
+	printf 'NAME=x\n# post_install() { echo commented; }\n' >"$conf"
+	run pnix_conf_has_inline_hooks "$conf"
+	[ "$status" -eq 1 ]
+	printf 'post_install() { echo ok; }\n' >>"$conf"
+	run pnix_conf_has_inline_hooks "$conf"
+	[ "$status" -eq 0 ]
+	printf 'post_remove () { :; }\n' >>"$conf"
+	run pnix_conf_has_inline_hooks "$conf"
+	[ "$status" -eq 0 ]
+	run pnix_conf_has_inline_hooks "$BATS_TEST_TMPDIR/missing.conf"
+	[ "$status" -eq 1 ]
+}

@@ -316,8 +316,9 @@ pnix_license_is_valid() {
 #
 # A profile is a directory in cached_profiles/<distro>/<name>/ holding
 # <name>.conf and, optionally, <name>-hooks.sh. profiles/<distro>/<name> is a
-# symlink to that directory. Flat <name>.conf entries (external files or older
-# layouts) are still accepted everywhere.
+# symlink to that directory. A single <name>.conf file is also a valid profile
+# (external input or a cached single-file profile); the directory layout is
+# recommended so hooks can live in their own file.
 # ------------------------------------------------------------------------------
 
 # Print the .conf path for a profiles/cached entry (directory or flat file).
@@ -386,6 +387,14 @@ pnix_load_conf_hooks() {
   # shellcheck source=/dev/null
   . "$hooks"
   return 0
+}
+
+# Return 0 when the .conf itself defines post_install()/post_remove().
+# Inline hooks keep working; the hooks file is only a recommendation.
+pnix_conf_has_inline_hooks() {
+  local conf="${1:-}"
+  [ -f "$conf" ] || return 1
+  grep -Eq '^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)' "$conf"
 }
 
 # ------------------------------------------------------------------------------

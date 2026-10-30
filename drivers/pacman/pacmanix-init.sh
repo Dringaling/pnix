@@ -323,6 +323,9 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   mkdir -p "$PROFILES_DIR"
   ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
   log_info "Moved existing '${CONF_FILENAME}' into ${DEST_DIR} and re-linked."
+  if [ ! -f "${DEST_DIR}/${BASE_NAME}-hooks.sh" ] && pnix_conf_has_inline_hooks "${DEST_DIR}/${CONF_FILENAME}"; then
+    log_info "Tip: move post_install()/post_remove() into ${DEST_DIR}/${BASE_NAME}-hooks.sh."
+  fi
   exit 0
 fi
 

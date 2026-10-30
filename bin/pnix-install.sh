@@ -186,19 +186,19 @@ CREATED_SYMLINK=0
 REGISTERED_CONF=""
 REGISTERED_ENTRY=""
 register_profile() {
-  local conf="$1" stem target entry legacy
+  local conf="$1" stem target entry flat_entry
   stem="$(pnix_conf_stem "$conf")"
   entry="${PROFILES_DIR}/${stem}"
-  legacy="${PROFILES_DIR}/${stem}.conf"
+  flat_entry="${PROFILES_DIR}/${stem}.conf"
 
   case "$conf" in
     "${CACHED_DIR}/${stem}/"*)
       target="$(dirname "$conf")"
       ;;
     "${CACHED_DIR}"/*)
-      # Flat cached profile (older layout): keep the entry pointed at the file.
+      # Single-file cached profile: keep the entry pointed at the file.
       target="$conf"
-      entry="$legacy"
+      entry="$flat_entry"
       ;;
     *)
       import_profile "$conf" || return 1
@@ -208,9 +208,9 @@ register_profile() {
   esac
 
   # Directory layout: drop a stale flat symlink left by an older install.
-  if [ "$target" = "$IMPORTED_DIR" ] && [ -L "$legacy" ]; then
-    rm -f "$legacy"
-    log_info "Replaced flat entry '$legacy' with the profile directory."
+  if [ "$target" = "$IMPORTED_DIR" ] && [ -L "$flat_entry" ]; then
+    rm -f "$flat_entry"
+    log_info "Replaced single-file entry '$flat_entry' with the profile directory."
   fi
 
   if [ -L "$entry" ]; then
@@ -284,6 +284,14 @@ install_one() {
     log_err "Hooks file has a syntax error: $hooks"
     rollback_profile
     return 1
+  fi
+
+  # Both layouts are valid; nudge towards the directory layout and split hooks.
+  if [ "$(dirname "$REGISTERED_CONF")" = "$CACHED_DIR" ]; then
+    log_info "Tip: store this profile as ${CACHED_DIR}/${stem}/${stem}.conf and keep hooks in ${stem}-hooks.sh."
+  fi
+  if [ ! -f "$hooks" ] && pnix_conf_has_inline_hooks "$REGISTERED_CONF"; then
+    log_info "Tip: move post_install()/post_remove() into ${hooks} so they can be shellchecked and tested."
   fi
 
   log_info "Installing profile: ${stem}"

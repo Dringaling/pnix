@@ -8,13 +8,13 @@ Deactivate a profile, remove its metapackage via the backend driver, and optiona
 pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 ```
 
-`<name>` may be a bare profile name or a path to a `.conf`. Directory profiles and legacy flat `.conf` files are both supported.
+`<name>` may be a bare profile name or a path to a `.conf`. Directory profiles and single-file `.conf` profiles are both valid; the directory layout is recommended so hooks stay separate.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-u, --unused` | Move the real profile directory (or legacy flat file) into `unused/<distro>/`, hooks included. A timestamp suffix is added on collision. |
+| `-u, --unused` | Move the real profile directory (or single-file `.conf`) into `unused/<distro>/`, hooks included. A timestamp suffix is added on collision. |
 | `--gc` | Run `pnix-gc` automatically after a successful removal. |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend. |

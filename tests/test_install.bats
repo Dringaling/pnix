@@ -440,3 +440,37 @@ EOF
 	[ -f "$WORK/myapp.conf" ]
 	[ ! -L "$WORK/myapp.conf" ]
 }
+
+@test "install: single-file cached profile prints a directory-layout tip" {
+	make_conf "$PNIX_ROOT/cached_profiles/void/myapp.conf"
+	run "$PNIX_ROOT/bin/pnix-install.sh" myapp
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Tip: store this profile as"* ]]
+	[[ "$output" == *"cached_profiles/void/myapp/myapp.conf"* ]]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
+}
+
+@test "install: inline hooks print a hook-splitting tip" {
+	cat >"$WORK/myapp.conf" <<EOF
+NAME=myapp
+VERSION="1.0"
+DESC="test profile"
+DEPS=""
+TAGS="pnix"
+post_install() { :; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Tip: move post_install()/post_remove() into"* ]]
+	[[ "$output" == *"myapp-hooks.sh"* ]]
+}
+
+@test "install: hooks file suppresses the hook-splitting tip" {
+	make_conf "$WORK/myapp.conf"
+	cat >"$WORK/myapp-hooks.sh" <<EOF
+post_install() { :; }
+EOF
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Tip: move post_install()/post_remove()"* ]]
+}
