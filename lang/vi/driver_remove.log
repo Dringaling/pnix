@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_remove) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.hooks_disabled_for_post_remove_will|Hooks bị tắt (%s) cho %s; post_remove() sẽ không chạy.
+msg.is_missing_name|%s thiếu NAME.
+msg.profile_metapackage|Profile: %s | Metapackage: %s
+msg.removing_metapackage|Đang gỡ metapackage: %s
+msg.removed|Đã gỡ: %s
+msg.metapackage_is_not_installed_skipping_removal|Metapackage '%s' chưa cài; bỏ qua gỡ.
+msg.removing_pre_requisite_metapackage|Đang gỡ metapackage tiền đề: %s
+msg.failed_to_remove_pre_requisite_metapackage|Gỡ metapackage tiền đề '%s' thất bại.
+msg.running_post_remove_for|Đang chạy post_remove() cho %s...
+msg.profile_removed_successfully|Profile '%s' đã gỡ thành công.

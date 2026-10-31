@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (config) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.lang_needs_a_value|--lang cần một giá trị.
+msg.editor_needs_a_value|--editor cần một giá trị.
+msg.invalid_language_code_expected_something_like|Mã ngôn ngữ '%s' không hợp lệ; ví dụ: en, vi, zh.
+msg.pnix_lang|PNIX_LANG=%s
+msg.editor_is_not_on_path|Editor '%s' không có trong PATH.
+msg.pnix_editor|PNIX_EDITOR=%s
+msg.invalid_choice_keeping|Lựa chọn '%s' không hợp lệ; giữ %s.
+msg.could_not_give_back_to|Không thể trả %s lại cho %s.
+msg.non_interactive_install_keeping_pnix_lang|Cài đặt không tương tác: giữ PNIX_LANG=%s và PNIX_EDITOR=%s.
+msg.run_make_configure_later_to_change|Chạy 'make configure' sau để đổi.

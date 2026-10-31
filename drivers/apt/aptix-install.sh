@@ -67,12 +67,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ -z "$CONF_FILE" ]; then
-  log_err "No profile given."
+  log_err_t msg.no_profile_given
   exit 1
 fi
 
 if [ ! -f "$CONF_FILE" ]; then
-  log_err "Profile not found: $CONF_FILE"
+  log_err_t msg.profile_not_found_2 "$CONF_FILE"
   exit 1
 fi
 
@@ -108,7 +108,7 @@ PRIORITY="optional"
 HOOKS_ENABLED=true
 HOOKS_DISABLED_REASON=""
 if ! pnix_hooks_setting_valid "${HOOKS:-}"; then
-  log_warn "Invalid HOOKS='${HOOKS}' in $CONF_FILE; hooks stay enabled."
+  log_warn_t msg.invalid_hooks_in_hooks_stay_enabled "${HOOKS}" "$CONF_FILE"
 fi
 if ! pnix_hooks_enabled "${HOOKS:-true}"; then
   HOOKS_ENABLED=false
@@ -118,7 +118,7 @@ if ! pnix_hooks_enabled "${HOOKS:-true}"; then
     HOOKS_DISABLED_REASON="HOOKS=false"
   fi
   if pnix_conf_has_hooks "$CONF_FILE"; then
-    log_warn "Hooks disabled (${HOOKS_DISABLED_REASON}) for ${NAME:-$CONF_FILE}; post_install() will not run."
+    log_warn_t msg.hooks_disabled_for_post_install_will "${HOOKS_DISABLED_REASON}" "${NAME:-$CONF_FILE}"
   fi
 else
   # Optional hooks live next to the profile: <name>-hooks.sh.
@@ -126,21 +126,21 @@ else
 fi
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
-  log_err "$CONF_FILE is missing NAME, VERSION or DESC."
+  log_err_t msg.is_missing_name_version_or_desc "$CONF_FILE"
   exit 1
 fi
 
 if ! conf_name_is_valid "$NAME"; then
-  log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+  log_err_t msg.has_an_invalid_name_use_lowercase "$CONF_FILE"
   exit 1
 fi
 
 PKG_TOKEN="$(pnix_token_ensure)" || {
-  log_err "Cannot read the ownership token from $(pnix_state_file)"
+  log_err_t msg.cannot_read_the_ownership_token_from "$(pnix_state_file)"
   exit 1
 }
 PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
-  log_err "Cannot derive the package name for '$NAME'."
+  log_err_t msg.cannot_derive_the_package_name_for "$NAME"
   exit 1
 }
 # Installed version of a package, or nothing when it is not installed.
@@ -149,7 +149,7 @@ pkg_installed_version() {
 }
 
 DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
-  log_err "Cannot compute a digest for $CONF_FILE."
+  log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1
 }
 
@@ -173,7 +173,7 @@ if [ "${FORCE:-false}" != "true" ]; then
       done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
     fi
     if [ "$skip" -eq 1 ]; then
-      log_info "Profile '$NAME' is up to date (${PKG_NAME} ${rec_version}); nothing to do."
+      log_info_t msg.profile_is_up_to_date_nothing "$NAME" "${PKG_NAME}" "${rec_version}"
       exit 0
     fi
   fi
@@ -222,7 +222,7 @@ build_and_install() {
     fi
   } > "$control"
 
-  log_info "Building metapackage: ${pkg}-${ver}"
+  log_info_t msg.building_metapackage "${pkg}" "${ver}"
   (
     cd "$TMP_DIR"
     equivs-build "$(basename "$control")" > /dev/null
@@ -230,11 +230,11 @@ build_and_install() {
 
   deb="$(find "$TMP_DIR" -maxdepth 1 -name "${pkg}_*.deb" -print -quit)"
   if [ -z "$deb" ]; then
-    log_err "equivs-build did not produce a .deb file for '$pkg'."
+    log_err_t msg.equivs_build_did_not_produce_a "$pkg"
     return 1
   fi
 
-  log_info "Installing via apt-get: $pkg"
+  log_info_t msg.installing_via_apt_get "$pkg"
   elevate apt-get install -y "${BACKEND_FLAGS[@]}" "$deb"
 }
 
@@ -243,7 +243,7 @@ build_and_install() {
 # ------------------------------------------------------------------------------
 ensure_equivs() {
   if ! command -v equivs-build > /dev/null 2>&1; then
-    log_info "equivs-build not found; installing 'equivs'..."
+    log_info_t msg.equivs_build_not_found_installing_equivs
     elevate apt-get update -y
     elevate apt-get install -y equivs
   fi
@@ -261,7 +261,7 @@ if [ -n "$STAGE_TABLE" ]; then
     helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
     if ! build_and_install "$helper" "$PKG_VERSION" \
       "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
-      log_err "Pre-requisite stage $stage failed for '$NAME'."
+      log_err_t msg.pre_requisite_stage_failed_for "$stage" "$NAME"
       exit 1
     fi
   done <<< "$STAGE_TABLE"
@@ -273,10 +273,10 @@ build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:
 # 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
 if [ "$HOOKS_ENABLED" = true ] && declare -f post_install > /dev/null 2>&1; then
-  log_info "Running post_install() for ${PKG_NAME}..."
+  log_info_t msg.running_post_install_for "${PKG_NAME}"
   post_install
   unset -f post_install 2> /dev/null || true
 fi
 
-pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn "Cannot record the build digest in $(pnix_state_file)."
-log_info "Profile '${PKG_NAME}' installed successfully."
+pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn_t msg.cannot_record_the_build_digest_in "$(pnix_state_file)"
+log_info_t msg.profile_installed_successfully "${PKG_NAME}"

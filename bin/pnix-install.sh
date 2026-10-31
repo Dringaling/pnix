@@ -91,7 +91,7 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -*)
-      log_err "Unknown option: $1"
+      log_err_t msg.unknown_option "$1"
       exit 1
       ;;
     *)
@@ -107,7 +107,7 @@ if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
 fi
 
 if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
-  log_warn "-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins."
+  log_warn_t msg.y_yes_assume_yes_no_confirm
 fi
 
 # ------------------------------------------------------------------------------
@@ -185,12 +185,12 @@ import_profile() {
       IMPORTED_DIR="$dir"
       IMPORTED_CONF="${dir}/${stem}.conf"
       IMPORTED_NEW=0
-      log_info "Profile already imported at ${dir}; source left unchanged."
+      log_info_t msg.profile_already_imported_at_source_left "${dir}"
       return 0
     fi
     if ! pnix_import_overwrite_ok "$dir"; then
-      log_err "Cached profile '${stem}' already exists at $dir with different content."
-      log_err "Source left unchanged. Answer y, or re-run with --overwrite, to replace the cached copy."
+      log_err_t msg.cached_profile_already_exists_at_with "${stem}" "$dir"
+      log_err_t msg.source_left_unchanged_answer_y_or
       return 1
     fi
     tmp_conf="${dir}/.${stem}.conf.new.$$"
@@ -212,7 +212,7 @@ import_profile() {
         return 1
       fi
       IMPORTED_HOOKS="$cached_hooks"
-      log_info "Overwrote hooks file: ${cached_hooks} (source left unchanged)"
+      log_info_t msg.overwrote_hooks_file_source_left_unchanged "${cached_hooks}"
     else
       rm -f "$cached_hooks"
       IMPORTED_HOOKS=""
@@ -224,11 +224,11 @@ import_profile() {
     IMPORTED_DIR="$dir"
     IMPORTED_CONF="${dir}/${stem}.conf"
     IMPORTED_NEW=0
-    log_info "Overwrote cached profile at ${dir} (source left unchanged)"
+    log_info_t msg.overwrote_cached_profile_at_source_left "${dir}"
     return 0
   fi
   if [ -e "${CACHED_DIR}/${stem}.conf" ] || [ -L "${CACHED_DIR}/${stem}.conf" ]; then
-    log_err "A flat cached profile already exists at ${CACHED_DIR}/${stem}.conf; run pnix-gc or remove it first."
+    log_err_t msg.a_flat_cached_profile_already_exists "${CACHED_DIR}" "${stem}"
     return 1
   fi
   mkdir -p "$dir" || return 1
@@ -250,14 +250,14 @@ import_profile() {
       return 1
     fi
     IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
-    log_info "Copied hooks file: ${dir}/${stem}-hooks.sh (source left unchanged)"
+    log_info_t msg.copied_hooks_file_hooks_sh_source "${dir}" "${stem}"
   fi
   if [ "$move_source" -eq 1 ]; then
     rm -f "$conf"
     [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
-    log_info "Imported profile into ${dir} (moved from ${PROFILES_DIR})"
+    log_info_t msg.imported_profile_into_moved_from "${dir}" "${PROFILES_DIR}"
   else
-    log_info "Imported profile into ${dir} (source left unchanged)"
+    log_info_t msg.imported_profile_into_source_left_unchanged "${dir}"
   fi
   return 0
 }
@@ -293,7 +293,7 @@ register_profile() {
   # Directory layout: drop a stale flat symlink left by an older install.
   if [ "$target" = "$IMPORTED_DIR" ] && [ -L "$flat_entry" ]; then
     rm -f "$flat_entry"
-    log_info "Replaced single-file entry '$flat_entry' with the profile directory."
+    log_info_t msg.replaced_single_file_entry_with_the "$flat_entry"
   fi
 
   if [ -L "$entry" ]; then
@@ -301,7 +301,7 @@ register_profile() {
       ln -sfn "$target" "$entry"
     fi
   elif [ -e "$entry" ]; then
-    log_err "Cannot register '${stem}': '$entry' already exists and is not a symlink (run pnix-gc)."
+    log_err_t msg.cannot_register_already_exists_and_is "${stem}" "$entry"
     return 1
   else
     ln -sfn "$target" "$entry"
@@ -317,7 +317,7 @@ rollback_profile() {
   local entry="${REGISTERED_ENTRY:-}"
   if [ "$CREATED_SYMLINK" -eq 1 ] && [ -L "$entry" ]; then
     rm -f "$entry"
-    log_warn "Rolled back symlink: $entry"
+    log_warn_t msg.rolled_back_symlink "$entry"
   fi
   # Only remove files this run copied; a reused cached profile is left alone.
   if [ "$IMPORTED_NEW" -eq 1 ] && [ -n "$IMPORTED_DIR" ]; then
@@ -337,7 +337,7 @@ pnix_confirm_profile_warning() {
   [ -n "${warning//[[:space:]]/}" ] || return 0
   pnix_print_warning "$warning"
   if [ "$ASSUME_NO" = true ]; then
-    log_err "Profile '${stem}' declares a WARNING; refusing to install (--assume-no)."
+    log_err_t msg.profile_declares_a_warning_refusing_to "${stem}"
     return 1
   fi
   if [ "$ASSUME_YES" = true ]; then
@@ -345,8 +345,8 @@ pnix_confirm_profile_warning() {
   fi
   if [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
     || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
-    log_err "Profile '${stem}' declares a WARNING; not installing (default answer is no)."
-    log_err "Review it and re-run with -y (or --yes) to accept."
+    log_err_t msg.profile_declares_a_warning_not_installing "${stem}"
+    log_err_t msg.review_it_and_re_run_with
     return 1
   fi
   printf "Continue installing '%s'? [y/N] " "$stem"
@@ -354,7 +354,7 @@ pnix_confirm_profile_warning() {
   case "$answer" in
     y | Y | yes | YES) return 0 ;;
     *)
-      log_info "Skipped profile '${stem}'."
+      log_info_t msg.skipped_profile "${stem}"
       return 1
       ;;
   esac
@@ -376,9 +376,9 @@ install_one() {
   conf_is_valid "$conf" || rc=$?
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 2 ]; then
-      log_err "'${stem}.conf' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+      log_err_t msg.conf_has_an_invalid_name_use "${stem}"
     else
-      log_err "'${stem}.conf' is missing required fields (NAME, VERSION, DESC, DEPS) or is not valid bash."
+      log_err_t msg.conf_is_missing_required_fields_name "${stem}"
     fi
     return 1
   fi
@@ -395,23 +395,23 @@ install_one() {
   if pnix_hooks_enabled "$(pnix_conf_field "$conf" HOOKS || true)"; then
     hooks="$(pnix_conf_hooks "$REGISTERED_CONF")"
     if [ -f "$hooks" ] && ! pnix_bash_syntax_ok "$hooks"; then
-      log_err "Hooks file has a syntax error: $hooks"
+      log_err_t msg.hooks_file_has_a_syntax_error "$hooks"
       rollback_profile
       return 1
     fi
 
     # Both layouts are valid; nudge towards the directory layout and split hooks.
     if [ "$(dirname "$REGISTERED_CONF")" = "$CACHED_DIR" ]; then
-      log_info "Tip: store this profile as ${CACHED_DIR}/${stem}/${stem}.conf and keep hooks in ${stem}-hooks.sh."
+      log_info_t msg.tip_store_this_profile_as_conf "${CACHED_DIR}" "${stem}" "${stem}" "${stem}"
     fi
     if [ ! -f "$hooks" ] && pnix_conf_has_inline_hooks "$REGISTERED_CONF"; then
-      log_info "Tip: move post_install()/post_remove() into ${hooks} so they can be shellchecked and tested."
+      log_info_t msg.tip_move_post_install_post_remove "${hooks}"
     fi
   fi
 
-  log_info "Installing profile: ${stem}"
+  log_info_t msg.installing_profile "${stem}"
   if ! "$DRIVER" "$REGISTERED_CONF" "${BACKEND_FLAGS[@]}"; then
-    log_err "Backend failed for '${stem}'."
+    log_err_t msg.backend_failed_for "${stem}"
     rollback_profile
     return 1
   fi
@@ -421,10 +421,10 @@ install_one() {
     link_name="$(basename "$REGISTERED_ENTRY")"
     target="${PWD}/${link_name}"
     if [ -e "$target" ] || [ -L "$target" ]; then
-      log_warn "Skipping link: '$target' already exists."
+      log_warn_t msg.skipping_link_already_exists "$target"
     else
       ln -sfn "$(readlink -f "$REGISTERED_ENTRY")" "$target"
-      log_info "Linked: $target -> $(readlink -f "$REGISTERED_ENTRY")"
+      log_info_t msg.linked "$target" "$(readlink -f "$REGISTERED_ENTRY")"
     fi
   fi
 
@@ -435,7 +435,7 @@ install_one() {
 # 7. DISPATCH
 # ------------------------------------------------------------------------------
 if [ ! -x "$DRIVER" ]; then
-  log_err "Backend driver not found or not executable: $DRIVER"
+  log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 
@@ -445,7 +445,7 @@ if [ "$DO_ALL" = true ]; then
   mapfile -t profiles < <(pnix_profile_confs "$PROFILES_DIR")
 
   if [ ${#profiles[@]} -eq 0 ]; then
-    log_warn "No profiles found in ${PROFILES_DIR}"
+    log_warn_t msg.no_profiles_found_in "${PROFILES_DIR}"
     exit 0
   fi
 
@@ -456,7 +456,7 @@ if [ "$DO_ALL" = true ]; then
   done
 else
   CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
-    log_err "Profile '${POSITIONAL[0]}' not found."
+    log_err_t msg.profile_not_found "${POSITIONAL[0]}"
     exit 1
   }
   if ! install_one "$CONF_FILE"; then

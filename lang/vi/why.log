@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (why) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.missing_package_name|Thiếu tên gói.

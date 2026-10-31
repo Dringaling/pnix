@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (remove) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.archived|Đã lưu trữ: %s
+msg.already_has_archiving_the_profiles_entry|%s đã có '%s'; lưu trữ entry trong profiles/ thay thế.
+msg.removing_profile|Đang gỡ profile: %s
+msg.backend_failed_for_profile_state_left|Backend lỗi cho '%s'. Trạng thái profile giữ nguyên.
+msg.removed_symlink|Đã xoá symlink: %s
+msg.moved_into_cached_profiles|Đã chuyển vào cached_profiles: %s
+msg.no_entry_found_in_for_this|Không tìm thấy entry trong %s cho profile này.
+msg.removed_cached_symlink_conf|Đã xoá symlink cache: %s/%s.conf
+msg.pnix_gc_not_found_skipping_garbage|Không tìm thấy pnix-gc; bỏ qua dọn rác.
+msg.skipped_pnix_gc_non_interactive|Bỏ qua pnix-gc (không tương tác).
+msg.skipped_pnix_gc|Bỏ qua pnix-gc.
+msg.profile_removed|Đã gỡ profile '%s'.

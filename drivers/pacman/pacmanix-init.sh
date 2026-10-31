@@ -123,7 +123,7 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -*)
-      log_err "Unknown option: $1"
+      log_err_t msg.unknown_option "$1"
       exit 1
       ;;
     *)
@@ -201,7 +201,7 @@ prompt_open_editor() {
   case "$answer" in
     n | N | no | NO) return 0 ;;
   esac
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn "Editor exited with an error."
+  "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn_t msg.editor_exited_with_an_error
 }
 
 # ------------------------------------------------------------------------------
@@ -234,13 +234,13 @@ if [ -n "$ARG_DUPLICATE" ]; then
     SRC_HOOKS="${CACHED_DIR}/${SRC_STEM}-hooks.sh"
   fi
   if [ ! -f "$SRC_FILE" ]; then
-    log_err "Profile '$ARG_DUPLICATE' not found in ${CACHED_DIR}"
+    log_err_t msg.profile_not_found_in "$ARG_DUPLICATE" "${CACHED_DIR}"
     exit 1
   fi
 
   DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
   if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENAME}" ]; then
-    log_err "Destination already exists: ${DEST_DIR}"
+    log_err_t msg.destination_already_exists "${DEST_DIR}"
     exit 1
   fi
 
@@ -258,9 +258,9 @@ if [ -n "$ARG_DUPLICATE" ]; then
     ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
   fi
 
-  log_info "Duplicated '${SRC_STEM}' -> '${BASE_NAME}'"
-  log_info "Cached:  $DEST_DIR"
-  log_info "Profile: ${PROFILES_DIR}/${BASE_NAME}"
+  log_info_t msg.duplicated "${SRC_STEM}" "${BASE_NAME}"
+  log_info_t msg.cached "$DEST_DIR"
+  log_info_t msg.profile "${PROFILES_DIR}" "${BASE_NAME}"
   prompt_open_editor "$BASE_NAME"
   exit 0
 fi
@@ -278,11 +278,11 @@ if [ -L "$CURRENT_DIR_LINK" ]; then
   link_target="$(readlink -f "$CURRENT_DIR_LINK" 2> /dev/null || true)"
   case "$link_target" in
     "${CACHED_DIR}"/*)
-      log_info "'${BASE_NAME}/' already linked to ${link_target}; nothing to do."
+      log_info_t msg.already_linked_to_nothing_to_do "${BASE_NAME}" "${link_target}"
       exit 0
       ;;
     *)
-      log_err "'${BASE_NAME}/' already exists as a symlink in the current directory."
+      log_err_t msg.already_exists_as_a_symlink_in "${BASE_NAME}"
       exit 1
       ;;
   esac
@@ -293,7 +293,7 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
     link_target="$(readlink -f "$CONF_FILENAME" 2> /dev/null || true)"
     case "$link_target" in
       "${CACHED_DIR}/${BASE_NAME}/${CONF_FILENAME}")
-        log_info "'$CONF_FILENAME' already linked to ${link_target}; nothing to do."
+        log_info_t msg.already_linked_to_nothing_to_do_2 "$CONF_FILENAME" "${link_target}"
         exit 0
         ;;
       "${CACHED_DIR}/${CONF_FILENAME}")
@@ -302,11 +302,11 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
         rm -f "$CONF_FILENAME"
         ;;
       "${CACHED_DIR}"/*)
-        log_info "'$CONF_FILENAME' already linked to ${link_target}; nothing to do."
+        log_info_t msg.already_linked_to_nothing_to_do_2 "$CONF_FILENAME" "${link_target}"
         exit 0
         ;;
       *)
-        log_err "'$CONF_FILENAME' is a symlink outside ${CACHED_DIR}; refusing to move it."
+        log_err_t msg.is_a_symlink_outside_refusing_to "$CONF_FILENAME" "${CACHED_DIR}"
         exit 1
         ;;
     esac
@@ -318,17 +318,17 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   conf_is_valid "$CONF_FILE" || valid_rc=$?
   if [ "$valid_rc" -ne 0 ]; then
     if [ "$valid_rc" -eq 2 ]; then
-      log_err "'${BASE_NAME}.conf' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+      log_err_t msg.conf_has_an_invalid_name_use "${BASE_NAME}"
     else
-      log_err "'${BASE_NAME}.conf' exists but is invalid (missing NAME, VERSION, DESC, DEPS, TAGS or bad bash syntax)."
+      log_err_t msg.conf_exists_but_is_invalid_missing "${BASE_NAME}"
     fi
-    log_err "Please fix or remove it, or use a different output name (-o)."
+    log_err_t msg.please_fix_or_remove_it_or
     exit 1
   fi
 
   DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
   if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
-    log_err "Cannot migrate '${CONF_FILENAME}': destination already exists at $DEST_DIR"
+    log_err_t msg.cannot_migrate_destination_already_exists_at "${CONF_FILENAME}" "$DEST_DIR"
     exit 1
   fi
   mkdir -p "$DEST_DIR"
@@ -340,9 +340,9 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   ln -sfn "$DEST_DIR" "$CURRENT_DIR_LINK"
   mkdir -p "$PROFILES_DIR"
   ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
-  log_info "Moved existing '${CONF_FILENAME}' into ${DEST_DIR} and re-linked."
+  log_info_t msg.moved_existing_into_and_re_linked "${CONF_FILENAME}" "${DEST_DIR}"
   if [ ! -f "${DEST_DIR}/${BASE_NAME}-hooks.sh" ] && pnix_conf_has_inline_hooks "${DEST_DIR}/${CONF_FILENAME}"; then
-    log_info "Tip: move post_install()/post_remove() into ${DEST_DIR}/${BASE_NAME}-hooks.sh."
+    log_info_t msg.tip_move_post_install_post_remove_2 "${DEST_DIR}" "${BASE_NAME}"
   fi
   prompt_open_editor "$BASE_NAME"
   exit 0
@@ -364,7 +364,7 @@ if [ -n "$ARG_TEMPLATE" ] && [ "$ARG_TEMPLATE" != "default" ]; then
     fi
   done
   if [ -z "$SELECTED_TEMPLATE" ]; then
-    log_err "Template '$ARG_TEMPLATE' not found in ${TEMPLATES_DIR}"
+    log_err_t msg.template_not_found_in "$ARG_TEMPLATE" "${TEMPLATES_DIR}"
     exit 1
   fi
 elif [ -f "${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}" ]; then
@@ -391,9 +391,9 @@ SUGGESTIONS=""
 
 if [ -n "$ARG_VENV" ]; then
   if [ ! -d "$ARG_VENV" ]; then
-    log_warn "Venv directory '$ARG_VENV' does not exist. Skipping venv scan."
+    log_warn_t msg.venv_directory_does_not_exist_skipping "$ARG_VENV"
   else
-    log_info "Scanning .so files in '$ARG_VENV'..."
+    log_info_t msg.scanning_so_files_in "$ARG_VENV"
 
     mapfile -t MISSING_LIBS < <(
       find "$ARG_VENV" -type f \( -name "*.so" -o -name "*.so.*" \) -exec ldd {} + 2> /dev/null \
@@ -403,7 +403,7 @@ if [ -n "$ARG_VENV" ]; then
     )
 
     if [ ${#MISSING_LIBS[@]} -gt 0 ]; then
-      log_info "Detected ${#MISSING_LIBS[@]} missing shared libraries."
+      log_info_t msg.detected_missing_shared_libraries "${#MISSING_LIBS[@]}"
       SUGGESTIONS+=$'\n  # --- [pnix scan] C/C++ libraries suggested from venv: '"$ARG_VENV"$'\n'
 
       HAS_PACFILE=false
@@ -421,7 +421,7 @@ if [ -n "$ARG_VENV" ]; then
         fi
       done
     else
-      log_info "All shared libraries in '$ARG_VENV' are satisfied."
+      log_info_t msg.all_shared_libraries_in_are_satisfied "$ARG_VENV"
     fi
   fi
 fi
@@ -433,17 +433,17 @@ fi
 DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
 DEST_FILE="${DEST_DIR}/${CONF_FILENAME}"
 if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENAME}" ]; then
-  log_err "Destination already exists: $DEST_DIR"
+  log_err_t msg.destination_already_exists "$DEST_DIR"
   exit 1
 fi
 
 mkdir -p "$DEST_DIR"
 
 if [ -n "$SELECTED_TEMPLATE" ]; then
-  log_info "Creating '${CONF_FILENAME}' from template '$(basename "$SELECTED_TEMPLATE")'..."
+  log_info_t msg.creating_from_template "${CONF_FILENAME}" "$(basename "$SELECTED_TEMPLATE")"
   cp "$SELECTED_TEMPLATE" "$DEST_FILE"
 else
-  log_info "No template found. Using built-in fallback template."
+  log_info_t msg.no_template_found_using_built_in
   printf '%s' "${FALLBACK_TEMPLATE//__NAME__/${BASE_NAME}}" > "$DEST_FILE"
 fi
 
@@ -498,13 +498,13 @@ mkdir -p "$PROFILES_DIR"
 ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
 
 if [ -e "${PWD}/${BASE_NAME}" ] || [ -L "${PWD}/${BASE_NAME}" ]; then
-  log_warn "Skipping link: '${PWD}/${BASE_NAME}' already exists."
+  log_warn_t msg.skipping_link_already_exists_2 "${PWD}" "${BASE_NAME}"
 else
   ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
-  log_info "Linked:  ${PWD}/${BASE_NAME} -> ${DEST_DIR}"
+  log_info_t msg.linked_2 "${PWD}" "${BASE_NAME}" "${DEST_DIR}"
 fi
 
-log_info "Created: ${DEST_DIR}"
-log_info "Hooks:   ${HOOKS_FILE}"
-log_info "Edit the profile, then run: pnix-install ${BASE_NAME}"
+log_info_t msg.created "${DEST_DIR}"
+log_info_t msg.hooks "${HOOKS_FILE}"
+log_info_t msg.edit_the_profile_then_run_pnix "${BASE_NAME}"
 prompt_open_editor "$BASE_NAME"

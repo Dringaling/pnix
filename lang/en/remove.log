@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (remove) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.archived|Archived: %s
+msg.already_has_archiving_the_profiles_entry|%s already has '%s'; archiving the profiles/ entry instead.
+msg.removing_profile|Removing profile: %s
+msg.backend_failed_for_profile_state_left|Backend failed for '%s'. Profile state left unchanged.
+msg.removed_symlink|Removed symlink: %s
+msg.moved_into_cached_profiles|Moved into cached_profiles: %s
+msg.no_entry_found_in_for_this|No entry found in %s for this profile.
+msg.removed_cached_symlink_conf|Removed cached symlink: %s/%s.conf
+msg.pnix_gc_not_found_skipping_garbage|pnix-gc not found; skipping garbage collection.
+msg.skipped_pnix_gc_non_interactive|Skipped pnix-gc (non-interactive).
+msg.skipped_pnix_gc|Skipped pnix-gc.
+msg.profile_removed|Profile '%s' removed.

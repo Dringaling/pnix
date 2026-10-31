@@ -37,14 +37,14 @@ fi
 # ------------------------------------------------------------------------------
 TARGET="${1:-}"
 if [ -z "$TARGET" ]; then
-  log_err "Missing package name."
+  log_err_t msg.missing_package_name
   exit 1
 fi
 
 # ------------------------------------------------------------------------------
 # 4. SEARCH PROFILES FOR EXACT TOKEN MATCH IN DEPS
 # ------------------------------------------------------------------------------
-echo "==> Tracing package '$TARGET'..."
+pnix_msg msg.tracing_package "$TARGET"
 echo ""
 
 found=0

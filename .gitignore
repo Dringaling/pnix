@@ -57,3 +57,4 @@ AGENTS.md
 .pnix.state
 /vendor/micro/*/micro
 /vendor/micro/micro
+git-sync-branches.sh

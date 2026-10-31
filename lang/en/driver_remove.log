@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_remove) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.hooks_disabled_for_post_remove_will|Hooks disabled (%s) for %s; post_remove() will not run.
+msg.is_missing_name|%s is missing NAME.
+msg.profile_metapackage|Profile: %s | Metapackage: %s
+msg.removing_metapackage|Removing metapackage: %s
+msg.removed|Removed: %s
+msg.metapackage_is_not_installed_skipping_removal|Metapackage '%s' is not installed; skipping removal.
+msg.removing_pre_requisite_metapackage|Removing pre-requisite metapackage: %s
+msg.failed_to_remove_pre_requisite_metapackage|Failed to remove pre-requisite metapackage '%s'.
+msg.running_post_remove_for|Running post_remove() for %s...
+msg.profile_removed_successfully|Profile '%s' removed successfully.

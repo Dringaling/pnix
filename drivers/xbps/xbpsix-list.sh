@@ -42,7 +42,7 @@ printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
 # 4. ITERATE MANUALLY-INSTALLED PACKAGES, FILTER BY OWNERSHIP TOKEN
 # ------------------------------------------------------------------------------
 pnix_token > /dev/null || {
-  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
 }
 while IFS= read -r pkg; do

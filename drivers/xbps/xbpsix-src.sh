@@ -32,7 +32,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" || $# -eq 0 ]]; then
 fi
 
 if [ "${PNIX_BACKEND}" != "xbps" ]; then
-  src_err "Tính năng build từ source (SRC_DEPS) chỉ hỗ trợ backend xbps (Void)."
+  src_err_t msg.source_builds_src_deps_are_only
   exit 1
 fi
 
@@ -71,7 +71,7 @@ _pnix_src_conf_restore() {
   [ -n "$SRC_DIR" ] || return 0
   if [ "$CONF_BACKED_UP" -eq 1 ] && [ -f "$CONF_BAK" ]; then
     mv -f "$CONF_BAK" "$CONF_PNIX"
-    src_info "Đã khôi phục ${CONF_PNIX} về trạng thái ban đầu."
+    src_info_t msg.restored_to_its_original_state "${CONF_PNIX}"
   else
     rm -f "$CONF_PNIX"
   fi
@@ -98,8 +98,8 @@ _pnix_src_conf_prepare() {
 
 _pnix_src_lock() {
   if ! mkdir "$LOCK_PATH" 2> /dev/null; then
-    src_err "Một tiến trình build source khác đang chạy (lock: $LOCK_PATH)."
-    src_err "Nếu chắc chắn không có build nào, xoá lock rồi chạy lại."
+    src_err_t msg.another_source_build_is_already_running "$LOCK_PATH"
+    src_err_t msg.if_no_build_is_running_remove
     return 1
   fi
   LOCKED=1
@@ -111,7 +111,7 @@ _check_free_space() {
   avail="$(df -Pk "$path" 2> /dev/null | awk 'NR==2 {print $4}')"
   [ -n "$avail" ] || return 0
   if [ "$avail" -lt $((MIN_FREE_MB * 1024)) ]; then
-    src_warn "Dung lượng trống thấp ở $(dirname "$path"): còn ${avail} KiB, cần $((MIN_FREE_MB * 1024)) KiB."
+    src_warn_t msg.low_free_space_at_kib_available "$(dirname "$path")" "${avail}" "$((MIN_FREE_MB * 1024))"
   fi
 }
 
@@ -130,36 +130,36 @@ _xbps_src() {
 
 _ensure_repo() {
   if [ -x "$SRC_DIR/xbps-src" ]; then
-    src_info "Dùng lại void-packages: $SRC_DIR"
+    src_info_t msg.reusing_void_packages "$SRC_DIR"
   elif [ -e "$SRC_DIR" ]; then
-    src_err "$SRC_DIR tồn tại nhưng không có xbps-src; đặt PNIX_SRC_DIR tới checkout hợp lệ."
+    src_err_t msg.exists_but_has_no_xbps_src "$SRC_DIR"
     return 1
   else
     mkdir -p "$(dirname "$SRC_DIR")" || return 1
     _check_free_space "$(dirname "$SRC_DIR")"
-    src_info "Chưa có void-packages; đang clone --depth=1 (lần đầu có thể mất vài phút)..."
-    src_info "  $SRC_REPO -> $SRC_DIR"
+    src_info_t msg.no_void_packages_checkout_yet_cloning
+    src_info_t msg.message "$SRC_REPO" "$SRC_DIR"
     if ! git clone --depth=1 "$SRC_REPO" "$SRC_DIR"; then
-      src_err "Clone void-packages thất bại."
-      src_err "Gợi ý: kiểm tra kết nối mạng hoặc đặt PNIX_SRC_REPO tới một checkout có sẵn."
+      src_err_t msg.cloning_void_packages_failed
+      src_err_t msg.tip_check_your_network_connection_or
       return 1
     fi
   fi
   if [ ! -w "$SRC_DIR" ] || [ ! -O "$SRC_DIR" ]; then
-    src_err "$SRC_DIR không ghi được bởi $(id -un); sửa quyền (vd: sudo chown -R $(id -un) \"$SRC_DIR\")."
+    src_err_t msg.is_not_writable_by_fix_permissions "$SRC_DIR" "$(id -un)" "$(id -un)" "$SRC_DIR"
     return 1
   fi
   if [ -d "$SRC_DIR/.git" ]; then
     local commit
     commit="$(git -C "$SRC_DIR" rev-parse --short HEAD 2> /dev/null || true)"
-    [ -n "$commit" ] && src_info "void-packages commit: $commit"
+    [ -n "$commit" ] && src_info_t msg.void_packages_commit "$commit"
   fi
   if [ "$SRC_UPDATE" = "true" ]; then
     if [ -n "$(git -C "$SRC_DIR" status --porcelain 2> /dev/null || true)" ]; then
-      src_warn "Bỏ qua git pull: $SRC_DIR có thay đổi cục bộ."
+      src_warn_t msg.skipping_git_pull_has_local_changes "$SRC_DIR"
     else
-      src_info "Đang cập nhật void-packages: git pull --ff-only"
-      git -C "$SRC_DIR" pull --ff-only || src_warn "git pull thất bại; tiếp tục với checkout hiện tại."
+      src_info_t msg.updating_void_packages_git_pull_ff
+      git -C "$SRC_DIR" pull --ff-only || src_warn_t msg.git_pull_failed_continuing_with_the
     fi
   fi
 }
@@ -170,10 +170,10 @@ _ensure_masterdir() {
   if [ -n "$found" ]; then
     return 0
   fi
-  src_info "Đang khởi tạo môi trường chroot (lần đầu tiên có thể mất vài phút)..."
+  src_info_t msg.initializing_the_chroot_the_first_run
   if ! _xbps_src binary-bootstrap; then
-    src_err "Khởi tạo masterdir thất bại (binary-bootstrap)."
-    src_err "Gợi ý: kiểm tra kết nối mạng và quyền sudo/doas, sau đó chạy lại."
+    src_err_t msg.initializing_the_masterdir_failed_binary_bootstrap
+    src_err_t msg.tip_check_your_network_connection_and
     return 1
   fi
 }
@@ -196,17 +196,17 @@ _installed_version() {
 _build_one() {
   local pkg="$1" ver inst rec rec_ver pkgfile repo
   if ! [[ "$pkg" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
-    src_err "Tên gói source không hợp lệ: $pkg"
+    src_err_t msg.invalid_source_package_name "$pkg"
     return 1
   fi
-  src_info "Đang chuẩn bị gói: $pkg"
+  src_info_t msg.preparing_package "$pkg"
   ver="$(_template_version "$pkg")" || {
-    src_err "Không có template cho '$pkg' trong $SRC_DIR."
-    src_err "Gợi ý: kiểm tra tên gói hoặc xem: $SRC_DIR/srcpkgs/$pkg/template"
+    src_err_t msg.no_template_for_in "$pkg" "$SRC_DIR"
+    src_err_t msg.tip_check_the_package_name_or "$SRC_DIR" "$pkg"
     return 1
   }
   [ -n "$ver" ] || {
-    src_err "Không đọc được version từ template của '$pkg'."
+    src_err_t msg.cannot_read_the_version_from_the "$pkg"
     return 1
   }
   inst="$(_installed_version "$pkg")"
@@ -214,17 +214,17 @@ _build_one() {
   rec_ver="${rec%% *}"
 
   if [ "$SRC_FORCE" != "1" ] && [ "$inst" = "$ver" ] && [ "$rec_ver" = "$ver" ]; then
-    src_info "Gói source '$pkg' đã up to date (${ver}); bỏ qua."
+    src_info_t msg.source_package_is_up_to_date "$pkg" "${ver}"
     return 0
   fi
   if [ -n "$inst" ] && [ "$inst" != "$ver" ] && [ -z "$rec" ]; then
-    src_warn "'$pkg' ${inst} đã được cài từ repo; pnix sẽ build ${ver} từ source."
+    src_warn_t msg.is_installed_from_the_repository_pnix "$pkg" "${inst}" "${ver}"
   fi
 
-  src_info "Đang build gói: $pkg (${ver})..."
+  src_info_t msg.building_package "$pkg" "${ver}"
   _xbps_src pkg "$pkg" || {
-    src_err "Build $pkg thất bại."
-    src_err "Gợi ý: kiểm tra kết nối mạng hoặc xem template tại: $SRC_DIR/srcpkgs/$pkg/template"
+    src_err_t msg.build_failed "$pkg"
+    src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
     return 1
   }
 
@@ -233,19 +233,19 @@ _build_one() {
     pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-*.xbps" 2> /dev/null | sort | head -n 1)"
   fi
   [ -n "$pkgfile" ] || {
-    src_err "Không tìm thấy gói đã build cho '$pkg' trong $SRC_DIR/hostdir/binpkgs."
-    src_err "Gợi ý: xem log build phía trên hoặc chạy: cd $SRC_DIR && ./xbps-src pkg $pkg"
+    src_err_t msg.no_built_package_found_for_in "$pkg" "$SRC_DIR"
+    src_err_t msg.tip_read_the_build_log_above "$SRC_DIR" "$pkg"
     return 1
   }
   repo="$(dirname "$pkgfile")"
 
-  src_info "Đang cài gói: $pkg từ $repo"
+  src_info_t msg.installing_package_from "$pkg" "$repo"
   elevate xbps-install -y --repository="$repo" "$pkg" || {
-    src_err "Cài $pkg thất bại (xbps-install)."
-    src_err "Gợi ý: kiểm tra quyền sudo/doas và log phía trên."
+    src_err_t msg.installing_failed_xbps_install "$pkg"
+    src_err_t msg.tip_check_sudo_doas_permissions_and
     return 1
   }
-  pnix_src_record_set "$pkg" "$ver" "$repo" || src_warn "Không ghi được record source của '$pkg'."
+  pnix_src_record_set "$pkg" "$ver" "$repo" || src_warn_t msg.cannot_write_the_source_record_for "$pkg"
 
   if [ "$SRC_KEEP_BINPKGS" != "true" ]; then
     rm -f "$pkgfile"
@@ -257,24 +257,24 @@ _build_one() {
 _build_only() {
   local pkg="$1" ver pkgfile
   if ! [[ "$pkg" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
-    src_err "Tên gói source không hợp lệ: $pkg"
+    src_err_t msg.invalid_source_package_name "$pkg"
     return 1
   fi
-  src_info "Đang chuẩn bị gói: $pkg"
+  src_info_t msg.preparing_package "$pkg"
   ver="$(_template_version "$pkg")" || {
-    src_err "Không có template cho '$pkg' trong $SRC_DIR."
-    src_err "Gợi ý: kiểm tra tên gói hoặc xem: $SRC_DIR/srcpkgs/$pkg/template"
+    src_err_t msg.no_template_for_in "$pkg" "$SRC_DIR"
+    src_err_t msg.tip_check_the_package_name_or "$SRC_DIR" "$pkg"
     return 1
   }
   pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-${ver}.*.xbps" 2> /dev/null | sort | head -n 1)"
   if [ -n "$pkgfile" ] && [ "$SRC_FORCE" != "1" ]; then
-    src_info "Đã có sẵn $pkg ${ver}: $pkgfile"
+    src_info_t msg.already_available "$pkg" "${ver}" "$pkgfile"
     return 0
   fi
-  src_info "Đang build gói: $pkg (${ver})..."
+  src_info_t msg.building_package "$pkg" "${ver}"
   if ! _xbps_src pkg "$pkg"; then
-    src_err "Build $pkg thất bại."
-    src_err "Gợi ý: kiểm tra kết nối mạng hoặc xem template tại: $SRC_DIR/srcpkgs/$pkg/template"
+    src_err_t msg.build_failed "$pkg"
+    src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
     return 1
   fi
   pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-${ver}.*.xbps" 2> /dev/null | sort | head -n 1)"
@@ -282,26 +282,26 @@ _build_only() {
     pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-*.xbps" 2> /dev/null | sort | head -n 1)"
   fi
   [ -n "$pkgfile" ] || {
-    src_err "Không tìm thấy artifact cho '$pkg' trong $SRC_DIR/hostdir/binpkgs."
+    src_err_t msg.no_artifact_found_for_in_hostdir "$pkg" "$SRC_DIR"
     return 1
   }
-  src_info "Artifact: $pkgfile"
+  src_info_t msg.artifact "$pkgfile"
 }
 
 _clean_workspace() {
   case "$SRC_CLEAN" in
     none) ;;
     build)
-      _xbps_src clean || src_warn "xbps-src clean thất bại."
-      _xbps_src clean-repocache || src_warn "xbps-src clean-repocache thất bại."
+      _xbps_src clean || src_warn_t msg.xbps_src_clean_failed
+      _xbps_src clean-repocache || src_warn_t msg.xbps_src_clean_repocache_failed
       ;;
     zap)
-      src_info "SRC_CLEAN=zap: xoá masterdir (lần build sau sẽ bootstrap lại)."
-      _xbps_src zap || src_warn "xbps-src zap thất bại."
+      src_info_t msg.src_clean_zap_removing_masterdir_the
+      _xbps_src zap || src_warn_t msg.xbps_src_zap_failed
       ;;
     *)
-      src_warn "SRC_CLEAN='$SRC_CLEAN' không hợp lệ; dùng 'build'."
-      _xbps_src clean || src_warn "xbps-src clean thất bại."
+      src_warn_t msg.src_clean_is_invalid_using_build "$SRC_CLEAN"
+      _xbps_src clean || src_warn_t msg.xbps_src_clean_failed
       ;;
   esac
 }
@@ -315,7 +315,7 @@ shift || true
 case "$cmd" in
   build)
     [ $# -gt 0 ] || {
-      src_err "build cần ít nhất một tên gói."
+      src_err_t msg.build_requires_at_least_one_package
       exit 1
     }
     trap '_pnix_src_cleanup' EXIT INT TERM HUP
@@ -330,7 +330,7 @@ case "$cmd" in
     ;;
   run)
     [ $# -gt 0 ] || {
-      src_err "run cần ít nhất một tên gói."
+      src_err_t msg.run_requires_at_least_one_package
       exit 1
     }
     trap '_pnix_src_cleanup' EXIT INT TERM HUP
@@ -345,12 +345,12 @@ case "$cmd" in
     ;;
   status)
     [ $# -gt 0 ] || {
-      src_err "status cần ít nhất một tên gói."
+      src_err_t msg.status_requires_at_least_one_package
       exit 1
     }
     for pkg in "$@"; do
       if [ ! -x "$SRC_DIR/xbps-src" ]; then
-        src_err "Không có checkout xbps-src tại $SRC_DIR."
+        src_err_t msg.no_xbps_src_checkout_at "$SRC_DIR"
         exit 1
       fi
       ver="$(_template_version "$pkg" || true)"
@@ -368,11 +368,11 @@ case "$cmd" in
     [ -x "$SRC_DIR/xbps-src" ] || exit 0
     trap '_pnix_src_cleanup' EXIT INT TERM HUP
     _pnix_src_lock || exit 1
-    src_info "Đang xoá masterdir và distfiles cũ của xbps-src..."
-    _xbps_src zap || src_warn "xbps-src zap thất bại."
-    _xbps_src purge-distfiles || src_warn "xbps-src purge-distfiles thất bại."
+    src_info_t msg.removing_xbps_src_masterdir_and_old
+    _xbps_src zap || src_warn_t msg.xbps_src_zap_failed
+    _xbps_src purge-distfiles || src_warn_t msg.xbps_src_purge_distfiles_failed
     if [ "${1:-}" = "--binpkgs" ]; then
-      src_info "Đang xoá binary packages cục bộ trong $SRC_DIR/hostdir/binpkgs."
+      src_info_t msg.removing_local_binary_packages_in_hostdir "$SRC_DIR"
       rm -rf "${SRC_DIR:?}/hostdir/binpkgs"
     fi
     rm -f "$CONF_PNIX" "$CONF_BAK"
@@ -381,7 +381,7 @@ case "$cmd" in
     _pnix_src_conf_restore
     ;;
   *)
-    src_err "Lệnh không hợp lệ: $cmd"
+    src_err_t msg.invalid_command "$cmd"
     show_help "$(basename "$0")"
     exit 1
     ;;

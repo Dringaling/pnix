@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (edit) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.unknown_option|Tùy chọn không hợp lệ: %s
+msg.only_one_profile_can_be_edited|Chỉ sửa được một profile mỗi lần.
+msg.created_hooks_file|Đã tạo hooks file: %s
+msg.profile_not_found_cannot_create_or|Không tìm thấy profile '%s'; không thể tạo hoặc sửa hooks.
+msg.profile_not_found_in_or|Không tìm thấy profile '%s' trong %s hoặc %s.
+msg.cancelled|Đã huỷ.
+msg.no_editor_found|Không tìm thấy editor.
+msg.set_pnix_editor_or_install_micro|Đặt PNIX_EDITOR, hoặc cài micro/nano/vi, hoặc đặt micro trong %s/vendor/micro/.
+msg.editing|Đang sửa: %s
+msg.editor_exited_with_status_file_left|Editor thoát với mã %s; file giữ nguyên.
+msg.syntax_error_in_bash_n_failed|Lỗi cú pháp trong %s (bash -n thất bại).
+msg.run_pnix_edit_again_to_fix|Chạy 'pnix-edit %s' lại để sửa.
+msg.tip_hooks_are_loaded_on_the|Gợi ý: hooks sẽ được nạp ở lần pnix-install/pnix-remove tiếp theo cho '%s'.
+msg.tip_run_pnix_install_to_apply|Gợi ý: chạy 'pnix-install %s' để áp dụng thay đổi.

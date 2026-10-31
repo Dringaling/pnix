@@ -1,0 +1,236 @@
+<!-- SPDX-FileCopyrightText: 2026 Dringaling -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# pnix cho người mới bắt đầu
+
+Tài liệu này dành cho người chưa quen dòng lệnh. Bạn không cần học Linux từ đầu:
+chỉ cần biết mở terminal, dán lệnh, đọc câu hỏi và trả lời. Mọi thay đổi lớn đều
+được pnix hỏi trước hoặc in cảnh báo rõ ràng.
+
+> pnix đang ở giai đoạn thử nghiệm, chưa deploy. Hãy dùng trên máy cá nhân hoặc
+> máy ảo; đọc kỹ profile trước khi cài.
+
+## 1. Terminal là gì?
+
+Terminal (còn gọi là dòng lệnh, shell) là cửa sổ để bạn gõ lệnh thay vì bấm chuột.
+Một số điều cần biết:
+
+- Mở terminal: thường là `Ctrl+Alt+T` trên nhiều bản Linux, hoặc tìm “Terminal”
+  trong menu ứng dụng.
+- Dán lệnh: `Ctrl+Shift+V` (một số terminal dùng `Ctrl+V` hoặc chuột phải).
+- Chạy lệnh: gõ xong nhấn `Enter`.
+- Dừng một lệnh đang chạy: `Ctrl+C`.
+- Khi thấy dấu nhắc như `$` hoặc `#`, terminal đang chờ bạn gõ lệnh. Dấu `#`
+  thường là tài khoản root (quản trị); hạn chế dùng root trực tiếp.
+
+Lệnh trong tài liệu được đặt trong khung như sau:
+
+```bash
+pnix-list
+```
+
+Bạn có thể copy nguyên dòng bên trong và dán vào terminal.
+
+## 2. `sudo` là gì và có nguy hiểm không?
+
+`sudo` cho phép chạy một lệnh với quyền quản trị. pnix chỉ dùng `sudo`/`doas` cho
+đúng lệnh cài/gỡ gói; các file profile vẫn thuộc người dùng thường.
+
+- Chỉ dùng `sudo` khi tài liệu nói rõ.
+- Không chạy `sudo pnix-install ...`; pnix sẽ tự nâng quyền khi cần.
+- Nếu bạn không chắc một lệnh làm gì, đừng chạy. Hãy hỏi hoặc đọc help trước.
+
+## 3. Cài pnix
+
+```bash
+git clone https://github.com/Dringaling/pnix.git
+cd pnix
+sudo make install
+```
+
+Trong lúc cài, pnix hỏi hai câu:
+
+1. **Ngôn ngữ hiển thị**: chọn `en`, `vi`, `zh`, ... rồi Enter. Enter giữ giá trị
+   hiện tại.
+2. **Editor mặc định**: chọn `micro` đi kèm, một editor phát hiện trên máy
+   (`nano`, `vim`, `geany`, VS Code, ...), hoặc để trống để pnix tự chọn.
+
+Lựa chọn được ghi vào `.pnix.config`. Đổi lại bất cứ lúc nào:
+
+```bash
+make configure
+```
+
+Kiểm tra lệnh đã cài:
+
+```bash
+pnix-list
+```
+
+Nếu terminal báo `pnix-list: command not found`, xem mục “Xử lý sự cố”.
+
+## 4. Tạo profile đầu tiên
+
+Profile là một file mô tả nhóm phần mềm bạn muốn cài cùng nhau. pnix biến profile
+thành một “metapackage” (gói mồi) chỉ chứa danh sách phụ thuộc.
+
+```bash
+pnix-init desktop
+```
+
+Kết quả:
+
+```text
+cached_profiles/<distro>/desktop/
+├── desktop.conf        # metadata + danh sách gói
+└── desktop-hooks.sh    # hook tuỳ chọn (post_install/post_remove)
+profiles/<distro>/desktop -> ...
+./desktop/ -> ...
+```
+
+Sửa profile bằng editor:
+
+```bash
+pnix-edit desktop
+```
+
+Nếu chưa quen editor, dùng `micro`: `Ctrl+S` lưu, `Ctrl+Q` thoát, `Ctrl+C/V/X`
+copy/paste/cắt, `Ctrl+F` tìm.
+
+## 5. Các trường trong `.conf`
+
+```bash
+NAME="desktop"          # bắt buộc, chữ thường, không thêm tiền tố
+VERSION="1.0_1"         # bắt buộc
+DESC="Desktop cơ bản"   # bắt buộc, mô tả ngắn
+DEPS="
+  firefox
+  vlc
+"                        # bắt buộc, danh sách gói
+```
+
+Tuỳ chọn:
+
+- `REPOS`: kho ngoài/VUR, ví dụ `REPOS="https://repo.example.org/x86_64"`.
+- `PRE_DEPS`: các cụm cài trước (repo, keyring, tooling), mỗi cụm cách nhau `---`.
+- `SRC_DEPS`: gói build bằng `xbps-src` (chỉ Void), ví dụ `google-chrome`.
+- `WARNING="..."`: cảnh báo hiển thị trước khi cài. Có thể nhiều dòng.
+- `HOOKS=true`: bật/tắt `post_install()`/`post_remove()`; mặc định bật. Đặt
+  `false` để tắt cho profile đó.
+
+Khi profile có `WARNING`, `pnix-install` in cảnh báo rồi hỏi:
+
+```text
+Continue installing 'desktop'? [y/N]
+```
+
+Enter = **không cài** (mặc định an toàn). Gõ `y` để tiếp tục. Trong CI/script,
+dùng `pnix-install -y desktop` sau khi đã đọc cảnh báo.
+
+## 6. Cài, gỡ và dọn
+
+```bash
+pnix-install desktop     # cài
+pnix-install -a          # cài mọi profile đang bật
+pnix-remove desktop      # gỡ metapackage, giữ profile
+pnix-remove -u desktop   # gỡ và lưu profile vào unused/
+pnix-gc                  # dọn gói mồ côi, symlink gãy
+```
+
+Một số cờ hữu ích:
+
+- `-n/--dry-run` (gc): chỉ in kế hoạch, không xoá gì.
+- `-y/--yes`: tự đồng ý câu hỏi (dùng cẩn thận).
+- `--assume-no`: tự từ chối; thắng cờ đồng ý.
+- `--no-hooks`: bỏ qua hook cho lần chạy đó.
+- `--`: mọi cờ sau dấu này được chuyển nguyên cho package manager.
+
+pnix **không bao giờ** xoá đệ quy dependency. Dọn gói mồ côi là việc của
+`pnix-gc`, và mặc định luôn hỏi trước.
+
+## 7. Ngôn ngữ log
+
+pnix hỗ trợ catalog log riêng cho từng ngôn ngữ:
+
+```text
+lang/
+├── en/     # English
+└── vi/     # Tiếng Việt
+```
+
+Mỗi file chứa các dòng `key|mẫu printf`, ví dụ:
+
+```text
+msg.skipped_profile|Skipped profile '%s'.
+```
+
+Chọn ngôn ngữ bằng `.pnix.config`:
+
+```bash
+PNIX_LANG=vi
+```
+
+hoặc tạm thời:
+
+```bash
+PNIX_LANG=vi pnix-install desktop
+```
+
+Không có bản dịch cho một key → pnix dùng bản tiếng Anh. Muốn thêm ngôn ngữ mới,
+tạo `lang/<code>/` với cùng bộ key; xem `plan/01-lib-plan.md`.
+
+## 8. Xử lý sự cố
+
+**`pnix-*: command not found`**
+
+- Kiểm tra `echo $PATH` có chứa `/usr/local/bin` không.
+- Chạy lại `sudo make install` trong thư mục pnix.
+
+**`Permission denied`**
+
+- Không dùng `sudo` cho `pnix-init/install/remove/gc`.
+- Nếu file trong repo thuộc root (do từng chạy sudo), sửa quyền:
+  `sudo chown -R "$USER":"$USER" /đường/dẫn/pnix`.
+
+**`Profile 'x' not found`**
+
+- Kiểm tra tên: `pnix-list` hoặc `pnix-init -l`.
+- Profile phải nằm trong `profiles/<distro>/` hoặc `cached_profiles/<distro>/`.
+
+**Không tìm thấy editor**
+
+- Chạy `make configure` để chọn editor, hoặc cài `nano`/`vim`, hoặc đặt micro
+  trong `vendor/micro/`.
+
+**Hook bị tắt**
+
+- `HOOKS=false` trong profile hoặc cờ `--no-hooks`. pnix in `[WARN]` nếu profile
+  có hook nhưng bị tắt.
+
+**Câu hỏi `[y/N]`**
+
+- Enter luôn là lựa chọn an toàn (Không).
+- Không chạy được tương tác? Dùng `-y` khi đã hiểu cảnh báo, hoặc
+  `PNIX_NO_PROMPT=1` (trả lời mặc định Không) cho CI.
+
+## 9. An toàn và giới hạn
+
+- pnix không tự thêm repo hệ thống; repo ngoài do profile khai báo qua `REPOS`.
+- Build từ source cần `void-packages` và có thể mất vài phút/lần đầu.
+- Profile là bash và được source; chỉ dùng profile bạn tin tưởng.
+- Kiểm tra `WARNING`, `REPOS`, `SRC_DEPS` trước khi cài profile lạ.
+- Dự án đang thử nghiệm; sao lưu dữ liệu quan trọng trước thay đổi lớn.
+
+## 10. Từ điển nhanh
+
+| Thuật ngữ | Nghĩa |
+| --- | --- |
+| Profile | File mô tả nhóm gói cần cài. |
+| Metapackage | Gói mồi không chứa code, chỉ kéo dependency. |
+| Repo | Kho chứa gói phần mềm. |
+| Hook | Hàm chạy sau khi cài/gỡ (`post_install`, `post_remove`). |
+| VUR | Void User Repository, kho do người dùng cộng đồng quản lý. |
+| `PNIX_LANG` | Mã ngôn ngữ log/help (`en`, `vi`, ...). |
+
+Xem thêm: `plan/00-main-plan.md`, `plan/convention.md`, và help từng lệnh
+(`pnix-install -h`).

@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (common) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.message_2|%s
+msg.command_failed_exit_at|Lệnh thất bại (exit %s) tại %s:%s: %s
+msg.aborting_re_run_with_bash_x|Đang dừng. Chạy lại với 'bash -x' để xem đầy đủ.
+msg.elevate_no_command_given|elevate: chưa có lệnh nào
+msg.elevate_neither_sudo_nor_doas_is|elevate: không có sudo hoặc doas
+msg.running_as_root_repository_files_will|Đang chạy bằng root: file trong repo sẽ thuộc root.
+msg.refusing_to_run_as_root_pnix|Từ chối chạy bằng root: pnix quản lý file trong repo này và tự nâng quyền cho lệnh package manager (sudo/doas).
+msg.run_it_as_your_normal_user|Hãy chạy bằng user thường. Chỉ đặt PNIX_ALLOW_ROOT=1 trong container dùng một lần (makepkg vẫn từ chối root).
+msg.refusing_recursive_dependency_removal_flag|Từ chối cờ xoá đệ quy/dependency '%s'.
+msg.pnix_remove_only_removes_its_own|pnix-remove chỉ xoá metapackage và helper của chính nó; dọn gói mồ côi thuộc về pnix-gc.
+msg.invalid_src_deps_entry_use_bare|Mục SRC_DEPS '%s' không hợp lệ: dùng tên gói thường, chữ thường.
+msg.no_help_file_found_for|Không tìm thấy file help cho '%s'

@@ -62,7 +62,7 @@ pnix_detect_env() {
     distro="$PNIX_FORCE_DISTRO"
   else
     if [ ! -r "$os_release" ]; then
-      log_err "Cannot read os-release file: $os_release" >&2
+      log_err_t msg.cannot_read_os_release_file "$os_release" >&2
       return 1
     fi
 
@@ -80,7 +80,7 @@ pnix_detect_env() {
     fi
 
     if [ -z "$distro" ]; then
-      log_err "Unsupported distribution: ID='${id:-}' ID_LIKE='${id_like:-}'" >&2
+      log_err_t msg.unsupported_distribution_id_id_like "${id:-}" "${id_like:-}" >&2
       return 1
     fi
   fi
@@ -93,14 +93,14 @@ pnix_detect_env() {
       local expected
       if expected="$(_pnix_backend_for_distro "$distro")"; then
         if [ "$expected" != "$backend" ]; then
-          log_err "Conflicting overrides: PNIX_FORCE_DISTRO='$distro' implies backend '$expected', but PNIX_FORCE_BACKEND='$backend'" >&2
+          log_err_t msg.conflicting_overrides_pnix_force_distro_implies "$distro" "$expected" "$backend" >&2
           return 1
         fi
       fi
     fi
   else
     if ! backend="$(_pnix_backend_for_distro "$distro")"; then
-      log_err "Unsupported distribution: '$distro'" >&2
+      log_err_t msg.unsupported_distribution "$distro" >&2
       return 1
     fi
   fi

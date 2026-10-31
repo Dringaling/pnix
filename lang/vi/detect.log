@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (detect) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.cannot_read_os_release_file|Không đọc được file os-release: %s
+msg.unsupported_distribution_id_id_like|Distro không được hỗ trợ: ID='%s' ID_LIKE='%s'
+msg.conflicting_overrides_pnix_force_distro_implies|Ghi đè xung đột: PNIX_FORCE_DISTRO='%s' suy ra backend '%s', nhưng PNIX_FORCE_BACKEND='%s'
+msg.unsupported_distribution|Distro không được hỗ trợ: '%s'

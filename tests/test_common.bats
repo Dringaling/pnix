@@ -81,25 +81,6 @@ EOF
 	[ "$status" -eq 0 ]
 }
 
-@test "log_info: prints [INFO] to stdout" {
-	run log_info "hello"
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"[INFO]"* ]]
-	[[ "$output" == *"hello"* ]]
-}
-
-@test "log_warn: prints [WARN] to stderr" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; log_warn 'careful' 2>&1 1>/dev/null"
-	[[ "$output" == *"[WARN]"* ]]
-	[[ "$output" == *"careful"* ]]
-}
-
-@test "log_err: prints [ERROR] to stderr" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; log_err 'boom' 2>&1 1>/dev/null"
-	[[ "$output" == *"[ERROR]"* ]]
-	[[ "$output" == *"boom"* ]]
-}
-
 @test "show_help: PNIX_LANG selects language" {
 	local dir="$BATS_TEST_TMPDIR/help"
 	mkdir -p "$dir"

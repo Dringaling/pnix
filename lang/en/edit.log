@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (edit) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.unknown_option|Unknown option: %s
+msg.only_one_profile_can_be_edited|Only one profile can be edited at a time.
+msg.created_hooks_file|Created hooks file: %s
+msg.profile_not_found_cannot_create_or|Profile '%s' not found; cannot create or edit its hooks.
+msg.profile_not_found_in_or|Profile '%s' not found in %s or %s.
+msg.cancelled|Cancelled.
+msg.no_editor_found|No editor found.
+msg.set_pnix_editor_or_install_micro|Set PNIX_EDITOR, or install micro/nano/vi, or place micro in %s/vendor/micro/.
+msg.editing|Editing: %s
+msg.editor_exited_with_status_file_left|Editor exited with status %s; file left unchanged.
+msg.syntax_error_in_bash_n_failed|Syntax error in %s (bash -n failed).
+msg.run_pnix_edit_again_to_fix|Run 'pnix-edit %s' again to fix it.
+msg.tip_hooks_are_loaded_on_the|Tip: hooks are loaded on the next pnix-install/pnix-remove for '%s'.
+msg.tip_run_pnix_install_to_apply|Tip: run 'pnix-install %s' to apply the changes.

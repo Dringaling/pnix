@@ -42,7 +42,7 @@ fi
 # ------------------------------------------------------------------------------
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-list.sh"
 if [ ! -x "$DRIVER" ]; then
-  log_err "Backend driver not found or not executable: $DRIVER"
+  log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 

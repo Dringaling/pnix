@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_install) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.no_profile_given|Chưa truyền profile.
+msg.profile_not_found_2|Không tìm thấy profile: %s
+msg.invalid_hooks_in_hooks_stay_enabled|HOOKS='%s' không hợp lệ trong %s; hooks vẫn bật.
+msg.hooks_disabled_for_post_install_will|Hooks bị tắt (%s) cho %s; post_install() sẽ không chạy.
+msg.is_missing_name_version_or_desc|%s thiếu NAME, VERSION hoặc DESC.
+msg.has_an_invalid_name_use_lowercase|%s có NAME không hợp lệ: dùng chữ thường [a-z0-9+._-], ngắn gọn, tránh tên lệnh pnix.
+msg.cannot_read_the_ownership_token_from|Không đọc được token sở hữu từ %s
+msg.cannot_derive_the_package_name_for|Không tạo được tên package cho '%s'.
+msg.cannot_compute_a_digest_for|Không tính được digest cho %s.
+msg.profile_is_up_to_date_nothing|Profile '%s' đã up to date (%s %s); không cần làm gì.
+msg.building_metapackage|Đang build metapackage: %s-%s
+msg.equivs_build_did_not_produce_a|equivs-build không tạo file .deb cho '%s'.
+msg.installing_via_apt_get|Đang cài bằng apt-get: %s
+msg.equivs_build_not_found_installing_equivs|Không tìm thấy equivs-build; đang cài 'equivs'...
+msg.pre_requisite_stage_failed_for|Stage tiền đề %s lỗi cho '%s'.
+msg.running_post_install_for|Đang chạy post_install() cho %s...
+msg.cannot_record_the_build_digest_in|Không ghi được build digest vào %s.
+msg.profile_installed_successfully|Profile '%s' đã cài thành công.
+msg.invalid_spdx_license_identifier_falling_back|SPDX license '%s' không hợp lệ; dùng CC0-1.0.
+msg.makepkg_not_found_installing_base_devel|Không tìm thấy makepkg; đang cài 'base-devel'...
+msg.makepkg_did_not_produce_a_package|makepkg không tạo file package cho '%s'.
+msg.installing_via_pacman|Đang cài bằng pacman: %s
+msg.simulated_backend_failure_mock_backend_fail|Mô phỏng backend lỗi (MOCK_BACKEND_FAIL=1).
+msg.indexing_local_repository|Đang đánh index repository cục bộ...
+msg.installing_via_xbps_install|Đang cài bằng xbps-install: %s
+msg.missing_build_tooling_template|Thiếu template tooling build: %s
+msg.created_build_tooling_profile|Đã tạo profile tooling build: %s
+msg.installing_build_tooling_profile_pnix_token|Đang cài profile tooling build: pnix-<token>-xbps-src-tools
+msg.cannot_install_the_xbps_src_build|Không cài được profile tooling xbps-src.
+msg.building_source_package_s|Đang build gói source: %s
+msg.source_build_failed_for|Build source lỗi cho '%s'.

@@ -41,7 +41,7 @@ fi
 # 5. VALIDATE ARGUMENTS
 # ------------------------------------------------------------------------------
 if [ $# -eq 0 ]; then
-  log_err "Missing package name."
+  log_err_t msg.missing_package_name
   show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-why"
   exit 1
 fi
@@ -51,7 +51,7 @@ fi
 # ------------------------------------------------------------------------------
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-why.sh"
 if [ ! -x "$DRIVER" ]; then
-  log_err "Backend driver not found or not executable: $DRIVER"
+  log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 

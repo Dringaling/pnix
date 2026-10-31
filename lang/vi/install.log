@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (install) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.y_yes_assume_yes_no_confirm|-y/--yes/--assume-yes/--no-confirm và --assume-no được dùng cùng lúc; --assume-no thắng.
+msg.profile_already_imported_at_source_left|Profile đã được import tại %s; file nguồn giữ nguyên.
+msg.cached_profile_already_exists_at_with|Profile cache '%s' đã tồn tại tại %s với nội dung khác.
+msg.source_left_unchanged_answer_y_or|File nguồn giữ nguyên. Trả lời y, hoặc chạy lại với --overwrite, để thay bản cache.
+msg.overwrote_hooks_file_source_left_unchanged|Đã ghi đè hooks: %s (nguồn giữ nguyên)
+msg.overwrote_cached_profile_at_source_left|Đã ghi đè profile cache tại %s (nguồn giữ nguyên)
+msg.a_flat_cached_profile_already_exists|Đã có profile cache một file tại %s/%s.conf; chạy pnix-gc hoặc xoá trước.
+msg.copied_hooks_file_hooks_sh_source|Đã copy hooks: %s/%s-hooks.sh (nguồn giữ nguyên)
+msg.imported_profile_into_moved_from|Đã import profile vào %s (chuyển từ %s)
+msg.imported_profile_into_source_left_unchanged|Đã import profile vào %s (nguồn giữ nguyên)
+msg.replaced_single_file_entry_with_the|Đã thay entry một file '%s' bằng thư mục profile.
+msg.cannot_register_already_exists_and_is|Không thể đăng ký '%s': '%s' đã tồn tại và không phải symlink (chạy pnix-gc).
+msg.rolled_back_symlink|Đã rollback symlink: %s
+msg.profile_declares_a_warning_refusing_to|Profile '%s' có WARNING; từ chối cài (--assume-no).
+msg.profile_declares_a_warning_not_installing|Profile '%s' có WARNING; không cài (câu trả lời mặc định là không).
+msg.review_it_and_re_run_with|Hãy đọc cảnh báo và chạy lại với -y (hoặc --yes) để chấp nhận.
+msg.skipped_profile|Đã bỏ qua profile '%s'.
+msg.conf_has_an_invalid_name_use|'%s.conf' có NAME không hợp lệ: dùng chữ thường [a-z0-9+._-], ngắn gọn, và tránh tên lệnh pnix.
+msg.conf_is_missing_required_fields_name|'%s.conf' thiếu trường bắt buộc (NAME, VERSION, DESC, DEPS) hoặc không phải bash hợp lệ.
+msg.hooks_file_has_a_syntax_error|Hooks file bị lỗi cú pháp: %s
+msg.tip_store_this_profile_as_conf|Gợi ý: lưu profile này tại %s/%s/%s.conf và giữ hooks trong %s-hooks.sh.
+msg.tip_move_post_install_post_remove|Gợi ý: chuyển post_install()/post_remove() vào %s để shellcheck và test được.
+msg.installing_profile|Đang cài profile: %s
+msg.backend_failed_for|Backend lỗi cho '%s'.
+msg.skipping_link_already_exists|Bỏ qua link: '%s' đã tồn tại.
+msg.linked|Đã link: %s -> %s
+msg.no_profiles_found_in|Không có profile trong %s
+msg.profile_not_found|Không tìm thấy profile '%s'.

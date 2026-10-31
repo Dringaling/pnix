@@ -58,18 +58,18 @@ for arg in "$@"; do
       exit 0
       ;;
     *)
-      log_err "Không nhận diện được tùy chọn '$arg'"
+      log_err_t msg.unrecognized_option "$arg"
       exit 1
       ;;
   esac
 done
 
 if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
-  log_warn "-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins (no cleanup questions)."
+  log_warn_t msg.y_yes_assume_yes_no_confirm_2
 fi
 
 TOKEN="$(pnix_token)" || {
-  log_err "Không tìm thấy token sở hữu trong $(pnix_state_file); chạy 'pnix-init' trước."
+  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
 }
 
@@ -81,14 +81,14 @@ done
 
 if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
-  echo " [CHẾ ĐỘ DRY-RUN] Backend ${PNIX_BACKEND}ix-gc: chỉ mô phỏng"
+  pnix_msg msg.dry_run_backend_simulation "${PNIX_BACKEND}"
   echo "======================================================================"
 fi
 
 # ------------------------------------------------------------------------------
 # 3. ĐỐI CHIẾU VÀ TÌM METAPACKAGE THỪA
 # ------------------------------------------------------------------------------
-echo "==> [1/2] Đối chiếu metapackage 'pnix-${TOKEN}-*' với danh sách profile đang kích hoạt..."
+pnix_msg msg.1_2_comparing_metapackages_pnix_with "${TOKEN}"
 TO_REMOVE=()
 
 while IFS= read -r pkg; do
@@ -102,7 +102,7 @@ while IFS= read -r pkg; do
     pnix_pkg_name_matches "$pkg_name" any || continue
   elif ! pnix_pkg_name_matches "$pkg_name"; then
     case "$pkg_name" in
-      pnix-*) log_warn "Bỏ qua '$pkg_name': tên giống của pnix nhưng khác token sở hữu." ;;
+      pnix-*) log_warn_t msg.skipping_pnix_like_name_with_a "$pkg_name" ;;
     esac
     continue
   fi
@@ -124,43 +124,43 @@ done < <(xbps-query -m 2> /dev/null || true)
 
 if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   if [ "$DRY_RUN" = true ]; then
-    echo "  [DRY-RUN] Sẽ gỡ bỏ ${#TO_REMOVE[@]} metapackage thừa khỏi hệ thống:"
+    pnix_msg msg.dry_run_would_remove_stale_metapackage_2 "${#TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
       echo "    - $pkg"
     done
   else
-    echo "--> Đang gỡ bỏ ${#TO_REMOVE[@]} metapackage không còn quản lý..."
+    pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}"
     elevate xbps-remove -y "${TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
-      pnix_record_del "$pkg" || log_warn "Cannot drop the build record for $pkg."
+      pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
     done
   fi
 else
-  echo "--> Hệ thống đồng bộ, không có metapackage thừa."
+  pnix_msg msg.system_is_in_sync_no_stale
 fi
 
 # ------------------------------------------------------------------------------
 # 4. QUÉT VÀ DỌN THƯ VIỆN MỒ CÔI (ORPHANS) & CACHE
 # ------------------------------------------------------------------------------
-echo "==> [2/2] Kiểm tra thư viện mồ côi (orphans) và cache gói..."
+pnix_msg msg.2_2_checking_orphaned_packages_and_2
 if [ "$DRY_RUN" = true ]; then
   mapfile -t CURRENT_ORPHANS < <(xbps-query -oO 2> /dev/null || true)
   if [ ${#CURRENT_ORPHANS[@]} -gt 0 ]; then
-    echo "  [DRY-RUN] Danh sách orphan packages hiện tại sẽ bị xóa bởi 'xbps-remove -o':"
+    pnix_msg msg.dry_run_current_orphan_packages_that
     for orph in "${CURRENT_ORPHANS[@]}"; do
       echo "    - $orph"
     done
   else
-    echo "  [DRY-RUN] Hiện chưa có package mồ côi nào trên hệ thống."
+    pnix_msg msg.dry_run_no_orphaned_packages_currently
   fi
 
   if [ ${#TO_REMOVE[@]} -gt 0 ]; then
-    echo "  [DRY-RUN] Lưu ý: Sau khi ${#TO_REMOVE[@]} metapackage ở bước [1/2] thực sự bị gỡ,"
+    pnix_msg msg.dry_run_note_after_the_metapackage "${#TO_REMOVE[@]}"
     echo "            các dependency độc quyền của chúng sẽ xuất hiện thêm trong danh sách orphan này."
   fi
-  echo "  [DRY-RUN] Sẽ dọn sạch cache tải về trong /var/cache/xbps (tương đương xbps-remove -O)."
+  pnix_msg msg.dry_run_would_clean_the_download
 else
-  echo "--> Đang dọn thư viện mồ côi và làm sạch cache gói..."
+  pnix_msg msg.cleaning_orphaned_packages_and_the_package
   elevate xbps-remove -yoO
 fi
 
@@ -193,9 +193,9 @@ pnix_gc_confirm() {
 SRC_DIR="$(pnix_setting PNIX_SRC_DIR "$HOME/void-packages")"
 if [ -x "${SRC_DIR}/xbps-src" ]; then
   if [ "$DRY_RUN" = true ]; then
-    echo "==> [3/3] Workspace xbps-src: ${SRC_DIR} ($(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}'))"
-    echo "  [DRY-RUN] Hỏi (mặc định Không): dọn build directory bằng 'xbps-src clean' + 'clean-repocache'."
-    echo "  [DRY-RUN] Hỏi (mặc định Không): xoá masterdir/distfiles cũ/binpkgs bằng 'zap' + 'purge-distfiles'."
+    pnix_msg msg.3_3_workspace_xbps_src "${SRC_DIR}" "$(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}')"
+    pnix_msg msg.dry_run_prompt_default_no_clean
+    pnix_msg msg.dry_run_prompt_default_no_remove
   else
     do_clean=false
     do_purge=false
@@ -206,20 +206,20 @@ if [ -x "${SRC_DIR}/xbps-src" ]; then
       do_purge=true
     fi
     if [ "$do_purge" = true ]; then
-      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" purge --binpkgs || log_warn "xbps-src purge gặp lỗi."
+      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" purge --binpkgs || log_warn_t msg.xbps_src_purge_failed
     elif [ "$do_clean" = true ]; then
-      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" clean || log_warn "xbps-src clean gặp lỗi."
+      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" clean || log_warn_t msg.xbps_src_clean_failed
     else
-      echo "--> Bỏ qua dọn workspace xbps-src."
+      pnix_msg msg.skipping_xbps_src_workspace_cleanup
     fi
   fi
 else
-  echo "--> Không có xbps-src tại ${SRC_DIR}; bỏ qua dọn workspace."
+  pnix_msg msg.no_xbps_src_at_skipping_workspace "${SRC_DIR}"
 fi
 
 echo ""
 if [ "$DRY_RUN" = true ]; then
-  echo "==> Backend ${PNIX_BACKEND}ix-gc: mô phỏng hoàn tất."
+  pnix_msg msg.backend_ix_gc_simulation_complete "${PNIX_BACKEND}"
 else
-  echo "==> Backend ${PNIX_BACKEND}ix-gc: hoàn tất."
+  pnix_msg msg.backend_ix_gc_complete "${PNIX_BACKEND}"
 fi

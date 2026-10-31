@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (src) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.source_builds_src_deps_are_only|Source builds (SRC_DEPS) are only supported by the xbps backend (Void).
+msg.restored_to_its_original_state|Restored %s to its original state.
+msg.another_source_build_is_already_running|Another source build is already running (lock: %s).
+msg.if_no_build_is_running_remove|If no build is running, remove the lock and retry.
+msg.low_free_space_at_kib_available|Low free space at %s: %s KiB available, %s KiB required.
+msg.reusing_void_packages|Reusing void-packages: %s
+msg.exists_but_has_no_xbps_src|%s exists but has no xbps-src; point PNIX_SRC_DIR at a valid checkout.
+msg.no_void_packages_checkout_yet_cloning|No void-packages checkout yet; cloning --depth=1 (the first run can take a few minutes)...
+msg.message|  %s -> %s
+msg.cloning_void_packages_failed|Cloning void-packages failed.
+msg.tip_check_your_network_connection_or|Tip: check your network connection or set PNIX_SRC_REPO to an existing checkout.
+msg.is_not_writable_by_fix_permissions|%s is not writable by %s; fix permissions (e.g. sudo chown -R %s "%s").
+msg.void_packages_commit|void-packages commit: %s
+msg.skipping_git_pull_has_local_changes|Skipping git pull: %s has local changes.
+msg.updating_void_packages_git_pull_ff|Updating void-packages: git pull --ff-only
+msg.git_pull_failed_continuing_with_the|git pull failed; continuing with the current checkout.
+msg.initializing_the_chroot_the_first_run|Initializing the chroot (the first run can take a few minutes)...
+msg.initializing_the_masterdir_failed_binary_bootstrap|Initializing the masterdir failed (binary-bootstrap).
+msg.tip_check_your_network_connection_and|Tip: check your network connection and sudo/doas permissions, then retry.
+msg.invalid_source_package_name|Invalid source package name: %s
+msg.preparing_package|Preparing package: %s
+msg.no_template_for_in|No template for '%s' in %s.
+msg.tip_check_the_package_name_or|Tip: check the package name or inspect: %s/srcpkgs/%s/template
+msg.cannot_read_the_version_from_the|Cannot read the version from the template for '%s'.
+msg.source_package_is_up_to_date|Source package '%s' is up to date (%s); skipping.
+msg.is_installed_from_the_repository_pnix|'%s' %s is installed from the repository; pnix will build %s from source.
+msg.building_package|Building package: %s (%s)...
+msg.build_failed|Build %s failed.
+msg.tip_check_your_network_connection_or_2|Tip: check your network connection or inspect the template at: %s/srcpkgs/%s/template
+msg.no_built_package_found_for_in|No built package found for '%s' in %s/hostdir/binpkgs.
+msg.tip_read_the_build_log_above|Tip: read the build log above or run: cd %s && ./xbps-src pkg %s
+msg.installing_package_from|Installing package: %s from %s
+msg.installing_failed_xbps_install|Installing %s failed (xbps-install).
+msg.tip_check_sudo_doas_permissions_and|Tip: check sudo/doas permissions and the log above.
+msg.cannot_write_the_source_record_for|Cannot write the source record for '%s'.
+msg.already_available|Already available %s %s: %s
+msg.no_artifact_found_for_in_hostdir|No artifact found for '%s' in %s/hostdir/binpkgs.
+msg.artifact|Artifact: %s
+msg.xbps_src_clean_repocache_failed|xbps-src clean-repocache failed.
+msg.src_clean_zap_removing_masterdir_the|SRC_CLEAN=zap: removing masterdir (the next build will bootstrap again).
+msg.xbps_src_zap_failed|xbps-src zap failed.
+msg.src_clean_is_invalid_using_build|SRC_CLEAN='%s' is invalid; using 'build'.
+msg.build_requires_at_least_one_package|build requires at least one package name.
+msg.run_requires_at_least_one_package|run requires at least one package name.
+msg.status_requires_at_least_one_package|status requires at least one package name.
+msg.no_xbps_src_checkout_at|No xbps-src checkout at %s.
+msg.removing_xbps_src_masterdir_and_old|Removing xbps-src masterdir and old distfiles...
+msg.xbps_src_purge_distfiles_failed|xbps-src purge-distfiles failed.
+msg.removing_local_binary_packages_in_hostdir|Removing local binary packages in %s/hostdir/binpkgs.
+msg.invalid_command|Invalid command: %s

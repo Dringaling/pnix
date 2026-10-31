@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (gc) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.unrecognized_option|Không nhận diện được tùy chọn '%s'
+msg.no_ownership_token_in_run_pnix|Không tìm thấy token sở hữu trong %s; chạy 'pnix-init' trước.
+msg.skipping_already_present_in|Bỏ qua '%s': đã có trong %s. (%s)
+msg.backend_driver_not_found|Không tìm thấy driver backend: %s
+msg.backend_ix_gc_exited_with_status|Backend '%six-gc' kết thúc với mã lỗi %s.
+msg.1_3_scanning_broken_symlinks_in|==> [1/3] Quét symlink hỏng trong %s...
+msg.dry_run_would_remove_broken_symlink|  [DRY-RUN] Sẽ xóa symlink gãy: %s -> %s
+msg.removed_broken_symlink|--> Xóa symlink gãy: %s
+msg.no_broken_symlinks_found|--> Không phát hiện symlink gãy nào.
+msg.1b_3_normalizing_non_symlink_entries|==> [1b/3] Chuẩn hoá entry không phải symlink trong %s...
+msg.dry_run_would_move_into_and|  [DRY-RUN] Sẽ chuyển '%s' vào %s và tạo symlink.
+msg.normalized_symlink|--> Đã chuẩn hoá '%s': %s + symlink.
+msg.every_entry_in_profiles_is_a|--> Mọi entry trong profiles/ đều là symlink.
+msg.2_3_building_the_active_package|==> [2/3] Lập danh sách package hợp lệ từ profiles/...
+msg.found_valid_active_profiles|--> Tìm thấy %s profile đang kích hoạt hợp lệ.
+msg.3_3_handing_off_to_backend|==> [3/3] Chuyển giao cho backend '%s'...
+msg.extra_checking_directory|==> [Bổ sung] Kiểm tra thư mục %s...
+msg.dry_run_would_permanently_delete_archived|  [DRY-RUN] Sẽ xóa vĩnh viễn %s file lưu trữ trong unused/:
+msg.cleaned_directory|--> Đã dọn sạch thư mục %s.
+msg.unused_is_already_empty|--> Thư mục unused/ hiện đang rỗng.
+msg.simulation_complete_run_without_dry_run|==> Mô phỏng hoàn tất! Chạy '%s' không có cờ --dry-run để thực thi thật.
+msg.garbage_collection_completed_successfully|==> Chu trình Garbage Collection đã hoàn tất thành công!
+msg.dry_run_mode_banner| [CHẾ ĐỘ DRY-RUN] Chỉ mô phỏng và kiểm tra, không ghi đè hay xóa hệ thống

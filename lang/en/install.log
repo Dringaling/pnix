@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (install) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.y_yes_assume_yes_no_confirm|-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins.
+msg.profile_already_imported_at_source_left|Profile already imported at %s; source left unchanged.
+msg.cached_profile_already_exists_at_with|Cached profile '%s' already exists at %s with different content.
+msg.source_left_unchanged_answer_y_or|Source left unchanged. Answer y, or re-run with --overwrite, to replace the cached copy.
+msg.overwrote_hooks_file_source_left_unchanged|Overwrote hooks file: %s (source left unchanged)
+msg.overwrote_cached_profile_at_source_left|Overwrote cached profile at %s (source left unchanged)
+msg.a_flat_cached_profile_already_exists|A flat cached profile already exists at %s/%s.conf; run pnix-gc or remove it first.
+msg.copied_hooks_file_hooks_sh_source|Copied hooks file: %s/%s-hooks.sh (source left unchanged)
+msg.imported_profile_into_moved_from|Imported profile into %s (moved from %s)
+msg.imported_profile_into_source_left_unchanged|Imported profile into %s (source left unchanged)
+msg.replaced_single_file_entry_with_the|Replaced single-file entry '%s' with the profile directory.
+msg.cannot_register_already_exists_and_is|Cannot register '%s': '%s' already exists and is not a symlink (run pnix-gc).
+msg.rolled_back_symlink|Rolled back symlink: %s
+msg.profile_declares_a_warning_refusing_to|Profile '%s' declares a WARNING; refusing to install (--assume-no).
+msg.profile_declares_a_warning_not_installing|Profile '%s' declares a WARNING; not installing (default answer is no).
+msg.review_it_and_re_run_with|Review it and re-run with -y (or --yes) to accept.
+msg.skipped_profile|Skipped profile '%s'.
+msg.conf_has_an_invalid_name_use|'%s.conf' has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names.
+msg.conf_is_missing_required_fields_name|'%s.conf' is missing required fields (NAME, VERSION, DESC, DEPS) or is not valid bash.
+msg.hooks_file_has_a_syntax_error|Hooks file has a syntax error: %s
+msg.tip_store_this_profile_as_conf|Tip: store this profile as %s/%s/%s.conf and keep hooks in %s-hooks.sh.
+msg.tip_move_post_install_post_remove|Tip: move post_install()/post_remove() into %s so they can be shellchecked and tested.
+msg.installing_profile|Installing profile: %s
+msg.backend_failed_for|Backend failed for '%s'.
+msg.skipping_link_already_exists|Skipping link: '%s' already exists.
+msg.linked|Linked: %s -> %s
+msg.no_profiles_found_in|No profiles found in %s
+msg.profile_not_found|Profile '%s' not found.

@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (tool) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.tool.missing_command|Thiếu lệnh. Dùng --help để xem cách dùng.
+msg.tool.unknown_command|Lệnh hoặc tùy chọn không hợp lệ: %s
+msg.tool.invalid_module|Tên module không hợp lệ: %s
+msg.tool.invalid_key|Key message không hợp lệ: %s
+msg.tool.invalid_lang|Mã ngôn ngữ không hợp lệ: %s
+msg.tool.missing_lang|Không thấy thư mục ngôn ngữ: %s
+msg.tool.no_languages|Không có thư mục ngôn ngữ nào trong lang/.
+msg.tool.text_empty|Nội dung message rỗng.
+msg.tool.text_newline|Message phải nằm trên một dòng; dùng \\n cho xuống dòng.
+msg.tool.text_control|Message chứa ký tự điều khiển.
+msg.tool.text_utf8|Message không phải UTF-8 hợp lệ.
+msg.tool.text_emoji|Không cho phép emoji hoặc ký tự trang trí trong message.
+msg.tool.text_percent|Chỉ cho phép %%s và %%%% làm placeholder printf.
+msg.tool.text_backslash|Chỉ cho phép escape \\n trong message.
+msg.tool.key_exists|Key đã tồn tại: %s
+msg.tool.key_missing|Không tìm thấy key '%s' trong ngôn ngữ '%s'.
+msg.tool.key_ambiguous|Key '%s' xuất hiện trong nhiều file của '%s': %s
+msg.tool.module_missing|Không thấy file catalog: %s
+msg.tool.wrote_file|Đã ghi %s
+msg.tool.check_ok|Catalog hợp lệ: %s key trên %s ngôn ngữ.
+msg.tool.check_malformed|Dòng catalog không hợp lệ trong %s:%s
+msg.tool.check_duplicate|Key trùng '%s' trong '%s'.
+msg.tool.check_missing|Thiếu key '%s' trong '%s'.
+msg.tool.check_placeholder|Số placeholder khác nhau cho '%s': %s
+msg.tool.check_extra|Key '%s' chỉ tồn tại trong '%s'.

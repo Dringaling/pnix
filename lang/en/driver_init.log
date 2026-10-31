@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_init) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.editor_exited_with_an_error|Editor exited with an error.
+msg.profile_not_found_in|Profile '%s' not found in %s
+msg.destination_already_exists|Destination already exists: %s
+msg.duplicated|Duplicated '%s' -> '%s'
+msg.cached|Cached:  %s
+msg.profile|Profile: %s/%s
+msg.already_linked_to_nothing_to_do|'%s/' already linked to %s; nothing to do.
+msg.already_exists_as_a_symlink_in|'%s/' already exists as a symlink in the current directory.
+msg.already_linked_to_nothing_to_do_2|'%s' already linked to %s; nothing to do.
+msg.is_a_symlink_outside_refusing_to|'%s' is a symlink outside %s; refusing to move it.
+msg.conf_exists_but_is_invalid_missing|'%s.conf' exists but is invalid (missing NAME, VERSION, DESC, DEPS, TAGS or bad bash syntax).
+msg.please_fix_or_remove_it_or|Please fix or remove it, or use a different output name (-o).
+msg.cannot_migrate_destination_already_exists_at|Cannot migrate '%s': destination already exists at %s
+msg.moved_existing_into_and_re_linked|Moved existing '%s' into %s and re-linked.
+msg.tip_move_post_install_post_remove_2|Tip: move post_install()/post_remove() into %s/%s-hooks.sh.
+msg.template_not_found_in|Template '%s' not found in %s
+msg.venv_directory_does_not_exist_skipping|Venv directory '%s' does not exist. Skipping venv scan.
+msg.scanning_so_files_in|Scanning .so files in '%s'...
+msg.detected_missing_shared_libraries|Detected %s missing shared libraries.
+msg.all_shared_libraries_in_are_satisfied|All shared libraries in '%s' are satisfied.
+msg.creating_from_template|Creating '%s' from template '%s'...
+msg.no_template_found_using_built_in|No template found. Using built-in fallback template.
+msg.skipping_link_already_exists_2|Skipping link: '%s/%s' already exists.
+msg.linked_2|Linked:  %s/%s -> %s
+msg.created|Created: %s
+msg.hooks|Hooks:   %s
+msg.edit_the_profile_then_run_pnix|Edit the profile, then run: pnix-install %s

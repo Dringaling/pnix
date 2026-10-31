@@ -54,7 +54,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --lang)
       [ "$#" -ge 2 ] || {
-        log_err "--lang needs a value."
+        log_err_t msg.lang_needs_a_value
         exit 2
       }
       LANG_OVERRIDE="$2"
@@ -63,7 +63,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --editor)
       [ "$#" -ge 2 ] || {
-        log_err "--editor needs a value."
+        log_err_t msg.editor_needs_a_value
         exit 2
       }
       EDITOR_OVERRIDE="$2"
@@ -87,7 +87,7 @@ while [ "$#" -gt 0 ]; do
       exit 0
       ;;
     *)
-      log_err "Unknown option: $1"
+      log_err_t msg.unknown_option "$1"
       usage >&2
       exit 2
       ;;
@@ -129,11 +129,11 @@ _current_editor() {
 set_language() {
   local code="${1:-}"
   if ! _valid_lang_code "$code"; then
-    log_warn "Invalid language code '$code'; expected something like en, vi, zh."
+    log_warn_t msg.invalid_language_code_expected_something_like "$code"
     return 1
   fi
   pnix_config_set PNIX_LANG "$code" "$CONFIG_FILE"
-  log_info "PNIX_LANG=$code"
+  log_info_t msg.pnix_lang "$code"
 }
 
 set_editor() {
@@ -142,11 +142,11 @@ set_editor() {
     choice=""
   fi
   if [ -n "$choice" ] && [ "$choice" != "@bundled" ] && ! command -v "$choice" > /dev/null 2>&1; then
-    log_warn "Editor '$choice' is not on PATH."
+    log_warn_t msg.editor_is_not_on_path "$choice"
     return 1
   fi
   pnix_config_set PNIX_EDITOR "$choice" "$CONFIG_FILE"
-  log_info "PNIX_EDITOR=${choice:-auto}"
+  log_info_t msg.pnix_editor "${choice:-auto}"
 }
 
 prompt_language() {
@@ -173,7 +173,7 @@ prompt_language() {
       if [ "$choice" -ge 1 ] && [ "$choice" -le "${#codes[@]}" ]; then
         set_language "${codes[$((choice - 1))]}" || true
       else
-        log_warn "Invalid choice '$choice'; keeping $current."
+        log_warn_t msg.invalid_choice_keeping "$choice" "$current"
       fi
       ;;
   esac
@@ -222,7 +222,7 @@ prompt_editor() {
       if [ "$choice" -ge 1 ] && [ "$choice" -le "${#values[@]}" ]; then
         selection="${values[$((choice - 1))]}"
       else
-        log_warn "Invalid choice '$choice'; keeping $current."
+        log_warn_t msg.invalid_choice_keeping "$choice" "$current"
         return 0
       fi
       ;;
@@ -236,7 +236,7 @@ _give_back_config() {
   [ -n "${SUDO_USER:-}" ] || return 0
   [ -f "$CONFIG_FILE" ] || return 0
   chown "${SUDO_USER}:" "$CONFIG_FILE" 2> /dev/null \
-    || log_warn "Could not give $CONFIG_FILE back to ${SUDO_USER}."
+    || log_warn_t msg.could_not_give_back_to "$CONFIG_FILE" "${SUDO_USER}"
 }
 
 handled=0
@@ -254,8 +254,8 @@ if [ "$handled" -eq 0 ]; then
     prompt_language
     prompt_editor
   else
-    log_info "Non-interactive install: keeping PNIX_LANG=$(_current_lang) and PNIX_EDITOR=$(_current_editor)."
-    log_info "Run 'make configure' later to change them."
+    log_info_t msg.non_interactive_install_keeping_pnix_lang "$(_current_lang)" "$(_current_editor)"
+    log_info_t msg.run_make_configure_later_to_change
   fi
 fi
 

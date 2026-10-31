@@ -48,7 +48,7 @@ mkdir -p \
 
 # Create the ownership token once; every package name derives from it.
 if ! pnix_token_ensure > /dev/null; then
-  log_err "Cannot create the ownership token in $(pnix_state_file)"
+  log_err_t msg.cannot_create_the_ownership_token_in "$(pnix_state_file)"
   exit 1
 fi
 
@@ -58,7 +58,7 @@ fi
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-init.sh"
 
 if [ ! -x "$DRIVER" ]; then
-  log_err "Backend driver not found or not executable: $DRIVER"
+  log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 

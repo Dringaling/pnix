@@ -77,7 +77,7 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -*)
-      log_err "Unknown option: $1"
+      log_err_t msg.unknown_option "$1"
       exit 1
       ;;
     *)
@@ -150,7 +150,7 @@ archive_to_unused() {
     done
   fi
   mv "$src" "$dest"
-  log_info "Archived: $dest"
+  log_info_t msg.archived "$dest"
 }
 
 # Move a real profile entry from profiles/<distro>/ into cached_profiles/:
@@ -163,7 +163,7 @@ move_to_cached() {
   stem="$(pnix_conf_stem "$src")"
   dest="${CACHED_DIR}/${stem}"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
-    log_warn "${CACHED_DIR} already has '${stem}'; archiving the profiles/ entry instead."
+    log_warn_t msg.already_has_archiving_the_profiles_entry "${CACHED_DIR}" "${stem}"
     archive_to_unused "$src"
     return 1
   fi
@@ -182,7 +182,7 @@ move_to_cached() {
 # 7. RESOLVE PROFILE
 # ------------------------------------------------------------------------------
 CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
-  log_err "Profile '${POSITIONAL[0]}' not found."
+  log_err_t msg.profile_not_found "${POSITIONAL[0]}"
   exit 1
 }
 
@@ -193,7 +193,7 @@ PROFILE_STEM="$(pnix_conf_stem "$CONF_FILE")"
 # 8. HAND OFF TO BACKEND DRIVER
 # ------------------------------------------------------------------------------
 if [ ! -x "$DRIVER" ]; then
-  log_err "Backend driver not found or not executable: $DRIVER"
+  log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 
@@ -202,14 +202,14 @@ fi
 if pnix_hooks_enabled "$(pnix_conf_field "$CONF_FILE" HOOKS || true)"; then
   HOOKS_FILE="$(pnix_conf_hooks "$CONF_FILE")"
   if [ -f "$HOOKS_FILE" ] && ! pnix_bash_syntax_ok "$HOOKS_FILE"; then
-    log_err "Hooks file has a syntax error: $HOOKS_FILE"
+    log_err_t msg.hooks_file_has_a_syntax_error "$HOOKS_FILE"
     exit 1
   fi
 fi
 
-log_info "Removing profile: ${PROFILE_STEM}"
+log_info_t msg.removing_profile "${PROFILE_STEM}"
 if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
-  log_err "Backend failed for '${PROFILE_STEM}'. Profile state left unchanged."
+  log_err_t msg.backend_failed_for_profile_state_left "${PROFILE_STEM}"
   exit 1
 fi
 
@@ -219,17 +219,17 @@ fi
 if [ -n "$PROFILE_ENTRY" ]; then
   if [ -L "$PROFILE_ENTRY" ]; then
     rm -f "$PROFILE_ENTRY"
-    log_info "Removed symlink: $PROFILE_ENTRY"
+    log_info_t msg.removed_symlink "$PROFILE_ENTRY"
   elif [ -e "$PROFILE_ENTRY" ]; then
     # profiles/ must only hold symlinks: park the real entry in cached_profiles/.
     # It is archived into unused/ only when -u is given (handled below).
     if move_to_cached "$PROFILE_ENTRY"; then
-      log_info "Moved into cached_profiles: $MOVED_TO_CACHED"
+      log_info_t msg.moved_into_cached_profiles "$MOVED_TO_CACHED"
       CONF_FILE="$MOVED_TO_CACHED"
     fi
   fi
 else
-  log_warn "No entry found in ${PROFILES_DIR} for this profile."
+  log_warn_t msg.no_entry_found_in_for_this "${PROFILES_DIR}"
 fi
 
 # The profile unit is the directory (or single-file .conf) that backs the conf.
@@ -249,7 +249,7 @@ fi
 # Drop a dangling single-file symlink left in cached_profiles/.
 if [ -L "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
   rm -f "${CACHED_DIR}/${PROFILE_STEM}.conf"
-  log_info "Removed cached symlink: ${CACHED_DIR}/${PROFILE_STEM}.conf"
+  log_info_t msg.removed_cached_symlink_conf "${CACHED_DIR}" "${PROFILE_STEM}"
 fi
 
 # ------------------------------------------------------------------------------
@@ -272,22 +272,22 @@ run_gc() {
   elif command -v pnix-gc > /dev/null 2>&1; then
     pnix-gc
   else
-    log_warn "pnix-gc not found; skipping garbage collection."
+    log_warn_t msg.pnix_gc_not_found_skipping_garbage
   fi
 }
 
 if [ "$DO_GC" = true ]; then
   run_gc
 elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-  log_info "Skipped pnix-gc (non-interactive)."
+  log_info_t msg.skipped_pnix_gc_non_interactive
 else
   printf "[?] Do you want to run 'pnix-gc' to clean up orphaned dependencies now? [y/N] "
   # read returns non-zero on EOF (e.g. closed stdin); default to "no".
   read -r answer || answer=""
   case "$answer" in
     y | Y | yes | YES) run_gc ;;
-    *) log_info "Skipped pnix-gc." ;;
+    *) log_info_t msg.skipped_pnix_gc ;;
   esac
 fi
 
-log_info "Profile '${PROFILE_STEM}' removed."
+log_info_t msg.profile_removed "${PROFILE_STEM}"

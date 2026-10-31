@@ -46,7 +46,7 @@ for arg in "$@"; do
       exit 0
       ;;
     -*)
-      log_err "Unknown option: $arg"
+      log_err_t msg.unknown_option "$arg"
       show_help "$(basename "$0")"
       exit 1
       ;;
@@ -54,7 +54,7 @@ for arg in "$@"; do
       if [ -z "$TARGET_ARG" ]; then
         TARGET_ARG="$arg"
       else
-        log_err "Only one profile can be edited at a time."
+        log_err_t msg.only_one_profile_can_be_edited
         exit 1
       fi
       ;;
@@ -112,7 +112,7 @@ create_hooks_file() {
 # }
 EOF
   fi
-  log_info "Created hooks file: $hooks"
+  log_info_t msg.created_hooks_file "$hooks"
 }
 
 # ------------------------------------------------------------------------------
@@ -130,7 +130,7 @@ else
       base="${TARGET_ARG%.sh}"
       base="${base%-hooks}"
       if ! conf="$(pnix_resolve_conf "$base" "$PROFILES_DIR" "$CACHED_DIR" 2> /dev/null)"; then
-        log_err "Profile '$base' not found; cannot create or edit its hooks."
+        log_err_t msg.profile_not_found_cannot_create_or "$base"
         exit 1
       fi
       TARGET="$(pnix_conf_hooks "$conf")"
@@ -140,7 +140,7 @@ else
       fi
       ;;
     *)
-      log_err "Profile '$TARGET_ARG' not found in ${PROFILES_DIR} or ${CACHED_DIR}."
+      log_err_t msg.profile_not_found_in_or "$TARGET_ARG" "${PROFILES_DIR}" "${CACHED_DIR}"
       exit 1
       ;;
   esac
@@ -213,7 +213,7 @@ if [ "$KEYMAP_ENABLED" = "1" ] && [ "$INTERACTIVE" = "1" ]; then
   read -r answer || answer=""
   case "$answer" in
     n | N)
-      log_info "Cancelled."
+      log_info_t msg.cancelled
       exit 0
       ;;
   esac
@@ -223,23 +223,23 @@ fi
 # 8. RUN EDITOR
 # ------------------------------------------------------------------------------
 EDITOR_CMD="$(choose_editor)" || {
-  log_err "No editor found."
-  log_err "Set PNIX_EDITOR, or install micro/nano/vi, or place micro in ${PNIX_ROOT}/vendor/micro/."
+  log_err_t msg.no_editor_found
+  log_err_t msg.set_pnix_editor_or_install_micro "${PNIX_ROOT}"
   exit 1
 }
 
-log_info "Editing: $TARGET"
+log_info_t msg.editing "$TARGET"
 read -r -a EDITOR_ARGV <<< "$EDITOR_CMD"
 "${EDITOR_ARGV[@]}" "$TARGET"
 EDITOR_RC=$?
 if [ "$EDITOR_RC" -ne 0 ]; then
-  log_err "Editor exited with status ${EDITOR_RC}; file left unchanged."
+  log_err_t msg.editor_exited_with_status_file_left "${EDITOR_RC}"
   exit "$EDITOR_RC"
 fi
 
 if ! pnix_bash_syntax_ok "$TARGET"; then
-  log_err "Syntax error in $TARGET (bash -n failed)."
-  log_err "Run 'pnix-edit $(basename "$TARGET")' again to fix it."
+  log_err_t msg.syntax_error_in_bash_n_failed "$TARGET"
+  log_err_t msg.run_pnix_edit_again_to_fix "$(basename "$TARGET")"
   exit 1
 fi
 
@@ -268,7 +268,7 @@ if [ "$MODE" = "conf" ] && [ "$HOOKS_ENABLED" = "1" ] && [ "$INTERACTIVE" = "1" 
 fi
 
 if [ "$MODE" = "hooks" ]; then
-  log_info "Tip: hooks are loaded on the next pnix-install/pnix-remove for '$STEM'."
+  log_info_t msg.tip_hooks_are_loaded_on_the "$STEM"
 else
-  log_info "Tip: run 'pnix-install ${STEM}' to apply the changes."
+  log_info_t msg.tip_run_pnix_install_to_apply "${STEM}"
 fi

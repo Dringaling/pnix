@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (init) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.cannot_create_the_ownership_token_in|Không tạo được token sở hữu trong %s
+msg.backend_driver_not_found_or_not|Không tìm thấy driver backend hoặc driver không chạy được: %s

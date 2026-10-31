@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (init) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.cannot_create_the_ownership_token_in|Cannot create the ownership token in %s
+msg.backend_driver_not_found_or_not|Backend driver not found or not executable: %s

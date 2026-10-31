@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_init) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.editor_exited_with_an_error|Editor thoát với lỗi.
+msg.profile_not_found_in|Không tìm thấy profile '%s' trong %s
+msg.destination_already_exists|Đích đã tồn tại: %s
+msg.duplicated|Đã nhân bản '%s' -> '%s'
+msg.cached|Đã cache: %s
+msg.profile|Profile: %s/%s
+msg.already_linked_to_nothing_to_do|'%s/' đã được link tới %s; không cần làm gì.
+msg.already_exists_as_a_symlink_in|'%s/' đã tồn tại dưới dạng symlink trong thư mục hiện tại.
+msg.already_linked_to_nothing_to_do_2|'%s' đã được link tới %s; không cần làm gì.
+msg.is_a_symlink_outside_refusing_to|'%s' là symlink nằm ngoài %s; từ chối di chuyển.
+msg.conf_exists_but_is_invalid_missing|'%s.conf' đã tồn tại nhưng không hợp lệ (thiếu NAME, VERSION, DESC, DEPS, TAGS hoặc sai cú pháp bash).
+msg.please_fix_or_remove_it_or|Hãy sửa hoặc xoá nó, hoặc dùng tên output khác (-o).
+msg.cannot_migrate_destination_already_exists_at|Không thể migrate '%s': đích đã tồn tại tại %s
+msg.moved_existing_into_and_re_linked|Đã chuyển '%s' vào %s và link lại.
+msg.tip_move_post_install_post_remove_2|Gợi ý: chuyển post_install()/post_remove() vào %s/%s-hooks.sh.
+msg.template_not_found_in|Không tìm thấy template '%s' trong %s
+msg.venv_directory_does_not_exist_skipping|Thư mục venv '%s' không tồn tại. Bỏ qua quét venv.
+msg.scanning_so_files_in|Đang quét file .so trong '%s'...
+msg.detected_missing_shared_libraries|Phát hiện %s thư viện chia sẻ bị thiếu.
+msg.all_shared_libraries_in_are_satisfied|Tất cả thư viện chia sẻ trong '%s' đã đủ.
+msg.creating_from_template|Đang tạo '%s' từ template '%s'...
+msg.no_template_found_using_built_in|Không tìm thấy template. Dùng template fallback có sẵn.
+msg.skipping_link_already_exists_2|Bỏ qua link: '%s/%s' đã tồn tại.
+msg.linked_2|Đã link: %s/%s -> %s
+msg.created|Đã tạo: %s
+msg.hooks|Hooks: %s
+msg.edit_the_profile_then_run_pnix|Sửa profile rồi chạy: pnix-install %s

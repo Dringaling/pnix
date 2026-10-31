@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (common) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.message_2|%s
+msg.command_failed_exit_at|Command failed (exit %s) at %s:%s: %s
+msg.aborting_re_run_with_bash_x|Aborting. Re-run with 'bash -x' for a full trace.
+msg.elevate_no_command_given|elevate: no command given
+msg.elevate_neither_sudo_nor_doas_is|elevate: neither sudo nor doas is available
+msg.running_as_root_repository_files_will|Running as root: repository files will be owned by root.
+msg.refusing_to_run_as_root_pnix|Refusing to run as root: pnix manages files in this repository and elevates package-manager commands itself (sudo/doas).
+msg.run_it_as_your_normal_user|Run it as your normal user. Set PNIX_ALLOW_ROOT=1 only for disposable containers (makepkg still refuses root).
+msg.refusing_recursive_dependency_removal_flag|Refusing recursive/dependency removal flag '%s'.
+msg.pnix_remove_only_removes_its_own|pnix-remove only removes its own metapackage and helpers; orphan cleanup belongs to pnix-gc.
+msg.invalid_src_deps_entry_use_bare|Invalid SRC_DEPS entry '%s': use bare lowercase package names.
+msg.no_help_file_found_for|No help file found for '%s'

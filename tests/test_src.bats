@@ -92,7 +92,7 @@ make_src_repo() {
 	export PNIX_SRC_REPO="file://$BATS_TEST_TMPDIR/does-not-exist"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Dùng lại void-packages"* ]]
+	[[ "$output" == *"Reusing void-packages"* ]]
 }
 
 @test "src: a missing checkout is cloned with --depth=1" {
@@ -111,7 +111,7 @@ make_src_repo() {
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
-	[[ "$output" == *"không có xbps-src"* ]]
+	[[ "$output" == *"has no xbps-src"* ]]
 }
 
 @test "src: restricted config is temporary and restored" {
@@ -195,7 +195,7 @@ SRC_CLEAN=zap'
 SRC_UPDATE=true'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Bỏ qua git pull"* ]]
+	[[ "$output" == *"Skipping git pull"* ]]
 }
 
 @test "src: unknown template aborts before building" {
@@ -204,7 +204,7 @@ SRC_UPDATE=true'
 	export MOCK_SRC_MISSING="ghost-pkg"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
-	[[ "$output" == *"Không có template cho 'ghost-pkg'"* ]]
+	[[ "$output" == *"No template for 'ghost-pkg'"* ]]
 	! grep -q 'pkg ghost-pkg' "$ARGS"
 }
 
@@ -260,8 +260,8 @@ SRC_UPDATE=true'
 	make_checkout "$SRC"
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --dry-run
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"dọn build directory"* ]]
-	[[ "$output" == *"xoá masterdir"* ]]
+	[[ "$output" == *"clean the build directory"* ]]
+	[[ "$output" == *"remove masterdir"* ]]
 	[ ! -e "$ARGS" ] || ! grep -q ' clean' "$ARGS"
 	[ ! -e "$ARGS" ] || ! grep -q ' zap' "$ARGS"
 }

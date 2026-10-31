@@ -1,0 +1,232 @@
+<!-- SPDX-FileCopyrightText: 2026 Dringaling -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# pnix for beginners
+
+This guide is for people who are new to the command line. You do not need to
+learn Linux first: open a terminal, paste a command, read the question, answer.
+pnix asks before risky steps and explains what it is doing.
+
+> pnix is experimental and not deployed yet. Use it on a personal machine or VM,
+> and read a profile before installing it.
+
+## 1. What is a terminal?
+
+A terminal is a window where you type commands instead of clicking. The basics:
+
+- Open it with `Ctrl+Alt+T` on many Linux desktops, or search for “Terminal”.
+- Paste with `Ctrl+Shift+V` (some terminals use `Ctrl+V` or right click).
+- Run a command with `Enter`.
+- Stop a running command with `Ctrl+C`.
+- A prompt such as `$` (normal user) or `#` (root) means the shell is ready.
+
+Commands in this guide look like this:
+
+```bash
+pnix-list
+```
+
+Copy the line inside the box and paste it into the terminal.
+
+## 2. What is `sudo`?
+
+`sudo` runs one command with administrator rights. pnix only uses `sudo`/`doas`
+for package-manager actions; profile files stay owned by your normal user.
+
+- Use `sudo` only when the guide says so.
+- Do not run `sudo pnix-install ...`; pnix elevates only what it needs.
+- If you do not understand a command, stop and read its help first.
+
+## 3. Install pnix
+
+```bash
+git clone https://github.com/Dringaling/pnix.git
+cd pnix
+sudo make install
+```
+
+The installer asks two questions:
+
+1. **Display language**: choose `en`, `vi`, `zh`, ... and press Enter. Enter keeps
+   the current value.
+2. **Default editor**: the bundled micro, any detected editor (`nano`, `vim`,
+   `geany`, VS Code, ...), or leave it empty so pnix chooses at runtime.
+
+The choices are written to `.pnix.config`. Change them later with:
+
+```bash
+make configure
+```
+
+Check the installed commands:
+
+```bash
+pnix-list
+```
+
+If the shell says `pnix-list: command not found`, see “Troubleshooting”.
+
+## 4. Create your first profile
+
+A profile describes a group of packages. pnix turns it into a metapackage: a
+small package whose only job is to pull in the dependencies.
+
+```bash
+pnix-init desktop
+```
+
+This creates:
+
+```text
+cached_profiles/<distro>/desktop/
+├── desktop.conf        # metadata + package list
+└── desktop-hooks.sh    # optional post_install/post_remove hooks
+profiles/<distro>/desktop -> ...
+./desktop/ -> ...
+```
+
+Edit it with:
+
+```bash
+pnix-edit desktop
+```
+
+If you are new to editors, use micro: `Ctrl+S` saves, `Ctrl+Q` quits, `Ctrl+C/V/X`
+copy/paste/cut, `Ctrl+F` searches.
+
+## 5. Profile fields
+
+```bash
+NAME="desktop"          # required, lowercase, no prefix
+VERSION="1.0_1"         # required
+DESC="Basic desktop"    # required, short description
+DEPS="
+  firefox
+  vlc
+"                        # required, package list
+```
+
+Optional fields:
+
+- `REPOS`: external/VUR repositories, e.g. `REPOS="https://repo.example.org/x86_64"`.
+- `PRE_DEPS`: stages installed before the metapackage; separate stages with `---`.
+- `SRC_DEPS`: packages built with `xbps-src` (Void only), e.g. `google-chrome`.
+- `WARNING="..."`: text shown before installing; may span multiple lines.
+- `HOOKS=true`: enable/disable `post_install()`/`post_remove()`; enabled by default.
+  Set `false` to skip hooks for that profile.
+
+When a profile has `WARNING`, `pnix-install` prints it and asks:
+
+```text
+Continue installing 'desktop'? [y/N]
+```
+
+Enter means **do not install** (the safe default). Type `y` to continue. In CI or
+scripts, use `pnix-install -y desktop` after reading the warning.
+
+## 6. Install, remove and clean up
+
+```bash
+pnix-install desktop     # install
+pnix-install -a          # install every enabled profile
+pnix-remove desktop      # remove the metapackage, keep the profile
+pnix-remove -u desktop   # remove and archive the profile in unused/
+pnix-gc                  # clean orphan packages and broken symlinks
+```
+
+Useful flags:
+
+- `-n/--dry-run` (gc): print the plan without deleting anything.
+- `-y/--yes`: answer yes (use carefully).
+- `--assume-no`: answer no; wins over yes flags.
+- `--no-hooks`: skip hooks for this run.
+- `--`: forward every following flag to the package manager.
+
+pnix never removes dependencies recursively. Orphan cleanup belongs to
+`pnix-gc`, and it asks first by default.
+
+## 7. Log languages
+
+pnix keeps log messages in a catalog per language:
+
+```text
+lang/
+├── en/     # English
+└── vi/     # Vietnamese
+```
+
+Each file contains `key|printf-template` lines such as:
+
+```text
+msg.skipped_profile|Skipped profile '%s'.
+```
+
+Select the language in `.pnix.config`:
+
+```bash
+PNIX_LANG=vi
+```
+
+or for one command:
+
+```bash
+PNIX_LANG=vi pnix-install desktop
+```
+
+A key missing from the active language falls back to English. To add a language,
+create `lang/<code>/` with the same keys; see `plan/01-lib-plan.md`.
+
+## 8. Troubleshooting
+
+**`pnix-*: command not found`**
+
+- Check that `echo $PATH` contains `/usr/local/bin`.
+- Re-run `sudo make install` inside the pnix directory.
+
+**`Permission denied`**
+
+- Do not use `sudo` for `pnix-init/install/remove/gc`.
+- If repository files are owned by root (from an earlier sudo run), fix them:
+  `sudo chown -R "$USER":"$USER" /path/to/pnix`.
+
+**`Profile 'x' not found`**
+
+- Check the name with `pnix-list` or `pnix-init -l`.
+- The profile must be in `profiles/<distro>/` or `cached_profiles/<distro>/`.
+
+**No editor found**
+
+- Run `make configure`, install `nano`/`vim`, or place micro in `vendor/micro/`.
+
+**Hooks are disabled**
+
+- `HOOKS=false` in the profile or the `--no-hooks` flag. pnix prints `[WARN]`
+  when a profile defines hooks but they are skipped.
+
+**A `[y/N]` question**
+
+- Enter is always the safe choice (No).
+- Cannot answer interactively? Use `-y` after reading the warning, or
+  `PNIX_NO_PROMPT=1` (uses the default No) in CI.
+
+## 9. Safety and limits
+
+- pnix does not add system repositories; profiles declare external repos in `REPOS`.
+- Source builds need `void-packages` and can take several minutes on the first run.
+- Profiles are Bash and are sourced; only use profiles you trust.
+- Review `WARNING`, `REPOS` and `SRC_DEPS` before installing an unknown profile.
+- The project is experimental; back up important data before large changes.
+
+## 10. Quick glossary
+
+| Term | Meaning |
+| --- | --- |
+| Profile | A file describing a group of packages to install. |
+| Metapackage | A package with no code that only pulls dependencies. |
+| Repo | A package repository. |
+| Hook | A function run after install/remove (`post_install`, `post_remove`). |
+| VUR | Void User Repository, a community-managed repository. |
+| `PNIX_LANG` | Log/help language code (`en`, `vi`, ...). |
+
+See also: `plan/00-main-plan.md`, `plan/convention.md`, and each command's help
+(`pnix-install -h`).

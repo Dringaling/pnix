@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (tool) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.tool.missing_command|Missing command. Use --help for usage.
+msg.tool.unknown_command|Unrecognized command or option: %s
+msg.tool.invalid_module|Invalid module name: %s
+msg.tool.invalid_key|Invalid message key: %s
+msg.tool.invalid_lang|Invalid language code: %s
+msg.tool.missing_lang|Language directory not found: %s
+msg.tool.no_languages|No language directories under lang/.
+msg.tool.text_empty|The message text is empty.
+msg.tool.text_newline|The message must stay on one line; use \\n for a line break.
+msg.tool.text_control|The message contains control characters.
+msg.tool.text_utf8|The message is not valid UTF-8.
+msg.tool.text_emoji|Emoji and decorative symbols are not allowed in messages.
+msg.tool.text_percent|Only %%s and %%%% are allowed as printf placeholders.
+msg.tool.text_backslash|Only the \\n escape is allowed in messages.
+msg.tool.key_exists|The key already exists: %s
+msg.tool.key_missing|Key '%s' was not found in language '%s'.
+msg.tool.key_ambiguous|Key '%s' appears in more than one file of '%s': %s
+msg.tool.module_missing|Catalog file not found: %s
+msg.tool.wrote_file|Wrote %s
+msg.tool.check_ok|Catalog is valid: %s keys across %s languages.
+msg.tool.check_malformed|Malformed catalog line in %s:%s
+msg.tool.check_duplicate|Duplicate key '%s' in '%s'.
+msg.tool.check_missing|Key '%s' is missing from '%s'.
+msg.tool.check_placeholder|Placeholder count differs for '%s': %s
+msg.tool.check_extra|Key '%s' exists only in '%s'.

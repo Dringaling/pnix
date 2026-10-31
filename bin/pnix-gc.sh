@@ -65,7 +65,7 @@ for arg in "$@"; do
       exit 0
       ;;
     *)
-      log_err "Không nhận diện được tùy chọn '$arg'"
+      log_err_t msg.unrecognized_option "$arg"
       show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-gc"
       exit 1
       ;;
@@ -74,14 +74,14 @@ done
 
 if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
-  echo " [CHẾ ĐỘ DRY-RUN] Chỉ mô phỏng và kiểm tra, không ghi đè hay xóa hệ thống"
+  pnix_msg msg.dry_run_mode_banner
   echo "======================================================================"
 fi
 
 # Token sở hữu quyết định tên package của mọi profile. Thiếu token thì không
 # thể lập active-list an toàn, nên dừng lại thay vì coi tất cả là rác.
 PNIX_TOKEN="$(pnix_token)" || {
-  log_err "Không tìm thấy token sở hữu trong $(pnix_state_file); chạy 'pnix-init' trước."
+  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
 }
 export PNIX_TOKEN
@@ -89,7 +89,7 @@ export PNIX_TOKEN
 # ------------------------------------------------------------------------------
 # 4. KIỂM TRA SYMLINK HỎNG TRONG PROFILES/
 # ------------------------------------------------------------------------------
-echo "==> [1/3] Quét symlink hỏng trong ${PROFILES_DIR}..."
+pnix_msg msg.1_3_scanning_broken_symlinks_in "${PROFILES_DIR}"
 BROKEN_LINKS=()
 shopt -s nullglob
 for link in "${PROFILES_DIR}"/*; do
@@ -102,20 +102,20 @@ shopt -u nullglob
 if [ ${#BROKEN_LINKS[@]} -gt 0 ]; then
   for blink in "${BROKEN_LINKS[@]}"; do
     if [ "$DRY_RUN" = true ]; then
-      echo "  [DRY-RUN] Sẽ xóa symlink gãy: $(basename "$blink") -> $(readlink "$blink" || true)"
+      pnix_msg msg.dry_run_would_remove_broken_symlink "$(basename "$blink")" "$(readlink "$blink" || true)"
     else
-      echo "--> Xóa symlink gãy: $(basename "$blink")"
+      pnix_msg msg.removed_broken_symlink "$(basename "$blink")"
       rm -f "$blink"
     fi
   done
 else
-  echo "--> Không phát hiện symlink gãy nào."
+  pnix_msg msg.no_broken_symlinks_found
 fi
 
 # profiles/ chỉ nên chứa symlink: thư mục/file thật được đưa về
 # cached_profiles/<distro>/<name>/ rồi link ngược lại. Trùng tên thì chỉ cảnh
 # báo, không xoá.
-echo "==> [1b/3] Chuẩn hoá entry không phải symlink trong ${PROFILES_DIR}..."
+pnix_msg msg.1b_3_normalizing_non_symlink_entries "${PROFILES_DIR}"
 REAL_ENTRIES=()
 shopt -s nullglob
 for entry in "${PROFILES_DIR}"/*; do
@@ -130,11 +130,11 @@ if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
     stem="$(pnix_conf_stem "$real")"
     dest="${CACHED_DIR}/${stem}"
     if [ -e "$dest" ] || [ -L "$dest" ]; then
-      log_warn "Bỏ qua '${stem}': đã có trong ${CACHED_DIR}. (${real})"
+      log_warn_t msg.skipping_already_present_in "${stem}" "${CACHED_DIR}" "${real}"
       continue
     fi
     if [ "$DRY_RUN" = true ]; then
-      echo "  [DRY-RUN] Sẽ chuyển '${stem}' vào ${dest} và tạo symlink."
+      pnix_msg msg.dry_run_would_move_into_and "${stem}" "${dest}"
       continue
     fi
     mkdir -p "$dest"
@@ -146,16 +146,16 @@ if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
       mv "$real" "${dest}/${stem}.conf"
     fi
     ln -sfn "$dest" "${PROFILES_DIR}/${stem}"
-    echo "--> Đã chuẩn hoá '${stem}': ${dest} + symlink."
+    pnix_msg msg.normalized_symlink "${stem}" "${dest}"
   done
 else
-  echo "--> Mọi entry trong profiles/ đều là symlink."
+  pnix_msg msg.every_entry_in_profiles_is_a
 fi
 
 # ------------------------------------------------------------------------------
 # 5. ĐỌC DANH SÁCH PACKAGE HỢP LỆ
 # ------------------------------------------------------------------------------
-echo "==> [2/3] Lập danh sách package hợp lệ từ profiles/..."
+pnix_msg msg.2_3_building_the_active_package
 declare -A ACTIVE_PACKAGES=()
 while IFS= read -r conf; do
   [ -n "$conf" ] || continue
@@ -176,7 +176,7 @@ done < <(pnix_profile_confs "$PROFILES_DIR")
 set +u
 TOTAL_PROFILES=${#ACTIVE_PACKAGES[@]}
 set -u
-echo "--> Tìm thấy ${TOTAL_PROFILES} profile đang kích hoạt hợp lệ."
+pnix_msg msg.found_valid_active_profiles "${TOTAL_PROFILES}"
 
 ACTIVE_LIST=""
 if [ "$TOTAL_PROFILES" -gt 0 ]; then
@@ -187,10 +187,10 @@ fi
 # ------------------------------------------------------------------------------
 # 6. CHUYỂN GIAO CHO DRIVER BACKEND
 # ------------------------------------------------------------------------------
-echo "==> [3/3] Chuyển giao cho backend '${PNIX_BACKEND}'..."
+pnix_msg msg.3_3_handing_off_to_backend "${PNIX_BACKEND}"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-gc.sh"
 if [ ! -x "$DRIVER" ]; then
-  log_err "Không tìm thấy driver backend: $DRIVER"
+  log_err_t msg.backend_driver_not_found "$DRIVER"
   exit 1
 fi
 
@@ -198,7 +198,7 @@ BACKEND_RC=0
 "$DRIVER" --active-list="$ACTIVE_LIST" "${PASSTHRU_ARGS[@]}" || BACKEND_RC=$?
 
 if [ "$BACKEND_RC" -ne 0 ]; then
-  log_err "Backend '${PNIX_BACKEND}ix-gc' kết thúc với mã lỗi ${BACKEND_RC}."
+  log_err_t msg.backend_ix_gc_exited_with_status "${PNIX_BACKEND}" "${BACKEND_RC}"
   exit "$BACKEND_RC"
 fi
 
@@ -206,29 +206,29 @@ fi
 # 7. XỬ LÝ THƯ MỤC UNUSED/ (NẾU CÓ CỜ --unused)
 # ------------------------------------------------------------------------------
 if [ "$CLEAN_UNUSED" = true ]; then
-  echo "==> [Bổ sung] Kiểm tra thư mục ${UNUSED_DIR}..."
+  pnix_msg msg.extra_checking_directory "${UNUSED_DIR}"
   shopt -s nullglob
   unused_files=("${UNUSED_DIR}"/*)
   shopt -u nullglob
 
   if [ ${#unused_files[@]} -gt 0 ]; then
     if [ "$DRY_RUN" = true ]; then
-      echo "  [DRY-RUN] Sẽ xóa vĩnh viễn ${#unused_files[@]} file lưu trữ trong unused/:"
+      pnix_msg msg.dry_run_would_permanently_delete_archived "${#unused_files[@]}"
       for ufile in "${unused_files[@]}"; do
         echo "    - $(basename "$ufile")"
       done
     else
       rm -rf "${UNUSED_DIR:?}"/*
-      echo "--> Đã dọn sạch thư mục $UNUSED_DIR."
+      pnix_msg msg.cleaned_directory "$UNUSED_DIR"
     fi
   else
-    echo "--> Thư mục unused/ hiện đang rỗng."
+    pnix_msg msg.unused_is_already_empty
   fi
 fi
 
 echo ""
 if [ "$DRY_RUN" = true ]; then
-  echo "==> Mô phỏng hoàn tất! Chạy '$(basename "$0")' không có cờ --dry-run để thực thi thật."
+  pnix_msg msg.simulation_complete_run_without_dry_run "$(basename "$0")"
 else
-  echo "==> Chu trình Garbage Collection đã hoàn tất thành công!"
+  pnix_msg msg.garbage_collection_completed_successfully
 fi

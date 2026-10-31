@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (driver_gc) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.skipping_pnix_like_name_with_a|Bỏ qua '%s': tên giống của pnix nhưng khác token sở hữu.
+msg.cannot_drop_the_build_record_for|Không xoá được build record cho %s.
+msg.y_yes_assume_yes_no_confirm_2|-y/--yes/--assume-yes/--no-confirm và --assume-no được dùng cùng lúc; --assume-no thắng (không hỏi dọn dẹp).
+msg.xbps_src_purge_failed|xbps-src purge gặp lỗi.
+msg.xbps_src_clean_failed|xbps-src clean thất bại.
+msg.1_2_comparing_pnix_metapackages_against|==> [1/2] Đối chiếu metapackage pnix với profile đang kích hoạt...
+msg.dry_run_would_remove_stale_metapackage|  [DRY-RUN] Sẽ gỡ bỏ %s metapackage thừa:
+msg.removing_unmanaged_metapackage_s|--> Đang gỡ bỏ %s metapackage không còn quản lý...
+msg.system_is_in_sync_no_stale|--> Hệ thống đồng bộ, không có metapackage thừa.
+msg.2_2_checking_orphaned_packages_and|==> [2/2] Đang kiểm tra gói mồ côi và cache gói...
+msg.dry_run_orphan_packages_that_apt|  [DRY-RUN] Gói mồ côi mà 'apt-get autoremove' sẽ gỡ:
+msg.dry_run_no_orphaned_packages_currently|  [DRY-RUN] Hiện chưa có gói mồ côi nào.
+msg.dry_run_note_after_removing_metapackage|  [DRY-RUN] Lưu ý: sau khi gỡ %s metapackage ở bước [1/2],
+msg.dry_run_would_clean_the_apt|  [DRY-RUN] Sẽ dọn cache apt (tương đương 'apt-get clean').
+msg.removing_orphaned_packages_and_cleaning_cache|--> Đang gỡ gói mồ côi và dọn cache...
+msg.backend_ix_gc_simulation_complete|==> Backend %six-gc: mô phỏng hoàn tất.
+msg.backend_ix_gc_complete|==> Backend %six-gc: hoàn tất.
+msg.dry_run_orphan_packages_that_pacman|  [DRY-RUN] Gói mồ côi mà 'pacman -Rns' sẽ gỡ:
+msg.dry_run_would_clean_the_pacman|  [DRY-RUN] Sẽ dọn cache pacman (tương đương 'pacman -Sc').
+msg.1_2_comparing_metapackages_pnix_with|==> [1/2] Đối chiếu metapackage 'pnix-%s-*' với danh sách profile đang kích hoạt...
+msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Sẽ gỡ bỏ %s metapackage thừa khỏi hệ thống:
+msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Kiểm tra thư viện mồ côi (orphans) và cache gói...
+msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Danh sách orphan packages hiện tại sẽ bị xóa bởi 'xbps-remove -o':
+msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Lưu ý: Sau khi %s metapackage ở bước [1/2] thực sự bị gỡ,
+msg.dry_run_would_clean_the_download|  [DRY-RUN] Sẽ dọn sạch cache tải về trong /var/cache/xbps (tương đương xbps-remove -O).
+msg.cleaning_orphaned_packages_and_the_package|--> Đang dọn thư viện mồ côi và làm sạch cache gói...
+msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)
+msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Hỏi (mặc định Không): dọn build directory bằng 'xbps-src clean' + 'clean-repocache'.
+msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Hỏi (mặc định Không): xoá masterdir/distfiles cũ/binpkgs bằng 'zap' + 'purge-distfiles'.
+msg.skipping_xbps_src_workspace_cleanup|--> Bỏ qua dọn workspace xbps-src.
+msg.no_xbps_src_at_skipping_workspace|--> Không có xbps-src tại %s; bỏ qua dọn workspace.
+msg.dry_run_backend_simulation| [CHẾ ĐỘ DRY-RUN] Backend %six-gc: chỉ mô phỏng

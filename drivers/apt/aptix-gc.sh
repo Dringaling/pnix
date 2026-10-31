@@ -48,14 +48,14 @@ for arg in "$@"; do
       exit 0
       ;;
     *)
-      log_err "Unknown option: $arg"
+      log_err_t msg.unknown_option "$arg"
       exit 1
       ;;
   esac
 done
 
 pnix_token > /dev/null || {
-  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
 }
 
@@ -66,14 +66,14 @@ done
 
 if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
-  echo " [DRY-RUN] Backend ${PNIX_BACKEND}ix-gc: simulation only"
+  pnix_msg msg.dry_run_backend_simulation "${PNIX_BACKEND}"
   echo "======================================================================"
 fi
 
 # ------------------------------------------------------------------------------
 # 3. FIND STALE pnix METAPACKAGES
 # ------------------------------------------------------------------------------
-echo "==> [1/2] Comparing pnix metapackages against active profiles..."
+pnix_msg msg.1_2_comparing_pnix_metapackages_against
 TO_REMOVE=()
 
 # List manually-installed packages (apt-mark showmanual).
@@ -85,7 +85,7 @@ while IFS= read -r pkg; do
     pnix_pkg_name_matches "$pkg" any || continue
   elif ! pnix_pkg_name_matches "$pkg"; then
     case "$pkg" in
-      pnix-*) log_warn "Skipping '$pkg': pnix-like name with a different ownership token." ;;
+      pnix-*) log_warn_t msg.skipping_pnix_like_name_with_a "$pkg" ;;
     esac
     continue
   fi
@@ -107,51 +107,51 @@ done < <(apt-mark showmanual 2> /dev/null || true)
 
 if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   if [ "$DRY_RUN" = true ]; then
-    echo "  [DRY-RUN] Would remove ${#TO_REMOVE[@]} stale metapackage(s):"
+    pnix_msg msg.dry_run_would_remove_stale_metapackage "${#TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
       echo "    - $pkg"
     done
   else
-    echo "--> Removing ${#TO_REMOVE[@]} unmanaged metapackage(s)..."
+    pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}"
     elevate apt-get purge -y "${TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
-      pnix_record_del "$pkg" || log_warn "Cannot drop the build record for $pkg."
+      pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
     done
   fi
 else
-  echo "--> System is in sync; no stale metapackages."
+  pnix_msg msg.system_is_in_sync_no_stale
 fi
 
 # ------------------------------------------------------------------------------
 # 4. CLEAN ORPHANS & CACHE
 # ------------------------------------------------------------------------------
-echo "==> [2/2] Checking orphaned packages and cache..."
+pnix_msg msg.2_2_checking_orphaned_packages_and
 if [ "$DRY_RUN" = true ]; then
   mapfile -t CURRENT_ORPHANS < <(apt-get -s autoremove 2> /dev/null \
     | awk '/^Remv /{print $2}' || true)
   if [ ${#CURRENT_ORPHANS[@]} -gt 0 ]; then
-    echo "  [DRY-RUN] Orphan packages that 'apt-get autoremove' would remove:"
+    pnix_msg msg.dry_run_orphan_packages_that_apt
     for orph in "${CURRENT_ORPHANS[@]}"; do
       echo "    - $orph"
     done
   else
-    echo "  [DRY-RUN] No orphaned packages currently."
+    pnix_msg msg.dry_run_no_orphaned_packages_currently
   fi
 
   if [ ${#TO_REMOVE[@]} -gt 0 ]; then
-    echo "  [DRY-RUN] Note: after removing ${#TO_REMOVE[@]} metapackage(s) in step [1/2],"
+    pnix_msg msg.dry_run_note_after_removing_metapackage "${#TO_REMOVE[@]}"
     echo "            their exclusive dependencies will appear as additional orphans."
   fi
-  echo "  [DRY-RUN] Would clean the apt cache (equivalent to 'apt-get clean')."
+  pnix_msg msg.dry_run_would_clean_the_apt
 else
-  echo "--> Removing orphaned packages and cleaning cache..."
+  pnix_msg msg.removing_orphaned_packages_and_cleaning_cache
   elevate apt-get autoremove --purge -y
   elevate apt-get clean
 fi
 
 echo ""
 if [ "$DRY_RUN" = true ]; then
-  echo "==> Backend ${PNIX_BACKEND}ix-gc: simulation complete."
+  pnix_msg msg.backend_ix_gc_simulation_complete "${PNIX_BACKEND}"
 else
-  echo "==> Backend ${PNIX_BACKEND}ix-gc: complete."
+  pnix_msg msg.backend_ix_gc_complete "${PNIX_BACKEND}"
 fi

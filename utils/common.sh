@@ -3,18 +3,14 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/common.sh - Shared helpers for pnix: logging, privilege elevation, help.
 
-# Logging helpers. log_info -> stdout, log_warn/log_err -> stderr.
-log_info() {
-  printf '[INFO] %s\n' "$*"
-}
+# Localized message catalogues and *_t logging helpers.
+_pnix_common_dir="${BASH_SOURCE[0]%/*}"
+# shellcheck source=msg.sh
+. "${_pnix_common_dir}/msg.sh"
+unset _pnix_common_dir
 
-log_warn() {
-  printf '[WARN] %s\n' "$*" >&2
-}
-
-log_err() {
-  printf '[ERROR] %s\n' "$*" >&2
-}
+# Literal log_info/log_warn/log_err helpers were removed: every message must be
+# catalogued through utils/msg.sh so it can be translated.
 
 # Print a user-authored warning, prefixing every line with [WARN].
 # Empty input is a no-op. Multi-line profile WARNING fields keep their line
@@ -23,7 +19,7 @@ pnix_print_warning() {
   local text="${1:-}" line
   [ -n "$text" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
-    log_warn "$line"
+    log_warn_t msg.message_2 "$line"
   done <<< "$text"
 }
 
@@ -31,8 +27,8 @@ pnix_print_warning() {
 # Called by the ERR trap installed by pnix_trap_errors.
 _pnix_on_err() {
   local status="$1" line="$2" cmd="$3" src="$4"
-  log_err "Command failed (exit ${status}) at ${src}:${line}: ${cmd}"
-  log_err "Aborting. Re-run with 'bash -x' for a full trace."
+  log_err_t msg.command_failed_exit_at "${status}" "${src}" "${line}" "${cmd}"
+  log_err_t msg.aborting_re_run_with_bash_x
 }
 
 # Install a diagnostic ERR trap. Requires `set -E` (errtrace) so the trap also
@@ -65,7 +61,7 @@ pnix_cleanup_tmpdir() {
 # Preserves the wrapped command's exit code.
 elevate() {
   if [ "$#" -eq 0 ]; then
-    log_err "elevate: no command given" >&2
+    log_err_t msg.elevate_no_command_given >&2
     return 1
   fi
 
@@ -84,7 +80,7 @@ elevate() {
     return $?
   fi
 
-  log_err "elevate: neither sudo nor doas is available" >&2
+  log_err_t msg.elevate_neither_sudo_nor_doas_is >&2
   return 1
 }
 
@@ -97,11 +93,11 @@ pnix_require_nonroot() {
     return 0
   fi
   if [ "${PNIX_ALLOW_ROOT:-0}" = "1" ]; then
-    log_warn "Running as root: repository files will be owned by root."
+    log_warn_t msg.running_as_root_repository_files_will
     return 0
   fi
-  log_err "Refusing to run as root: pnix manages files in this repository and elevates package-manager commands itself (sudo/doas)."
-  log_err "Run it as your normal user. Set PNIX_ALLOW_ROOT=1 only for disposable containers (makepkg still refuses root)."
+  log_err_t msg.refusing_to_run_as_root_pnix
+  log_err_t msg.run_it_as_your_normal_user
   return 1
 }
 
@@ -119,8 +115,8 @@ pnix_reject_recursive_flags() {
       apt:--autoremove* | apt:--auto-remove*) ;;
       *) continue ;;
     esac
-    log_err "Refusing recursive/dependency removal flag '$flag'."
-    log_err "pnix-remove only removes its own metapackage and helpers; orphan cleanup belongs to pnix-gc."
+    log_err_t msg.refusing_recursive_dependency_removal_flag "$flag"
+    log_err_t msg.pnix_remove_only_removes_its_own
     return 1
   done
   return 0
@@ -232,7 +228,7 @@ pnix_src_deps_list() {
     for name in $line; do
       [ -n "$name" ] || continue
       if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
-        log_err "Invalid SRC_DEPS entry '$name': use bare lowercase package names."
+        log_err_t msg.invalid_src_deps_entry_use_bare "$name"
         return 1
       fi
       if [ -z "${seen[$name]:-}" ]; then
@@ -885,7 +881,7 @@ show_help() {
   fi
 
   if [ "$found" -eq 0 ]; then
-    log_err "No help file found for '${name}'" >&2
+    log_err_t msg.no_help_file_found_for "${name}" >&2
     return 1
   fi
 

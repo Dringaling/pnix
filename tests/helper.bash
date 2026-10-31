@@ -42,6 +42,9 @@ pnix_test_setup() {
   if [ -d "$REAL_ROOT/scripts" ]; then
     cp -a "$REAL_ROOT/scripts" "$PNIX_ROOT/"
   fi
+  if [ -d "$REAL_ROOT/lang" ]; then
+    cp -a "$REAL_ROOT/lang" "$PNIX_ROOT/"
+  fi
   if [ -d "$REAL_ROOT/templates" ]; then
     cp -a "$REAL_ROOT/templates" "$PNIX_ROOT/"
   fi

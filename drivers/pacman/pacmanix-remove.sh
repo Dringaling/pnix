@@ -67,12 +67,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ -z "$CONF_FILE" ]; then
-  log_err "No profile given."
+  log_err_t msg.no_profile_given
   exit 1
 fi
 
 if [ ! -f "$CONF_FILE" ]; then
-  log_err "Profile not found: $CONF_FILE"
+  log_err_t msg.profile_not_found_2 "$CONF_FILE"
   exit 1
 fi
 
@@ -92,7 +92,7 @@ NAME=""
 HOOKS_ENABLED=true
 HOOKS_DISABLED_REASON=""
 if ! pnix_hooks_setting_valid "${HOOKS:-}"; then
-  log_warn "Invalid HOOKS='${HOOKS}' in $CONF_FILE; hooks stay enabled."
+  log_warn_t msg.invalid_hooks_in_hooks_stay_enabled "${HOOKS}" "$CONF_FILE"
 fi
 if ! pnix_hooks_enabled "${HOOKS:-true}"; then
   HOOKS_ENABLED=false
@@ -102,7 +102,7 @@ if ! pnix_hooks_enabled "${HOOKS:-true}"; then
     HOOKS_DISABLED_REASON="HOOKS=false"
   fi
   if pnix_conf_has_hooks "$CONF_FILE"; then
-    log_warn "Hooks disabled (${HOOKS_DISABLED_REASON}) for ${NAME:-$CONF_FILE}; post_remove() will not run."
+    log_warn_t msg.hooks_disabled_for_post_remove_will "${HOOKS_DISABLED_REASON}" "${NAME:-$CONF_FILE}"
   fi
 else
   # Optional hooks live next to the profile: <name>-hooks.sh.
@@ -110,42 +110,42 @@ else
 fi
 
 if [ -z "${NAME:-}" ]; then
-  log_err "$CONF_FILE is missing NAME."
+  log_err_t msg.is_missing_name "$CONF_FILE"
   exit 1
 fi
 
 PKG_TOKEN="$(pnix_token)" || {
-  log_err "No ownership token in $(pnix_state_file); run 'pnix-init' first."
+  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
 }
 PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
-  log_err "$CONF_FILE has an invalid NAME: use lowercase [a-z0-9+._-], keep it short, and avoid pnix command names."
+  log_err_t msg.has_an_invalid_name_use_lowercase "$CONF_FILE"
   exit 1
 }
 
-log_info "Profile: $(basename "$CONF_FILE") | Metapackage: $PKG_NAME"
+log_info_t msg.profile_metapackage "$(basename "$CONF_FILE")" "$PKG_NAME"
 
 # ------------------------------------------------------------------------------
 # 5. REMOVE METAPACKAGE
 # ------------------------------------------------------------------------------
 if pacman -Q "$PKG_NAME" > /dev/null 2>&1; then
-  log_info "Removing metapackage: $PKG_NAME"
+  log_info_t msg.removing_metapackage "$PKG_NAME"
   elevate pacman -Rn --noconfirm "${BACKEND_FLAGS[@]}" "$PKG_NAME"
-  log_info "Removed: $PKG_NAME"
+  log_info_t msg.removed "$PKG_NAME"
 else
-  log_info "Metapackage '$PKG_NAME' is not installed; skipping removal."
+  log_info_t msg.metapackage_is_not_installed_skipping_removal "$PKG_NAME"
 fi
 
 # Pre-requisite helpers are installed stage 1..N, so remove them in reverse
 # order. Discover them by name: the profile may have changed since install.
 while IFS= read -r helper; do
   [ -n "$helper" ] || continue
-  log_info "Removing pre-requisite metapackage: $helper"
+  log_info_t msg.removing_pre_requisite_metapackage "$helper"
   elevate pacman -Rn --noconfirm "${BACKEND_FLAGS[@]}" "$helper" || {
-    log_err "Failed to remove pre-requisite metapackage '$helper'."
+    log_err_t msg.failed_to_remove_pre_requisite_metapackage "$helper"
     exit 1
   }
-  pnix_record_del "$helper" || log_warn "Cannot drop the build record for $helper."
+  pnix_record_del "$helper" || log_warn_t msg.cannot_drop_the_build_record_for "$helper"
 done < <(
   pacman -Qeq 2> /dev/null | while IFS= read -r pkg; do
     [ -n "$pkg" ] || continue
@@ -157,15 +157,15 @@ done < <(
   done | sort -rn | cut -f2
 )
 
-pnix_record_del "$PKG_NAME" || log_warn "Cannot drop the build record for $PKG_NAME."
+pnix_record_del "$PKG_NAME" || log_warn_t msg.cannot_drop_the_build_record_for "$PKG_NAME"
 
 # ------------------------------------------------------------------------------
 # 6. POST-REMOVE HOOK
 # ------------------------------------------------------------------------------
 if [ "$HOOKS_ENABLED" = true ] && declare -f post_remove > /dev/null 2>&1; then
-  log_info "Running post_remove() for ${PKG_NAME}..."
+  log_info_t msg.running_post_remove_for "${PKG_NAME}"
   post_remove
   unset -f post_remove 2> /dev/null || true
 fi
 
-log_info "Profile '${PKG_NAME}' removed successfully."
+log_info_t msg.profile_removed_successfully "${PKG_NAME}"
