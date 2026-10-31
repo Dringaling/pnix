@@ -47,6 +47,15 @@ fi
 pnix_msg msg.tracing_package "$TARGET"
 echo ""
 
+# One installed-package query for all matches below.
+declare -A INSTALLED=()
+mapfile -t INSTALLED_PKGVER < <(xbps-query -l 2> /dev/null | awk '$1 == "ii" { print $2 }' || true)
+if [ ${#INSTALLED_PKGVER[@]} -gt 0 ]; then
+  while IFS= read -r pkg_name; do
+    [ -n "$pkg_name" ] && INSTALLED["$pkg_name"]=1
+  done < <(xbps-uhelper getpkgname "${INSTALLED_PKGVER[@]}" 2> /dev/null || true)
+fi
+
 found=0
 while IFS= read -r conf; do
   [ -n "$conf" ] || continue
@@ -92,7 +101,7 @@ while IFS= read -r conf; do
   if [ -n "$match" ]; then
     found=1
     pkg_name="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
-    if [ -n "$pkg_name" ] && xbps-query "$pkg_name" > /dev/null 2>&1; then
+    if [ -n "$pkg_name" ] && [[ -v INSTALLED["$pkg_name"] ]]; then
       status="Active"
     else
       status="Unregistered"

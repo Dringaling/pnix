@@ -47,6 +47,12 @@ fi
 pnix_msg msg.tracing_package "$TARGET"
 echo ""
 
+# One installed-package query for all matches below.
+declare -A INSTALLED=()
+while IFS= read -r name; do
+  [ -n "$name" ] && INSTALLED["$name"]=1
+done < <(pacman -Qq 2> /dev/null || true)
+
 found=0
 while IFS= read -r conf; do
   [ -n "$conf" ] || continue
@@ -80,7 +86,7 @@ while IFS= read -r conf; do
   if [ -n "$match" ]; then
     found=1
     pkg_name="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
-    if [ -n "$pkg_name" ] && pacman -Q "$pkg_name" > /dev/null 2>&1; then
+    if [ -n "$pkg_name" ] && [[ -v INSTALLED["$pkg_name"] ]]; then
       status="Active"
     else
       status="Unregistered"

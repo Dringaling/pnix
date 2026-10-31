@@ -91,11 +91,15 @@ fi
 pnix_msg msg.1_2_comparing_metapackages_pnix_with "${TOKEN}"
 TO_REMOVE=()
 
-while IFS= read -r pkg; do
-  [ -z "$pkg" ] && continue
+# One database pass: list manual pkgvers once, strip every version once.
+mapfile -t MANUAL_PKGVER < <(xbps-query -m 2> /dev/null || true)
+MANUAL_NAMES=()
+if [ ${#MANUAL_PKGVER[@]} -gt 0 ]; then
+  mapfile -t MANUAL_NAMES < <(xbps-uhelper getpkgname "${MANUAL_PKGVER[@]}" 2> /dev/null || true)
+fi
 
-  # Bóc tách tên gói gốc bỏ phần -version_revision
-  pkg_name="$(xbps-uhelper getpkgname "$pkg" 2> /dev/null || echo "${pkg%%-[0-9]*}")"
+for pkg_name in "${MANUAL_NAMES[@]}"; do
+  [ -n "$pkg_name" ] || continue
 
   # Chỉ gói mang đúng token sở hữu mới thuộc pnix; --force chấp nhận token bất kỳ
   if [ "$FORCE" = true ]; then
@@ -120,7 +124,7 @@ while IFS= read -r pkg; do
   if [ "$active" -eq 0 ]; then
     TO_REMOVE+=("$pkg_name")
   fi
-done < <(xbps-query -m 2> /dev/null || true)
+done
 
 if [ ${#TO_REMOVE[@]} -gt 0 ]; then
   if [ "$DRY_RUN" = true ]; then

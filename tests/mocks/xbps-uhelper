@@ -2,14 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
 # Mock xbps-uhelper for tests.
-# Strips the trailing -<version> segment only; package names may contain digits
-# (the ownership token is hex), so earlier segments must not be cut.
+# getpkgname accepts one or more pkgver arguments; strip the trailing -<version>
+# segment only (package names may contain digits, including the hex token).
 if [ "$1" = "getpkgname" ]; then
-	pkgver="${2##*-}"
-	case "$pkgver" in
-	[0-9]*) printf '%s\n' "${2%-"$pkgver"}" ;;
-	*) printf '%s\n' "$2" ;;
-	esac
+	shift
+	for pkgver in "$@"; do
+		ver="${pkgver##*-}"
+		case "$ver" in
+		[0-9]*) printf '%s\n' "${pkgver%-"$ver"}" ;;
+		*) printf '%s\n' "$pkgver" ;;
+		esac
+	done
 	exit 0
 fi
 exit 1

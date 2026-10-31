@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Mock apt-mark for tests.
+if [ "$1" = "showmanual" ]; then
+	for p in ${MOCK_MANUAL_PKGS:-}; do
+		printf '%s\n' "$p"
+	done
+	exit 0
+fi
+exit 1

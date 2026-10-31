@@ -5,6 +5,14 @@
 echo "pacman $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
 
 case "$1" in
+-Qq)
+	if [ -n "${MOCK_INSTALLED:-}" ]; then
+		for p in ${MOCK_INSTALLED}; do
+			printf '%s\n' "$p"
+		done
+	fi
+	exit 0
+	;;
 -Qeq)
 	if [ -n "${MOCK_EXPLICIT_PKGS:-}" ]; then
 		for p in ${MOCK_EXPLICIT_PKGS}; do

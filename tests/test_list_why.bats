@@ -94,6 +94,18 @@ EOF
 	[[ "$output" == *"Unregistered"* ]]
 }
 
+@test "list backend: one installed query and one manual query" {
+	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	make_conf "$PNIX_ROOT/profiles/void/bar.conf" bar
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-1.0_1"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo pnix-deadbeef00-bar"
+	export MOCK_QUERY_LOG="$BATS_TEST_TMPDIR/query.log"
+	run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	[ "$(grep -c '^-l$' "$MOCK_QUERY_LOG")" -eq 1 ]
+	[ "$(grep -c '^-m$' "$MOCK_QUERY_LOG")" -eq 1 ]
+}
+
 @test "list backend: table header" {
 	export MOCK_MANUAL_PKGS=""
 	run "$PNIX_ROOT/bin/pnix-list.sh"
@@ -237,4 +249,51 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"profil"* || "$output" == *"Profile"* ]]
 	[[ "$output" == *"profiles/void/foo/foo.conf"* ]]
+}
+
+@test "list backend: apt indexes profiles once and uses the installed set" {
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	make_conf "$PNIX_ROOT/profiles/debian/foo.conf" foo "a b"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+		run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"Active"* ]]
+	[[ "$output" == *"test profile"* ]]
+	[[ "$output" == *"2"* ]]
+}
+
+@test "list backend: pacman indexes profiles once and uses the installed set" {
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	make_conf "$PNIX_ROOT/profiles/arch/foo.conf" foo "a b"
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
+		run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"Active"* ]]
+	[[ "$output" == *"2"* ]]
+}
+
+@test "why backend: apt uses one installed query" {
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	make_conf "$PNIX_ROOT/profiles/debian/devtools.conf" devtools "gcc"
+	export MOCK_INSTALLED="pnix-deadbeef00-devtools"
+	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
+		run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Active"* ]]
+}
+
+@test "why backend: pacman uses one installed query" {
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	make_conf "$PNIX_ROOT/profiles/arch/devtools.conf" devtools "gcc"
+	export MOCK_INSTALLED="pnix-deadbeef00-devtools"
+	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
+		run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Active"* ]]
 }
