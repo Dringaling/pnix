@@ -26,7 +26,7 @@ wheels/
 .installed.cfg
 *.egg
 
-Testing & Coverage
+#Testing & Coverage
 
 .pytest_cache/
 .coverage
@@ -58,3 +58,5 @@ AGENTS.md
 /vendor/micro/*/micro
 /vendor/micro/micro
 git-sync-branches.sh
+
+.stfolder/
