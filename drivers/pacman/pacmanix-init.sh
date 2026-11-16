@@ -88,14 +88,13 @@ ARG_TEMPLATE=""
 ARG_VENV=""
 ARG_OUTPUT=""
 ARG_DUPLICATE=""
-DO_LIST=false
 POSITIONAL=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -l | --list)
-      DO_LIST=true
-      shift
+      log_err_t msg.init_list_moved
+      exit 1
       ;;
     -t | --template)
       ARG_TEMPLATE="${2:-}"
@@ -136,36 +135,6 @@ done
 [ -z "$ARG_OUTPUT" ] && [ ${#POSITIONAL[@]} -ge 1 ] && ARG_OUTPUT="${POSITIONAL[0]}"
 [ -z "$ARG_TEMPLATE" ] && [ ${#POSITIONAL[@]} -ge 2 ] && ARG_TEMPLATE="${POSITIONAL[1]}"
 [ -z "$ARG_VENV" ] && [ ${#POSITIONAL[@]} -ge 3 ] && ARG_VENV="${POSITIONAL[2]}"
-
-# ------------------------------------------------------------------------------
-# 5. LIST MODES
-# ------------------------------------------------------------------------------
-if [ "$DO_LIST" = true ]; then
-  echo "Templates available in: ${TEMPLATES_DIR}"
-  echo "--------------------------------------------------"
-  shopt -s nullglob
-  templates=("${TEMPLATES_DIR}"/*)
-  shopt -u nullglob
-  if [ ${#templates[@]} -eq 0 ]; then
-    echo "(templates/ directory is empty)"
-  fi
-  for t in "${templates[@]}"; do
-    echo "  - $(basename "$t")"
-  done
-  echo ""
-  echo "Cached profiles available in: ${CACHED_DIR}"
-  echo "--------------------------------------------------"
-  cached_count=0
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    echo "  - $(basename "$c")"
-    cached_count=$((cached_count + 1))
-  done < <(pnix_profile_confs "$CACHED_DIR")
-  if [ "$cached_count" -eq 0 ]; then
-    echo "(cached_profiles/ directory is empty)"
-  fi
-  exit 0
-fi
 
 # ------------------------------------------------------------------------------
 # 6. VALIDATION HELPERS

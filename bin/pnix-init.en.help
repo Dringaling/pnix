@@ -15,7 +15,6 @@ Positional arguments map to `-o`, `-t`, `-v`.
 | Flag | Description |
 | --- | --- |
 | `-o, --output <name>` | Profile name. Defaults to `<current_dir>.conf`; stored as `<name>/<name>.conf`. |
-| `-l, --list` | List templates in `templates/<distro>/` and cached profiles in `cached_profiles/<distro>/`. |
 | `-t, --template <name>` | Template to use. Falls back to `DEFAULT_TEMPLATE_NAME`, then a built-in fallback. |
 | `-d, --duplicate <name>` | Duplicate a cached profile directory (conf and hooks); `NAME`/`DESC` are rewritten. |
 | `-v, --venv <path>` | Scan for missing `.so` libraries and add package suggestions to `DEPS`. |
@@ -35,11 +34,11 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - The generated profile uses `LICENSE="CC0-1.0"` (SPDX metadata for the metapackage) and documents `PRE_DEPS`: ordered pre-requisite stages separated by a `---` line, installed one transaction each before the metapackage.
 - Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
 - After creating or migrating a profile, offers to open it in `pnix-edit` (interactive runs; Enter = yes). Skip with `PNIX_NO_PROMPT=1` or `PNIX_EDIT_AFTER_INIT=0`.
+- `pnix-init` only creates profiles. Use `pnix-list` to browse templates and cached profiles, and `pnix-list --details <name>` to inspect one.
 
 ## Examples
 
 ```bash
-pnix-init -l
 pnix-init
 pnix-init -t kde -v .venv -o my-app.conf
 pnix-init -d base -o my-app.conf

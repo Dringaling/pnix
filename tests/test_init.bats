@@ -61,19 +61,17 @@ teardown() {
 	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-init" ]
 }
 
-@test "init: -l lists templates and cached profiles" {
-	mkdir -p "$PNIX_ROOT/templates/void"
-	touch "$PNIX_ROOT/templates/void/a.conf.template"
-	touch "$PNIX_ROOT/templates/void/b.conf.template"
-	mkdir -p "$PNIX_ROOT/cached_profiles/void/x" "$PNIX_ROOT/cached_profiles/void/y"
-	touch "$PNIX_ROOT/cached_profiles/void/x/x.conf"
-	touch "$PNIX_ROOT/cached_profiles/void/y/y.conf"
+@test "init: -l is moved to pnix-list" {
 	run "$PNIX_ROOT/bin/pnix-init.sh" -l
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"pnix-list"* ]]
+	[ ! -e "$PNIX_ROOT/.pnix.state" ]
+}
+
+@test "init: help no longer advertises --list" {
+	run "$PNIX_ROOT/bin/pnix-init.sh" -h
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"a.conf.template"* ]]
-	[[ "$output" == *"b.conf.template"* ]]
-	[[ "$output" == *"x.conf"* ]]
-	[[ "$output" == *"y.conf"* ]]
+	[[ "$output" != *"--list"* ]]
 }
 
 @test "init: creates a profile directory and symlinks it to cwd" {

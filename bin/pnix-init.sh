@@ -38,6 +38,16 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
+# The list mode moved to pnix-list; reject it before creating workspace files.
+for arg in "$@"; do
+  case "$arg" in
+    -l | --list)
+      log_err_t msg.init_list_moved
+      exit 1
+      ;;
+  esac
+done
+
 # ------------------------------------------------------------------------------
 # 5. ENSURE WORKSPACE DIRECTORIES EXIST
 # ------------------------------------------------------------------------------

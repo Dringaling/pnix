@@ -4,3 +4,4 @@
 # Format: key|printf-style template. Keep %s placeholders.
 msg.cannot_create_the_ownership_token_in|Cannot create the ownership token in %s
 msg.backend_driver_not_found_or_not|Backend driver not found or not executable: %s
+msg.init_list_moved|pnix-init no longer lists profiles; use 'pnix-list' instead.
