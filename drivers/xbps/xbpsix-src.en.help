@@ -42,7 +42,10 @@ not usually called directly. Void/xbps only.
 
     run           Ensure repo/bootstrap, build and install each package, then
                   clean according to SRC_CLEAN. Source-build records are written
-                  to .pnix.state as "SRC <pkg> <version> <repo>".
+                  to .pnix.state as "SRC <pkg> <version> <repo>". pnix-install
+                  then marks the built packages as automatic dependencies of the
+                  metapackage (xbps-pkgdb -m auto) so they are not treated as
+                  manual installs.
     build         Ensure repo/bootstrap and build only (no install, no record);
                   prints the resulting .xbps path.
     status        Print template version, installed version and record.

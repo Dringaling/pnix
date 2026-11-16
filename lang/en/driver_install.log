@@ -33,3 +33,5 @@ msg.installing_build_tooling_profile_pnix_token|Installing build tooling profile
 msg.cannot_install_the_xbps_src_build|Cannot install the xbps-src build tooling profile.
 msg.building_source_package_s|Building source package(s): %s
 msg.source_build_failed_for|Source build failed for '%s'.
+msg.marking_source_packages_as_dependencies|Marking source-built packages as dependencies: %s
+msg.cannot_mark_source_packages_as_dependencies|Cannot mark source-built packages as dependencies: %s

@@ -76,6 +76,48 @@ make_src_repo() {
 	grep -q 'pnix-deadbeef00-xbps-src-tools' "$BATS_TEST_TMPDIR/backend-args"
 }
 
+@test "src: source packages become automatic dependencies of the metapackage" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	# The mock backend does not track installed state: after the source build
+	# brave-bin is installed, so report it as installed.
+	export MOCK_INSTALLED="brave-bin"
+	export MOCK_PKG_VERSIONS="brave-bin=1.2.3_1"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'xbps-pkgdb -m auto brave-bin' "$BATS_TEST_TMPDIR/backend-args"
+	# Only after the metapackage that depends on it is installed.
+	meta_line="$(grep -n 'pnix-deadbeef00-myapp$' "$BATS_TEST_TMPDIR/backend-args" | tail -n 1 | cut -d: -f1)"
+	pkgdb_line="$(grep -n 'xbps-pkgdb -m auto brave-bin' "$BATS_TEST_TMPDIR/backend-args" | tail -n 1 | cut -d: -f1)"
+	[ -n "$meta_line" ]
+	[ -n "$pkgdb_line" ]
+	[ "$pkgdb_line" -gt "$meta_line" ]
+}
+
+@test "src: a source package already marked automatic is left alone" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	export MOCK_AUTOMATIC_PKGS="brave-bin"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	! grep -q 'xbps-pkgdb' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "src: an up-to-date profile still fixes a manual source package" {
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	meta_ver="$(sed -n 's/^BUILD pnix-deadbeef00-myapp [^ ]* //p' "$PNIX_ROOT/.pnix.state")"
+	rm -f "$BATS_TEST_TMPDIR/backend-args"
+	export MOCK_INSTALLED="brave-bin pnix-deadbeef00-myapp"
+	export MOCK_PKG_VERSIONS="brave-bin=1.2.3_1 pnix-deadbeef00-myapp=$meta_ver"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"is up to date"* ]]
+	grep -q 'xbps-pkgdb -m auto brave-bin' "$BATS_TEST_TMPDIR/backend-args"
+}
+
 @test "src: tooling profile is provisioned and linked" {
 	make_checkout "$SRC"
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'

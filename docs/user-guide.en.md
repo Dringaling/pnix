@@ -123,6 +123,9 @@ Optional fields:
 - `REPOS`: external/VUR repositories, e.g. `REPOS="https://repo.example.org/x86_64"`.
 - `PRE_DEPS`: stages installed before the metapackage; separate stages with `---`.
 - `SRC_DEPS`: packages built with `xbps-src` (Void only), e.g. `google-chrome`.
+  pnix installs the build tooling for you and marks the built packages as
+  dependencies of the profile, so they are not listed as manual installs and
+  `pnix-gc` can remove them once the profile is gone.
 - `WARNING="..."`: text shown before installing; may span multiple lines.
 - `HOOKS=true`: enable/disable `post_install()`/`post_remove()`; enabled by default.
   Set `false` to skip hooks for that profile.

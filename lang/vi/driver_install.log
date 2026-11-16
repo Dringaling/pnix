@@ -33,3 +33,5 @@ msg.installing_build_tooling_profile_pnix_token|Đang cài profile tooling build
 msg.cannot_install_the_xbps_src_build|Không cài được profile tooling xbps-src.
 msg.building_source_package_s|Đang build gói source: %s
 msg.source_build_failed_for|Build source lỗi cho '%s'.
+msg.marking_source_packages_as_dependencies|Đang đánh dấu gói build từ source là dependency: %s
+msg.cannot_mark_source_packages_as_dependencies|Không đánh dấu được gói build từ source là dependency: %s

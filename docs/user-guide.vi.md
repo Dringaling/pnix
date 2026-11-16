@@ -125,6 +125,9 @@ Tuỳ chọn:
 - `REPOS`: kho ngoài/VUR, ví dụ `REPOS="https://repo.example.org/x86_64"`.
 - `PRE_DEPS`: các cụm cài trước (repo, keyring, tooling), mỗi cụm cách nhau `---`.
 - `SRC_DEPS`: gói build bằng `xbps-src` (chỉ Void), ví dụ `google-chrome`.
+  pnix tự cài tooling build và đánh dấu các gói đã build là dependency của
+  profile, nên chúng không bị coi là cài thủ công và `pnix-gc` dọn được khi
+  profile bị gỡ.
 - `WARNING="..."`: cảnh báo hiển thị trước khi cài. Có thể nhiều dòng.
 - `HOOKS=true`: bật/tắt `post_install()`/`post_remove()`; mặc định bật. Đặt
   `false` để tắt cho profile đó.

@@ -169,6 +169,35 @@ pkg_installed_version() {
   xbps-query -p pkgver "$1" 2> /dev/null
 }
 
+# True when the installed package is flagged as an automatic dependency.
+pkg_is_automatic() {
+  [ "$(xbps-query -p automatic-install "$1" 2> /dev/null || true)" = "yes" ]
+}
+
+# Source-built packages are dependencies of the metapackage, not manual
+# installs: xbps-install marks explicitly named packages as manual, so pnix
+# flips the ones it built back to automatic. Only the build pnix recorded is
+# pnix's to manage; packages the user installed keep their mode.
+mark_src_dependencies() {
+  local spkg rec rec_ver spkg_ver
+  local -a auto=()
+  [ -n "$SRC_LIST" ] || return 0
+  while IFS= read -r spkg; do
+    [ -n "$spkg" ] || continue
+    rec="$(pnix_src_record_get "$spkg" || true)"
+    rec_ver="${rec%% *}"
+    [ -n "$rec_ver" ] || continue
+    spkg_ver="$(pkg_installed_version "$spkg" || true)"
+    [ "$spkg_ver" = "$rec_ver" ] || continue
+    pkg_is_automatic "$spkg" && continue
+    auto+=("$spkg")
+  done <<< "$SRC_LIST"
+  [ "${#auto[@]}" -gt 0 ] || return 0
+  log_info_t msg.marking_source_packages_as_dependencies "${auto[*]}"
+  elevate xbps-pkgdb -m auto "${auto[@]}" \
+    || log_warn_t msg.cannot_mark_source_packages_as_dependencies "${auto[*]}"
+}
+
 DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1
@@ -205,6 +234,7 @@ if [ "${FORCE:-false}" != "true" ]; then
       fi
     fi
     if [ "$skip" -eq 1 ]; then
+      mark_src_dependencies
       log_info_t msg.profile_is_up_to_date_nothing "$NAME" "${PKG_NAME}" "${rec_version}"
       exit 0
     fi
@@ -357,6 +387,7 @@ if [ -n "$SRC_LIST" ]; then
 fi
 
 build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"
+mark_src_dependencies
 
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK
