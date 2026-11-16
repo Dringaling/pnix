@@ -1,6 +1,6 @@
 # xbpsix-list (backend: xbps)
 
-Backend driver for `pnix-list` on Void Linux. Lists metapackages owned by this checkout.
+Backend driver for `pnix-list --installed` on Void Linux. Lists installed metapackages owned by this checkout (the `--installed` mode).
 
 ## Usage
 

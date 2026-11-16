@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (list) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.list_missing_value|%s cần một giá trị.
+msg.list_bad_source|Bộ lọc nguồn không hợp lệ: %s
+msg.list_mode_conflict|Không thể dùng --installed và --details cùng lúc.
+msg.list_no_results|Không có profile hoặc template khớp '%s'.
+msg.list_ambiguous|Có nhiều mục khớp '%s': %s
+msg.list_hook_install|post_install(): chạy sau khi cài metapackage.
+msg.list_hook_remove|post_remove(): chạy sau khi gỡ metapackage.
+msg.list_hooks_safety|Hook là Bash và chạy với quyền người dùng. Hãy đọc kỹ. Nếu không rành, copy script và nhờ người có kinh nghiệm hoặc AI (Gemini/Claude/ChatGPT) kiểm tra. AI không đảm bảo an toàn; đừng chạy code bạn chưa hiểu.
+msg.list_no_hooks|Profile này không có hooks.
+msg.list_template_hint|Template: tạo profile bằng 'pnix-init -t %s'.

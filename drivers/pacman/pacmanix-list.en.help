@@ -1,6 +1,6 @@
 # pacmanix-list (backend: pacman)
 
-Backend driver for `pnix-list` on Arch-based systems. Lists metapackages owned by this checkout.
+Backend driver for `pnix-list --installed` on Arch-based systems. Lists installed metapackages owned by this checkout (the `--installed` mode).
 
 ## Usage
 

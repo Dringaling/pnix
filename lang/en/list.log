@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (list) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.list_missing_value|%s needs a value.
+msg.list_bad_source|Invalid source filter: %s
+msg.list_mode_conflict|--installed and --details cannot be used together.
+msg.list_no_results|No profile or template matches '%s'.
+msg.list_ambiguous|Multiple entries match '%s': %s
+msg.list_hook_install|post_install(): runs after the metapackage is installed.
+msg.list_hook_remove|post_remove(): runs after the metapackage is removed.
+msg.list_hooks_safety|Hooks are Bash code and run with your user permissions. Read them carefully. If you are not comfortable, copy the script and ask a trusted person or an AI assistant (Gemini/Claude/ChatGPT) to review it. AI review is not a guarantee; do not run code you do not understand.
+msg.list_no_hooks|This profile has no hooks.
+msg.list_template_hint|Template: create a profile with 'pnix-init -t %s'.

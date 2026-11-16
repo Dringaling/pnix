@@ -1,6 +1,6 @@
 # aptix-list (backend: apt)
 
-Backend driver for `pnix-list` on Debian-based systems. Lists metapackages owned by this checkout.
+Backend driver for `pnix-list --installed` on Debian-based systems. Lists installed metapackages owned by this checkout (the `--installed` mode).
 
 ## Usage
 

@@ -94,6 +94,18 @@ pnix-edit desktop
 If you are new to editors, use micro: `Ctrl+S` saves, `Ctrl+Q` quits, `Ctrl+C/V/X`
 copy/paste/cut, `Ctrl+F` searches.
 
+## 4b. Discover profiles
+
+```bash
+pnix-list                  # available profiles/templates
+pnix-list brave            # search by name
+pnix-list --details vscode # dependencies, comments, hooks
+pnix-list --installed      # installed metapackages only
+```
+
+`--details` also prints the hooks script and reminds you to review it before
+installing.
+
 ## 5. Profile fields
 
 ```bash
@@ -191,7 +203,7 @@ create `lang/<code>/` with the same keys; see `plan/01-lib-plan.md`.
 
 **`Profile 'x' not found`**
 
-- Check the name with `pnix-list` or `pnix-init -l`.
+- Check the name with `pnix-list` (or `pnix-list --details <name>`).
 - The profile must be in `profiles/<distro>/` or `cached_profiles/<distro>/`.
 
 **No editor found**

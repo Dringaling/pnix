@@ -97,6 +97,17 @@ pnix-edit desktop
 Nếu chưa quen editor, dùng `micro`: `Ctrl+S` lưu, `Ctrl+Q` thoát, `Ctrl+C/V/X`
 copy/paste/cắt, `Ctrl+F` tìm.
 
+## 4b. Tìm profile có sẵn
+
+```bash
+pnix-list                 # profile/template có sẵn
+pnix-list brave           # tìm theo tên
+pnix-list --details vscode # xem dependency, comment, hooks
+pnix-list --installed     # chỉ các metapackage đã cài
+```
+
+`--details` in cả script hooks và nhắc bạn đọc kỹ trước khi cài.
+
 ## 5. Các trường trong `.conf`
 
 ```bash
@@ -194,7 +205,7 @@ tạo `lang/<code>/` với cùng bộ key; xem `plan/01-lib-plan.md`.
 
 **`Profile 'x' not found`**
 
-- Kiểm tra tên: `pnix-list` hoặc `pnix-init -l`.
+- Kiểm tra tên: `pnix-list` (hoặc `pnix-list --details <name>`).
 - Profile phải nằm trong `profiles/<distro>/` hoặc `cached_profiles/<distro>/`.
 
 **Không tìm thấy editor**

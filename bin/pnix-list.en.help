@@ -1,20 +1,70 @@
-
 # pnix-list
 
-List pnix metapackages for the current distro with status, version, dependency count, and description. Pre-requisite helpers (`-r<N>`) are hidden.
+Discover profiles and templates you can install or use to create a profile.
+With `--installed`, list the pnix metapackages installed on this system.
 
 ## Usage
 
-    pnix-list
+```
+pnix-list [QUERY] [OPTIONS]
+pnix-list --details <name>
+pnix-list --installed
+```
+
+`QUERY` is a case-insensitive substring. Multiple words must all match the
+profile name, path, or metadata. No match exits non-zero.
 
 ## Options
 
-    -h, --help    Show this help message.
+| Flag | Description |
+| --- | --- |
+| `-i, --installed` | Show installed metapackages (old `pnix-list` behaviour). |
+| `-d, --details <name>` | Show one profile/template in detail. |
+| `-s, --source <src>` | Filter by `enabled`, `cached`, `template`, `unused`, or `all`. Default: `available` (enabled + cached + template). |
+| `--long` | Add the real file path column. |
+| `--names` | Print names only (one per line). |
+| `-a, --all` | Include duplicates and archived (`unused/`) entries. |
+| `-h, --help` | Show this help. |
 
-## Output columns
+## Sources
 
-    NAME      Installed metapackage name (`pnix-<token>-<NAME>`).
-    STATUS    Active (installed) or Unregistered (not installed).
-    VERSION   Version from the matching profile.
-    DEPS      Number of dependencies declared in the profile's DEPS.
-    DESC      Description from the matching profile.
+| Source | Meaning | Install with |
+| --- | --- | --- |
+| `enabled` | Profile linked in `profiles/<distro>/` | `pnix-install <name>` |
+| `cached` | Profile in `cached_profiles/<distro>/` but not enabled | `pnix-install <name>` |
+| `template` | `templates/<distro>/*.conf.template` | `pnix-init -t <template>` |
+| `unused` | Archived by `pnix-remove -u` | restore manually |
+
+## Details
+
+`pnix-list --details vscode` prints:
+
+- metadata, source, path, install/remove commands;
+- `WARNING`, `REPOS`, `PRE_DEPS`, `SRC_DEPS`, Nix installables;
+- every dependency with its comment/reason;
+- the full hooks script (or inline hooks);
+- when hooks run: `post_install()` after install, `post_remove()` after remove;
+- a safety warning about running unreviewed Bash.
+
+`--details` only reads files. It does not execute the profile or its hooks.
+
+## Examples
+
+```bash
+pnix-list
+pnix-list brave
+pnix-list --source template
+pnix-list --details vscode
+pnix-list --installed
+pnix-list --names
+```
+
+## Notes
+
+- `pnix-list` does not source profiles while listing; complex metadata may show
+  as `-`.
+- `pnix-list --installed` delegates to the backend driver and keeps the old
+  table (NAME/STATUS/VERSION/DEPS/DESC).
+- Hooks are Bash code. Read them before installing. If you are not comfortable,
+  ask a trusted person or an AI assistant to review them; AI review is not a
+  guarantee.

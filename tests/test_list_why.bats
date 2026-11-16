@@ -31,25 +31,25 @@ EOF
 # --- pnix-list ---
 
 @test "list: -h prints help and exits 0" {
-	run "$PNIX_ROOT/bin/pnix-list.sh" -h
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed -h
 	[ "$status" -eq 0 ]
 }
 
 @test "list: forwards to xbps backend" {
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ -f "$BATS_TEST_TMPDIR/backend-called" ]
 	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "xbpsix-list" ]
 }
 
 @test "list: debian forwards to apt backend" {
 	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		run "$PNIX_ROOT/bin/pnix-list.sh"
+		run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$(cat "$BATS_TEST_TMPDIR/backend-called")" = "aptix-list" ]
 }
 
 @test "list backend: filters by ownership token" {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-2.0_1 pnix-0123456789-baz-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" == *"pnix-deadbeef00-bar"* ]]
 	[[ "$output" != *"pnix-0123456789-baz"* ]]
@@ -58,7 +58,7 @@ EOF
 @test "list backend: counts DEPS" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"3"* ]]
 }
 
@@ -74,7 +74,7 @@ b"
 TAGS="pnix"
 EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"2"* ]]
 }
 
@@ -82,7 +82,7 @@ EOF
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"Active"* ]]
 }
 
@@ -90,7 +90,7 @@ EOF
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED=""
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"Unregistered"* ]]
 }
 
@@ -100,7 +100,7 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-1.0_1"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo pnix-deadbeef00-bar"
 	export MOCK_QUERY_LOG="$BATS_TEST_TMPDIR/query.log"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
 	[ "$(grep -c '^-l$' "$MOCK_QUERY_LOG")" -eq 1 ]
 	[ "$(grep -c '^-m$' "$MOCK_QUERY_LOG")" -eq 1 ]
@@ -108,7 +108,7 @@ EOF
 
 @test "list backend: table header" {
 	export MOCK_MANUAL_PKGS=""
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"NAME"* ]]
 	[[ "$output" == *"STATUS"* ]]
 	[[ "$output" == *"VERSION"* ]]
@@ -202,13 +202,13 @@ DEPS=""
 TAGS="pnix"
 EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-weird-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"pnix-deadbeef00-weird"* ]]
 }
 
 @test "list backend: hides pre-requisite helpers" {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-foo-r1-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" != *"pnix-deadbeef00-foo-r1"* ]]
 }
@@ -235,7 +235,7 @@ EOF
 	mkdir -p "$PNIX_ROOT/profiles/void/foo"
 	make_conf "$PNIX_ROOT/profiles/void/foo/foo.conf" foo "a b"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" == *"test profile"* ]]
@@ -257,7 +257,7 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		run "$PNIX_ROOT/bin/pnix-list.sh"
+		run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" == *"Active"* ]]
@@ -271,7 +271,7 @@ EOF
 	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-foo"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		run "$PNIX_ROOT/bin/pnix-list.sh"
+		run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" == *"Active"* ]]
