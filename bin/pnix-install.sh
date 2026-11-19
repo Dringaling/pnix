@@ -38,8 +38,8 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
+PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR"

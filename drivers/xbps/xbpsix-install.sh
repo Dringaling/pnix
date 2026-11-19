@@ -308,9 +308,9 @@ build_and_install() {
 # normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
 ensure_src_tooling() {
   local templates_dir cached_dir profiles_dir dir conf tmpl
-  templates_dir="${PNIX_ROOT}/templates/${PNIX_DISTRO}"
-  cached_dir="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
-  profiles_dir="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+  templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
+  cached_dir="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
+  profiles_dir="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
   dir="${cached_dir}/xbps-src-tools"
   conf="${dir}/xbps-src-tools.conf"
   tmpl="${templates_dir}/xbps-src-tools.conf.template"

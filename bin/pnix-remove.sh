@@ -38,9 +38,9 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
-UNUSED_DIR="${PNIX_ROOT}/unused/${PNIX_DISTRO}"
+PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
+UNUSED_DIR="${PNIX_PROFILES_ROOT}/unused/${PNIX_DISTRO}"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-remove.sh"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"

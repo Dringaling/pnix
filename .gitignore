@@ -51,12 +51,15 @@ htmlcov/
 Thumbs.db
 Desktop.ini
 
-profiles/*.conf
 .shellcheckrc
-AGENTS.md
 .pnix.state
 /vendor/micro/*/micro
 /vendor/micro/micro
+/vendor/gum/*/gum
+/vendor/gum/gum
+/vendor/fzf/*/fzf
+/vendor/fzf/fzf
 git-sync-branches.sh
 
+.crush/
 .stfolder/

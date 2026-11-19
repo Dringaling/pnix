@@ -27,8 +27,8 @@ pnix_detect_env
 pnix_trap_errors
 pnix_require_nonroot || exit 1
 
-PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
+PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
 
 # ------------------------------------------------------------------------------
 # 3. HELP & ARGUMENTS
@@ -88,7 +88,7 @@ HOOKS_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HOOKS 1)"
 create_hooks_file() {
   local conf="$1" hooks="$2" stem template
   stem="$(pnix_conf_stem "$conf")"
-  template="${PNIX_ROOT}/templates/${PNIX_DISTRO}/pnix-profile-hooks.sh.template"
+  template="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}/pnix-profile-hooks.sh.template"
   mkdir -p "$(dirname "$hooks")"
   if [ -f "$template" ]; then
     cp "$template" "$hooks"

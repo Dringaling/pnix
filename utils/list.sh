@@ -107,10 +107,10 @@ pnix_list_entries() {
   local -A seen=()
   local -a rows=()
 
-  profiles="${PNIX_ROOT}/profiles/${distro}"
-  cached="${PNIX_ROOT}/cached_profiles/${distro}"
-  templates="${PNIX_ROOT}/templates/${distro}"
-  unused="${PNIX_ROOT}/unused/${distro}"
+  profiles="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/profiles/${distro}"
+  cached="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${distro}"
+  templates="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/templates/${distro}"
+  unused="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/unused/${distro}"
 
   add_row() {
     local src="$1" entry_path="$2" conf_path="$3" row_name="$4"

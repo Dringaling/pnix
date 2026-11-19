@@ -22,11 +22,29 @@ pnix_test_purge_leftovers() {
   done
 }
 
+# Resolve the pnix-profiles repository next to (or inside) the cores checkout.
+pnix_test_profiles_root() {
+  local cand
+  if [ -n "${PNIX_PROFILES_ROOT:-}" ]; then
+    printf '%s\n' "$PNIX_PROFILES_ROOT"
+    return 0
+  fi
+  for cand in "$REAL_ROOT" "$REAL_ROOT/pnix-profiles" "$REAL_ROOT/../pnix-profiles"; do
+    if [ -d "$cand/profiles" ] || [ -d "$cand/cached_profiles" ] || [ -d "$cand/templates" ]; then
+      (cd "$cand" && pwd -P)
+      return 0
+    fi
+  done
+  printf '%s\n' "$REAL_ROOT"
+}
+
 # Record the repository state so teardown() can prove tests never write to it.
 pnix_test_snapshot_repo() {
   REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   export REAL_ROOT
-  git -C "$REAL_ROOT" status --porcelain -- profiles cached_profiles unused templates \
+  PROFILES_ROOT="$(pnix_test_profiles_root)"
+  export PROFILES_ROOT
+  git -C "$PROFILES_ROOT" status --porcelain -- profiles cached_profiles unused templates \
     > "$BATS_FILE_TMPDIR/repo.snapshot" 2> /dev/null || true
 }
 
@@ -34,6 +52,9 @@ pnix_test_snapshot_repo() {
 pnix_test_setup() {
   REAL_ROOT="${REAL_ROOT:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
   export REAL_ROOT
+  PROFILES_ROOT="$(pnix_test_profiles_root)"
+  export PROFILES_ROOT
+  unset PNIX_PROFILES_ROOT
   export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
   # Backend build dirs follow TMPDIR, so keep them inside the sandbox.
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
@@ -45,8 +66,8 @@ pnix_test_setup() {
   if [ -d "$REAL_ROOT/lang" ]; then
     cp -a "$REAL_ROOT/lang" "$PNIX_ROOT/"
   fi
-  if [ -d "$REAL_ROOT/templates" ]; then
-    cp -a "$REAL_ROOT/templates" "$PNIX_ROOT/"
+  if [ -d "$PROFILES_ROOT/templates" ]; then
+    cp -a "$PROFILES_ROOT/templates" "$PNIX_ROOT/"
   fi
   mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
   export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
@@ -76,7 +97,7 @@ pnix_test_setup() {
 pnix_test_assert_clean_repo() {
   local current
   current="$(mktemp)"
-  git -C "$REAL_ROOT" status --porcelain -- profiles cached_profiles unused templates \
+  git -C "$PROFILES_ROOT" status --porcelain -- profiles cached_profiles unused templates \
     > "$current" 2> /dev/null || true
   if ! diff -u "$BATS_FILE_TMPDIR/repo.snapshot" "$current"; then
     rm -f "$current"

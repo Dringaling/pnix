@@ -26,9 +26,11 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PNIX_ROOT="${PNIX_ROOT:-$ROOT}"
 # shellcheck source=../utils/common.sh
 . "${ROOT}/utils/common.sh"
 pnix_trap_errors
+PROFILES_ROOT="${PNIX_PROFILES_ROOT:-$ROOT}"
 
 DRY_RUN=0
 CLEAN_ALL=0
@@ -89,7 +91,7 @@ is_test_conf() {
 }
 
 for base in profiles cached_profiles unused; do
-  for dir in "$ROOT/$base"/*/; do
+  for dir in "$PROFILES_ROOT/$base"/*/; do
     [ -d "$dir" ] || continue
     for f in "$dir"*.conf; do
       [ -e "$f" ] || continue

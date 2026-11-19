@@ -27,9 +27,9 @@ pnix_mark_backend_called "xbpsix-init"
 # ------------------------------------------------------------------------------
 # 2. PATHS & CONSTANTS
 # ------------------------------------------------------------------------------
-TEMPLATES_DIR="${PNIX_ROOT}/templates/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_ROOT}/cached_profiles/${PNIX_DISTRO}"
-PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+TEMPLATES_DIR="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
+CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
+PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
 
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
 

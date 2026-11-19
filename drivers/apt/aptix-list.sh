@@ -22,7 +22,7 @@ pnix_detect_env
 pnix_trap_errors
 pnix_mark_backend_called "$(basename "$0" .sh)"
 
-PROFILES_DIR="${PNIX_ROOT}/profiles/${PNIX_DISTRO}"
+PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
 
 # ------------------------------------------------------------------------------
 # 2. HELP

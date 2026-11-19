@@ -9,6 +9,27 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/msg.sh"
 unset _pnix_common_dir
 
+# Resolve the profile data repository. Profiles live in pnix-profiles, which is
+# checked out next to pnix-cores (git submodule or sibling directory) or inside
+# it. A single-repo checkout keeps profiles under PNIX_ROOT.
+pnix_resolve_profiles_root() {
+  local cand
+  if [ -n "${PNIX_PROFILES_ROOT:-}" ]; then
+    printf '%s\n' "$PNIX_PROFILES_ROOT"
+    return 0
+  fi
+  for cand in "${PNIX_ROOT:-}" "${PNIX_ROOT:-}/pnix-profiles" "${PNIX_ROOT:-}/../pnix-profiles"; do
+    [ -n "$cand" ] || continue
+    if [ -d "$cand/profiles" ] || [ -d "$cand/cached_profiles" ] || [ -d "$cand/templates" ]; then
+      (cd "$cand" && pwd -P)
+      return 0
+    fi
+  done
+  printf '%s\n' "${PNIX_ROOT:-}"
+}
+PNIX_PROFILES_ROOT="$(pnix_resolve_profiles_root)"
+export PNIX_PROFILES_ROOT
+
 # Literal log_info/log_warn/log_err helpers were removed: every message must be
 # catalogued through utils/msg.sh so it can be translated.
 
@@ -487,8 +508,8 @@ pnix_resolve_conf() {
     readlink -f "$arg"
     return 0
   fi
-  profiles="${profiles:-${PNIX_ROOT:-}/profiles/${PNIX_DISTRO:-}}"
-  cached="${cached:-${PNIX_ROOT:-}/cached_profiles/${PNIX_DISTRO:-}}"
+  profiles="${profiles:-${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/profiles/${PNIX_DISTRO:-}}"
+  cached="${cached:-${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${PNIX_DISTRO:-}}"
   name="$arg"
   [[ "$name" != *.conf ]] && name="${name}.conf"
   base="${name%.conf}"
