@@ -9,17 +9,16 @@ repository is used in place and installed through symlinks.
 
 ## Repository split
 
-pnix is split into three repositories:
+pnix is split into two published repositories:
 
 | Repository | Contents |
 | --- | --- |
-| `pnix` | project documentation: `AGENTS.md`, `plan/`, `discussions/`, submodule links |
 | `pnix-cores` | this repository: scripts, messages, tests, docs and `vendor/` |
 | `pnix-profiles` | profile data only: `profiles/`, `cached_profiles/`, `unused/`, `templates/` |
 
-The profile repository is checked out next to this one (as a git submodule of
-the `pnix` root, or as a sibling directory). pnix resolves it at runtime with
-`PNIX_PROFILES_ROOT`; set that variable to override the lookup.
+The profile repository is checked out next to this one (as a git submodule or
+sibling directory). pnix resolves it at runtime with `PNIX_PROFILES_ROOT`; set
+that variable to override the lookup.
 
 ## Install and test
 
@@ -38,5 +37,5 @@ settings live in `.pnix.config`; source builds reuse `$HOME/void-packages`.
 - `docs/user-guide.en.md`, `docs/user-guide.vi.md` - beginner guides
 - `tests/ENVIRONMENT.md` - environment-only switches and test hooks
 
-Architecture notes and the workflow live in the `pnix` root repository
-(`plan/` and `discussions/`).
+Vendor documentation is shipped as per-tool zip files under `vendor/`;
+`make install` extracts them and verifies `vendor/SHA256SUMS`.

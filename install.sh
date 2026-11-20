@@ -21,6 +21,9 @@ SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit")
 echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
 chmod +x "${REPO_DIR}/bin"/*.sh "${REPO_DIR}/scripts"/*.sh
 
+echo "==> Bung nén tài liệu vendor..."
+"${REPO_DIR}/scripts/extract-vendor-docs.sh"
+
 echo "==> Đảm bảo thư mục đích tồn tại: ${BINDIR}"
 mkdir -p "${BINDIR}"
 

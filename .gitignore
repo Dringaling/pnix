@@ -59,6 +59,18 @@ Desktop.ini
 /vendor/gum/gum
 /vendor/fzf/*/fzf
 /vendor/fzf/fzf
+/vendor/README.md
+/vendor/micro/README.md
+/vendor/micro/README-upstream.md
+/vendor/micro/LICENSE-THIRD-PARTY
+/vendor/micro/x86_64/micro.1
+/vendor/micro/x86_64/micro.desktop
+/vendor/micro/x86_64/micro.svg
+/vendor/gum/LICENSE
+/vendor/gum/README.md
+/vendor/gum/x86_64/completions/
+/vendor/gum/x86_64/manpages/
+/vendor/fzf/README.md
 git-sync-branches.sh
 
 .crush/

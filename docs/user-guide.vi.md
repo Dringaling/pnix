@@ -191,7 +191,7 @@ PNIX_LANG=vi pnix-install desktop
 ```
 
 Không có bản dịch cho một key → pnix dùng bản tiếng Anh. Muốn thêm ngôn ngữ mới,
-tạo `lang/<code>/` với cùng bộ key; xem `plan/01-lib-plan.md`.
+tạo `lang/<code>/` với cùng bộ key.
 
 ## 8. Xử lý sự cố
 
@@ -246,5 +246,4 @@ tạo `lang/<code>/` với cùng bộ key; xem `plan/01-lib-plan.md`.
 | VUR | Void User Repository, kho do người dùng cộng đồng quản lý. |
 | `PNIX_LANG` | Mã ngôn ngữ log/help (`en`, `vi`, ...). |
 
-Xem thêm: `plan/00-main-plan.md`, `plan/convention.md`, và help từng lệnh
-(`pnix-install -h`).
+Xem thêm help từng lệnh (`pnix-install -h`).

@@ -189,7 +189,7 @@ PNIX_LANG=vi pnix-install desktop
 ```
 
 A key missing from the active language falls back to English. To add a language,
-create `lang/<code>/` with the same keys; see `plan/01-lib-plan.md`.
+create `lang/<code>/` with the same keys.
 
 ## 8. Troubleshooting
 
@@ -243,5 +243,4 @@ create `lang/<code>/` with the same keys; see `plan/01-lib-plan.md`.
 | VUR | Void User Repository, a community-managed repository. |
 | `PNIX_LANG` | Log/help language code (`en`, `vi`, ...). |
 
-See also: `plan/00-main-plan.md`, `plan/convention.md`, and each command's help
-(`pnix-install -h`).
+See also each command's help (`pnix-install -h`).

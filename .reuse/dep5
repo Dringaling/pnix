@@ -3,18 +3,6 @@ Upstream-Name: pnix
 Upstream-Contact: Dringaling
 Source: https://github.com/Dringaling/pnix
 
-Files: vendor/micro/*
-Copyright: 2026 Dringaling
-License: MIT
-
-Files: vendor/gum/*
-Copyright: 2022-2024 Charmbracelet, Inc
-License: MIT
-
-Files: vendor/fzf/*
-Copyright: 2013-2024 Junegunn Choi
-License: MIT
-
 Files: *
 Copyright: 2026 Dringaling
 License: MPL-2.0

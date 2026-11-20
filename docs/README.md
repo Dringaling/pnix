@@ -7,5 +7,5 @@
 - [Beginner user guide (English)](user-guide.en.md)
 - `../tests/ENVIRONMENT.md` — environment-only switches
 
-Architecture notes, the profile format and the workflow live in the `pnix`
-root repository (`plan/`).
+Profile data (`profiles/`, `cached_profiles/`, `templates/`) lives in the
+`pnix-profiles` repository.
