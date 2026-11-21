@@ -1,0 +1,33 @@
+# pnix-add-profile
+
+Add packages to an existing profile. This is a convenience alias for
+`pnix-update-profile` in merge mode; it never replaces the whole `DEPS` block.
+
+## Usage
+
+```
+pnix-add-profile [OPTIONS] <name> [package...]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--packages <list>` | Comma- or newline-separated packages. |
+| `--from-file <file>` | Read packages from a file. |
+| `--yes` | Do not ask for confirmation. |
+| `--dry-run` | Show the diff without writing. |
+| `--no-backup` | Do not create `<name>.conf.bak`. |
+| `--no-install` | Do not ask to install after updating. |
+| `-h, --help` | Show this help. |
+
+`--replace` is intentionally rejected; use `pnix-update-profile --replace` when
+you really want to replace the whole list.
+
+## Examples
+
+```bash
+pnix-add-profile office zathura
+pnix-add-profile --dry-run office firefox
+pnix-add-profile --from-file extra-packages.txt office
+```
