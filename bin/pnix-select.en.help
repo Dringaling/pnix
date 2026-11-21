@@ -1,0 +1,43 @@
+# pnix-select
+
+Browse packages from the catalog, existing profile `DEPS`, and installed
+packages, then create or update a profile from the selection.
+
+## Usage
+
+```
+pnix-select [OPTIONS]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--source <src>` | `catalog`, `profiles`, `installed`, or `all` (default). |
+| `--installed` | Same as `--source installed`. |
+| `--no-install` | Do not ask to install after writing. |
+| `--yes` | Do not ask for confirmation. |
+| `--plain` | Print the candidate table instead of opening the picker. |
+| `-h, --help` | Show this help. |
+
+## Actions
+
+After selecting packages:
+
+- **Create a new profile**: asks for name, description and extra tags; tags
+  from the selected catalog rows are included automatically.
+- **Add to an existing profile**: merges the packages into `DEPS`.
+- **Replace an existing profile**: replaces the whole `DEPS` block.
+- **Edit an existing profile**: opens `pnix-edit`; pnix does not write the file.
+
+A diff is shown before adding or replacing, and a `.bak` backup is created by
+default. Installing is delegated to `pnix-install`.
+
+## Examples
+
+```bash
+pnix-select
+pnix-select --source installed
+pnix-select --plain --source catalog
+pnix-select --no-install
+```

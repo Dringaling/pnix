@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for the shared action menu.
+msg.actions_pick_profile|Select a target profile
+msg.actions_no_profiles|No profiles available.
+msg.actions_no_packages|No packages selected.
+msg.actions_create_name|New profile name
+msg.actions_create_desc|Description (why this profile exists)
+msg.actions_create_tags|Extra tags (optional)
+msg.actions_current_deps|Current DEPS: %s
+msg.actions_selected_packages|Selected packages: %s
+msg.actions_profiles_first|Handle profiles first
+msg.actions_packages_first|Handle packages first
+msg.actions_exit|Exit
+msg.actions_install_profiles|Install selected profiles
+msg.actions_details|Show details
+msg.actions_create|Create a new profile
+msg.actions_add|Add to an existing profile
+msg.actions_replace|Replace an existing profile
+msg.actions_edit|Open an existing profile in the editor

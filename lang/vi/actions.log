@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for the shared action menu.
+msg.actions_pick_profile|Chọn profile đích
+msg.actions_no_profiles|Không có profile nào.
+msg.actions_no_packages|Chưa chọn gói nào.
+msg.actions_create_name|Tên profile mới
+msg.actions_create_desc|Mô tả (profile này dùng để làm gì)
+msg.actions_create_tags|Tag thêm (tuỳ chọn)
+msg.actions_current_deps|DEPS hiện tại: %s
+msg.actions_selected_packages|Gói đã chọn: %s
+msg.actions_profiles_first|Xử lý profile trước
+msg.actions_packages_first|Xử lý package trước
+msg.actions_exit|Thoát
+msg.actions_install_profiles|Cài các profile đã chọn
+msg.actions_details|Xem chi tiết
+msg.actions_create|Tạo profile mới
+msg.actions_add|Thêm vào profile có sẵn
+msg.actions_replace|Thay thế profile có sẵn
+msg.actions_edit|Mở profile có sẵn trong editor

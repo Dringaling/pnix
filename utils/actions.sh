@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# utils/actions.sh - Shared action menu for pnix-search and pnix-select.
+
+if ! declare -F pnix_profile_read_deps > /dev/null 2>&1; then
+  # shellcheck source=./profile.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/profile.sh"
+fi
+if ! declare -F pnix_list_entries > /dev/null 2>&1; then
+  # shellcheck source=./list.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/list.sh"
+fi
+
+pnix_actions_pick_profile() {
+  local rows
+  rows="$(pnix_list_entries "$PNIX_DISTRO" available 0 "" \
+    | awk -F'\t' '{ print $2 "\t" $1 }')"
+  [ -n "$rows" ] || {
+    log_err_t msg.actions_no_profiles
+    return 1
+  }
+  printf '%s\n' "$rows" \
+    | pnix_ui_pick --prompt "$(pnix_msg msg.actions_pick_profile)" \
+    | cut -f1
+}
+
+pnix_actions_join_packages() {
+  local package
+  local -a packages=()
+  for package in "$@"; do
+    [ -n "$package" ] && packages+=("$package")
+  done
+  [ ${#packages[@]} -gt 0 ] || return 1
+  printf '%s\n' "$(
+    IFS=,
+    printf '%s' "${packages[*]}"
+  )"
+}
+
+pnix_actions_create() {
+  local assume_yes="${1:-0}" no_install="${2:-0}"
+  shift 2 || true
+  local name desc tags packages
+  packages="$(pnix_actions_join_packages "$@")" || return 1
+  name="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_name)")" || return 1
+  [ -n "$name" ] || return 1
+  desc="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_desc)" --default "Metapackage dependencies for ${name}")" || return 1
+  tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_tags)" --default "")" || true
+  if [ -n "${PNIX_ACTIONS_TAGS:-}" ]; then
+    tags="${tags:+$tags,}${PNIX_ACTIONS_TAGS}"
+  fi
+  local -a args=("$name" --packages "$packages" --desc "$desc")
+  [ -n "$tags" ] && args+=(--tags "$tags")
+  [ "$assume_yes" -eq 1 ] && args+=(--yes)
+  [ "$no_install" -eq 1 ] && args+=(--no-install)
+  "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}"
+}
+
+pnix_actions_modify() {
+  local mode="${1:-merge}" assume_yes="${2:-0}" no_install="${3:-0}"
+  shift 3 || true
+  local name packages
+  packages="$(pnix_actions_join_packages "$@")" || return 1
+  name="$(pnix_actions_pick_profile)" || return 1
+  [ -n "$name" ] || return 1
+  local conf
+  conf="$(pnix_profile_resolve_writable "$name" 2> /dev/null || true)"
+  if [ -n "$conf" ]; then
+    printf '%s\n' "$(pnix_msg msg.actions_current_deps "$(pnix_profile_read_deps "$conf" | paste -sd, -)")"
+  fi
+  printf '%s\n' "$(pnix_msg msg.actions_selected_packages "$(printf '%s' "$packages" | tr ',' ' ')")"
+  local -a args=("$name" --packages "$packages")
+  [ "$mode" = "replace" ] && args+=(--replace)
+  [ "$assume_yes" -eq 1 ] && args+=(--yes)
+  [ "$no_install" -eq 1 ] && args+=(--no-install)
+  "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}"
+}
+
+pnix_actions_edit() {
+  local name
+  name="$(pnix_actions_pick_profile)" || return 1
+  [ -n "$name" ] || return 1
+  "${PNIX_ROOT}/bin/pnix-edit.sh" "$name"
+}
+
+pnix_actions_install() {
+  local assume_yes="${1:-0}"
+  shift || true
+  pnix_search_install_profiles "$assume_yes" "$@"
+}
+
+pnix_actions_menu() {
+  local assume_yes="${1:-0}" no_install="${2:-0}"
+  shift 2 || true
+  local row source name tags choice
+  local -a profile_names=() package_names=() package_tags=() profile_rows=() package_rows=()
+  for row in "$@"; do
+    [ -n "$row" ] || continue
+    IFS=$'\t' read -r source name _ _ tags _ <<< "$row"
+    source="${source#[}"
+    source="${source%]}"
+    case "$source" in
+      profile)
+        profile_names+=("$name")
+        profile_rows+=("$row")
+        ;;
+      *)
+        package_names+=("$name")
+        package_rows+=("$row")
+        [ -n "$tags" ] && [ "$tags" != "-" ] && package_tags+=("$tags")
+        ;;
+    esac
+  done
+  PNIX_ACTIONS_TAGS="$(printf '%s\n' "${package_tags[@]}" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)"
+
+  if [ ${#profile_names[@]} -gt 0 ] && [ ${#package_names[@]} -gt 0 ]; then
+    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_profiles_first)" "$(pnix_msg msg.actions_packages_first)" "$(pnix_msg msg.actions_exit)")" || return 1
+    case "$choice" in
+      "$(pnix_msg msg.actions_profiles_first)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
+      "$(pnix_msg msg.actions_packages_first)") pnix_actions_menu "$assume_yes" "$no_install" "${package_rows[@]}" ;;
+      *) return 0 ;;
+    esac
+    return 0
+  fi
+
+  if [ ${#profile_names[@]} -gt 0 ]; then
+    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_install_profiles)" "$(pnix_msg msg.actions_details)" "$(pnix_msg msg.actions_exit)")" || return 1
+    case "$choice" in
+      "$(pnix_msg msg.actions_install_profiles)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
+      "$(pnix_msg msg.actions_details)") for row in "${profile_rows[@]}"; do pnix_search_preview "$row"; done ;;
+      *) return 0 ;;
+    esac
+    return 0
+  fi
+
+  [ ${#package_names[@]} -gt 0 ] || return 0
+  choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_create)" "$(pnix_msg msg.actions_add)" "$(pnix_msg msg.actions_replace)" "$(pnix_msg msg.actions_edit)" "$(pnix_msg msg.actions_exit)")" || return 1
+  case "$choice" in
+    "$(pnix_msg msg.actions_create)") pnix_actions_create "$assume_yes" "$no_install" "${package_names[@]}" ;;
+    "$(pnix_msg msg.actions_add)") pnix_actions_modify merge "$assume_yes" "$no_install" "${package_names[@]}" ;;
+    "$(pnix_msg msg.actions_replace)") pnix_actions_modify replace "$assume_yes" "$no_install" "${package_names[@]}" ;;
+    "$(pnix_msg msg.actions_edit)") pnix_actions_edit ;;
+    *) return 0 ;;
+  esac
+}
