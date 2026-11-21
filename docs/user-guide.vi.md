@@ -235,6 +235,8 @@ Lệnh tương tác in một banner ngắn gồm lệnh, truy vấn, số kết 
 `--plain`, `--names` và `PNIX_NO_PROMPT=1` bỏ qua banner.
 Thông báo thành công/lỗi dùng khung màu; khi không có gum thì thành dòng
 `[OK] ...` và `[ERROR] ...`.
+Lệnh dài chạy dưới spinner; khi lỗi pnix in các dòng cuối của log kèm
+đường dẫn log.
 
 `PNIX_UI` nhận `auto` (mặc định), `gum`, `fzf`, hoặc `plain`.
 `PNIX_UI_HEIGHT` là phần trăm cho `fzf`, hoặc số dòng/phần trăm cho `gum`.

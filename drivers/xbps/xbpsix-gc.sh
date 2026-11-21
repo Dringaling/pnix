@@ -134,7 +134,7 @@ if [ ${#TO_REMOVE[@]} -gt 0 ]; then
     done
   else
     pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}"
-    pnix_ui_run --title "$(pnix_msg msg.ui_removing_package "${TO_REMOVE[*]}")" -- \
+    pnix_ui_spin "$(pnix_msg msg.ui_removing_package "${TO_REMOVE[*]}")" -- \
       elevate xbps-remove -y "${TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
       pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
@@ -166,7 +166,7 @@ if [ "$DRY_RUN" = true ]; then
   pnix_msg msg.dry_run_would_clean_the_download
 else
   pnix_msg msg.cleaning_orphaned_packages_and_the_package
-  pnix_ui_run --title "$(pnix_msg msg.ui_cleaning_orphans)" -- elevate xbps-remove -yoO
+  pnix_ui_spin "$(pnix_msg msg.ui_cleaning_orphans)" -- elevate xbps-remove -yoO
 fi
 
 # ------------------------------------------------------------------------------

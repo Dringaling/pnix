@@ -240,7 +240,7 @@ _build_one() {
   repo="$(dirname "$pkgfile")"
 
   src_info_t msg.installing_package_from "$pkg" "$repo"
-  pnix_ui_run --title "$(pnix_msg msg.ui_installing_package "$pkg")" -- \
+  pnix_ui_spin "$(pnix_msg msg.ui_installing_package "$pkg")" -- \
     elevate xbps-install -y --repository="$repo" "$pkg" || {
     src_err_t msg.installing_failed_xbps_install "$pkg"
     src_err_t msg.tip_check_sudo_doas_permissions_and

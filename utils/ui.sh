@@ -614,3 +614,39 @@ pnix_ui_run() {
   log_err_t msg.ui_log_path "$log" >&2 || true
   return "$rc"
 }
+
+pnix_ui_spin() {
+  local title="" log="" tail="" plain=0
+  local -a args=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --log)
+        log="${2:-}"
+        shift 2
+        ;;
+      --tail)
+        tail="${2:-}"
+        shift 2
+        ;;
+      --plain)
+        plain=1
+        shift
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        [ -n "$title" ] || title="$1"
+        shift
+        ;;
+    esac
+  done
+  [ "$#" -gt 0 ] || return 1
+  [ -n "$title" ] && args+=(--title "$title")
+  [ -n "$log" ] && args+=(--log "$log")
+  [ -n "$tail" ] && args+=(--tail "$tail")
+  [ "$plain" -eq 1 ] && args+=(--plain)
+  args+=(-- "$@")
+  pnix_ui_run "${args[@]}"
+}

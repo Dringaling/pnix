@@ -301,7 +301,7 @@ build_and_install() {
     xbps-rindex -a ./*.xbps
   )
   log_info_t msg.installing_via_xbps_install "$pkg"
-  pnix_ui_run --title "$(pnix_msg msg.ui_installing_package "$pkg")" -- \
+  pnix_ui_spin "$(pnix_msg msg.ui_installing_package "$pkg")" -- \
     elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
 }
 
