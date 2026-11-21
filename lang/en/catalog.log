@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for the catalog module.
+msg.catalog_missing_file|Catalog file not found: %s
+msg.catalog_bad_columns|%s:%s: expected 6 columns, got %s
+msg.catalog_bad_package|%s:%s: invalid package name '%s'
+msg.catalog_empty_keywords|%s:%s: keywords must not be empty
+msg.catalog_desc_too_long|%s:%s: description is longer than 80 characters
+msg.catalog_duplicate_package|%s:%s: duplicate package '%s'
+msg.catalog_checked|Checked %s: %s row(s).
+msg.catalog_no_files|No catalog files found under %s

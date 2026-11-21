@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for the catalog module.
+msg.catalog_missing_file|Không tìm thấy file catalog: %s
+msg.catalog_bad_columns|%s:%s: cần 6 cột, nhận được %s
+msg.catalog_bad_package|%s:%s: tên gói không hợp lệ '%s'
+msg.catalog_empty_keywords|%s:%s: keywords không được rỗng
+msg.catalog_desc_too_long|%s:%s: mô tả dài hơn 80 ký tự
+msg.catalog_duplicate_package|%s:%s: gói bị trùng '%s'
+msg.catalog_checked|Đã kiểm tra %s: %s dòng.
+msg.catalog_no_files|Không có file catalog nào trong %s
