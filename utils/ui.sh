@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
 
-PNIX_UI_FZF_COLOR='fg:#d0d0d0,bg:#1c1c1c,hl:#ff8700,fg+:#ffffff,bg+:#303030,hl+:#ffd700,info:#87af87,prompt:#87d7ff,pointer:#ff8700,marker:#87d7ff,spinner:#87d7ff,header:#87af87,border:#585858'
-PNIX_UI_GUM_PROMPT_FOREGROUND='#7571F9'
-PNIX_UI_GUM_CURSOR_FOREGROUND='212'
-PNIX_UI_GUM_SELECTED_FOREGROUND='230'
+_pnix_ui_dir="${BASH_SOURCE[0]%/*}"
+[ "$_pnix_ui_dir" = "${BASH_SOURCE[0]}" ] && _pnix_ui_dir="."
+[ -f "${_pnix_ui_dir}/gum-theme.sh" ] && . "${_pnix_ui_dir}/gum-theme.sh"
+unset _pnix_ui_dir
 
+PNIX_UI_FZF_COLOR='fg:#d0d0d0,bg:#1c1c1c,hl:#ff8700,fg+:#ffffff,bg+:#303030,hl+:#ffd700,info:#87af87,prompt:#87d7ff,pointer:#ff8700,marker:#87d7ff,spinner:#87d7ff,header:#87af87,border:#585858'
 _pnix_ui_prepare_vendor() {
   local tool candidate var arch
   [ -n "${PNIX_ROOT:-}" ] || return 0
@@ -263,7 +264,7 @@ pnix_ui_menu() {
   [ ${#lines[@]} -gt 0 ] || return 1
   if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
     gum="$(pnix_ui_tool gum)" || return 1
-    args=(choose --cursor.foreground "$PNIX_UI_GUM_CURSOR_FOREGROUND" --selected.foreground "$PNIX_UI_GUM_SELECTED_FOREGROUND")
+    args=(choose)
     if [ "$multi" -eq 1 ]; then
       args+=(--no-limit)
     else
@@ -417,7 +418,7 @@ pnix_ui_confirm() {
   fi
   if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
     gum="$(pnix_ui_tool gum)" || return 1
-    args=(confirm "--prompt.foreground=$PNIX_UI_GUM_PROMPT_FOREGROUND")
+    args=(confirm)
     [ "$default" = "yes" ] && args+=(--default)
     [ -n "$affirmative" ] && args+=(--affirmative "$affirmative")
     [ -n "$negative" ] && args+=(--negative "$negative")
