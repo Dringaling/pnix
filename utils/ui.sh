@@ -142,8 +142,30 @@ pnix_ui_gum_height() {
   printf '%s\n' "$value"
 }
 
+_pnix_ui_gum_choose() {
+  local multi="${1:-0}" header="${2:-}" height="${3:-}"
+  shift 3
+  local gum out rc
+  local -a args=(choose)
+  gum="$(pnix_ui_tool gum)" || return 127
+  if [ "$multi" -eq 1 ]; then
+    args+=(--no-limit)
+  else
+    args+=(--limit 1)
+  fi
+  [ -n "$header" ] && args+=(--header "$header")
+  args+=(--height "$(pnix_ui_gum_height "$height")")
+  if out="$(printf '%s\n' "$@" | "$gum" "${args[@]}")"; then
+    [ -n "$out" ] || return 1
+    printf '%s\n' "$out"
+    return 0
+  fi
+  rc=$?
+  return "$rc"
+}
+
 pnix_ui_pick() {
-  local multi=0 prompt="" query="" preview="" delimiter="" with_nth="" header="" height="" plain=0
+  local multi=0 prompt="" query="" preview="" delimiter="" with_nth="" header="" height="" plain=0 tool=auto
   local line fzf out rc
   local -a lines=() args=() menu_args=()
   while [ "$#" -gt 0 ]; do
@@ -184,6 +206,10 @@ pnix_ui_pick() {
         plain=1
         shift
         ;;
+      --tool)
+        tool="${2:-auto}"
+        shift 2
+        ;;
       --)
         shift
         break
@@ -197,10 +223,20 @@ pnix_ui_pick() {
   done
   [ ${#lines[@]} -gt 0 ] || return 1
   [ -n "$height" ] || height="$(pnix_ui_height)"
-  if [ "$plain" -eq 0 ] && pnix_ui_use_tool fzf; then
+  if [ "$plain" -eq 0 ] && [ "$tool" = "gum" ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
+    if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    rc=$?
+    [ "$rc" -eq 130 ] && return 1
+  fi
+  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
+    && { { [ "$tool" = "auto" ] && pnix_ui_use_tool fzf; } \
+      || { [ "$tool" != "auto" ] && pnix_ui_tool fzf > /dev/null; }; }; then
     fzf="$(pnix_ui_tool fzf)" || return 1
     args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
-    [ "$multi" -eq 1 ] && args+=(--multi)
+    [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
     [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
     [ -n "$header" ] && args+=(--header "$header")
     [ -n "$query" ] && args+=(--query "$query")
@@ -226,8 +262,8 @@ pnix_ui_pick() {
 
 pnix_ui_menu() {
   local multi=0 header="" height="" plain=0
-  local line gum out rc i item answer
-  local -a lines=() args=() tokens=() picked=()
+  local line i item answer
+  local -a lines=() tokens=() picked=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --multi)
@@ -263,24 +299,8 @@ pnix_ui_menu() {
   fi
   [ ${#lines[@]} -gt 0 ] || return 1
   if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
-    gum="$(pnix_ui_tool gum)" || return 1
-    args=(choose)
-    if [ "$multi" -eq 1 ]; then
-      args+=(--no-limit)
-    else
-      args+=(--limit 1)
-    fi
-    [ -n "$header" ] && args+=(--header "$header")
-    args+=(--height "$(pnix_ui_gum_height "$height")")
-    if out="$(printf '%s\n' "${lines[@]}" | "$gum" "${args[@]}")"; then
-      rc=0
-    else
-      rc=$?
-    fi
-    [ "$rc" -eq 0 ] || return 1
-    [ -n "$out" ] || return 1
-    printf '%s\n' "$out"
-    return 0
+    _pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}"
+    return $?
   fi
   i=1
   for item in "${lines[@]}"; do
@@ -341,6 +361,10 @@ pnix_ui_ask() {
         plain=1
         shift
         ;;
+      --tool)
+        tool="${2:-auto}"
+        shift 2
+        ;;
       --)
         shift
         break
@@ -397,6 +421,10 @@ pnix_ui_confirm() {
       --plain)
         plain=1
         shift
+        ;;
+      --tool)
+        tool="${2:-auto}"
+        shift 2
         ;;
       --)
         shift
@@ -462,6 +490,10 @@ pnix_ui_run() {
       --plain)
         plain=1
         shift
+        ;;
+      --tool)
+        tool="${2:-auto}"
+        shift 2
         ;;
       --)
         shift

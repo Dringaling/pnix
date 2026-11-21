@@ -124,12 +124,30 @@ if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
   exit 0
 fi
 
-DISPLAY="$(printf '%s\n' "$MERGED" | pnix_search_format_rows)"
-SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi \
-  --delimiter $'\t' --with-nth '1,2,3,4,5,6' \
-  --header "$(pnix_msg msg.search_header)" \
-  --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-row {}")" || exit 0
-[ -n "$SELECTED" ] || exit 0
+PICKER="$(pnix_setting PNIX_UI_PICKER gum)"
+SELECTED_TSV=""
+if [ "$PICKER" = "fzf" ]; then
+  DISPLAY="$(printf '%s\n' "$MERGED" | pnix_search_format_rows)"
+  SELECTED_TSV="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool fzf \
+    --delimiter $'\t' --with-nth '1,2,3,4,5,6' \
+    --header "$(pnix_msg msg.search_header)" \
+    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-row {}")" || exit 0
+else
+  mapfile -t MERGED_ROWS <<< "$MERGED"
+  DISPLAY="$(printf '%s\n' "${MERGED_ROWS[@]}" | pnix_search_pick_rows)"
+  SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool gum \
+    --header "$(pnix_msg msg.search_header)")" || exit 0
+  while IFS= read -r line; do
+    read -r idx _ <<< "$line"
+    case "$idx" in
+      '' | *[!0-9]*) continue ;;
+    esac
+    row="${MERGED_ROWS[idx - 1]:-}"
+    [ -n "$row" ] && SELECTED_TSV+="$row"$'\n'
+  done <<< "$SELECTED"
+  SELECTED_TSV="${SELECTED_TSV%$'\n'}"
+fi
+[ -n "$SELECTED_TSV" ] || exit 0
 
-mapfile -t ROWS_SELECTED <<< "$SELECTED"
+mapfile -t ROWS_SELECTED <<< "$SELECTED_TSV"
 pnix_actions_menu "$ASSUME_YES" "$NO_INSTALL" "${ROWS_SELECTED[@]}"

@@ -57,6 +57,8 @@ pnix-search --explain văn bản
 
 ## Notes
 
+- The picker uses `gum` by default. Set `PNIX_UI_PICKER=fzf` to use fzf with
+  preview, or `PNIX_UI_PICKER=auto` to try fzf when gum is unavailable.
 - Repository search needs an English keyword from `catalog/keyword-map.tsv`.
 - The installed status comes from `xbps-query -l`; previews do not query the
   package database on every keystroke.

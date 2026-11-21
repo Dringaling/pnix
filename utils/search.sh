@@ -243,3 +243,14 @@ pnix_search_install_profiles() {
   done
   [ "$fail" -eq 0 ]
 }
+
+pnix_search_pick_rows() {
+  local rows
+  rows="$(awk 'NF { print ++i "\t" $0 }')"
+  [ -n "$rows" ] || return 0
+  if command -v column > /dev/null 2>&1; then
+    printf '%s\n' "$rows" | column -t -s $'\t'
+  else
+    printf '%s\n' "$rows"
+  fi
+}
