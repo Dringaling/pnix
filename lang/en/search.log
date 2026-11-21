@@ -34,3 +34,6 @@ msg.search_preview_installed|installed %s
 msg.search_preview_not_installed|not installed
 msg.search_preview_note|Note: %s
 msg.search_xbps_missing|xbps-query is not available.
+msg.search_picker_gum|Choose quickly with gum (no preview)
+msg.search_picker_fzf|Filter and preview with fzf
+msg.search_picker_exit|Exit without choosing

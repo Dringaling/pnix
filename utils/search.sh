@@ -268,3 +268,36 @@ pnix_search_map_selected() {
     [ -n "$row" ] && printf '%s\n' "$row"
   done
 }
+
+pnix_search_choose_picker() {
+  local mode setting choice gum_item fzf_item exit_item
+  local -a items=()
+  mode="$(pnix_ui_mode)"
+  case "$mode" in
+    fzf | gum)
+      printf '%s\n' "$mode"
+      return 0
+      ;;
+  esac
+  setting="$(pnix_setting PNIX_UI_PICKER gum)"
+  case "$setting" in
+    fzf | auto)
+      printf '%s\n' "$setting"
+      return 0
+      ;;
+  esac
+  gum_item="$(pnix_msg msg.search_picker_gum)"
+  exit_item="$(pnix_msg msg.search_picker_exit)"
+  items=("$gum_item")
+  if pnix_ui_tool fzf > /dev/null; then
+    fzf_item="$(pnix_msg msg.search_picker_fzf)"
+    items+=("$fzf_item")
+  fi
+  items+=("$exit_item")
+  choice="$(pnix_ui_menu -- "${items[@]}")" || return 1
+  case "$choice" in
+    "$gum_item") printf 'gum\n' ;;
+    "$exit_item" | '') printf '\n' ;;
+    *) printf 'fzf\n' ;;
+  esac
+}
