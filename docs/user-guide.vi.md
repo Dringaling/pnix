@@ -108,6 +108,25 @@ pnix-list --installed     # chỉ các metapackage đã cài
 
 `--details` in cả script hooks và nhắc bạn đọc kỹ trước khi cài.
 
+Dữ liệu tìm gói nằm trong `pnix-profiles/catalog/<distro>-catalog.tsv`
+(keyword, tên gói, mô tả, tag). Kiểm tra bằng `scripts/catalog-check.sh` trước
+khi commit thay đổi.
+
+## 4c. Tìm gói và tạo profile
+
+```bash
+pnix-search "gõ tiếng việt"     # profile trước, rồi catalog/repo
+pnix-select                     # catalog + DEPS profile + gói đã cài
+pnix-create-profile office libreoffice --desc "Bộ văn phòng"
+pnix-update-profile office zathura
+pnix-add-profile office firefox
+```
+
+`pnix-search` hiển thị `[profile]`, `[catalog]`, `[repo]`. Chọn profile thì hỏi
+cài; chọn package thì mở menu tạo mới/thêm/thay thế. `pnix-update-profile` mặc
+định hợp nhất; `--replace` mới thay toàn bộ `DEPS`. pnix in diff, hỏi trước khi
+ghi và giữ backup `.bak`. Gói luôn được cài qua profile, không cài trực tiếp.
+
 ## 5. Các trường trong `.conf`
 
 ```bash

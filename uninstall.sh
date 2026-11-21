@@ -17,7 +17,7 @@ fi
 DESTDIR="${DESTDIR:-}"
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${DESTDIR:-}${PREFIX}/bin"
-SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit")
+SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit" "search" "select" "create-profile" "update-profile" "add-profile")
 
 echo "==> Đang gỡ bỏ các symlink trong ${BINDIR}..."
 for s in "${SCRIPTS[@]}"; do

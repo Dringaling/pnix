@@ -106,6 +106,26 @@ pnix-list --installed      # installed metapackages only
 `--details` also prints the hooks script and reminds you to review it before
 installing.
 
+Package search data lives in `pnix-profiles/catalog/<distro>-catalog.tsv`
+(keywords, package names, descriptions, tags). Validate it with
+`scripts/catalog-check.sh` before committing changes.
+
+## 4c. Find packages and build profiles
+
+```bash
+pnix-search "gõ tiếng việt"     # profiles first, then catalog/repo
+pnix-select                     # browse catalog + profile DEPS + installed
+pnix-create-profile office libreoffice --desc "Office suite"
+pnix-update-profile office zathura
+pnix-add-profile office firefox
+```
+
+`pnix-search` shows `[profile]`, `[catalog]` and `[repo]` results. Selecting
+profiles offers to install them; selecting packages opens create/add/replace
+actions. `pnix-update-profile` merges by default; use `--replace` to replace the
+whole `DEPS` block. pnix shows a diff, asks before writing and keeps a `.bak`
+backup. Packages are always installed through a profile, never directly.
+
 ## 5. Profile fields
 
 ```bash

@@ -7,5 +7,5 @@
 - [Beginner user guide (English)](user-guide.en.md)
 - `../tests/ENVIRONMENT.md` — environment-only switches
 
-Profile data (`profiles/`, `cached_profiles/`, `templates/`) lives in the
-`pnix-profiles` repository.
+Profile data (`profiles/`, `cached_profiles/`, `templates/`, `catalog/`) lives
+in the `pnix-profiles` repository.

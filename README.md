@@ -14,11 +14,15 @@ pnix is split into two published repositories:
 | Repository | Contents |
 | --- | --- |
 | `pnix-cores` | this repository: scripts, messages, tests, docs and `vendor/` |
-| `pnix-profiles` | profile data only: `profiles/`, `cached_profiles/`, `unused/`, `templates/` |
+| `pnix-profiles` | profile data only: `profiles/`, `cached_profiles/`, `unused/`, `templates/`, `catalog/` |
 
 The profile repository is checked out next to this one (as a git submodule or
 sibling directory). pnix resolves it at runtime with `PNIX_PROFILES_ROOT`; set
 that variable to override the lookup.
+
+Package search uses `pnix-profiles/catalog/<distro>-catalog.tsv` (keywords,
+package names, descriptions, tags). Validate catalog data with
+`scripts/catalog-check.sh`.
 
 ## Install and test
 
@@ -32,6 +36,17 @@ make lint               # shfmt -w . && shellcheck -x
 settings live in `.pnix.local.config` (created from `.pnix.config`); source
 builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 `gum`/`fzf` (`PNIX_UI=auto|gum|fzf|plain`, `PNIX_UI_HEIGHT`).
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `pnix-search <keyword>` | Find profiles/catalog packages and install selected profiles. |
+| `pnix-select` | Browse catalog/profile/installed packages and build a profile. |
+| `pnix-create-profile <name> [pkg...]` | Create a profile from packages. |
+| `pnix-update-profile <name> [pkg...]` | Merge or replace `DEPS` (default: merge). |
+| `pnix-add-profile <name> [pkg...]` | Add packages to an existing profile. |
+| `pnix-init`, `pnix-install`, `pnix-remove`, `pnix-list`, `pnix-gc`, `pnix-why`, `pnix-edit` | Existing profile lifecycle commands. |
 
 ## Documentation
 
