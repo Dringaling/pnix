@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-search.
+msg.search_no_results|No results for '%s'.
+msg.search_repo_confirm|Search the repository for %s?
+msg.search_repo_needs_english|Repository search needs an English keyword or a keyword-map entry.
+msg.search_repo_unsupported|Repository search is not supported for this backend.
+msg.search_install_profiles|Install %s selected profile(s)?
+msg.search_install_summary|%s profile(s) succeeded, %s failed.
+msg.search_install_failed|Failed profile: %s
+msg.search_actions_later|Create/update profile actions will be available in a later module.
+msg.search_header|Source / name / description / tags / status
+msg.search_col_source|SOURCE
+msg.search_col_name|NAME
+msg.search_col_desc|DESC
+msg.search_col_tags|TAGS
+msg.search_col_status|STATUS
+msg.search_group_profiles|Profiles
+msg.search_group_catalog|Catalog
+msg.search_group_repo|Repository
+msg.search_preview_source|Source: %s
+msg.search_preview_name|Name: %s
+msg.search_preview_desc|Description: %s
+msg.search_preview_tags|Tags: %s
+msg.search_preview_path|Path: %s
+msg.search_preview_version|Version: %s
+msg.search_preview_deps|Dependencies: %s
+msg.search_preview_hooks|Hooks: %s
+msg.search_preview_hooks_yes|yes
+msg.search_preview_hooks_no|no
+msg.search_preview_warning|Warning: %s
+msg.search_preview_status|Status: %s
+msg.search_preview_installed|installed %s
+msg.search_preview_not_installed|not installed
+msg.search_preview_note|Note: %s
+msg.search_xbps_missing|xbps-query is not available.

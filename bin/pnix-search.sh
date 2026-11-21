@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+set -Eeuo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+export PNIX_ROOT
+
+# shellcheck source=../utils/detect.sh
+. "${PNIX_ROOT}/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+. "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/list.sh
+. "${PNIX_ROOT}/utils/list.sh"
+# shellcheck source=../utils/catalog.sh
+. "${PNIX_ROOT}/utils/catalog.sh"
+# shellcheck source=../utils/keyword.sh
+. "${PNIX_ROOT}/utils/keyword.sh"
+# shellcheck source=../utils/search.sh
+. "${PNIX_ROOT}/utils/search.sh"
+# shellcheck source=../utils/actions.sh
+. "${PNIX_ROOT}/utils/actions.sh"
+
+pnix_detect_env
+pnix_trap_errors
+
+PLAIN=0
+NAMES=0
+REPO=0
+NO_REPO=0
+ALL=0
+SRC_FILTER="all"
+LIMIT=""
+EXPLAIN=0
+NO_MAP=0
+NO_INSTALL=0
+ASSUME_YES=0
+PREVIEW_ROW=""
+QUERY=""
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h | --help)
+      show_help "$(basename "$0")"
+      exit 0
+      ;;
+    --plain)
+      PLAIN=1
+      shift
+      ;;
+    --names)
+      NAMES=1
+      shift
+      ;;
+    --repo)
+      REPO=1
+      NO_REPO=0
+      shift
+      ;;
+    --no-repo)
+      NO_REPO=1
+      REPO=0
+      shift
+      ;;
+    --all)
+      ALL=1
+      shift
+      ;;
+    --source)
+      SRC_FILTER="${2:-}"
+      shift 2
+      ;;
+    --limit)
+      LIMIT="${2:-}"
+      shift 2
+      ;;
+    --explain)
+      EXPLAIN=1
+      shift
+      ;;
+    --no-map)
+      NO_MAP=1
+      shift
+      ;;
+    --map-file)
+      export PNIX_KEYWORD_MAP_FILE="${2:-}"
+      shift 2
+      ;;
+    --no-install)
+      NO_INSTALL=1
+      shift
+      ;;
+    --yes)
+      ASSUME_YES=1
+      shift
+      ;;
+    --preview-row)
+      PREVIEW_ROW="${2:-}"
+      shift 2
+      ;;
+    --)
+      shift
+      QUERY="${QUERY:+$QUERY }$*"
+      break
+      ;;
+    -*)
+      log_err_t msg.unknown_option "$1"
+      exit 1
+      ;;
+    *)
+      QUERY="${QUERY:+$QUERY }$1"
+      shift
+      ;;
+  esac
+done
+
+case "$SRC_FILTER" in
+  all | profile | catalog | repo) ;;
+  *)
+    log_err_t msg.unknown_option "--source $SRC_FILTER"
+    exit 1
+    ;;
+esac
+
+if [ -n "$PREVIEW_ROW" ]; then
+  pnix_search_preview "$PREVIEW_ROW"
+  exit 0
+fi
+
+if [ -z "$QUERY" ] && [ "$PLAIN" -eq 0 ] && [ "$NAMES" -eq 0 ]; then
+  show_help "$(basename "$0")"
+  exit 1
+fi
+
+PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-search-installed.XXXXXX")"
+export PNIX_SEARCH_CACHE
+trap 'rm -f "$PNIX_SEARCH_CACHE"' EXIT
+pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
+
+ROWS=""
+if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profile" ]; then
+  PROFILE_ROWS="$(pnix_search_profile_rows "$QUERY" "$ALL")" || exit 1
+  [ -n "$PROFILE_ROWS" ] && ROWS="${ROWS}${PROFILE_ROWS}"$'\n'
+fi
+if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
+  CATALOG_ROWS="$(pnix_search_catalog_rows "$QUERY")" || exit 1
+  [ -n "$CATALOG_ROWS" ] && ROWS="${ROWS}${CATALOG_ROWS}"$'\n'
+fi
+
+TERMS=""
+if [ "$NO_MAP" -eq 0 ] && [ -n "$QUERY" ]; then
+  TERMS="$(pnix_keyword_expand "$QUERY" 2> /dev/null || true)"
+fi
+
+WANT_REPO=0
+[ "$REPO" -eq 1 ] && WANT_REPO=1
+[ "$SRC_FILTER" = "repo" ] && WANT_REPO=1
+if [ "$WANT_REPO" -eq 1 ] && [ -z "$TERMS" ]; then
+  log_err_t msg.search_repo_needs_english
+  exit 1
+fi
+if [ "$NO_REPO" -eq 0 ] && [ -z "$ROWS" ] && [ -n "$TERMS" ] && [ "$WANT_REPO" -eq 0 ]; then
+  if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
+    WANT_REPO=1
+  fi
+fi
+if [ "$WANT_REPO" -eq 1 ] && [ "$NO_REPO" -eq 0 ]; then
+  mapfile -t TERM_ARRAY <<< "$TERMS"
+  REPO_ROWS="$(pnix_search_repo_rows "${TERM_ARRAY[@]}")" || exit 1
+  [ -n "$REPO_ROWS" ] && ROWS="${ROWS}${REPO_ROWS}"$'\n'
+fi
+
+[ "$EXPLAIN" -eq 1 ] && pnix_keyword_explain "$QUERY"
+
+MERGED="$(printf '%s' "$ROWS" | pnix_search_merge)"
+if [ -n "$LIMIT" ]; then
+  MERGED="$(printf '%s\n' "$MERGED" | head -n "$LIMIT")"
+fi
+
+if [ -z "$MERGED" ]; then
+  log_err_t msg.search_no_results "$QUERY"
+  exit 1
+fi
+
+if [ "$NAMES" -eq 1 ]; then
+  printf '%s\n' "$MERGED" | cut -f2 | sort -u
+  exit 0
+fi
+
+if [ "$PLAIN" -eq 1 ] || [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
+  || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+  printf '%s\n' "$MERGED" | pnix_search_display_plain
+  exit 0
+fi
+
+DISPLAY="$(printf '%s\n' "$MERGED" | pnix_search_format_rows)"
+SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi \
+  --delimiter $'\t' --with-nth '1,2,3,4,5,6' \
+  --header "$(pnix_msg msg.search_header)" \
+  --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-row {}")" || exit 0
+[ -n "$SELECTED" ] || exit 0
+
+PROFILE_NAMES=()
+PACKAGE_NAMES=()
+# shellcheck disable=SC2034
+while IFS=$'\t' read -r source name desc tags installed extra; do
+  [ -n "$name" ] || continue
+  source="${source#[}"
+  source="${source%]}"
+  case "$source" in
+    profile) PROFILE_NAMES+=("$name") ;;
+    catalog | catalog+repo | repo) PACKAGE_NAMES+=("$name") ;;
+  esac
+done <<< "$SELECTED"
+
+if [ ${#PACKAGE_NAMES[@]} -gt 0 ]; then
+  mapfile -t SELECTED_ROWS <<< "$SELECTED"
+  pnix_actions_menu "$ASSUME_YES" "$NO_INSTALL" "${SELECTED_ROWS[@]}"
+  exit $?
+fi
+
+if [ "$NO_INSTALL" -eq 1 ]; then
+  printf '%s\n' "${PROFILE_NAMES[@]}"
+  exit 0
+fi
+
+pnix_search_install_profiles "$ASSUME_YES" "${PROFILE_NAMES[@]}"

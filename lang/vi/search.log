@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-search.
+msg.search_no_results|Không tìm thấy kết quả cho '%s'.
+msg.search_repo_confirm|Tìm trong repo với %s?
+msg.search_repo_needs_english|Tìm repo cần keyword tiếng Anh hoặc một entry trong keyword-map.
+msg.search_repo_unsupported|Backend này chưa hỗ trợ tìm trong repo.
+msg.search_install_profiles|Cài %s profile đã chọn?
+msg.search_install_summary|%s profile thành công, %s lỗi.
+msg.search_install_failed|Profile lỗi: %s
+msg.search_actions_later|Tạo/sửa profile sẽ có ở module sau.
+msg.search_header|Nguồn / tên / mô tả / tag / trạng thái
+msg.search_col_source|NGUỒN
+msg.search_col_name|TÊN
+msg.search_col_desc|MÔ TẢ
+msg.search_col_tags|TAG
+msg.search_col_status|TRẠNG THÁI
+msg.search_group_profiles|Profile
+msg.search_group_catalog|Catalog
+msg.search_group_repo|Repo
+msg.search_preview_source|Nguồn: %s
+msg.search_preview_name|Tên: %s
+msg.search_preview_desc|Mô tả: %s
+msg.search_preview_tags|Tag: %s
+msg.search_preview_path|Đường dẫn: %s
+msg.search_preview_version|Phiên bản: %s
+msg.search_preview_deps|Dependencies: %s
+msg.search_preview_hooks|Hook: %s
+msg.search_preview_hooks_yes|có
+msg.search_preview_hooks_no|không
+msg.search_preview_warning|Cảnh báo: %s
+msg.search_preview_status|Trạng thái: %s
+msg.search_preview_installed|đã cài %s
+msg.search_preview_not_installed|chưa cài
+msg.search_preview_note|Ghi chú: %s
+msg.search_xbps_missing|Không có xbps-query.

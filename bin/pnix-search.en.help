@@ -1,0 +1,64 @@
+# pnix-search
+
+Find profiles and packages by keyword, then install selected profiles. Results
+are ordered profiles, catalog, repository.
+
+## Usage
+
+```
+pnix-search [OPTIONS] [QUERY...]
+```
+
+`QUERY` is normalized (lower case, Vietnamese diacritics removed) and matched
+against profile names/metadata and `catalog/<distro>-catalog.tsv`. When no
+profile or catalog result is found, pnix can expand the query through
+`catalog/keyword-map.tsv` and search the repository.
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--plain` | Print a table instead of opening the picker. |
+| `--names` | Print names only, one per line. |
+| `--repo` | Search the repository if an English keyword is available. |
+| `--no-repo` | Never search the repository. |
+| `--all` | Include unused profiles and templates. |
+| `--source <src>` | `profile`, `catalog`, `repo`, or `all` (default). |
+| `--limit <n>` | Keep only the first `n` rows. |
+| `--explain` | Print the normalized query and English expansion. |
+| `--no-map` | Do not use `keyword-map.tsv`. |
+| `--map-file <file>` | Use a custom keyword map. |
+| `--no-install` | Do not ask to install selected profiles. |
+| `--yes` | Accept prompts (repository search, install). |
+| `-h, --help` | Show this help. |
+
+## Result sources
+
+| Prefix | Meaning |
+| --- | --- |
+| `[profile]` | Enabled or cached profile |
+| `[catalog]` | Curated package entry |
+| `[catalog+repo]` | Catalog entry also present in the repository |
+| `[repo]` | Repository result |
+
+Selecting profiles offers to install them with `pnix-install -y`, one by one.
+Selecting packages only shows a message in this module; profile creation and
+updates are handled by `pnix-select`/`pnix-create-profile` in later modules.
+
+## Examples
+
+```bash
+pnix-search gõ tiếng việt
+pnix-search --plain pdf
+pnix-search --repo văn phòng
+pnix-search --names unikey
+pnix-search --explain văn bản
+```
+
+## Notes
+
+- Repository search needs an English keyword from `catalog/keyword-map.tsv`.
+- The installed status comes from `xbps-query -l`; previews do not query the
+  package database on every keystroke.
+- Hooks belong to profiles, not packages. Preview shows whether the selected
+  profile has `post_install`/`post_remove`.

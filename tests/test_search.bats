@@ -1,0 +1,232 @@
+#!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix-search: discovery, repo driver, preview and profile install.
+
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
+setup() {
+	pnix_test_setup
+	# shellcheck source=../utils/common.sh
+	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/list.sh
+	source "$PNIX_ROOT/utils/list.sh"
+	# shellcheck source=../utils/catalog.sh
+	source "$PNIX_ROOT/utils/catalog.sh"
+	# shellcheck source=../utils/keyword.sh
+	source "$PNIX_ROOT/utils/keyword.sh"
+	# shellcheck source=../utils/search.sh
+	source "$PNIX_ROOT/utils/search.sh"
+
+	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/profiles/void/office" "$PNIX_ROOT/profiles/void/onlyprofile"
+	make_conf "$PNIX_ROOT/profiles/void/office/office.conf" office "Office profile" "office"
+	make_conf "$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile.conf" onlyprofile "Only profile" "only"
+	cat >"$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile-hooks.sh" <<'HOOKS'
+post_install() { :; }
+HOOKS
+	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'CATALOG'
+office,word	libreoffice	Bộ văn phòng	office,doc	office	-
+pdf	zathura	Đọc PDF	pdf,viewer	-	-
+CATALOG
+	cat >"$PNIX_ROOT/catalog/keyword-map.tsv" <<'MAP'
+vi	van ban	document	-
+MAP
+
+	STUB="$BATS_TEST_TMPDIR/bin"
+	mkdir -p "$STUB"
+	cat >"$STUB/xbps-query" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${MOCK_QUERY_LOG:-/dev/null}"
+case "$1" in
+  -l) printf 'ii foo-1.0_1 Foo\n' ;;
+  -Rs)
+    if [ "${MOCK_REPO_MULTI_HYPHEN:-0}" = "1" ]; then
+      printf '[-] libreoffice-l10n-vi-1.0_1 Vietnamese language pack\n'
+    else
+      printf '[*] docpkg-1.0_1 Document tool\n'
+    fi
+    ;;
+  -p) exit 1 ;;
+  *) exit 1 ;;
+esac
+EOF
+	cat >"$STUB/fzf" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${MOCK_FZF_LOG:-/dev/null}"
+mapfile -t lines
+[ ${#lines[@]} -gt 0 ] || exit 1
+printf '%s\n' "${lines[@]}"
+EOF
+	cat >"$STUB/pnix-install" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${MOCK_INSTALL_LOG:?}"
+name="${2:-}"
+if [ -n "${MOCK_INSTALL_FAIL:-}" ] && [[ " ${MOCK_INSTALL_FAIL} " == *" $name "* ]]; then
+  exit 1
+fi
+exit 0
+EOF
+	chmod +x "$STUB"/*
+	export PATH="$STUB:$PATH"
+	export PNIX_FZF_BIN="$STUB/fzf"
+	export PNIX_INSTALL_BIN="$STUB/pnix-install"
+	export MOCK_QUERY_LOG="$BATS_TEST_TMPDIR/query.log"
+	export MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
+	export MOCK_INSTALL_LOG="$BATS_TEST_TMPDIR/install.log"
+	export PNIX_UI=plain
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
+}
+
+make_conf() {
+	local path="$1" name="$2" desc="$3" tags="$4"
+	cat >"$path" <<EOF
+NAME="$name"
+VERSION="1.0_1"
+DESC="$desc"
+DEPS="
+  git>=0
+"
+TAGS="$tags"
+EOF
+}
+
+@test "search: plain lists profiles before catalog" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain office
+	[ "$status" -eq 0 ]
+	profile_line="$(printf '%s\n' "$output" | grep -n '^profile' | head -1 | cut -d: -f1)"
+	catalog_line="$(printf '%s\n' "$output" | grep -n '^catalog' | head -1 | cut -d: -f1)"
+	[ -n "$profile_line" ]
+	[ -n "$catalog_line" ]
+	[ "$profile_line" -lt "$catalog_line" ]
+}
+
+@test "search: --names prints unique names" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --names office
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"office"* ]]
+	[[ "$output" == *"libreoffice"* ]]
+	[ "$(printf '%s\n' "$output" | sort -u | wc -l)" -eq "$(printf '%s\n' "$output" | wc -l)" ]
+}
+
+@test "search: --source catalog excludes profiles" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --source catalog office
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"profile"* ]]
+	[[ "$output" == *"libreoffice"* ]]
+}
+
+@test "search: no results exits non-zero" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain khongtontai
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"No results"* ]]
+}
+
+@test "search: keyword-map expands to repo" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --yes "văn bản"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"docpkg"* ]]
+	[[ "$output" == *"repo"* ]]
+}
+
+@test "search: --repo without an English expansion fails" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --repo khongtontai
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"needs an English keyword"* ]]
+}
+
+@test "search: --no-repo never queries the repository" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo "văn bản"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"docpkg"* ]]
+}
+
+@test "search: --explain prints normalized and English terms" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --explain --no-repo "văn bản"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"normalized: van ban"* ]]
+	[[ "$output" == *"english: document"* ]]
+}
+
+@test "driver: parses installed repo rows" {
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" --term doc
+	[ "$status" -eq 0 ]
+	[ "$output" = $'repo\tdocpkg\tDocument tool\t-\tyes\t-' ]
+}
+
+@test "driver: splits versions from multi-hyphen package names" {
+	export MOCK_REPO_MULTI_HYPHEN=1
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" --term vi
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"libreoffice-l10n-vi"* ]]
+}
+
+@test "search: installs selected profiles with -y" {
+	unset PNIX_NO_PROMPT
+	export PNIX_UI=fzf
+	export PNIX_ASSUME_TTY=1
+	run "$PNIX_ROOT/bin/pnix-search.sh" --yes onlyprofile
+	[ "$status" -eq 0 ]
+	grep -q -- '-y onlyprofile' "$MOCK_INSTALL_LOG"
+	[[ "$output" == *"1 profile(s) succeeded"* ]]
+}
+
+@test "search: continues after a failed profile and reports it" {
+	unset PNIX_NO_PROMPT
+	export PNIX_UI=fzf
+	export PNIX_ASSUME_TTY=1
+	mkdir -p "$PNIX_ROOT/profiles/void/cf1" "$PNIX_ROOT/profiles/void/cf2"
+	make_conf "$PNIX_ROOT/profiles/void/cf1/cf1.conf" cf1 "Cf one" "cf"
+	make_conf "$PNIX_ROOT/profiles/void/cf2/cf2.conf" cf2 "Cf two" "cf"
+	export MOCK_INSTALL_FAIL="cf1"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --yes cf
+	[ "$status" -eq 1 ]
+	grep -q -- '-y cf1' "$MOCK_INSTALL_LOG"
+	grep -q -- '-y cf2' "$MOCK_INSTALL_LOG"
+	[[ "$output" == *"1 profile(s) succeeded, 1 failed"* ]]
+}
+
+@test "search: --no-install does not call pnix-install" {
+	unset PNIX_NO_PROMPT
+	export PNIX_UI=fzf
+	export PNIX_ASSUME_TTY=1
+	run "$PNIX_ROOT/bin/pnix-search.sh" --yes --no-install onlyprofile
+	[ "$status" -eq 0 ]
+	[ ! -s "$MOCK_INSTALL_LOG" ]
+	[[ "$output" == *"onlyprofile"* ]]
+}
+
+@test "search: non-interactive runs print a table" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" office
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"SOURCE"* ]]
+	[ ! -s "$MOCK_FZF_LOG" ]
+}
+
+@test "search: empty query prints help and exits non-zero" {
+	run "$PNIX_ROOT/bin/pnix-search.sh"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"pnix-search"* ]]
+}
+
+@test "preview: package row shows installed version from cache" {
+	printf 'foo\t1.0_1\n' >"$BATS_TEST_TMPDIR/cache"
+	export PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/cache"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"installed 1.0_1"* ]]
+}
+
+@test "preview: profile row reports hooks" {
+	conf="$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile.conf"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[profile]\tonlyprofile\tOnly profile\tonly\tenabled\t'"$conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Hooks: yes"* ]]
+}

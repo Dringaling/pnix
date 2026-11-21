@@ -1,0 +1,30 @@
+# xbpsix-search (backend: xbps)
+
+Repository search driver for `pnix-search`. It returns tab-separated rows and
+does not draw any UI.
+
+## Usage
+
+```
+xbpsix-search.sh --term <english-keyword>
+```
+
+## xbps commands used
+
+```
+xbps-query -Rs <term>
+```
+
+`[*]` means installed, `[-]` means not installed. The driver strips the version
+and prints:
+
+```
+repo<TAB>package<TAB>description<TAB>-<TAB>yes|no<TAB>-
+```
+
+## Notes
+
+- Run one query per English keyword; `pnix-search` merges the results.
+- Package names may contain hyphens; the version is split with
+  `^(.+)-([0-9][^-]*)$`.
+- Missing `xbps-query` is reported by the frontend.
