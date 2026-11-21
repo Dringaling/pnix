@@ -193,8 +193,7 @@ if [ "$NAMES" -eq 1 ]; then
   exit 0
 fi
 
-if [ "$PLAIN" -eq 1 ] || [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
-  || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
   printf '%s\n' "$MERGED" | pnix_search_display_plain
   exit 0
 fi

@@ -7,8 +7,34 @@ PNIX_UI_GUM_PROMPT_FOREGROUND='#7571F9'
 PNIX_UI_GUM_CURSOR_FOREGROUND='212'
 PNIX_UI_GUM_SELECTED_FOREGROUND='230'
 
+_pnix_ui_prepare_vendor() {
+  local tool candidate var arch
+  [ -n "${PNIX_ROOT:-}" ] || return 0
+  arch="$(uname -m 2> /dev/null || true)"
+  [ -n "$arch" ] || return 0
+  for tool in gum fzf; do
+    if [ "$tool" = "gum" ]; then
+      var="PNIX_GUM_BIN"
+    else
+      var="PNIX_FZF_BIN"
+    fi
+    eval "candidate=\${$var:-}"
+    [ -n "$candidate" ] && continue
+    for candidate in \
+      "${PNIX_ROOT}/vendor/${tool}/${arch}/${tool}" \
+      "${PNIX_ROOT}/vendor/${tool}/${tool}"; do
+      [ -f "$candidate" ] || continue
+      [ -x "$candidate" ] || chmod +x "$candidate" 2> /dev/null || true
+      [ -x "$candidate" ] || continue
+      export "$var=$candidate"
+      break
+    done
+  done
+}
+
 pnix_ui_tool() {
   local tool="${1:-}" candidate arch
+  _pnix_ui_prepare_vendor
   case "$tool" in
     gum) candidate="${PNIX_GUM_BIN:-}" ;;
     fzf) candidate="${PNIX_FZF_BIN:-}" ;;

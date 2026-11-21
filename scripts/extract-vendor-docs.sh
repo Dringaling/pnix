@@ -59,4 +59,9 @@ extract_one() {
 
 for tool in micro gum fzf; do
   extract_one "$tool"
+  for binary in \
+    "${VENDOR_DIR}/${tool}/$(uname -m)/${tool}" \
+    "${VENDOR_DIR}/${tool}/${tool}"; do
+    [ -f "$binary" ] && chmod +x "$binary" 2> /dev/null || true
+  done
 done

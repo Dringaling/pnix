@@ -25,6 +25,11 @@ lint:
 install:
 	@chmod +x bin/*.sh scripts/*.sh
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/extract-vendor-docs.sh
+	@for t in micro gum fzf; do \
+		for b in vendor/$$t/$$(uname -m)/$$t vendor/$$t/$$t; do \
+			[ -f "$$b" ] && chmod +x "$$b"; \
+		done; \
+	done
 	@mkdir -p $(BINDIR)
 	@for s in $(SCRIPTS); do \
 		echo "Symlink: bin/pnix-$$s.sh -> $(BINDIR)/pnix-$$s"; \
