@@ -29,7 +29,7 @@ make lint               # shfmt -w . && shellcheck -x
 ```
 
 `make configure` asks again for the display language and editor. Runtime
-settings live in `.pnix.config`; source builds reuse `$HOME/void-packages`.
+settings live in `.pnix.local.config` (created from `.pnix.config`); source builds reuse `$HOME/void-packages`.
 
 ## Documentation
 

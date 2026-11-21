@@ -5,7 +5,7 @@
 #
 # Messages live in lang/<lang>/*.log as `key|printf-template` lines. The loader
 # reads every file for the current PNIX_LANG (resolved like help: env >
-# .pnix.config > en) and falls back to English per key. Catalogs are trusted
+# .pnix.local.config > template > en) and falls back to English per key. Catalogs are trusted
 # project data, not shell code.
 #
 #   log_info_t msg.installing_profile "$stem"

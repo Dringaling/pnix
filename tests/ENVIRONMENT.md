@@ -1,8 +1,8 @@
 # Environment-only switches
 
-These variables are **not** read from `.pnix.config`. They are one-off
+These variables are **not** read from `.pnix.local.config`. They are one-off
 overrides, safety switches, or test hooks, and must be exported in the
-environment (or passed with `env VAR=value pnix-...`). See `.pnix.config` for
+environment (or passed with `env VAR=value pnix-...`). See `.pnix.local.config` (created from `.pnix.config`) for
 the persistent settings (help language, editor, source builds).
 
 ## Runtime / safety
@@ -17,7 +17,7 @@ the persistent settings (help language, editor, source builds).
 
 ## Source builds (Void/xbps)
 
-These override the `.pnix.config` defaults for one command. Profile fields
+These override the `.pnix.local.config` defaults for one command. Profile fields
 (`SRC_UPDATE`, `SRC_ALLOW_RESTRICTED`, ...) take precedence over both.
 
 | Variable | Example | Meaning |
@@ -35,11 +35,11 @@ These override the `.pnix.config` defaults for one command. Profile fields
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
-| `PNIX_EDITOR` | `PNIX_EDITOR=nvim` | Editor command for `pnix-edit` (overrides `.pnix.config`). `@bundled` forces the vendored micro. |
+| `PNIX_EDITOR` | `PNIX_EDITOR=nvim` | Editor command for `pnix-edit` (overrides `.pnix.local.config`). `@bundled` forces the vendored micro. |
 | `PNIX_MICRO_BIN` | `PNIX_MICRO_BIN=/path/to/micro` | Explicit micro binary. |
 
 `PNIX_EDIT_HELP`, `PNIX_EDIT_HOOKS` and `PNIX_EDIT_AFTER_INIT` are normal
-settings (environment or `.pnix.config`).
+settings (environment or `.pnix.local.config`).
 
 ## Tests and detection hooks (do not use in normal workflows)
 

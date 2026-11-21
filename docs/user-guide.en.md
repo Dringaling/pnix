@@ -52,7 +52,7 @@ The installer asks two questions:
 2. **Default editor**: the bundled micro, any detected editor (`nano`, `vim`,
    `geany`, VS Code, ...), or leave it empty so pnix chooses at runtime.
 
-The choices are written to `.pnix.config`. Change them later with:
+The choices are written to `.pnix.local.config` (created from `.pnix.config`). Change them later with:
 
 ```bash
 make configure
@@ -176,7 +176,7 @@ Each file contains `key|printf-template` lines such as:
 msg.skipped_profile|Skipped profile '%s'.
 ```
 
-Select the language in `.pnix.config`:
+Select the language in `.pnix.local.config`:
 
 ```bash
 PNIX_LANG=vi

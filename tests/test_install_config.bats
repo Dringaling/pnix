@@ -15,7 +15,8 @@ setup() {
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
 	CONFIGURE="$PNIX_ROOT/scripts/install-configure.sh"
-	CONFIG="$PNIX_ROOT/.pnix.config"
+	CONFIG="$PNIX_ROOT/.pnix.local.config"
+	TEMPLATE="$PNIX_ROOT/.pnix.config"
 }
 
 teardown() {
@@ -157,4 +158,13 @@ teardown() {
 	grep -q 'scripts/install-configure.sh' "$REAL_ROOT/install.sh"
 	grep -q 'scripts/install-configure.sh' "$REAL_ROOT/Makefile"
 	grep -q '^configure:' "$REAL_ROOT/Makefile"
+}
+@test "install-configure: creates the local config from the template" {
+	printf '# template\nPNIX_LANG=en\n' >"$TEMPLATE"
+	run "$CONFIGURE" --lang vi </dev/null
+	[ "$status" -eq 0 ]
+	[ -f "$CONFIG" ]
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
+	grep -q '^# template$' "$CONFIG"
+	grep -qx 'PNIX_LANG=en' "$TEMPLATE"
 }

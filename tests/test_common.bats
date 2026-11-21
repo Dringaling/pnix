@@ -578,7 +578,7 @@ EOF
 }
 
 @test "pnix_config_set: updates a key and preserves comments and other keys" {
-	cat >"$PNIX_ROOT/.pnix.config" <<'CFG'
+	cat >"$PNIX_ROOT/.pnix.local.config" <<'CFG'
 # keep me
 PNIX_LANG=en
 PNIX_EDITOR=vim
@@ -586,29 +586,29 @@ CFG
 	pnix_config_set PNIX_EDITOR nano
 	[ "$(pnix_config_get PNIX_EDITOR)" = "nano" ]
 	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
-	grep -q '^# keep me$' "$PNIX_ROOT/.pnix.config"
-	[ "$(grep -c '^PNIX_EDITOR=' "$PNIX_ROOT/.pnix.config")" -eq 1 ]
+	grep -q '^# keep me$' "$PNIX_ROOT/.pnix.local.config"
+	[ "$(grep -c '^PNIX_EDITOR=' "$PNIX_ROOT/.pnix.local.config")" -eq 1 ]
 }
 
 @test "pnix_config_set: uncomments a key" {
-	printf '# PNIX_LANG=en\n# note\n' >"$PNIX_ROOT/.pnix.config"
+	printf '# PNIX_LANG=en\n# note\n' >"$PNIX_ROOT/.pnix.local.config"
 	pnix_config_set PNIX_LANG vi
 	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
-	grep -q '^# note$' "$PNIX_ROOT/.pnix.config"
+	grep -q '^# note$' "$PNIX_ROOT/.pnix.local.config"
 }
 
 @test "pnix_config_set: appends a missing key" {
-	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.local.config"
 	pnix_config_set PNIX_EDITOR vim
-	tail -n 1 "$PNIX_ROOT/.pnix.config" | grep -qx 'PNIX_EDITOR=vim'
+	tail -n 1 "$PNIX_ROOT/.pnix.local.config" | grep -qx 'PNIX_EDITOR=vim'
 }
 
 @test "pnix_config_set: an empty value comments the key out" {
-	printf 'PNIX_EDITOR=vim\nPNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	printf 'PNIX_EDITOR=vim\nPNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.local.config"
 	pnix_config_set PNIX_EDITOR ""
 	run pnix_config_get PNIX_EDITOR
 	[ "$status" -eq 1 ]
-	grep -q '^# PNIX_EDITOR=$' "$PNIX_ROOT/.pnix.config"
+	grep -q '^# PNIX_EDITOR=$' "$PNIX_ROOT/.pnix.local.config"
 	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
 }
 
@@ -620,10 +620,10 @@ CFG
 }
 
 @test "pnix_config_set: keeps the file mode" {
-	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
-	chmod 600 "$PNIX_ROOT/.pnix.config"
+	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.local.config"
+	chmod 600 "$PNIX_ROOT/.pnix.local.config"
 	pnix_config_set PNIX_LANG vi
-	[ "$(stat -c %a "$PNIX_ROOT/.pnix.config")" = "600" ]
+	[ "$(stat -c %a "$PNIX_ROOT/.pnix.local.config")" = "600" ]
 }
 
 @test "pnix_detect_editors: filters by PATH and keeps list order" {
@@ -742,4 +742,35 @@ second"
 	[[ "$output" == *"[WARN] second"* ]]
 	run pnix_print_warning ""
 	[ -z "$output" ]
+}
+
+@test "pnix_config_set: creates the local file from the template and leaves it untouched" {
+	printf '# template\nPNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	pnix_config_set PNIX_LANG vi
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
+	grep -q '^# template$' "$PNIX_ROOT/.pnix.local.config"
+	grep -qx 'PNIX_LANG=en' "$PNIX_ROOT/.pnix.config"
+}
+
+@test "pnix_config_get: local is authoritative when present" {
+	printf 'PNIX_LANG=en\nPNIX_EDITOR=nano\n' >"$PNIX_ROOT/.pnix.config"
+	printf 'PNIX_LANG=vi\n' >"$PNIX_ROOT/.pnix.local.config"
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
+	run pnix_config_get PNIX_EDITOR
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_config_get: falls back to the template when local is missing" {
+	printf 'PNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	rm -f "$PNIX_ROOT/.pnix.local.config"
+	[ "$(pnix_config_get PNIX_LANG)" = "en" ]
+}
+
+@test "pnix_config_ensure: creates the local file once" {
+	printf '# template\nPNIX_LANG=en\n' >"$PNIX_ROOT/.pnix.config"
+	pnix_config_ensure
+	grep -q '^# template$' "$PNIX_ROOT/.pnix.local.config"
+	printf 'PNIX_LANG=vi\n' >"$PNIX_ROOT/.pnix.local.config"
+	pnix_config_ensure
+	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
 }

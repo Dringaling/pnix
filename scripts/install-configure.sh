@@ -36,8 +36,9 @@ usage() {
 Usage: install-configure.sh [OPTIONS]
 
 Choose the display language and the default editor, then write them to
-.pnix.config. Without options the choices are asked on a terminal; when stdin
-is not a terminal (CI, piped install) the current settings are kept.
+.pnix.local.config (created from the tracked .pnix.config template). Without
+options the choices are asked on a terminal; when stdin is not a terminal
+(CI, piped install) the current settings are kept.
 
 Options:
   --lang CODE       Set PNIX_LANG without asking (e.g. en, vi, zh).
@@ -93,6 +94,8 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+pnix_config_ensure
 
 _interactive() {
   if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then

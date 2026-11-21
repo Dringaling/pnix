@@ -66,7 +66,7 @@ if [ -z "$TARGET_ARG" ]; then
   exit 1
 fi
 
-# Read a setting from the environment, then .pnix.config, then the default.
+# Read a setting from the environment, then .pnix.local.config, then the default.
 pnix_edit_cfg() {
   pnix_setting "${1:-}" "${2:-}"
 }

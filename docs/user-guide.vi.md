@@ -55,7 +55,7 @@ Trong lúc cài, pnix hỏi hai câu:
 2. **Editor mặc định**: chọn `micro` đi kèm, một editor phát hiện trên máy
    (`nano`, `vim`, `geany`, VS Code, ...), hoặc để trống để pnix tự chọn.
 
-Lựa chọn được ghi vào `.pnix.config`. Đổi lại bất cứ lúc nào:
+Lựa chọn được ghi vào `.pnix.local.config` (tạo từ `.pnix.config`). Đổi lại bất cứ lúc nào:
 
 ```bash
 make configure
@@ -178,7 +178,7 @@ Mỗi file chứa các dòng `key|mẫu printf`, ví dụ:
 msg.skipped_profile|Skipped profile '%s'.
 ```
 
-Chọn ngôn ngữ bằng `.pnix.config`:
+Chọn ngôn ngữ bằng `.pnix.local.config`:
 
 ```bash
 PNIX_LANG=vi

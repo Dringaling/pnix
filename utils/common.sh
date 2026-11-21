@@ -670,21 +670,40 @@ pnix_build_version() {
   printf '%s.%s\n' "$base" "$(pnix_build_epoch)"
 }
 
-# Path to the per-checkout config file (gitignored, optional).
-pnix_config_file() {
+# Path to the tracked config template.
+pnix_config_template_file() {
   printf '%s\n' "${PNIX_ROOT:-}/.pnix.config"
 }
 
-# Print the value of a KEY=VALUE entry from .pnix.config.
+# Path to the per-checkout active config (gitignored).
+pnix_config_file() {
+  printf '%s\n' "${PNIX_ROOT:-}/.pnix.local.config"
+}
+
+# Create the active config from the template when it does not exist yet.
+# The template is tracked and never modified; the local file is gitignored.
+pnix_config_ensure() {
+  local file template
+  file="$(pnix_config_file)"
+  template="$(pnix_config_template_file)"
+  [ -f "$file" ] && return 0
+  mkdir -p "$(dirname "$file")" || return 1
+  if [ -f "$template" ]; then
+    cp -p "$template" "$file"
+  else
+    : > "$file"
+  fi
+}
+
+# Print the value of a KEY=VALUE entry from one config file.
 # The file is parsed, never executed: comments and blank lines are skipped,
 # whitespace around the key and value is trimmed, and optional single/double
 # quotes around the value are stripped. Prints the last match; returns 1 when
 # the file or the key is missing.
-# Usage: pnix_config_get <KEY>
-pnix_config_get() {
-  local key="${1:-}" file line name value
+# Usage: _pnix_config_read <KEY> <file>
+_pnix_config_read() {
+  local key="${1:-}" file="${2:-}" line name value
   [ -n "$key" ] || return 1
-  file="$(pnix_config_file)"
   [ -r "$file" ] || return 1
   value=""
   while IFS= read -r line || [ -n "$line" ]; do
@@ -710,14 +729,35 @@ pnix_config_get() {
   printf '%s\n' "$value"
 }
 
-# Update or append a KEY=VALUE line in .pnix.config (or a given file),
+# Print a config value. Once the active file exists it is the source of truth;
+# the tracked template is only used before install/configure creates it.
+# Usage: pnix_config_get <KEY>
+pnix_config_get() {
+  local key="${1:-}" file template
+  [ -n "$key" ] || return 1
+  file="$(pnix_config_file)"
+  if [ -r "$file" ]; then
+    _pnix_config_read "$key" "$file"
+    return
+  fi
+  template="$(pnix_config_template_file)"
+  _pnix_config_read "$key" "$template"
+}
+
+# Update or append a KEY=VALUE line in the active config (or a given file),
 # preserving comments and other keys. An empty value comments the key out.
+# The tracked template is never modified: writes to the default file ensure
+# `.pnix.local.config` exists first.
 # Usage: pnix_config_set <KEY> <value> [file]
 pnix_config_set() {
-  local key="${1:-}" value="${2:-}" file="${3:-}" tmp line replaced=0
+  local key="${1:-}" value="${2:-}" file="${3:-}" tmp line replaced=0 default_file
   [ -n "$key" ] || return 1
   [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
-  file="${file:-$(pnix_config_file)}"
+  default_file="$(pnix_config_file)"
+  file="${file:-$default_file}"
+  if [ "$file" = "$default_file" ]; then
+    pnix_config_ensure || return 1
+  fi
   mkdir -p "$(dirname "$file")" || return 1
   [ -f "$file" ] || : > "$file"
   tmp="${file}.$$"
@@ -751,7 +791,7 @@ pnix_config_set() {
   mv -f "$tmp" "$file"
 }
 
-# Read a setting with precedence: environment > .pnix.config > default.
+# Read a setting with precedence: environment > active config (or template before install) > default.
 # Usage: pnix_setting <KEY> [default]
 pnix_setting() {
   local key="${1:-}" default="${2:-}" value
@@ -812,7 +852,7 @@ pnix_languages() {
     'es|Español'
 }
 
-# Resolve the help language: PNIX_LANG env -> .pnix.config -> en.
+# Resolve the help language: PNIX_LANG env -> .pnix.local.config -> template -> en.
 # No system LANG fallback: the checkout's config decides the interface language.
 _pnix_help_lang() {
   local lang=""

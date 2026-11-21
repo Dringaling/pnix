@@ -26,7 +26,7 @@ open the editor or `n` to cancel.
 
 `pnix-edit` uses the first available editor:
 
-1. `PNIX_EDITOR` (environment, then `.pnix.config`)
+1. `PNIX_EDITOR` (environment, then `.pnix.local.config`)
 2. `VISUAL`
 3. `EDITOR`
 4. `PNIX_MICRO_BIN`
@@ -47,7 +47,7 @@ architecture.
   Only `pnix-edit` asks this.
 - A tip reminds you to run `pnix-install <name>` to apply the changes.
 
-## Configuration (`.pnix.config` or environment)
+## Configuration (`.pnix.local.config` or environment)
 
 | Key | Default | Meaning |
 | --- | --- | --- |
