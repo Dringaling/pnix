@@ -200,8 +200,9 @@ _pnix_ui_gum_choose() {
     [ -n "$out" ] || return 1
     printf '%s\n' "$out"
     return 0
+  else
+    rc=$?
   fi
-  rc=$?
   return "$rc"
 }
 
@@ -268,8 +269,9 @@ pnix_ui_pick() {
     if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
       printf '%s\n' "$out"
       return 0
+    else
+      rc=$?
     fi
-    rc=$?
     [ "$rc" -eq 130 ] && return 1
   fi
   if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
@@ -298,8 +300,9 @@ pnix_ui_pick() {
     if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
       printf '%s\n' "$out"
       return 0
+    else
+      rc=$?
     fi
-    rc=$?
     [ "$rc" -eq 130 ] && return 1
   fi
   [ "$multi" -eq 1 ] && menu_args+=(--multi)
@@ -358,8 +361,9 @@ pnix_ui_menu() {
       if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
         printf '%s\n' "$out"
         return 0
+      else
+        rc=$?
       fi
-      rc=$?
       [ "$rc" -eq 130 ] && return 1
     fi
     if fzf="$(pnix_ui_tool fzf)"; then
@@ -649,4 +653,32 @@ pnix_ui_spin() {
   [ "$plain" -eq 1 ] && args+=(--plain)
   args+=(-- "$@")
   pnix_ui_run "${args[@]}"
+}
+
+pnix_ui_flow_begin() {
+  pnix_ui_banner "${1:-}" "${2:-}"
+}
+
+pnix_ui_flow_select() {
+  pnix_ui_pick "$@"
+}
+
+pnix_ui_flow_action() {
+  pnix_ui_menu "$@"
+}
+
+pnix_ui_flow_confirm() {
+  pnix_ui_confirm "$@"
+}
+
+pnix_ui_flow_run() {
+  pnix_ui_spin "$@"
+}
+
+pnix_ui_flow_done() {
+  pnix_ui_ok "${1:-}"
+}
+
+pnix_ui_flow_fail() {
+  pnix_ui_err "${1:-}"
 }

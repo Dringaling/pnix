@@ -237,6 +237,8 @@ Thông báo thành công/lỗi dùng khung màu; khi không có gum thì thành 
 `[OK] ...` và `[ERROR] ...`.
 Lệnh dài chạy dưới spinner; khi lỗi pnix in các dòng cuối của log kèm
 đường dẫn log.
+Các lệnh tương tác đi theo một thứ tự: banner, chọn, hành động, xác nhận,
+spinner, kết quả.
 
 `PNIX_UI` nhận `auto` (mặc định), `gum`, `fzf`, hoặc `plain`.
 `PNIX_UI_HEIGHT` là phần trăm cho `fzf`, hoặc số dòng/phần trăm cho `gum`.

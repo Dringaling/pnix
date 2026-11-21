@@ -183,7 +183,7 @@ if [ "$WANT_REPO" -eq 1 ] && [ -z "$TERMS" ]; then
   exit 1
 fi
 if [ "$NO_REPO" -eq 0 ] && [ -z "$ROWS" ] && [ -n "$TERMS" ] && [ "$WANT_REPO" -eq 0 ]; then
-  if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
+  if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
     WANT_REPO=1
   fi
 fi
@@ -218,12 +218,12 @@ fi
 printf '%s\n' "$MERGED" > "$PNIX_SEARCH_ROWS_FILE"
 RESULT_COUNT="$(printf '%s\n' "$MERGED" | wc -l | tr -d ' ')"
 RESULT_SOURCES="$(printf '%s\n' "$MERGED" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
-pnix_ui_banner "pnix-search" \
+pnix_ui_flow_begin "pnix-search" \
   "$(pnix_msg msg.ui_banner_subtitle "$QUERY" "$RESULT_COUNT" "$RESULT_SOURCES")"
 PICKER="$(pnix_search_choose_picker)" || exit 0
 [ -n "$PICKER" ] || exit 0
 DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
-SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool "$PICKER" \
+SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_flow_select --multi --tool "$PICKER" \
   --header "$(pnix_msg msg.search_header)" \
   --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || exit 0
 SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"

@@ -236,6 +236,8 @@ Success and failure messages use a styled box; without gum they become
 `[OK] ...` and `[ERROR] ...` lines.
 Long operations run under a spinner; on failure pnix prints the last log
 lines and the log path.
+Interactive commands follow one order: banner, pick, action, confirm,
+spinner, result.
 
 `PNIX_UI` accepts `auto` (default), `gum`, `fzf`, or `plain`.
 `PNIX_UI_HEIGHT` takes a percentage for `fzf`, or lines/percentage for `gum`.

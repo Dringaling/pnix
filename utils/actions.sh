@@ -21,7 +21,7 @@ pnix_actions_pick_profile() {
     return 1
   }
   printf '%s\n' "$rows" \
-    | pnix_ui_pick --prompt "$(pnix_msg msg.actions_pick_profile)" \
+    | pnix_ui_flow_select --prompt "$(pnix_msg msg.actions_pick_profile)" \
     | cut -f1
 }
 
@@ -57,9 +57,9 @@ pnix_actions_create() {
   local rc=0
   "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}" || rc=$?
   if [ "$rc" -eq 0 ]; then
-    pnix_ui_ok "$(pnix_msg msg.actions_created "$name")"
+    pnix_ui_flow_done "$(pnix_msg msg.actions_created "$name")"
   else
-    pnix_ui_err "$(pnix_msg msg.actions_failed "$name")"
+    pnix_ui_flow_fail "$(pnix_msg msg.actions_failed "$name")"
   fi
   return "$rc"
 }
@@ -84,9 +84,9 @@ pnix_actions_modify() {
   local rc=0
   "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}" || rc=$?
   if [ "$rc" -eq 0 ]; then
-    pnix_ui_ok "$(pnix_msg msg.actions_updated "$name")"
+    pnix_ui_flow_done "$(pnix_msg msg.actions_updated "$name")"
   else
-    pnix_ui_err "$(pnix_msg msg.actions_failed "$name")"
+    pnix_ui_flow_fail "$(pnix_msg msg.actions_failed "$name")"
   fi
   return "$rc"
 }
@@ -129,7 +129,7 @@ pnix_actions_menu() {
   PNIX_ACTIONS_TAGS="$(printf '%s\n' "${package_tags[@]}" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)"
 
   if [ ${#profile_names[@]} -gt 0 ] && [ ${#package_names[@]} -gt 0 ]; then
-    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_profiles_first)" "$(pnix_msg msg.actions_packages_first)" "$(pnix_msg msg.actions_exit)")" || return 1
+    choice="$(pnix_ui_flow_action -- "$(pnix_msg msg.actions_profiles_first)" "$(pnix_msg msg.actions_packages_first)" "$(pnix_msg msg.actions_exit)")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_profiles_first)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
       "$(pnix_msg msg.actions_packages_first)") pnix_actions_menu "$assume_yes" "$no_install" "${package_rows[@]}" ;;
@@ -139,7 +139,7 @@ pnix_actions_menu() {
   fi
 
   if [ ${#profile_names[@]} -gt 0 ]; then
-    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_install_profiles)" "$(pnix_msg msg.actions_details)" "$(pnix_msg msg.actions_exit)")" || return 1
+    choice="$(pnix_ui_flow_action -- "$(pnix_msg msg.actions_install_profiles)" "$(pnix_msg msg.actions_details)" "$(pnix_msg msg.actions_exit)")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_install_profiles)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
       "$(pnix_msg msg.actions_details)") for row in "${profile_rows[@]}"; do pnix_search_preview "$row"; done ;;
@@ -149,7 +149,7 @@ pnix_actions_menu() {
   fi
 
   [ ${#package_names[@]} -gt 0 ] || return 0
-  choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_create)" "$(pnix_msg msg.actions_add)" "$(pnix_msg msg.actions_replace)" "$(pnix_msg msg.actions_edit)" "$(pnix_msg msg.actions_exit)")" || return 1
+  choice="$(pnix_ui_flow_action -- "$(pnix_msg msg.actions_create)" "$(pnix_msg msg.actions_add)" "$(pnix_msg msg.actions_replace)" "$(pnix_msg msg.actions_edit)" "$(pnix_msg msg.actions_exit)")" || return 1
   case "$choice" in
     "$(pnix_msg msg.actions_create)") pnix_actions_create "$assume_yes" "$no_install" "${package_names[@]}" ;;
     "$(pnix_msg msg.actions_add)") pnix_actions_modify merge "$assume_yes" "$no_install" "${package_names[@]}" ;;

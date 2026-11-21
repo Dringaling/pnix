@@ -227,7 +227,7 @@ pnix_search_install_profiles() {
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
   if [ "$assume_yes" -ne 1 ]; then
-    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_install_profiles "$#")" || return 1
+    pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_install_profiles "$#")" || return 1
   fi
   for name in "$@"; do
     if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$name"; then
@@ -237,7 +237,11 @@ pnix_search_install_profiles() {
       failed+=("$name")
     fi
   done
-  log_info_t msg.search_install_summary "$ok" "$fail"
+  if [ "$fail" -eq 0 ]; then
+    pnix_ui_flow_done "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+  else
+    pnix_ui_flow_fail "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+  fi
   for name in "${failed[@]}"; do
     log_err_t msg.search_install_failed "$name"
   done
@@ -294,7 +298,7 @@ pnix_search_choose_picker() {
     items+=("$fzf_item")
   fi
   items+=("$exit_item")
-  choice="$(pnix_ui_menu -- "${items[@]}")" || return 1
+  choice="$(pnix_ui_flow_action -- "${items[@]}")" || return 1
   case "$choice" in
     "$gum_item") printf 'gum\n' ;;
     "$exit_item" | '') printf '\n' ;;
