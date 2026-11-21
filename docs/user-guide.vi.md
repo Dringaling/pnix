@@ -151,6 +151,10 @@ pnix-remove -u desktop   # gỡ và lưu profile vào unused/
 pnix-gc                  # dọn gói mồ côi, symlink gãy
 ```
 
+`-a` chỉ đọc `profiles/<distro>/`. Profile chỉ nằm trong
+`cached_profiles/<distro>/` (kho) sẽ không được cài hàng loạt; hãy bật nó bằng
+`pnix-install <name>` trước.
+
 Một số cờ hữu ích:
 
 - `-n/--dry-run` (gc): chỉ in kế hoạch, không xoá gì.

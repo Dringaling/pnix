@@ -24,6 +24,7 @@ Positional arguments map to `-o`, `-t`, `-v`.
 
 - Creates `cached_profiles/<distro>/`, `profiles/<distro>/`, `unused/<distro>/` if missing.
 - Creates a profile directory `cached_profiles/<distro>/<name>/` holding the real `<name>.conf` and a `<name>-hooks.sh` stub, then symlinks that directory into `profiles/<distro>/` and into the current directory (`./<name>/`).
+- The real files always live in `cached_profiles/<distro>/`; `profiles/<distro>/` only holds symlinks.
 - A valid single-file `<name>.conf` (plus an optional sibling `<name>-hooks.sh`) in the current directory is converted into a profile directory and re-linked.
 - Hooks live in `<name>-hooks.sh` (not in the `.conf`) so they can be shellchecked and tested on their own; the file marks the `[settings]` and `[hooks]` sections. Hooks written inline in the `.conf` still work.
 - The `.conf` uses `[mandatory]` / `[optional]` section markers for readability.

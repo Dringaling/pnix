@@ -15,7 +15,7 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 
 | Flag | Description |
 | --- | --- |
-| `-a, --all` | Install every profile in `profiles/<distro>/` (directories and single-file profiles). |
+| `-a, --all` | Install every profile in `profiles/<distro>/` (directories and single-file profiles). It never scans `cached_profiles/`. |
 | `-l, --link` | After a successful install, symlink the profile directory into the current directory (skipped if the name exists). |
 | `-o, --overwrite` | Replace an existing cached profile when the external `.conf` differs, without asking. |
 | `-y, --yes, --assume-yes, --no-confirm` | Accept a profile `WARNING` without asking (also the generic "assume yes" for prompts). |
@@ -35,7 +35,8 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 - `PRE_DEPS` (optional) declares ordered pre-requisite stages separated by `---`. Each stage is built as a helper metapackage `pnix-<token>-<NAME>-r<N>` and installed in its own transaction before the main metapackage, so a stage can add repositories or tooling the rest needs.
 - Rejects `NAME` values outside `[a-z0-9+._-]`, names longer than 45 chars (room for the stage suffix), names ending in `-r<digit>`, and names that shadow a pnix command (`init`, `install`, `remove`, `gc`, `list`, `why`).
 - An external `.conf` is copied into `cached_profiles/<distro>/<name>/<name>.conf`; a sibling `<name>-hooks.sh` is copied too. The caller's files are left untouched. Re-running with an identical `.conf` (and hooks) reuses the cached copy. When the content differs, pnix asks `Overwrite it? [y/N]` (Enter = no); non-interactive runs abort unless `--overwrite` is given. Answering yes replaces the cached `.conf` and hooks.
-- Registers the profile as `profiles/<distro>/<name>` → the profile directory; a single-file `profiles/<distro>/<name>.conf` symlink is replaced.
+- Registers the profile as `profiles/<distro>/<name>` → the profile directory; a single-file `profiles/<distro>/<name>.conf` symlink is replaced. A real directory in `profiles/<distro>/` is moved into `cached_profiles/<distro>/` and linked back.
+- `-a` reads only `profiles/<distro>/`: a profile that exists only in `cached_profiles/<distro>/` (the library) is not installed in bulk. Enable it explicitly with `pnix-install <name>`.
 - `WARNING` (optional, free text, may span lines) is printed before installing and followed by `Continue installing '<name>'? [y/N]`. Enter and non-interactive runs (`PNIX_NO_PROMPT=1` or no TTY) answer **no** and abort; use `-y` to accept it in automation, or `--assume-no` to refuse explicitly. It is shown only by `pnix-install`.
 - `HOOKS` (optional, default enabled): `HOOKS=false` skips `post_install()`/`post_remove()`; a missing or commented line keeps hooks enabled. `--no-hooks` overrides the profile. When hooks are disabled, the hooks file is not validated, and pnix logs a warning if the profile defines hooks.
 - Hooks in `<name>-hooks.sh` are syntax-checked before the backend runs when hooks are enabled; inline hooks in the `.conf` are equally valid (the hooks file wins on duplicate names). When a profile is a single file or defines inline hooks, pnix prints a tip to move it into `<name>/` and split the hooks.

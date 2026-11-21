@@ -105,8 +105,8 @@ done
 
 pnix_install_choose_profiles() {
   local rows selected
-  rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
-    | awk -F'\t' '$1 == "enabled" || $1 == "cached" { print $2 "\t" $1 }')"
+  rows="$(pnix_list_entries "$PNIX_DISTRO" enabled 0 "" \
+    | awk -F'\t' '{ print $2 "\t" $1 }')"
   [ -n "$rows" ] || return 1
   if selected="$(printf '%s\n' "$rows" \
     | pnix_ui_pick --multi \
@@ -210,7 +210,7 @@ pnix_import_overwrite_ok() {
 }
 
 import_profile() {
-  local conf="$1" stem dir src_hooks cached_hooks move_source=0
+  local conf="$1" stem dir src_dir src_hooks cached_hooks move_source=0
   local tmp_conf tmp_hooks
   # Files already inside profiles/ are pnix-managed entries: move them.
   # External caller files are only copied and must stay untouched.
@@ -219,8 +219,26 @@ import_profile() {
   esac
   stem="$(pnix_conf_stem "$conf")"
   dir="${CACHED_DIR}/${stem}"
-  src_hooks="$(dirname "$conf")/${stem}-hooks.sh"
+  src_dir="$(dirname "$conf")"
+  src_hooks="${src_dir}/${stem}-hooks.sh"
   cached_hooks="${dir}/${stem}-hooks.sh"
+  # A real profile directory in profiles/ is moved as a whole so its hooks and
+  # any extra files survive and profiles/ keeps only symlinks. A name collision
+  # with cached_profiles/ is reported instead of overwritten.
+  if [ "$move_source" -eq 1 ] && [ "$src_dir" = "${PROFILES_DIR}/${stem}" ] && [ ! -L "$src_dir" ]; then
+    if [ -e "$dir" ] || [ -L "$dir" ]; then
+      log_err_t msg.cached_profile_already_exists_at_with "$stem" "$dir"
+      return 1
+    fi
+    mv "$src_dir" "$dir" || return 1
+    IMPORTED_DIR="$dir"
+    IMPORTED_CONF="${dir}/${stem}.conf"
+    IMPORTED_HOOKS=""
+    [ ! -f "${dir}/${stem}-hooks.sh" ] || IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
+    IMPORTED_NEW=0
+    log_info_t msg.imported_profile_into_moved_from "$dir" "$PROFILES_DIR"
+    return 0
+  fi
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     if [ -f "${dir}/${stem}.conf" ] && cmp -s "$conf" "${dir}/${stem}.conf" \
       && { [ ! -f "$src_hooks" ] || { [ -f "$cached_hooks" ] && cmp -s "$src_hooks" "$cached_hooks"; }; }; then
@@ -480,7 +498,10 @@ fi
 EXIT_CODE=0
 
 if [ "$DO_ALL" = true ]; then
-  mapfile -t profiles < <(pnix_profile_confs "$PROFILES_DIR")
+  profiles=()
+  while IFS= read -r prof; do
+    profiles+=("$(readlink -f "$prof" 2> /dev/null || printf '%s\n' "$prof")")
+  done < <(pnix_profile_confs "$PROFILES_DIR")
 
   if [ ${#profiles[@]} -eq 0 ]; then
     log_warn_t msg.no_profiles_found_in "${PROFILES_DIR}"

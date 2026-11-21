@@ -149,6 +149,10 @@ pnix-remove -u desktop   # remove and archive the profile in unused/
 pnix-gc                  # clean orphan packages and broken symlinks
 ```
 
+`-a` reads only `profiles/<distro>/`. A profile that exists only in
+`cached_profiles/<distro>/` (the library) is not installed in bulk; enable it
+explicitly with `pnix-install <name>` first.
+
 Useful flags:
 
 - `-n/--dry-run` (gc): print the plan without deleting anything.
