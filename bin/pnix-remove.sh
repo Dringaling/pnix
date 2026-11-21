@@ -22,6 +22,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/list.sh
+. "${PNIX_ROOT}/utils/list.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -87,9 +89,64 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+pnix_remove_choose_profiles() {
+  local installed rows names name pkg selected
+  installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null | awk 'NR > 2 { print $1 }')"
+  [ -n "$installed" ] || return 1
+  rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
+    | awk -F'\t' '$1 == "enabled" || $1 == "cached" { print $2 }')"
+  [ -n "$rows" ] || return 1
+  names=""
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    pkg="$(pnix_pkg_name "$name" 2> /dev/null)" || continue
+    if printf '%s\n' "$installed" | grep -Fxq "$pkg"; then
+      names+="${name}"$'\n'
+    fi
+  done <<< "$rows"
+  [ -n "$names" ] || return 1
+  if selected="$(printf '%s' "$names" \
+    | pnix_ui_pick --multi \
+      --prompt "$(pnix_msg msg.ui_pick_installed)" \
+      --header "$(pnix_msg msg.ui_profile_search)" \
+      --preview "\"$PNIX_ROOT/bin/pnix-list.sh\" --details {1}")"; then
+    :
+  else
+    return 2
+  fi
+  [ -n "$selected" ] || return 2
+  printf '%s\n' "$selected"
+}
+
 if [ ${#POSITIONAL[@]} -eq 0 ]; then
-  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-remove"
-  exit 1
+  if pnix_ui_enabled; then
+    if PICKED="$(pnix_remove_choose_profiles)"; then
+      PICK_RC=0
+    else
+      PICK_RC=$?
+    fi
+    case "$PICK_RC" in
+      0) mapfile -t POSITIONAL <<< "$PICKED" ;;
+      2)
+        log_info_t msg.ui_cancelled
+        exit 0
+        ;;
+      *)
+        PICK_ANSWER="$(pnix_ui_ask --prompt "$(pnix_msg msg.ui_enter_profile)")" || {
+          log_info_t msg.ui_cancelled
+          exit 0
+        }
+        [ -n "$PICK_ANSWER" ] || {
+          log_info_t msg.ui_cancelled
+          exit 0
+        }
+        POSITIONAL=("$PICK_ANSWER")
+        ;;
+    esac
+  else
+    show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-remove"
+    exit 1
+  fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -280,14 +337,10 @@ if [ "$DO_GC" = true ]; then
   run_gc
 elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
   log_info_t msg.skipped_pnix_gc_non_interactive
+elif pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_run_gc_now)"; then
+  run_gc
 else
-  printf "[?] Do you want to run 'pnix-gc' to clean up orphaned dependencies now? [y/N] "
-  # read returns non-zero on EOF (e.g. closed stdin); default to "no".
-  read -r answer || answer=""
-  case "$answer" in
-    y | Y | yes | YES) run_gc ;;
-    *) log_info_t msg.skipped_pnix_gc ;;
-  esac
+  log_info_t msg.skipped_pnix_gc
 fi
 
 log_info_t msg.profile_removed "${PROFILE_STEM}"

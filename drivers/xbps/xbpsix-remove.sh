@@ -135,7 +135,8 @@ fi
 
 if xbps-query "$PKG_NAME" > /dev/null 2>&1; then
   log_info_t msg.removing_metapackage "$PKG_NAME"
-  elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$PKG_NAME"
+  pnix_ui_run --title "$(pnix_msg msg.ui_removing_package "$PKG_NAME")" -- \
+    elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$PKG_NAME"
   log_info_t msg.removed "$PKG_NAME"
 else
   log_info_t msg.metapackage_is_not_installed_skipping_removal "$NAME"

@@ -193,6 +193,23 @@ PNIX_LANG=vi pnix-install desktop
 Không có bản dịch cho một key → pnix dùng bản tiếng Anh. Muốn thêm ngôn ngữ mới,
 tạo `lang/<code>/` với cùng bộ key.
 
+### Giao diện tương tác
+
+pnix dùng `gum` và `fzf` đi kèm cho hộp chọn, xác nhận và spinner.
+`pnix-install` và `pnix-remove` mở hộp chọn khi chạy không tham số trên
+terminal.
+
+```bash
+PNIX_UI=plain pnix-install      # chỉ prompt Bash
+PNIX_UI_HEIGHT=25% pnix-remove  # hộp chọn thấp hơn
+```
+
+`PNIX_UI` nhận `auto` (mặc định), `gum`, `fzf`, hoặc `plain`.
+`PNIX_UI_HEIGHT` là phần trăm cho `fzf`, hoặc số dòng/phần trăm cho `gum`.
+Khi không có TTY hoặc đặt `PNIX_NO_PROMPT=1`, pnix luôn dùng prompt Bash an
+toàn. Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
+`PNIX_GUM_BIN`/`PNIX_FZF_BIN` khi kiểm thử.
+
 ## 8. Xử lý sự cố
 
 **`pnix-*: command not found`**

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for the shared terminal UI.
+msg.ui_yes|Yes
+msg.ui_no|No
+msg.ui_cancelled|Cancelled.
+msg.ui_no_selection|No selection.
+msg.ui_pick_profile|Select profile(s)
+msg.ui_pick_installed|Select installed profile(s)
+msg.ui_enter_profile|Profile name or path
+msg.ui_overwrite_cached|Cached profile at %s differs from the source. Overwrite it?
+msg.ui_continue_installing|Continue installing '%s'?
+msg.ui_run_gc_now|Run 'pnix-gc' to clean up orphaned dependencies now?
+msg.ui_open_editor|Open the new profile in the editor?
+msg.ui_edit_hooks|Edit hooks now?
+msg.ui_create_hooks|Create and edit hooks now?
+msg.ui_gc_clean_src|Clean the xbps-src build directory at %s?
+msg.ui_gc_purge_src|Remove masterdir, old distfiles and binpkgs at %s?
+msg.ui_installing_package|Installing %s...
+msg.ui_removing_package|Removing %s...
+msg.ui_cleaning_orphans|Cleaning orphaned packages and cache...
+msg.ui_run_failed|Command failed with status %s; last lines of the log:
+msg.ui_log_path|Full log: %s
+msg.ui_no_profiles|No profiles available.
+msg.ui_profile_search|Search profiles

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Thông báo tiếng Việt cho lớp giao diện terminal dùng chung.
+msg.ui_yes|Có
+msg.ui_no|Không
+msg.ui_cancelled|Đã huỷ.
+msg.ui_no_selection|Không chọn mục nào.
+msg.ui_pick_profile|Chọn profile
+msg.ui_pick_installed|Chọn profile đã cài
+msg.ui_enter_profile|Tên hoặc đường dẫn profile
+msg.ui_overwrite_cached|Profile đã cache tại %s khác với nguồn. Ghi đè?
+msg.ui_continue_installing|Tiếp tục cài '%s'?
+msg.ui_run_gc_now|Chạy 'pnix-gc' để dọn dependency mồ côi ngay?
+msg.ui_open_editor|Mở profile mới trong editor?
+msg.ui_edit_hooks|Sửa hooks ngay?
+msg.ui_create_hooks|Tạo và sửa hooks ngay?
+msg.ui_gc_clean_src|Dọn build directory của xbps-src tại %s?
+msg.ui_gc_purge_src|Xoá masterdir, distfiles cũ và binpkgs tại %s?
+msg.ui_installing_package|Đang cài %s...
+msg.ui_removing_package|Đang gỡ %s...
+msg.ui_cleaning_orphans|Đang dọn gói mồ côi và cache...
+msg.ui_run_failed|Lệnh thất bại với mã %s; các dòng cuối của log:
+msg.ui_log_path|Log đầy đủ: %s
+msg.ui_no_profiles|Không có profile nào.
+msg.ui_profile_search|Tìm profile

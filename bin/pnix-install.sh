@@ -22,6 +22,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/list.sh
+. "${PNIX_ROOT}/utils/list.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -101,9 +103,54 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+pnix_install_choose_profiles() {
+  local rows selected
+  rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
+    | awk -F'\t' '$1 == "enabled" || $1 == "cached" { print $2 "\t" $1 }')"
+  [ -n "$rows" ] || return 1
+  if selected="$(printf '%s\n' "$rows" \
+    | pnix_ui_pick --multi \
+      --prompt "$(pnix_msg msg.ui_pick_profile)" \
+      --header "$(pnix_msg msg.ui_profile_search)" \
+      --delimiter $'\t' --with-nth '1,2' \
+      --preview "\"$PNIX_ROOT/bin/pnix-list.sh\" --details {1}")"; then
+    :
+  else
+    return 2
+  fi
+  [ -n "$selected" ] || return 2
+  printf '%s\n' "$selected" | cut -f1
+}
+
 if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
-  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
-  exit 1
+  if pnix_ui_enabled; then
+    if PICKED="$(pnix_install_choose_profiles)"; then
+      PICK_RC=0
+    else
+      PICK_RC=$?
+    fi
+    case "$PICK_RC" in
+      0) mapfile -t POSITIONAL <<< "$PICKED" ;;
+      2)
+        log_info_t msg.ui_cancelled
+        exit 0
+        ;;
+      *)
+        PICK_ANSWER="$(pnix_ui_ask --prompt "$(pnix_msg msg.ui_enter_profile)")" || {
+          log_info_t msg.ui_cancelled
+          exit 0
+        }
+        [ -n "$PICK_ANSWER" ] || {
+          log_info_t msg.ui_cancelled
+          exit 0
+        }
+        POSITIONAL=("$PICK_ANSWER")
+        ;;
+    esac
+  else
+    show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
+    exit 1
+  fi
 fi
 
 if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
@@ -149,7 +196,7 @@ IMPORTED_NEW=0
 # Enter (and any answer other than y/yes) keeps the cached copy.
 # --overwrite skips the question; non-interactive runs default to "no".
 pnix_import_overwrite_ok() {
-  local dir="${1:-}" answer=""
+  local dir="${1:-}"
   if [ "$DO_OVERWRITE" = true ]; then
     return 0
   fi
@@ -159,12 +206,7 @@ pnix_import_overwrite_ok() {
   if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
     return 1
   fi
-  printf 'Cached profile at %s differs from the source. Overwrite it? [y/N] ' "$dir"
-  read -r answer || answer=""
-  case "$answer" in
-    y | Y | yes | YES) return 0 ;;
-    *) return 1 ;;
-  esac
+  pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_overwrite_cached "$dir")"
 }
 
 import_profile() {
@@ -333,7 +375,7 @@ rollback_profile() {
 # "no". PNIX_NO_PROMPT/non-TTY also uses that default, so unattended runs must
 # pass -y/--yes to accept a warning.
 pnix_confirm_profile_warning() {
-  local stem="$1" warning="$2" answer=""
+  local stem="$1" warning="$2"
   [ -n "${warning//[[:space:]]/}" ] || return 0
   pnix_print_warning "$warning"
   if [ "$ASSUME_NO" = true ]; then
@@ -349,15 +391,11 @@ pnix_confirm_profile_warning() {
     log_err_t msg.review_it_and_re_run_with
     return 1
   fi
-  printf "Continue installing '%s'? [y/N] " "$stem"
-  read -r answer || answer=""
-  case "$answer" in
-    y | Y | yes | YES) return 0 ;;
-    *)
-      log_info_t msg.skipped_profile "${stem}"
-      return 1
-      ;;
-  esac
+  if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_continue_installing "$stem")"; then
+    return 0
+  fi
+  log_info_t msg.skipped_profile "${stem}"
+  return 1
 }
 
 # Install a single profile. Returns the backend's exit code.

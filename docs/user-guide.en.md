@@ -191,6 +191,23 @@ PNIX_LANG=vi pnix-install desktop
 A key missing from the active language falls back to English. To add a language,
 create `lang/<code>/` with the same keys.
 
+### Interactive UI
+
+pnix uses the bundled `gum` and `fzf` for pickers, confirmations and spinners.
+`pnix-install` and `pnix-remove` open a picker when run without arguments on a
+terminal.
+
+```bash
+PNIX_UI=plain pnix-install      # Bash prompts only
+PNIX_UI_HEIGHT=25% pnix-remove  # shorter picker
+```
+
+`PNIX_UI` accepts `auto` (default), `gum`, `fzf`, or `plain`.
+`PNIX_UI_HEIGHT` takes a percentage for `fzf`, or lines/percentage for `gum`.
+Without a TTY, or with `PNIX_NO_PROMPT=1`, pnix always uses the safe plain
+prompts. Binaries come from `vendor/`, never from `PATH`; override them with
+`PNIX_GUM_BIN`/`PNIX_FZF_BIN` only when testing.
+
 ## 8. Troubleshooting
 
 **`pnix-*: command not found`**

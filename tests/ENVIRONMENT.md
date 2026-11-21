@@ -15,6 +15,19 @@ the persistent settings (help language, editor, source builds).
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
 | `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
 
+## Interactive UI
+
+`PNIX_UI` and `PNIX_UI_HEIGHT` are normal settings (environment or
+`.pnix.local.config`). The binary overrides below are environment-only test
+hooks; production uses the bundled `vendor/gum` and `vendor/fzf` binaries.
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_UI` | `PNIX_UI=plain` | `auto` (default), `gum`, `fzf`, or `plain`. `auto` uses the bundled tools on a TTY; `plain` disables them. |
+| `PNIX_UI_HEIGHT` | `PNIX_UI_HEIGHT=25%` | Picker height. `fzf` takes it as-is; `gum` converts a percentage to lines using `LINES`. |
+| `PNIX_GUM_BIN` | `PNIX_GUM_BIN=/tmp/gum` | Explicit gum binary, bypassing `vendor/gum`. |
+| `PNIX_FZF_BIN` | `PNIX_FZF_BIN=/tmp/fzf` | Explicit fzf binary, bypassing `vendor/fzf`. |
+
 ## Source builds (Void/xbps)
 
 These override the `.pnix.local.config` defaults for one command. Profile fields

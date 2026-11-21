@@ -163,18 +163,14 @@ conf_is_valid() {
 
 # Offer to open the new profile in pnix-edit (interactive only).
 prompt_open_editor() {
-  local stem="$1" answer enabled
+  local stem="$1" enabled
   enabled="$(pnix_setting PNIX_EDIT_AFTER_INIT 1)"
   [ "$enabled" = "0" ] && return 0
   [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 0
   if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
     return 0
   fi
-  printf '[?] Open the new profile in the editor? [Y/n] '
-  read -r answer || answer=""
-  case "$answer" in
-    n | N | no | NO) return 0 ;;
-  esac
+  pnix_ui_confirm --default yes --prompt "$(pnix_msg msg.ui_open_editor)" || return 0
   "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn_t msg.editor_exited_with_an_error
 }
 

@@ -254,17 +254,13 @@ fi
 if [ "$MODE" = "conf" ] && [ "$HOOKS_ENABLED" = "1" ] && [ "$INTERACTIVE" = "1" ]; then
   HOOKS_FILE="$(pnix_conf_hooks "$TARGET")"
   if [ -f "$HOOKS_FILE" ]; then
-    PROMPT="Edit hooks now?"
+    PROMPT="$(pnix_msg msg.ui_edit_hooks)"
   else
-    PROMPT="Create and edit hooks now?"
+    PROMPT="$(pnix_msg msg.ui_create_hooks)"
   fi
-  printf '[?] %s [y/N] ' "$PROMPT"
-  read -r answer || answer=""
-  case "$answer" in
-    y | Y | yes | YES)
-      exec "${PNIX_ROOT}/bin/pnix-edit.sh" "${STEM}-hooks"
-      ;;
-  esac
+  if pnix_ui_confirm --default no --prompt "$PROMPT"; then
+    exec "${PNIX_ROOT}/bin/pnix-edit.sh" "${STEM}-hooks"
+  fi
 fi
 
 if [ "$MODE" = "hooks" ]; then

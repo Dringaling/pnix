@@ -134,7 +134,8 @@ if [ ${#TO_REMOVE[@]} -gt 0 ]; then
     done
   else
     pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}"
-    elevate xbps-remove -y "${TO_REMOVE[@]}"
+    pnix_ui_run --title "$(pnix_msg msg.ui_removing_package "${TO_REMOVE[*]}")" -- \
+      elevate xbps-remove -y "${TO_REMOVE[@]}"
     for pkg in "${TO_REMOVE[@]}"; do
       pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
     done
@@ -165,7 +166,7 @@ if [ "$DRY_RUN" = true ]; then
   pnix_msg msg.dry_run_would_clean_the_download
 else
   pnix_msg msg.cleaning_orphaned_packages_and_the_package
-  elevate xbps-remove -yoO
+  pnix_ui_run --title "$(pnix_msg msg.ui_cleaning_orphans)" -- elevate xbps-remove -yoO
 fi
 
 # ------------------------------------------------------------------------------
@@ -176,7 +177,7 @@ fi
 #   > prompt (default no).
 # PNIX_NO_PROMPT=1 skips the prompt and answers "no" (safe).
 pnix_gc_confirm() {
-  local prompt="$1" answer=""
+  local prompt="$1"
   if [ "$ASSUME_NO" = true ]; then
     return 1
   fi
@@ -186,12 +187,7 @@ pnix_gc_confirm() {
   if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
     return 1
   fi
-  printf '%s [y/N] ' "$prompt"
-  read -r answer || answer=""
-  case "$answer" in
-    y | Y | yes | YES) return 0 ;;
-    *) return 1 ;;
-  esac
+  pnix_ui_confirm --default no --prompt "$prompt"
 }
 
 SRC_DIR="$(pnix_setting PNIX_SRC_DIR "$HOME/void-packages")"
@@ -203,10 +199,10 @@ if [ -x "${SRC_DIR}/xbps-src" ]; then
   else
     do_clean=false
     do_purge=false
-    if pnix_gc_confirm "Dọn build directory của xbps-src tại ${SRC_DIR}?"; then
+    if pnix_gc_confirm "$(pnix_msg msg.ui_gc_clean_src "$SRC_DIR")"; then
       do_clean=true
     fi
-    if pnix_gc_confirm "Xoá masterdir, distfiles cũ và binpkgs của xbps-src tại ${SRC_DIR}?"; then
+    if pnix_gc_confirm "$(pnix_msg msg.ui_gc_purge_src "$SRC_DIR")"; then
       do_purge=true
     fi
     if [ "$do_purge" = true ]; then

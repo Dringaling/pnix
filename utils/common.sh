@@ -7,6 +7,8 @@
 _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 # shellcheck source=msg.sh
 . "${_pnix_common_dir}/msg.sh"
+# shellcheck source=ui.sh
+. "${_pnix_common_dir}/ui.sh"
 unset _pnix_common_dir
 
 # Resolve the profile data repository. Profiles live in pnix-profiles, which is
