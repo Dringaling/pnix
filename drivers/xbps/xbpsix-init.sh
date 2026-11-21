@@ -17,6 +17,7 @@ export PNIX_ROOT
 
 . "${PNIX_ROOT}/utils/detect.sh"
 . "${PNIX_ROOT}/utils/common.sh"
+. "${PNIX_ROOT}/utils/profile.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -32,49 +33,6 @@ CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
 PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
 
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
-
-# Fallback template used when no template file is available.
-FALLBACK_TEMPLATE='NAME="__NAME__"
-VERSION="1.0_1"
-DESC="Metapackage dependencies for __NAME__"
-DEPS="
-"
-REPOS=""
-TAGS="pnix metapackage"
-ARCH="noarch"
-MAINTAINER="pnix <pnix@localhost>"
-HOMEPAGE="https://github.com/Dringaling/pnix"
-LICENSE="CC0-1.0"
-BUILT_WITH="pnix-0.1"
-COMPRESSION="zstd"
-LONG_DESC="
-Metapackage managed by pnix.
-Do not install/remove sub-packages manually; Edit this profile and reinstall by pnix-install instead.
-Profile được quản lý bởi pnix.
-Không nên tự ý gỡ gói con; hãy sửa profile này rồi cài lại bằng pnix-install.
-"
-FORCE="true"
-'
-
-# Hooks stub used when no hooks template exists.
-FALLBACK_HOOKS='# Hooks for the __NAME__ profile (sourced by the backend drivers).
-#
-# [settings]
-# Hooks run as the invoking user after the backend finished. They see NAME,
-# PKG_NAME and PKG_VERSION. A non-zero exit aborts the run.
-#
-# [hooks]
-# Define only the hooks this profile needs; remove or comment the rest.
-# Keep logic here (not in <name>.conf) so it can be shellchecked and tested.
-
-# post_install() {
-#   echo "--> POST_INSTALL for ${PKG_NAME}"
-# }
-
-# post_remove() {
-#   echo "--> POST_REMOVE for ${PKG_NAME}"
-# }
-'
 
 # ------------------------------------------------------------------------------
 # 3. HELP
@@ -397,38 +355,36 @@ if [ -n "$ARG_VENV" ]; then
 fi
 
 # ------------------------------------------------------------------------------
+# 12. CREATE PROFILE THROUGH pnix-create-profile
 # ------------------------------------------------------------------------------
-# 12. CREATE PROFILE DIRECTORY IN CACHED_DIR
-# ------------------------------------------------------------------------------
-DEST_DIR="${CACHED_DIR}/${BASE_NAME}"
+DEST_DIR="$(pnix_profile_dir "$BASE_NAME")"
 DEST_FILE="${DEST_DIR}/${CONF_FILENAME}"
+HOOKS_FILE="${DEST_DIR}/${BASE_NAME}-hooks.sh"
 if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENAME}" ]; then
   log_err_t msg.destination_already_exists "$DEST_DIR"
   exit 1
 fi
 
-mkdir -p "$DEST_DIR"
-
 if [ -n "$SELECTED_TEMPLATE" ]; then
   log_info_t msg.creating_from_template "${CONF_FILENAME}" "$(basename "$SELECTED_TEMPLATE")"
-  cp "$SELECTED_TEMPLATE" "$DEST_FILE"
 else
   log_info_t msg.no_template_found_using_built_in
-  printf '%s' "${FALLBACK_TEMPLATE//__NAME__/${BASE_NAME}}" > "$DEST_FILE"
 fi
 
-# Normalize NAME / DESC
-if grep -q '^NAME=' "$DEST_FILE"; then
-  sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "$DEST_FILE"
-else
-  sed -i "1i NAME=\"${BASE_NAME}\"" "$DEST_FILE"
-fi
+SELECTED_HOOKS_TEMPLATE=""
+for cand in \
+  "${TEMPLATES_DIR}/pnix-profile-hooks.sh.template" \
+  "${TEMPLATES_DIR}/pnix-hooks.sh.template"; do
+  if [ -f "$cand" ]; then
+    SELECTED_HOOKS_TEMPLATE="$cand"
+    break
+  fi
+done
 
-if grep -q '^DESC=' "$DEST_FILE"; then
-  sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "$DEST_FILE"
-else
-  sed -i "1a DESC=\"Metapackage dependencies for ${BASE_NAME}\"" "$DEST_FILE"
-fi
+CREATE_ARGS=("$BASE_NAME" --local-link "$PWD" --allow-empty --quiet --no-install --yes)
+[ -n "$SELECTED_TEMPLATE" ] && CREATE_ARGS+=(--template "$SELECTED_TEMPLATE")
+[ -n "$SELECTED_HOOKS_TEMPLATE" ] && CREATE_ARGS+=(--hooks-template "$SELECTED_HOOKS_TEMPLATE")
+"${PNIX_CREATE_PROFILE_BIN:-${PNIX_ROOT}/bin/pnix-create-profile.sh}" "${CREATE_ARGS[@]}"
 
 # Inject venv suggestions right after the DEPS=" opening line
 if [ -n "$SUGGESTIONS" ]; then
@@ -443,38 +399,10 @@ if [ -n "$SUGGESTIONS" ]; then
   ' "$DEST_FILE" > "${DEST_FILE}.tmp" && mv "${DEST_FILE}.tmp" "$DEST_FILE"
 fi
 
-# Hooks file: template when available, built-in stub otherwise.
-HOOKS_FILE="${DEST_DIR}/${BASE_NAME}-hooks.sh"
-SELECTED_HOOKS_TEMPLATE=""
-for cand in \
-  "${TEMPLATES_DIR}/pnix-profile-hooks.sh.template" \
-  "${TEMPLATES_DIR}/pnix-hooks.sh.template"; do
-  if [ -f "$cand" ]; then
-    SELECTED_HOOKS_TEMPLATE="$cand"
-    break
-  fi
-done
-if [ -n "$SELECTED_HOOKS_TEMPLATE" ]; then
-  cp "$SELECTED_HOOKS_TEMPLATE" "$HOOKS_FILE"
-else
-  printf '%s' "$FALLBACK_HOOKS" > "$HOOKS_FILE"
+if [ -L "${PWD}/${BASE_NAME}" ]; then
+  log_info_t msg.linked_2 "${PWD}" "${BASE_NAME}" "$DEST_DIR"
 fi
-sed -i "s|__NAME__|${BASE_NAME}|g" "$HOOKS_FILE"
-
-# ------------------------------------------------------------------------------
-# 13. LINK THE PROFILE DIRECTORY INTO profiles/ AND THE CURRENT DIRECTORY
-# ------------------------------------------------------------------------------
-mkdir -p "$PROFILES_DIR"
-ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
-
-if [ -e "${PWD}/${BASE_NAME}" ] || [ -L "${PWD}/${BASE_NAME}" ]; then
-  log_warn_t msg.skipping_link_already_exists_2 "${PWD}" "${BASE_NAME}"
-else
-  ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
-  log_info_t msg.linked_2 "${PWD}" "${BASE_NAME}" "${DEST_DIR}"
-fi
-
-log_info_t msg.created "${DEST_DIR}"
-log_info_t msg.hooks "${HOOKS_FILE}"
-log_info_t msg.edit_the_profile_then_run_pnix "${BASE_NAME}"
+log_info_t msg.created "$DEST_DIR"
+log_info_t msg.hooks "$HOOKS_FILE"
+log_info_t msg.edit_the_profile_then_run_pnix "$BASE_NAME"
 prompt_open_editor "$BASE_NAME"
