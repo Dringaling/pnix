@@ -127,8 +127,9 @@ cài; chọn package thì mở menu tạo mới/thêm/thay thế. `pnix-update-p
 định hợp nhất; `--replace` mới thay toàn bộ `DEPS`. pnix in diff, hỏi trước khi
 ghi và giữ backup `.bak`. Gói luôn được cài qua profile, không cài trực tiếp.
 
-Picker dùng gum mặc định. Đặt `PNIX_UI_PICKER=fzf` trong `.pnix.local.config`
-để dùng fzf có preview; gum không có khung preview.
+Bộ chọn kết quả dùng fzf để tìm và preview; menu hành động, xác nhận và nhập
+liệu dùng gum. Đặt `PNIX_UI_PICKER=gum` nếu muốn dùng gum choose, nhưng gum
+không có khung preview.
 
 ## 5. Các trường trong `.conf`
 

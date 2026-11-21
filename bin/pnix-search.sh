@@ -42,6 +42,7 @@ NO_MAP=0
 NO_INSTALL=0
 ASSUME_YES=0
 PREVIEW_ROW=""
+PREVIEW_PICK=""
 QUERY=""
 
 while [ "$#" -gt 0 ]; do
@@ -104,6 +105,10 @@ while [ "$#" -gt 0 ]; do
       PREVIEW_ROW="${2:-}"
       shift 2
       ;;
+    --preview-pick)
+      PREVIEW_PICK="${2:-}"
+      shift 2
+      ;;
     --)
       shift
       QUERY="${QUERY:+$QUERY }$*"
@@ -128,6 +133,17 @@ case "$SRC_FILTER" in
     ;;
 esac
 
+if [ -n "$PREVIEW_PICK" ]; then
+  idx="${PREVIEW_PICK%% *}"
+  case "$idx" in
+    '' | *[!0-9]*) exit 1 ;;
+  esac
+  row="$(sed -n "${idx}p" "${PNIX_SEARCH_ROWS_FILE:-/dev/null}" 2> /dev/null || true)"
+  [ -n "$row" ] || exit 1
+  pnix_search_preview "$row"
+  exit 0
+fi
+
 if [ -n "$PREVIEW_ROW" ]; then
   pnix_search_preview "$PREVIEW_ROW"
   exit 0
@@ -139,8 +155,9 @@ if [ -z "$QUERY" ] && [ "$PLAIN" -eq 0 ] && [ "$NAMES" -eq 0 ]; then
 fi
 
 PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-search-installed.XXXXXX")"
-export PNIX_SEARCH_CACHE
-trap 'rm -f "$PNIX_SEARCH_CACHE"' EXIT
+PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-search-rows.XXXXXX")"
+export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE
+trap 'rm -f "$PNIX_SEARCH_CACHE" "$PNIX_SEARCH_ROWS_FILE"' EXIT
 pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
 
 ROWS=""
@@ -198,29 +215,13 @@ if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
   exit 0
 fi
 
-PICKER="$(pnix_setting PNIX_UI_PICKER gum)"
-SELECTED_TSV=""
-if [ "$PICKER" = "fzf" ]; then
-  DISPLAY="$(printf '%s\n' "$MERGED" | pnix_search_format_rows)"
-  SELECTED_TSV="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool fzf \
-    --delimiter $'\t' --with-nth '1,2,3,4,5,6' \
-    --header "$(pnix_msg msg.search_header)" \
-    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-row {}")" || exit 0
-else
-  mapfile -t MERGED_ROWS <<< "$MERGED"
-  DISPLAY="$(printf '%s\n' "${MERGED_ROWS[@]}" | pnix_search_pick_rows)"
-  SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool gum \
-    --header "$(pnix_msg msg.search_header)")" || exit 0
-  while IFS= read -r line; do
-    read -r idx _ <<< "$line"
-    case "$idx" in
-      '' | *[!0-9]*) continue ;;
-    esac
-    row="${MERGED_ROWS[idx - 1]:-}"
-    [ -n "$row" ] && SELECTED_TSV+="$row"$'\n'
-  done <<< "$SELECTED"
-  SELECTED_TSV="${SELECTED_TSV%$'\n'}"
-fi
+printf '%s\n' "$MERGED" > "$PNIX_SEARCH_ROWS_FILE"
+PICKER="$(pnix_setting PNIX_UI_PICKER fzf)"
+DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
+SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool "$PICKER" \
+  --header "$(pnix_msg msg.search_header)" \
+  --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || exit 0
+SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
 [ -n "$SELECTED_TSV" ] || exit 0
 
 PROFILE_NAMES=()

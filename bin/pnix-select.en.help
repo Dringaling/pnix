@@ -33,8 +33,8 @@ After selecting packages:
 A diff is shown before adding or replacing, and a `.bak` backup is created by
 default. Installing is delegated to `pnix-install`.
 
-The picker uses `gum` by default. Set `PNIX_UI_PICKER=fzf` for fzf with
-preview, or `PNIX_UI_PICKER=auto` to fall back to fzf when gum is unavailable.
+The result picker uses fzf (search + preview) by default. Set
+`PNIX_UI_PICKER=gum` for gum choose (no preview); action menus still use gum.
 
 ## Examples
 

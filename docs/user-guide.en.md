@@ -126,8 +126,9 @@ actions. `pnix-update-profile` merges by default; use `--replace` to replace the
 whole `DEPS` block. pnix shows a diff, asks before writing and keeps a `.bak`
 backup. Packages are always installed through a profile, never directly.
 
-The picker uses gum by default. Set `PNIX_UI_PICKER=fzf` in
-`.pnix.local.config` to use fzf with preview; gum has no preview window.
+The result picker uses fzf for search and preview; action menus, confirmations
+and inputs use gum. Set `PNIX_UI_PICKER=gum` if you prefer gum choose, but gum
+has no preview window.
 
 ## 5. Profile fields
 

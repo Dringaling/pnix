@@ -7,7 +7,7 @@ _pnix_ui_dir="${BASH_SOURCE[0]%/*}"
 [ -f "${_pnix_ui_dir}/gum-theme.sh" ] && . "${_pnix_ui_dir}/gum-theme.sh"
 unset _pnix_ui_dir
 
-PNIX_UI_FZF_COLOR='fg:#d0d0d0,bg:#1c1c1c,hl:#ff8700,fg+:#ffffff,bg+:#303030,hl+:#ffd700,info:#87af87,prompt:#87d7ff,pointer:#ff8700,marker:#87d7ff,spinner:#87d7ff,header:#87af87,border:#585858'
+PNIX_UI_FZF_COLOR='fg:#ffecd6,bg:#0d2b45,hl:#ffaa5e,fg+:#0d2b45,bg+:#ffd4a3,hl+:#d08159,info:#ffd4a3,prompt:#ffaa5e,pointer:#ffd4a3,marker:#ffaa5e,spinner:#ffaa5e,header:#d08159,border:#544e68'
 _pnix_ui_prepare_vendor() {
   local tool candidate var arch
   [ -n "${PNIX_ROOT:-}" ] || return 0
@@ -253,6 +253,14 @@ pnix_ui_pick() {
     printf '%s\n' "$out"
     return 0
   fi
+  if [ "$plain" -eq 0 ] && [ "$tool" = "fzf" ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
+    if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    rc=$?
+    [ "$rc" -eq 130 ] && return 1
+  fi
   [ "$multi" -eq 1 ] && menu_args+=(--multi)
   [ -n "$header" ] && menu_args+=(--header "$header")
   [ -n "$height" ] && menu_args+=(--height "$height")
@@ -261,9 +269,9 @@ pnix_ui_pick() {
 }
 
 pnix_ui_menu() {
-  local multi=0 header="" height="" plain=0
-  local line i item answer
-  local -a lines=() tokens=() picked=()
+  local multi=0 header="" height="" plain=0 tool=gum
+  local line i item answer mode fzf out rc
+  local -a lines=() args=() tokens=() picked=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --multi)
@@ -282,6 +290,10 @@ pnix_ui_menu() {
         plain=1
         shift
         ;;
+      --tool)
+        tool="${2:-gum}"
+        shift 2
+        ;;
       --)
         shift
         break
@@ -298,9 +310,28 @@ pnix_ui_menu() {
     done
   fi
   [ ${#lines[@]} -gt 0 ] || return 1
-  if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
-    _pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}"
-    return $?
+  mode="$(pnix_ui_mode)"
+  [ "$mode" = "fzf" ] && tool=fzf
+  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] && [ "$mode" != "plain" ]; then
+    if [ "$tool" != "fzf" ]; then
+      if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
+        printf '%s\n' "$out"
+        return 0
+      fi
+      rc=$?
+      [ "$rc" -eq 130 ] && return 1
+    fi
+    if fzf="$(pnix_ui_tool fzf)"; then
+      args=(--height "${height:-$(pnix_ui_height)}" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
+      [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
+      [ -n "$header" ] && args+=(--header "$header")
+      if out="$(printf '%s\n' "${lines[@]}" | "$fzf" "${args[@]}")"; then
+        [ -n "$out" ] || return 1
+        printf '%s\n' "$out"
+        return 0
+      fi
+      return 1
+    fi
   fi
   i=1
   for item in "${lines[@]}"; do

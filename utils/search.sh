@@ -254,3 +254,17 @@ pnix_search_pick_rows() {
     printf '%s\n' "$rows"
   fi
 }
+
+pnix_search_map_selected() {
+  local file="${1:-}" line idx row
+  [ -f "$file" ] || return 1
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    read -r idx _ <<< "$line"
+    case "$idx" in
+      '' | *[!0-9]*) continue ;;
+    esac
+    row="$(sed -n "${idx}p" "$file")"
+    [ -n "$row" ] && printf '%s\n' "$row"
+  done
+}
