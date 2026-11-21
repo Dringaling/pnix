@@ -231,6 +231,9 @@ PNIX_UI=plain pnix-install      # chỉ prompt Bash
 PNIX_UI_HEIGHT=25% pnix-remove  # hộp chọn thấp hơn
 ```
 
+Lệnh tương tác in một banner ngắn gồm lệnh, truy vấn, số kết quả và nguồn.
+`--plain`, `--names` và `PNIX_NO_PROMPT=1` bỏ qua banner.
+
 `PNIX_UI` nhận `auto` (mặc định), `gum`, `fzf`, hoặc `plain`.
 `PNIX_UI_HEIGHT` là phần trăm cho `fzf`, hoặc số dòng/phần trăm cho `gum`.
 Khi không có TTY hoặc đặt `PNIX_NO_PROMPT=1`, pnix luôn dùng prompt Bash an

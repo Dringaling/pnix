@@ -90,6 +90,26 @@ pnix_ui_use_tool() {
   pnix_ui_tool "$tool" > /dev/null
 }
 
+pnix_ui_banner() {
+  local title="${1:-}" subtitle="${2:-}" gum
+  local -a text=()
+  [ -n "$title" ] || return 0
+  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 0
+  text=("$title")
+  [ -n "$subtitle" ] && text+=("$subtitle")
+  if [ "$(pnix_ui_mode)" != "plain" ] && gum="$(pnix_ui_tool gum)"; then
+    "$gum" style --border rounded --padding '0 1' --margin '0 1' \
+      --foreground "$PNIX_GUM_SLS08_7" \
+      --border-foreground "$PNIX_GUM_SLS08_4" -- "${text[@]}"
+    return 0
+  fi
+  if [ -n "$subtitle" ]; then
+    printf '%s: %s\n' "$title" "$subtitle"
+  else
+    printf '%s\n' "$title"
+  fi
+}
+
 pnix_ui_height() {
   local value pct
   value="$(pnix_setting PNIX_UI_HEIGHT 40%)"

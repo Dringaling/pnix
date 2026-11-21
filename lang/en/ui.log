@@ -23,3 +23,4 @@ msg.ui_run_failed|Command failed with status %s; last lines of the log:
 msg.ui_log_path|Full log: %s
 msg.ui_no_profiles|No profiles available.
 msg.ui_profile_search|Search profiles
+msg.ui_banner_subtitle|%s · %s results · %s

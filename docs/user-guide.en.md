@@ -230,6 +230,9 @@ PNIX_UI=plain pnix-install      # Bash prompts only
 PNIX_UI_HEIGHT=25% pnix-remove  # shorter picker
 ```
 
+Interactive commands print a short banner with the command, query, result
+count and sources. `--plain`, `--names` and `PNIX_NO_PROMPT=1` skip it.
+
 `PNIX_UI` accepts `auto` (default), `gum`, `fzf`, or `plain`.
 `PNIX_UI_HEIGHT` takes a percentage for `fzf`, or lines/percentage for `gum`.
 Without a TTY, or with `PNIX_NO_PROMPT=1`, pnix always uses the safe plain

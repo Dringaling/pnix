@@ -216,6 +216,10 @@ if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
 fi
 
 printf '%s\n' "$MERGED" > "$PNIX_SEARCH_ROWS_FILE"
+RESULT_COUNT="$(printf '%s\n' "$MERGED" | wc -l | tr -d ' ')"
+RESULT_SOURCES="$(printf '%s\n' "$MERGED" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
+pnix_ui_banner "pnix-search" \
+  "$(pnix_msg msg.ui_banner_subtitle "$QUERY" "$RESULT_COUNT" "$RESULT_SOURCES")"
 PICKER="$(pnix_setting PNIX_UI_PICKER fzf)"
 DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
 SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_pick --multi --tool "$PICKER" \
