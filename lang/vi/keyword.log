@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for the keyword map module.
+msg.keyword_missing_file|Không tìm thấy file keyword map: %s
+msg.keyword_bad_columns|%s:%s: cần 4 cột, nhận được %s
+msg.keyword_bad_lang|%s:%s: mã ngôn ngữ không hợp lệ '%s'
+msg.keyword_bad_term|%s:%s: term phải là chữ thường đã chuẩn hoá
+msg.keyword_bad_en|%s:%s: cần 1 hoặc 2 keyword tiếng Anh
+msg.keyword_duplicate|%s:%s: term '%s' bị trùng cho ngôn ngữ '%s'
+msg.keyword_checked|Đã kiểm tra %s: %s keyword.
+msg.keyword_explain_query|query: %s
+msg.keyword_explain_normalized|chuẩn hoá: %s
+msg.keyword_explain_english|tiếng Anh: %s

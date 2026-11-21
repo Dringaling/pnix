@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for the keyword map module.
+msg.keyword_missing_file|Keyword map file not found: %s
+msg.keyword_bad_columns|%s:%s: expected 4 columns, got %s
+msg.keyword_bad_lang|%s:%s: invalid language code '%s'
+msg.keyword_bad_term|%s:%s: term must be normalized lower case
+msg.keyword_bad_en|%s:%s: expected 1 or 2 English keywords
+msg.keyword_duplicate|%s:%s: duplicate term '%s' for language '%s'
+msg.keyword_checked|Checked %s: %s keyword(s).
+msg.keyword_explain_query|query: %s
+msg.keyword_explain_normalized|normalized: %s
+msg.keyword_explain_english|english: %s
