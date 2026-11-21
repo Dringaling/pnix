@@ -1,0 +1,43 @@
+# pnix-update-profile
+
+Update the `DEPS` list of an existing profile. The default is a merge; use
+`--replace` to replace the whole list. A diff is shown before writing.
+
+## Usage
+
+```
+pnix-update-profile [OPTIONS] <name> [package...]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--replace` | Replace the entire `DEPS` block instead of merging. |
+| `--packages <list>` | Comma- or newline-separated packages. |
+| `--from-file <file>` | Read packages from a file. |
+| `--allow-empty` | Allow replacing with an empty list. |
+| `--yes` | Do not ask for confirmation. |
+| `--dry-run` | Show the diff without writing. |
+| `--no-backup` | Do not create `<name>.conf.bak`. |
+| `--no-install` | Do not ask to install after updating. |
+| `-h, --help` | Show this help. |
+
+## Behaviour
+
+- Only profiles in `cached_profiles/` or `profiles/` are writable; templates
+  and `unused/` entries are refused.
+- Merge keeps existing entries and comments, then adds new packages.
+- Replace rewrites the block, sorted and deduplicated.
+- The result is checked with `bash -n` and written atomically.
+- A backup is created by default.
+- Installing is delegated to `pnix-install`.
+
+## Examples
+
+```bash
+pnix-update-profile office zathura
+pnix-update-profile --replace office libreoffice zathura
+pnix-update-profile --dry-run office firefox
+pnix-update-profile --from-file packages.txt --no-install office
+```
