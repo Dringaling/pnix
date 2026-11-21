@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# utils/profile.sh - Profile creation and DEPS editing helpers.
+
+if ! declare -F pnix_list_block > /dev/null 2>&1; then
+  # shellcheck source=./list.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/list.sh"
+fi
+
+pnix_profile_dir() {
+  printf '%s\n' "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}/${1:-}"
+}
+
+pnix_profile_conf() {
+  local name="${1:-}"
+  printf '%s/%s.conf\n' "$(pnix_profile_dir "$name")" "$name"
+}
+
+pnix_profile_hooks() {
+  local name="${1:-}"
+  printf '%s/%s-hooks.sh\n' "$(pnix_profile_dir "$name")" "$name"
+}
+
+pnix_profile_exists() {
+  local name="${1:-}" dir
+  dir="$(pnix_profile_dir "$name")"
+  [ -e "$dir" ] || [ -e "${dir}.conf" ]
+}
+
+_pnix_profile_set_field() {
+  local file="$1" key="$2" value="$3" tmp
+  tmp="$(mktemp "${file}.XXXXXX")"
+  awk -v key="$key" -v value="$value" '
+    BEGIN { done = 0 }
+    $0 ~ "^" key "=" {
+      print key "=\"" value "\""
+      done = 1
+      next
+    }
+    { print }
+    END {
+      if (!done) print key "=\"" value "\""
+    }
+  ' "$file" > "$tmp"
+  mv "$tmp" "$file"
+}
+
+pnix_profile_template() {
+  local distro="${1:-${PNIX_DISTRO:-}}" dir file
+  dir="${PNIX_PROFILES_ROOT}/templates/${distro}"
+  [ -d "$dir" ] || return 1
+  if [ -f "${dir}/pnix-profile.conf.template" ]; then
+    printf '%s\n' "${dir}/pnix-profile.conf.template"
+    return 0
+  fi
+  for file in "${dir}"/*.conf.template; do
+    [ -f "$file" ] || continue
+    printf '%s\n' "$file"
+    return 0
+  done
+  return 1
+}
+
+pnix_profile_create() {
+  local name="${1:-}"
+  shift || true
+  local desc="" tags="" requested_tags="" template="" hooks_template="" no_enable=0 local_link=""
+  local dir conf hooks profiles_dir templates_dir
+  local fallback_conf fallback_hooks
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --desc)
+        desc="${2:-}"
+        shift 2
+        ;;
+      --tags)
+        tags="${2:-}"
+        shift 2
+        ;;
+      --template)
+        template="${2:-}"
+        shift 2
+        ;;
+      --hooks-template)
+        hooks_template="${2:-}"
+        shift 2
+        ;;
+      --no-enable)
+        no_enable=1
+        shift
+        ;;
+      --local-link)
+        local_link="${2:-}"
+        shift 2
+        ;;
+      *) shift ;;
+    esac
+  done
+  conf_name_is_valid "$name" || {
+    log_err_t msg.profile_invalid_name "$name"
+    return 1
+  }
+  pnix_profile_exists "$name" && {
+    log_err_t msg.profile_exists "$name"
+    return 1
+  }
+  case "$desc" in *'"'*)
+    log_err_t msg.profile_invalid_desc
+    return 1
+    ;;
+  esac
+  case "$tags" in *'"'*)
+    log_err_t msg.profile_invalid_tags
+    return 1
+    ;;
+  esac
+  requested_tags="$tags"
+  [ -n "$desc" ] || desc="Metapackage dependencies for ${name}"
+  dir="$(pnix_profile_dir "$name")"
+  conf="$(pnix_profile_conf "$name")"
+  hooks="$(pnix_profile_hooks "$name")"
+  profiles_dir="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+  templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
+  mkdir -p "$dir"
+
+  if [ -n "$template" ] && [ -f "$template" ]; then
+    cp "$template" "$conf"
+  elif template="$(pnix_profile_template "${PNIX_DISTRO}")"; then
+    cp "$template" "$conf"
+  else
+    fallback_conf='NAME="__NAME__"
+VERSION="1.0_1"
+DESC="Metapackage dependencies for __NAME__"
+DEPS="
+"
+TAGS="pnix metapackage"
+ARCH="noarch"
+MAINTAINER="pnix <pnix@localhost>"
+HOMEPAGE="https://github.com/Dringaling/pnix"
+LICENSE="CC0-1.0"
+BUILT_WITH="pnix-0.1"
+COMPRESSION="zstd"
+LONG_DESC="
+Metapackage managed by pnix.
+"
+FORCE="true"
+'
+    printf '%s' "${fallback_conf//__NAME__/$name}" > "$conf"
+  fi
+
+  if [ -n "$requested_tags" ]; then
+    tags="${requested_tags} pnix metapackage"
+  else
+    tags="$(pnix_list_field "$conf" TAGS || true)"
+    [ -n "$tags" ] || tags="pnix metapackage"
+  fi
+  _pnix_profile_set_field "$conf" NAME "$name"
+  _pnix_profile_set_field "$conf" DESC "$desc"
+  _pnix_profile_set_field "$conf" TAGS "$tags"
+
+  if [ -n "$hooks_template" ] && [ -f "$hooks_template" ]; then
+    cp "$hooks_template" "$hooks"
+  elif [ -f "${templates_dir}/pnix-profile-hooks.sh.template" ]; then
+    cp "${templates_dir}/pnix-profile-hooks.sh.template" "$hooks"
+  else
+    fallback_hooks='# Hooks for the __NAME__ profile.
+#
+# post_install() {
+#   echo "--> POST_INSTALL for ${PKG_NAME}"
+# }
+#
+# post_remove() {
+#   echo "--> POST_REMOVE for ${PKG_NAME}"
+# }
+'
+    printf '%s' "${fallback_hooks//__NAME__/$name}" > "$hooks"
+  fi
+  sed -i "s|__NAME__|${name}|g" "$hooks"
+
+  if [ "$no_enable" -eq 0 ]; then
+    mkdir -p "$profiles_dir"
+    ln -sfn "$dir" "${profiles_dir}/${name}"
+  fi
+  if [ -n "$local_link" ]; then
+    mkdir -p "$local_link"
+    if [ ! -e "${local_link}/${name}" ] && [ ! -L "${local_link}/${name}" ]; then
+      ln -sfn "$dir" "${local_link}/${name}"
+    fi
+  fi
+  return 0
+}
+
+pnix_profile_read_deps() {
+  local conf="${1:-}"
+  [ -f "$conf" ] || return 1
+  pnix_list_block "$conf" DEPS \
+    | sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+    | awk 'NF'
+}
+
+pnix_profile_dep_name() {
+  printf '%s\n' "${1:-}" | sed -E 's/[<>=].*$//'
+}
+
+_pnix_profile_dedup_tokens() {
+  local token bare
+  local -A seen=()
+  while IFS= read -r token; do
+    [ -n "$token" ] || continue
+    bare="$(pnix_profile_dep_name "$token")"
+    [ -n "${seen[$bare]:-}" ] && continue
+    seen["$bare"]=1
+    printf '%s\n' "$token"
+  done | sort
+}
+
+pnix_profile_write_deps() {
+  local conf="${1:-}" mode="${2:-replace}"
+  shift 2 || true
+  local tmp token bare newblock
+  local -a existing_tokens=() new_tokens=()
+  local -A seen=()
+  [ -f "$conf" ] || return 1
+  while IFS= read -r token; do
+    [ -n "$token" ] || continue
+    existing_tokens+=("$token")
+    bare="$(pnix_profile_dep_name "$token")"
+    seen["$bare"]=1
+  done < <(pnix_profile_read_deps "$conf")
+  for token in "$@"; do
+    [ -n "$token" ] || continue
+    bare="$(pnix_profile_dep_name "$token")"
+    if [ "$mode" = "merge" ] && [ -n "${seen[$bare]:-}" ]; then
+      continue
+    fi
+    if [ -z "${seen[$bare]:-}" ]; then
+      seen["$bare"]=1
+      new_tokens+=("$token")
+    fi
+  done
+  if [ "$mode" = "replace" ]; then
+    new_tokens=()
+    for token in "$@"; do
+      [ -n "$token" ] && new_tokens+=("$token")
+    done
+  fi
+  mapfile -t new_tokens < <(printf '%s\n' "${new_tokens[@]}" | _pnix_profile_dedup_tokens)
+  newblock="$(printf '%s\n' "${new_tokens[@]}")"
+  tmp="$(mktemp "${conf}.XXXXXX")"
+  if [ "$mode" = "replace" ]; then
+    awk -v newblock="$newblock" '
+      BEGIN { n = split(newblock, new, "\n"); done = 0; inblock = 0 }
+      {
+        if (!inblock && $0 ~ /^DEPS="/) {
+          print "DEPS=\""
+          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+          print "\""
+          done = 1
+          if ($0 !~ /^DEPS=".*"$/) inblock = 1
+          next
+        }
+        if (inblock) {
+          if ($0 ~ /^"/) inblock = 0
+          next
+        }
+        print
+      }
+      END {
+        if (!done) {
+          print "DEPS=\""
+          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+          print "\""
+        }
+      }
+    ' "$conf" > "$tmp"
+  else
+    awk -v newblock="$newblock" '
+      BEGIN { n = split(newblock, new, "\n"); done = 0; inblock = 0 }
+      {
+        if (!inblock && $0 ~ /^DEPS="/) {
+          if ($0 ~ /^DEPS=".*"$/) {
+            line = $0
+            sub(/^DEPS="/, "", line)
+            sub(/"$/, "", line)
+            print "DEPS=\""
+            if (line != "") print "  " line
+            for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+            print "\""
+            done = 1
+            next
+          }
+          print
+          inblock = 1
+          next
+        }
+        if (inblock) {
+          if ($0 ~ /^"/) {
+            for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+            print
+            inblock = 0
+            done = 1
+            next
+          }
+          print
+          next
+        }
+        print
+      }
+      END {
+        if (!done) {
+          print "DEPS=\""
+          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+          print "\""
+        }
+      }
+    ' "$conf" > "$tmp"
+  fi
+  if ! bash -n "$tmp" 2> /dev/null; then
+    rm -f "$tmp"
+    log_err_t msg.profile_bad_deps "$conf"
+    return 1
+  fi
+  mv "$tmp" "$conf"
+  return 0
+}
+
+pnix_profile_diff() {
+  local conf="${1:-}" new="${2:-}"
+  diff -u --label "a/$(basename "$conf")" --label "b/$(basename "$conf")" "$conf" "$new" || true
+}
+
+pnix_profile_backup() {
+  local conf="${1:-}"
+  [ -f "$conf" ] || return 1
+  cp -p "$conf" "${conf}.bak"
+}
+
+pnix_profile_resolve_writable() {
+  local name="${1:-}" conf
+  conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
+  [ -n "$conf" ] || return 1
+  case "$conf" in
+    "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}/"* | \
+      "${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}/"*)
+      printf '%s\n' "$conf"
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+pnix_profile_apply() {
+  local mode="${1:-merge}" name="${2:-}"
+  shift 2 || true
+  local conf tmp backup
+  conf="$(pnix_profile_resolve_writable "$name")" || {
+    log_err_t msg.profile_not_writable "$name"
+    return 1
+  }
+  tmp="$(mktemp "${conf}.new.XXXXXX")"
+  cp -p "$conf" "$tmp"
+  if ! pnix_profile_write_deps "$tmp" "$mode" "$@"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  if diff -q "$conf" "$tmp" > /dev/null 2>&1; then
+    rm -f "$tmp"
+    log_info_t msg.profile_no_change
+    return 0
+  fi
+  log_info_t msg.profile_diff_header "$conf"
+  pnix_profile_diff "$conf" "$tmp"
+  if [ "${PNIX_APPLY_DRY_RUN:-0}" = "1" ]; then
+    rm -f "$tmp"
+    return 0
+  fi
+  if [ "${PNIX_APPLY_YES:-0}" != "1" ]; then
+    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.profile_apply_confirm "$name")" || {
+      rm -f "$tmp"
+      return 1
+    }
+  fi
+  if [ "${PNIX_APPLY_NO_BACKUP:-0}" != "1" ]; then
+    backup="${conf}.bak"
+    pnix_profile_backup "$conf" && log_info_t msg.profile_backup "$backup"
+  fi
+  mv "$tmp" "$conf"
+  log_info_t msg.profile_updated "$conf"
+  return 0
+}

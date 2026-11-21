@@ -1,0 +1,48 @@
+# pnix-create-profile
+
+Create a pnix profile from a list of packages. This is the batch-friendly core;
+`pnix-init` calls it for the interactive create flow.
+
+## Usage
+
+```
+pnix-create-profile [OPTIONS] <name> [package...]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--desc <text>` | Short description (default: `Metapackage dependencies for <name>`). |
+| `--tags <list>` | Extra tags; `pnix metapackage` is always added. |
+| `--packages <list>` | Comma- or newline-separated package names. |
+| `--from-file <file>` | Read one package per line; `#` comments and blanks are skipped. |
+| `--template <file>` | Profile template to copy. |
+| `--hooks-template <file>` | Hooks template to copy. |
+| `--no-enable` | Create in `cached_profiles/` only; do not link into `profiles/`. |
+| `--local-link <dir>` | Also link into `<dir>` (used by `pnix-init`). |
+| `--allow-empty` | Allow an empty `DEPS` block. |
+| `--edit` | Open the new profile in the editor. |
+| `--quiet` | Do not print the summary (used by `pnix-init`). |
+| `--yes` | Accept the install prompt. |
+| `--dry-run` | Print the planned path and packages, do not write. |
+| `--no-backup` | Reserved for update flows. |
+| `--no-install` | Do not ask to install after creating. |
+| `-h, --help` | Show this help. |
+
+## Notes
+
+- The profile lives in `cached_profiles/<distro>/<name>/` with `<name>.conf` and
+  `<name>-hooks.sh`.
+- The new profile is linked into `profiles/<distro>/` unless `--no-enable`.
+- No symlink is created in the current directory.
+- `DEPS` is written atomically and the result is checked with `bash -n`.
+- Installing is always delegated to `pnix-install`.
+
+## Examples
+
+```bash
+pnix-create-profile office libreoffice onlyoffice-bin --desc "Office suite"
+pnix-create-profile --from-file packages.txt --tags office
+pnix-create-profile --allow-empty empty-profile --no-install
+```

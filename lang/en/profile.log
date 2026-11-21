@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for profile creation and editing.
+msg.profile_name_prompt|Profile name
+msg.profile_invalid_name|Invalid profile name: %s
+msg.profile_exists|Profile already exists: %s
+msg.profile_invalid_desc|Description must not contain double quotes.
+msg.profile_invalid_tags|Tags must not contain double quotes.
+msg.profile_bad_deps|Generated profile is not valid Bash: %s
+msg.profile_no_packages|No packages selected; use --allow-empty to create an empty profile.
+msg.profile_created|Created profile: %s
+msg.profile_hooks|Hooks: %s
+msg.profile_linked|Linked: %s
+msg.profile_written|Wrote %s package(s) to %s
+msg.profile_install_now|Install %s now?
+msg.profile_missing_name|Profile name is required.
+msg.profile_dry_run|Dry run: would create %s
+msg.profile_bad_file|File not found: %s
+msg.profile_not_writable|Profile is not in cached_profiles/profiles: %s
+msg.profile_updated|Updated profile: %s
+msg.profile_diff_header|Changes to %s
+msg.profile_backup|Backup: %s
+msg.profile_merge_conflict|Keeping existing dependency '%s' instead of '%s'.
+msg.profile_no_change|No changes needed.
+msg.profile_install_after|Install %s after updating?
+msg.profile_apply_confirm|Apply these changes to ?

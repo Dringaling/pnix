@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for profile creation and editing.
+msg.profile_name_prompt|Tên profile
+msg.profile_invalid_name|Tên profile không hợp lệ: %s
+msg.profile_exists|Profile đã tồn tại: %s
+msg.profile_invalid_desc|Mô tả không được chứa dấu ngoặc kép.
+msg.profile_invalid_tags|Tag không được chứa dấu ngoặc kép.
+msg.profile_bad_deps|Profile tạo ra không phải Bash hợp lệ: %s
+msg.profile_no_packages|Chưa chọn gói nào; dùng --allow-empty để tạo profile rỗng.
+msg.profile_created|Đã tạo profile: %s
+msg.profile_hooks|Hooks: %s
+msg.profile_linked|Đã symlink: %s
+msg.profile_written|Đã ghi %s gói vào %s
+msg.profile_install_now|Cài %s ngay?
+msg.profile_missing_name|Cần tên profile.
+msg.profile_dry_run|Dry run: sẽ tạo %s
+msg.profile_bad_file|Không tìm thấy file: %s
+msg.profile_not_writable|Profile không nằm trong cached_profiles/profiles: %s
+msg.profile_updated|Đã cập nhật profile: %s
+msg.profile_diff_header|Thay đổi trong %s
+msg.profile_backup|Backup: %s
+msg.profile_merge_conflict|Giữ dependency cũ '%s' thay vì '%s'.
+msg.profile_no_change|Không có thay đổi.
+msg.profile_install_after|Cài %s sau khi cập nhật?
+msg.profile_apply_confirm|Áp dụng thay đổi cho ?
