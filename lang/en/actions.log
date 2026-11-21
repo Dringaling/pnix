@@ -18,3 +18,6 @@ msg.actions_create|Create a new profile
 msg.actions_add|Add to an existing profile
 msg.actions_replace|Replace an existing profile
 msg.actions_edit|Open an existing profile in the editor
+msg.actions_created|Profile created: %s
+msg.actions_updated|Profile updated: %s
+msg.actions_failed|Could not finish the profile action for %s

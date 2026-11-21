@@ -54,7 +54,14 @@ pnix_actions_create() {
   [ -n "$tags" ] && args+=(--tags "$tags")
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)
-  "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}"
+  local rc=0
+  "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pnix_ui_ok "$(pnix_msg msg.actions_created "$name")"
+  else
+    pnix_ui_err "$(pnix_msg msg.actions_failed "$name")"
+  fi
+  return "$rc"
 }
 
 pnix_actions_modify() {
@@ -74,7 +81,14 @@ pnix_actions_modify() {
   [ "$mode" = "replace" ] && args+=(--replace)
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)
-  "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}"
+  local rc=0
+  "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pnix_ui_ok "$(pnix_msg msg.actions_updated "$name")"
+  else
+    pnix_ui_err "$(pnix_msg msg.actions_failed "$name")"
+  fi
+  return "$rc"
 }
 
 pnix_actions_edit() {

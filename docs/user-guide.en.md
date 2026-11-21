@@ -232,6 +232,8 @@ PNIX_UI_HEIGHT=25% pnix-remove  # shorter picker
 
 Interactive commands print a short banner with the command, query, result
 count and sources. `--plain`, `--names` and `PNIX_NO_PROMPT=1` skip it.
+Success and failure messages use a styled box; without gum they become
+`[OK] ...` and `[ERROR] ...` lines.
 
 `PNIX_UI` accepts `auto` (default), `gum`, `fzf`, or `plain`.
 `PNIX_UI_HEIGHT` takes a percentage for `fzf`, or lines/percentage for `gum`.

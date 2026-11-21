@@ -109,6 +109,28 @@ pnix_ui_banner() {
   fi
 }
 
+_pnix_ui_result() {
+  local label="${1:-}" color="${2:-}" message="${3:-}" gum
+  [ -n "$message" ] || return 0
+  if [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
+    && [ "$(pnix_ui_mode)" != "plain" ] \
+    && gum="$(pnix_ui_tool gum)"; then
+    "$gum" style --border rounded --padding '0 1' --margin '0 1' \
+      --foreground "$color" \
+      --border-foreground "$PNIX_GUM_SLS08_4" -- "$message"
+    return 0
+  fi
+  printf '[%s] %s\n' "$label" "$message"
+}
+
+pnix_ui_ok() {
+  _pnix_ui_result OK "$PNIX_GUM_SLS08_7" "${1:-}"
+}
+
+pnix_ui_err() {
+  _pnix_ui_result ERROR "$PNIX_GUM_SLS08_5" "${1:-}"
+}
+
 pnix_ui_height() {
   local value pct
   value="$(pnix_setting PNIX_UI_HEIGHT 40%)"

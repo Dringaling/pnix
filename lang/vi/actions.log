@@ -18,3 +18,6 @@ msg.actions_create|Tạo profile mới
 msg.actions_add|Thêm vào profile có sẵn
 msg.actions_replace|Thay thế profile có sẵn
 msg.actions_edit|Mở profile có sẵn trong editor
+msg.actions_created|Đã tạo profile: %s
+msg.actions_updated|Đã cập nhật profile: %s
+msg.actions_failed|Không hoàn tất được thao tác profile %s
