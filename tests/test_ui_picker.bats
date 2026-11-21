@@ -21,7 +21,16 @@ setup() {
 	cat >"$STUB/gum" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"${MOCK_GUM_LOG:?}"
-mapfile -t lines
+lines=()
+sep=0
+for arg in "$@"; do
+	if [ "$sep" -eq 1 ]; then
+		lines+=("$arg")
+	elif [ "$arg" = "--" ]; then
+		sep=1
+	fi
+done
+[ "$sep" -eq 1 ] || mapfile -t lines
 [ ${#lines[@]} -gt 0 ] || exit 1
 printf '%s\n' "${lines[0]}"
 EOF

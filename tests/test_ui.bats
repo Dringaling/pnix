@@ -70,7 +70,16 @@ case "$cmd" in
 		printf '%s\n' "${MOCK_GUM_INPUT:-}"
 		;;
 	choose)
-		mapfile -t lines
+		lines=()
+		sep=0
+		for arg in "$@"; do
+			if [ "$sep" -eq 1 ]; then
+				lines+=("$arg")
+			elif [ "$arg" = "--" ]; then
+				sep=1
+			fi
+		done
+		[ "$sep" -eq 1 ] || mapfile -t lines
 		[ ${#lines[@]} -gt 0 ] || exit 1
 		case "${MOCK_GUM_CHOOSE_MODE:-first}" in
 			all) printf '%s\n' "${lines[@]}" ;;

@@ -146,7 +146,7 @@ _pnix_ui_gum_choose() {
   local multi="${1:-0}" header="${2:-}" height="${3:-}"
   shift 3
   local gum out rc
-  local -a args=(choose)
+  local -a args=(choose --show-help --select-if-one)
   gum="$(pnix_ui_tool gum)" || return 127
   if [ "$multi" -eq 1 ]; then
     args+=(--no-limit)
@@ -155,7 +155,7 @@ _pnix_ui_gum_choose() {
   fi
   [ -n "$header" ] && args+=(--header "$header")
   args+=(--height "$(pnix_ui_gum_height "$height")")
-  if out="$(printf '%s\n' "$@" | "$gum" "${args[@]}")"; then
+  if out="$("$gum" "${args[@]}" -- "$@")"; then
     [ -n "$out" ] || return 1
     printf '%s\n' "$out"
     return 0
