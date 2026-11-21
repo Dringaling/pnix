@@ -237,7 +237,9 @@ Lệnh tương tác in một banner ngắn gồm lệnh, truy vấn, số kết 
 `PNIX_UI` nhận `auto` (mặc định), `gum`, `fzf`, hoặc `plain`.
 `PNIX_UI_HEIGHT` là phần trăm cho `fzf`, hoặc số dòng/phần trăm cho `gum`.
 Khi không có TTY hoặc đặt `PNIX_NO_PROMPT=1`, pnix luôn dùng prompt Bash an
-toàn. Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
+toàn. `FZF_DEFAULT_OPTS` được thay bằng palette SLS08 để fzf và gum cùng
+một giao diện; export giá trị riêng sau khi khởi động nếu muốn đổi màu.
+Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 `PNIX_GUM_BIN`/`PNIX_FZF_BIN` khi kiểm thử.
 
 ## 8. Xử lý sự cố

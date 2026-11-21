@@ -7,7 +7,6 @@ _pnix_ui_dir="${BASH_SOURCE[0]%/*}"
 [ -f "${_pnix_ui_dir}/gum-theme.sh" ] && . "${_pnix_ui_dir}/gum-theme.sh"
 unset _pnix_ui_dir
 
-PNIX_UI_FZF_COLOR='fg:#ffecd6,bg:#0d2b45,hl:#ffaa5e,fg+:#0d2b45,bg+:#ffd4a3,hl+:#d08159,info:#ffd4a3,prompt:#ffaa5e,pointer:#ffd4a3,marker:#ffaa5e,spinner:#ffaa5e,header:#d08159,border:#544e68'
 _pnix_ui_prepare_vendor() {
   local tool candidate var arch
   [ -n "${PNIX_ROOT:-}" ] || return 0

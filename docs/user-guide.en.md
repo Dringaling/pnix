@@ -236,7 +236,9 @@ count and sources. `--plain`, `--names` and `PNIX_NO_PROMPT=1` skip it.
 `PNIX_UI` accepts `auto` (default), `gum`, `fzf`, or `plain`.
 `PNIX_UI_HEIGHT` takes a percentage for `fzf`, or lines/percentage for `gum`.
 Without a TTY, or with `PNIX_NO_PROMPT=1`, pnix always uses the safe plain
-prompts. Binaries come from `vendor/`, never from `PATH`; override them with
+prompts. `FZF_DEFAULT_OPTS` is replaced with the SLS08 palette so fzf and gum
+share one look; export your own value after startup to change it.
+Binaries come from `vendor/`, never from `PATH`; override them with
 `PNIX_GUM_BIN`/`PNIX_FZF_BIN` only when testing.
 
 ## 8. Troubleshooting
