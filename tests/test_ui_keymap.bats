@@ -74,16 +74,16 @@ teardown() {
 }
 
 @test "keymap: shared key constants match the convention" {
-	[ "$PNIX_UI_KEY_TOGGLE" = "x" ]
+	[ "$PNIX_UI_KEY_TOGGLE" = "tab" ]
 	[ "$PNIX_UI_KEY_SELECT_ALL" = "ctrl+a" ]
 	[ "$PNIX_UI_KEY_CONFIRM" = "enter" ]
 	[ "$PNIX_UI_KEY_CANCEL" = "esc" ]
 }
 
-@test "keymap: multi fzf binds x to toggle" {
+@test "keymap: multi fzf binds Tab to toggle" {
 	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool fzf' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	grep -q -- '--bind x:toggle' "$MOCK_FZF_LOG"
+	grep -q -- '--bind tab:toggle+down' "$MOCK_FZF_LOG"
 }
 
 @test "keymap: multi fzf binds ctrl+a to select all" {
@@ -99,9 +99,10 @@ teardown() {
 	grep -q -- '--bind esc:abort' "$MOCK_FZF_LOG"
 }
 
-@test "keymap: multi fzf does not bind space" {
+@test "keymap: multi fzf leaves x free for filtering" {
 	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool fzf' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
+	! grep -q 'x:toggle' "$MOCK_FZF_LOG"
 	! grep -q 'space:toggle' "$MOCK_FZF_LOG"
 }
 
@@ -109,7 +110,7 @@ teardown() {
 	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick --tool fzf' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	! grep -q -- '--multi' "$MOCK_FZF_LOG"
-	! grep -q 'x:toggle' "$MOCK_FZF_LOG"
+	! grep -q 'tab:toggle+down' "$MOCK_FZF_LOG"
 }
 
 @test "keymap: multi header shows title, hint and columns in English" {
@@ -117,8 +118,8 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q 'Select packages to install:' "$MOCK_FZF_LOG"
 	grep -q -- '--border-label' "$MOCK_FZF_LOG"
-	grep -q 'x: select' "$MOCK_FZF_LOG"
-	grep -q 'ctrl+a: select all' "$MOCK_FZF_LOG"
+	grep -q 'Tab: select' "$MOCK_FZF_LOG"
+	grep -q 'Ctrl+A: select all' "$MOCK_FZF_LOG"
 	grep -q 'Source / name' "$MOCK_FZF_LOG"
 }
 
@@ -126,14 +127,14 @@ teardown() {
 	run bash -c 'source "$1/utils/common.sh"; export PNIX_LANG=vi; printf "a\nb\n" | pnix_ui_pick --multi --tool fzf --instruction "$(pnix_msg msg.ui_pick_multi_title)"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	grep -q 'Chọn các gói muốn cài:' "$MOCK_FZF_LOG"
-	grep -q 'ctrl+a: chọn hết' "$MOCK_FZF_LOG"
+	grep -q 'Ctrl+A: chọn hết' "$MOCK_FZF_LOG"
 }
 
 @test "keymap: gum choose receives the same multi header" {
 	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool gum --instruction "Select packages to install:" --header "Source / name"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	grep -q 'Select packages to install:' "$MOCK_GUM_LOG"
-	grep -q 'x: select' "$MOCK_GUM_LOG"
+	grep -q 'Tab: select' "$MOCK_GUM_LOG"
 	grep -q 'Source / name' "$MOCK_GUM_LOG"
 }
 

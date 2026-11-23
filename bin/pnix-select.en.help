@@ -33,10 +33,10 @@ After selecting packages:
 A diff is shown before adding or replacing, and a `.bak` backup is created by
 default. Installing is delegated to `pnix-install`.
 
-Before picking, pnix asks whether to use gum (fast, no preview) or fzf
-(filter + preview). `PNIX_UI_PICKER=fzf` skips the question; `auto` uses fzf.
-In the picker, `x` selects, `↑↓` moves, `Ctrl+A` selects all,
-`Enter` confirms and `Esc` cancels. The same keys work with gum and fzf.
+Results open in fzf for filtering and preview. `PNIX_UI_PICKER=gum` is a
+legacy fallback; action menus, confirmations and inputs always use gum.
+In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
+cancels. Gum menus keep their built-in keys.
 
 ## Examples
 

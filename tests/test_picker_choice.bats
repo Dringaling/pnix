@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# Picker choice: gum by default, optional fzf preview, exit.
+# Picker choice: fzf by default, gum only as an explicit legacy override.
 
 load helper
 
@@ -53,20 +53,7 @@ case "$cmd" in
 			fi
 		done
 		[ ${#lines[@]} -gt 0 ] || exit 1
-		if [ -n "${MOCK_GUM_SELECT:-}" ]; then
-			found=0
-			for line in "${lines[@]}"; do
-				case "$line" in
-					*"$MOCK_GUM_SELECT"*)
-						printf '%s\n' "$line"
-						found=1
-						;;
-				esac
-			done
-			[ "$found" -eq 1 ] || exit 1
-		else
-			printf '%s\n' "${lines[0]}"
-		fi
+		printf '%s\n' "${lines[0]}"
 		;;
 	*) exit 1 ;;
 esac
@@ -93,71 +80,50 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "picker choice: the default menu offers gum, fzf and exit" {
-	run pnix_search_choose_picker
-	[ "$status" -eq 0 ]
-	[ "$output" = "gum" ]
-	grep -q 'Choose quickly with gum' "$MOCK_GUM_LOG"
-	grep -q 'Filter and preview with fzf' "$MOCK_GUM_LOG"
-	grep -q 'Exit without choosing' "$MOCK_GUM_LOG"
-}
-
-@test "picker choice: choosing fzf returns fzf" {
-	export MOCK_GUM_SELECT="preview with fzf"
+@test "picker choice: fzf is the default and no menu is shown" {
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
 	[ "$output" = "fzf" ]
+	[ ! -s "$MOCK_GUM_LOG" ]
 }
 
-@test "picker choice: choosing exit returns nothing" {
-	export MOCK_GUM_SELECT="Exit without choosing"
-	run pnix_search_choose_picker
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
-}
-
-@test "picker choice: PNIX_UI_PICKER=fzf skips the menu" {
+@test "picker choice: PNIX_UI_PICKER=fzf keeps fzf" {
 	export PNIX_UI_PICKER=fzf
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
 	[ "$output" = "fzf" ]
-	[ ! -s "$MOCK_GUM_LOG" ]
 }
 
-@test "picker choice: PNIX_UI_PICKER=gum shows the menu" {
+@test "picker choice: PNIX_UI_PICKER=gum is an explicit legacy override" {
 	export PNIX_UI_PICKER=gum
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
 	[ "$output" = "gum" ]
-	grep -q 'Choose quickly with gum' "$MOCK_GUM_LOG"
-}
-
-@test "picker choice: PNIX_UI_PICKER=auto returns auto" {
-	export PNIX_UI_PICKER=auto
-	run pnix_search_choose_picker
-	[ "$status" -eq 0 ]
-	[ "$output" = "auto" ]
 	[ ! -s "$MOCK_GUM_LOG" ]
 }
 
-@test "picker choice: the fzf item is hidden when fzf is missing" {
-	unset PNIX_FZF_BIN
+@test "picker choice: PNIX_UI_PICKER=auto falls back to fzf" {
+	export PNIX_UI_PICKER=auto
+	run pnix_search_choose_picker
+	[ "$status" -eq 0 ]
+	[ "$output" = "fzf" ]
+}
+
+@test "picker choice: a forced fzf UI keeps fzf" {
+	export PNIX_UI=fzf
+	run pnix_search_choose_picker
+	[ "$status" -eq 0 ]
+	[ "$output" = "fzf" ]
+}
+
+@test "picker choice: a forced gum UI keeps gum" {
+	export PNIX_UI=gum
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
 	[ "$output" = "gum" ]
-	grep -q 'Choose quickly with gum' "$MOCK_GUM_LOG"
-	! grep -q 'Filter and preview with fzf' "$MOCK_GUM_LOG"
 }
 
-@test "picker choice: a missing gum falls back to fzf for the menu" {
-	unset PNIX_GUM_BIN
-	run pnix_search_choose_picker
-	[ "$status" -eq 0 ]
-	[ "$output" = "gum" ]
-	grep -q -- '--layout=reverse' "$MOCK_FZF_LOG"
-}
-
-@test "picker choice: search uses the menu before the picker" {
+@test "picker choice: search goes straight to fzf without a menu" {
 	mkdir -p "$PNIX_ROOT/profiles/void/office"
 	cat >"$PNIX_ROOT/profiles/void/office/office.conf" <<'EOF'
 NAME="office"
@@ -168,18 +134,11 @@ TAGS="office"
 EOF
 	run "$PNIX_ROOT/bin/pnix-search.sh" --yes --no-install office
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"office"* ]]
-	grep -q 'Choose quickly with gum' "$MOCK_GUM_LOG"
+	grep -q -- '--multi' "$MOCK_FZF_LOG"
+	! grep -q 'choose' "$MOCK_GUM_LOG"
 }
 
-@test "picker choice: select uses the menu before the picker" {
-	mkdir -p "$PNIX_ROOT/catalog"
-	printf 'office\tlibreoffice\tOffice suite\toffice\t-\t-\n' >"$PNIX_ROOT/catalog/void-catalog.tsv"
-	run "$PNIX_ROOT/bin/pnix-select.sh" --yes
-	grep -q 'Choose quickly with gum' "$MOCK_GUM_LOG"
-}
-
-@test "picker choice: --plain skips the menu" {
+@test "picker choice: --plain skips the picker" {
 	mkdir -p "$PNIX_ROOT/profiles/void/office"
 	cat >"$PNIX_ROOT/profiles/void/office/office.conf" <<'EOF'
 NAME="office"
@@ -190,11 +149,11 @@ TAGS="office"
 EOF
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain office
 	[ "$status" -eq 0 ]
-	[ ! -s "$MOCK_GUM_LOG" ]
+	[ ! -s "$MOCK_FZF_LOG" ]
 }
 
-@test "picker choice: no results skips the menu" {
+@test "picker choice: no results skips the picker" {
 	run "$PNIX_ROOT/bin/pnix-search.sh" --yes khongtontai
 	[ "$status" -eq 1 ]
-	[ ! -s "$MOCK_GUM_LOG" ]
+	[ ! -s "$MOCK_FZF_LOG" ]
 }

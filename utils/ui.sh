@@ -7,7 +7,7 @@ _pnix_ui_dir="${BASH_SOURCE[0]%/*}"
 [ -f "${_pnix_ui_dir}/gum-theme.sh" ] && . "${_pnix_ui_dir}/gum-theme.sh"
 unset _pnix_ui_dir
 
-PNIX_UI_KEY_TOGGLE="x"
+PNIX_UI_KEY_TOGGLE="tab"
 PNIX_UI_KEY_SELECT_ALL="ctrl+a"
 PNIX_UI_KEY_CONFIRM="enter"
 PNIX_UI_KEY_CANCEL="esc"
@@ -315,7 +315,7 @@ pnix_ui_pick() {
     args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
     if [ "$multi" -eq 1 ]; then
       args+=(--multi --marker='✓ ' --pointer='▶'
-        --bind "${PNIX_UI_KEY_TOGGLE}:toggle"
+        --bind "${PNIX_UI_KEY_TOGGLE}:toggle+down"
         --bind "${PNIX_UI_KEY_SELECT_ALL//+/-}:select-all")
     fi
     fzf_header="$header"

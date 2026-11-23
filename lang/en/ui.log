@@ -25,4 +25,4 @@ msg.ui_no_profiles|No profiles available.
 msg.ui_profile_search|Search profiles
 msg.ui_banner_subtitle|%s · %s results · %s
 msg.ui_pick_multi_title|Select packages to install:
-msg.ui_pick_multi_hint|(x: select • ↑↓: move • ctrl+a: select all • enter: confirm • esc: cancel)
+msg.ui_pick_multi_hint|(Tab: select • Ctrl+A: select all • Enter: confirm • Esc: cancel)

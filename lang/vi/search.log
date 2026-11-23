@@ -34,6 +34,3 @@ msg.search_preview_installed|đã cài %s
 msg.search_preview_not_installed|chưa cài
 msg.search_preview_note|Ghi chú: %s
 msg.search_xbps_missing|Không có xbps-query.
-msg.search_picker_gum|Chọn nhanh bằng gum (không preview)
-msg.search_picker_fzf|Lọc và xem trước bằng fzf
-msg.search_picker_exit|Thoát, không chọn

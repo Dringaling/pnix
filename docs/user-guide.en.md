@@ -126,11 +126,10 @@ actions. `pnix-update-profile` merges by default; use `--replace` to replace the
 whole `DEPS` block. pnix shows a diff, asks before writing and keeps a `.bak`
 backup. Packages are always installed through a profile, never directly.
 
-Before showing results pnix asks whether to pick quickly with gum or filter
-with fzf and preview. `PNIX_UI_PICKER=fzf` skips the question and uses fzf;
-`PNIX_UI_PICKER=gum` (default) keeps asking each run.
-In both pickers `x` selects, `↑↓` moves, `Ctrl+A` selects all, `Enter`
-confirms and `Esc` cancels.
+Results open in fzf for filtering and preview; action menus, confirmations and
+inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch.
+In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
+cancels.
 
 ## 5. Profile fields
 
