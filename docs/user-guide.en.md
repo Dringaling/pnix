@@ -129,6 +129,8 @@ backup. Packages are always installed through a profile, never directly.
 Before showing results pnix asks whether to pick quickly with gum or filter
 with fzf and preview. `PNIX_UI_PICKER=fzf` skips the question and uses fzf;
 `PNIX_UI_PICKER=gum` (default) keeps asking each run.
+In both pickers `x` selects, `↑↓` moves, `Ctrl+A` selects all, `Enter`
+confirms and `Esc` cancels.
 
 ## 5. Profile fields
 

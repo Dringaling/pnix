@@ -130,6 +130,8 @@ ghi và giữ backup `.bak`. Gói luôn được cài qua profile, không cài t
 Trước khi hiện kết quả, pnix hỏi chọn nhanh bằng gum hay lọc và xem trước bằng
 fzf. `PNIX_UI_PICKER=fzf` bỏ câu hỏi và dùng fzf; `PNIX_UI_PICKER=gum`
 (mặc định) hỏi lại mỗi lần chạy.
+Cả hai picker dùng chung phím: `x` chọn, `↑↓` di chuyển, `Ctrl+A` chọn hết,
+`Enter` xác nhận, `Esc` huỷ.
 
 ## 5. Các trường trong `.conf`
 

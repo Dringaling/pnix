@@ -35,6 +35,8 @@ default. Installing is delegated to `pnix-install`.
 
 Before picking, pnix asks whether to use gum (fast, no preview) or fzf
 (filter + preview). `PNIX_UI_PICKER=fzf` skips the question; `auto` uses fzf.
+In the picker, `x` selects, `↑↓` moves, `Ctrl+A` selects all,
+`Enter` confirms and `Esc` cancels. The same keys work with gum and fzf.
 
 ## Examples
 

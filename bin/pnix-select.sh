@@ -134,6 +134,7 @@ PICKER="$(pnix_search_choose_picker)" || exit 0
 [ -n "$PICKER" ] || exit 0
 DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
 SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_flow_select --multi --tool "$PICKER" \
+  --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
   --header "$(pnix_msg msg.search_header)" \
   --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || exit 0
 SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
