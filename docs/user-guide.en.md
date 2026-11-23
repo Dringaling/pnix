@@ -129,7 +129,8 @@ backup. Packages are always installed through a profile, never directly.
 Results open in fzf for filtering and preview; action menus, confirmations and
 inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch.
 In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
-cancels.
+cancels. Preview lists profile and package dependencies with a count;
+`Shift+↑`/`Shift+↓` scrolls it.
 
 ## 5. Profile fields
 

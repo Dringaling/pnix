@@ -26,3 +26,4 @@ msg.ui_profile_search|Search profiles
 msg.ui_banner_subtitle|%s · %s results · %s
 msg.ui_pick_multi_title|Select packages to install:
 msg.ui_pick_multi_hint|(Tab: select • Ctrl+A: select all • Enter: confirm • Esc: cancel)
+msg.ui_pick_preview_scroll|Shift+↑↓: scroll preview

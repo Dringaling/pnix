@@ -24,7 +24,8 @@ msg.search_preview_desc|Description: %s
 msg.search_preview_tags|Tags: %s
 msg.search_preview_path|Path: %s
 msg.search_preview_version|Version: %s
-msg.search_preview_deps|Dependencies: %s
+msg.search_preview_deps|Dependencies (%s): %s
+msg.search_preview_deps_unknown|Dependencies: unknown
 msg.search_preview_hooks|Hooks: %s
 msg.search_preview_hooks_yes|yes
 msg.search_preview_hooks_no|no

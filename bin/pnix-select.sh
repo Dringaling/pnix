@@ -84,8 +84,9 @@ esac
 
 PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-installed.XXXXXX")"
 PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-rows.XXXXXX")"
-export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE
-trap 'rm -f "$PNIX_SEARCH_CACHE" "$PNIX_SEARCH_ROWS_FILE"' EXIT
+PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-deps.XXXXXX")"
+export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_DEPS_CACHE
+trap 'rm -f "$PNIX_SEARCH_CACHE" "$PNIX_SEARCH_ROWS_FILE" "$PNIX_SEARCH_DEPS_CACHE"' EXIT
 pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
 
 ROWS=""

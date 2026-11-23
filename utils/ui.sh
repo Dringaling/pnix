@@ -313,6 +313,8 @@ pnix_ui_pick() {
     fzf="$(pnix_ui_tool fzf)" || return 1
     args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
     args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
+    args+=(--bind 'shift-up:preview-up' --bind 'shift-down:preview-down'
+      --bind 'shift-page-up:preview-page-up' --bind 'shift-page-down:preview-page-down')
     if [ "$multi" -eq 1 ]; then
       args+=(--multi --marker='✓ ' --pointer='▶'
         --bind "${PNIX_UI_KEY_TOGGLE}:toggle+down"
@@ -332,7 +334,7 @@ pnix_ui_pick() {
     [ -n "$query" ] && args+=(--query "$query")
     [ -n "$delimiter" ] && args+=(--delimiter "$delimiter")
     [ -n "$with_nth" ] && args+=(--with-nth "$with_nth")
-    [ -n "$preview" ] && args+=(--preview "$preview" --preview-window 'right:60%:wrap')
+    [ -n "$preview" ] && args+=(--preview "$preview" --preview-window 'right:60%:wrap' --preview-label "$(pnix_msg msg.ui_pick_preview_scroll)")
     if out="$(printf '%s\n' "${lines[@]}" | "$fzf" "${args[@]}")"; then
       rc=0
     else

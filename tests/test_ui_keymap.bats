@@ -168,6 +168,16 @@ EOF
 	[ ! -s "$MOCK_FZF_LOG" ]
 }
 
+@test "keymap: fzf scrolls the preview with Shift+arrows" {
+	run bash -c 'source "$1/utils/common.sh"; printf "a\n" | pnix_ui_pick --tool fzf --preview "echo hi"' _ "$PNIX_ROOT"
+	[ "$status" -eq 0 ]
+	grep -q -- '--bind shift-up:preview-up' "$MOCK_FZF_LOG"
+	grep -q -- '--bind shift-down:preview-down' "$MOCK_FZF_LOG"
+	grep -q -- '--bind shift-page-up:preview-page-up' "$MOCK_FZF_LOG"
+	grep -q -- '--bind shift-page-down:preview-page-down' "$MOCK_FZF_LOG"
+	grep -q -- '--preview-label Shift+↑↓: scroll preview' "$MOCK_FZF_LOG"
+}
+
 @test "keymap: plain menu fallback still works" {
 	run --separate-stderr bash -c 'source "$1/utils/common.sh"; printf "1\n" | pnix_ui_menu --plain -- a b' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]

@@ -51,6 +51,19 @@ case "$1" in
       printf '[*] docpkg-1.0_1 Document tool\n'
     fi
     ;;
+  -x)
+    [ "${MOCK_DEPS_MODE:-}" = "unknown" ] && exit 1
+    [ "${MOCK_DEPS_MODE:-}" = "repo" ] && exit 1
+    printf 'dep-a-1.0_1\ndep-b-2.0_1\n'
+    ;;
+  -R)
+    if [ "${2:-}" = "-x" ]; then
+      [ "${MOCK_DEPS_MODE:-}" = "unknown" ] && exit 1
+      printf 'repo-dep-1.0_1\n'
+      exit 0
+    fi
+    exit 1
+    ;;
   -p) exit 1 ;;
   *) exit 1 ;;
 esac
@@ -229,4 +242,76 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[profile]\tonlyprofile\tOnly profile\tonly\tenabled\t'"$conf"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Hooks: yes"* ]]
+}
+
+@test "preview: profile row lists dependencies after hooks" {
+	mkdir -p "$PNIX_ROOT/profiles/void/deps"
+	cat >"$PNIX_ROOT/profiles/void/deps/deps.conf" <<'EOF'
+NAME="deps"
+VERSION="1.0_1"
+DESC="Deps profile"
+DEPS="
+  alpha
+  beta>=2
+  gamma
+"
+TAGS="deps"
+EOF
+	conf="$PNIX_ROOT/profiles/void/deps/deps.conf"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[profile]\tdeps\tDeps profile\tdeps\tenabled\t'"$conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Dependencies (3): alpha, beta>=2, gamma"* ]]
+	hooks_line="$(printf '%s\n' "$output" | grep -n 'Hooks:' | cut -d: -f1)"
+	deps_line="$(printf '%s\n' "$output" | grep -n 'Dependencies' | cut -d: -f1)"
+	[ -n "$hooks_line" ]
+	[ -n "$deps_line" ]
+	[ "$hooks_line" -lt "$deps_line" ]
+}
+
+@test "preview: package row lists dependencies from the driver" {
+	printf 'foo\t1.0_1\n' >"$BATS_TEST_TMPDIR/cache"
+	export PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Dependencies (2): dep-a-1.0_1, dep-b-2.0_1"* ]]
+}
+
+@test "preview: package row falls back to repository dependencies" {
+	export MOCK_DEPS_MODE=repo
+	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-repo"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Dependencies (1): repo-dep-1.0_1"* ]]
+}
+
+@test "preview: missing package dependencies are reported as unknown" {
+	export MOCK_DEPS_MODE=unknown
+	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-unknown"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Dependencies: unknown"* ]]
+}
+
+@test "preview: package dependencies are cached" {
+	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-hit"
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	[ "$status" -eq 0 ]
+	count="$(grep -c -- '-x foo' "$MOCK_QUERY_LOG")"
+	[ "$count" -eq 1 ]
+}
+
+@test "driver: --deps returns installed dependencies" {
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" --deps foo
+	[ "$status" -eq 0 ]
+	[ "$output" = $'dep-a-1.0_1\ndep-b-2.0_1' ]
+}
+
+@test "driver: --deps falls back to repository dependencies" {
+	export MOCK_DEPS_MODE=repo
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" --deps foo
+	[ "$status" -eq 0 ]
+	[ "$output" = "repo-dep-1.0_1" ]
 }

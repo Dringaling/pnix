@@ -7,12 +7,15 @@ does not draw any UI.
 
 ```
 xbpsix-search.sh --term <english-keyword>
+xbpsix-search.sh --deps <package>
 ```
 
 ## xbps commands used
 
 ```
 xbps-query -Rs <term>
+xbps-query -x <package>        # installed dependencies
+xbps-query -R -x <package>     # repository dependencies (fallback)
 ```
 
 `[*]` means installed, `[-]` means not installed. The driver strips the version
@@ -28,3 +31,5 @@ repo<TAB>package<TAB>description<TAB>-<TAB>yes|no<TAB>-
 - Package names may contain hyphens; the version is split with
   `^(.+)-([0-9][^-]*)$`.
 - Missing `xbps-query` is reported by the frontend.
+- `--deps` prints one dependency per line and is called by
+  `pnix_search_package_deps`; the frontend caches the result.

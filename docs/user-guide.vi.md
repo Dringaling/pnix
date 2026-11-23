@@ -130,6 +130,8 @@ ghi và giữ backup `.bak`. Gói luôn được cài qua profile, không cài t
 Kết quả mở trong fzf để lọc và xem trước; menu hành động, xác nhận và nhập
 liệu dùng gum. `PNIX_UI_PICKER=gum` là tuỳ chọn cũ.
 Trong fzf: `Tab` chọn, `Ctrl+A` chọn hết, `Enter` xác nhận, `Esc` huỷ.
+Preview liệt kê dependency của profile/package kèm số lượng; `Shift+↑`/`Shift+↓`
+cuộn preview.
 
 ## 5. Các trường trong `.conf`
 

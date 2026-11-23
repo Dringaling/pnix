@@ -22,6 +22,7 @@ pnix_detect_env
 pnix_trap_errors
 
 TERM=""
+DEPS_PACKAGE=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h | --help)
@@ -32,12 +33,29 @@ while [ "$#" -gt 0 ]; do
       TERM="${2:-}"
       shift 2
       ;;
+    --deps)
+      DEPS_PACKAGE="${2:-}"
+      shift 2
+      ;;
     *)
       log_err_t msg.unknown_option "$1"
       exit 1
       ;;
   esac
 done
+
+if [ -n "$DEPS_PACKAGE" ]; then
+  command -v xbps-query > /dev/null 2>&1 || exit 1
+  if deps="$(xbps-query -x "$DEPS_PACKAGE" 2> /dev/null)"; then
+    [ -n "$deps" ] && printf '%s\n' "$deps"
+    exit 0
+  fi
+  if deps="$(xbps-query -R -x "$DEPS_PACKAGE" 2> /dev/null)"; then
+    [ -n "$deps" ] && printf '%s\n' "$deps"
+    exit 0
+  fi
+  exit 1
+fi
 
 [ -n "$TERM" ] || {
   log_err_t msg.search_repo_needs_english

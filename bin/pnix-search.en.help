@@ -62,7 +62,8 @@ pnix-search --explain văn bản
 - In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
   cancels. Gum menus keep their built-in keys.
 - Repository search needs an English keyword from `catalog/keyword-map.tsv`.
-- The installed status comes from `xbps-query -l`; previews do not query the
-  package database on every keystroke.
+- The installed status comes from `xbps-query -l`. Preview lists profile and
+  package dependencies with a count; package lookups are cached.
+- Use `Shift+↑`/`Shift+↓` to scroll the preview pane.
 - Hooks belong to profiles, not packages. Preview shows whether the selected
   profile has `post_install`/`post_remove`.

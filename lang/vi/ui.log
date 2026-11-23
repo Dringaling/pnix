@@ -26,3 +26,4 @@ msg.ui_profile_search|Tìm profile
 msg.ui_banner_subtitle|%s · %s kết quả · %s
 msg.ui_pick_multi_title|Chọn các gói muốn cài:
 msg.ui_pick_multi_hint|(Tab: chọn • Ctrl+A: chọn hết • Enter: xác nhận • Esc: huỷ)
+msg.ui_pick_preview_scroll|Shift+↑↓: cuộn preview
