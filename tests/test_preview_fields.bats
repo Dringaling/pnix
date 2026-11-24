@@ -117,11 +117,16 @@ CONF
 	[[ "$output" != *"Office profile"* ]]
 }
 
-@test "preview fields: default profile list is raw and stable" {
+@test "preview fields: default profile list is stable" {
 	run pnix_preview_fields profile
 	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "NAME" ]
-	[ "${lines[1]}" = "DESC" ]
-	[ "${lines[2]}" = "TAGS" ]
-	[ "${lines[3]}" = "VERSION" ]
+	[ "${lines[0]}" = "@source" ]
+	[ "${lines[1]}" = "NAME" ]
+	[ "${lines[2]}" = "DESC" ]
+	[ "${lines[3]}" = "TAGS" ]
+	[ "${lines[4]}" = "@hooks" ]
+	[ "${lines[5]}" = "@path" ]
+	[ "${lines[6]}" = "VERSION" ]
+	[ "${lines[7]}" = "@deps" ]
+	[ "${lines[8]}" = "WARNING" ]
 }

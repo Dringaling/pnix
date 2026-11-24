@@ -37,7 +37,8 @@ Results open in fzf for filtering and preview. `PNIX_UI_PICKER=gum` is a
 legacy fallback; action menus, confirmations and inputs always use gum.
 In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
 cancels. Gum menus keep their built-in keys. Preview lists dependencies with a
-count; `Shift+↑`/`Shift+↓` scrolls it.
+count; `Shift+↑`/`Shift+↓` scrolls it. Fields and order come from
+`pnix.fzf.conf`; special fields start with `@`.
 
 ## Examples
 

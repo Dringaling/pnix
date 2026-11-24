@@ -131,7 +131,8 @@ Kết quả mở trong fzf để lọc và xem trước; menu hành động, xá
 liệu dùng gum. `PNIX_UI_PICKER=gum` là tuỳ chọn cũ.
 Trong fzf: `Tab` chọn, `Ctrl+A` chọn hết, `Enter` xác nhận, `Esc` huỷ.
 Preview liệt kê dependency của profile/package kèm số lượng; `Shift+↑`/`Shift+↓`
-cuộn preview.
+cuộn preview. Field và thứ tự lấy từ `pnix.fzf.conf` (`[profile]`/`[package]`,
+`fields = ...`); field đặc biệt bắt đầu bằng `@`, field thiếu bị bỏ qua.
 
 ## 5. Các trường trong `.conf`
 

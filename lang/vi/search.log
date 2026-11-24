@@ -18,20 +18,21 @@ msg.search_col_status|TRẠNG THÁI
 msg.search_group_profiles|Profile
 msg.search_group_catalog|Catalog
 msg.search_group_repo|Repo
-msg.search_preview_source|Nguồn: %s
-msg.search_preview_name|Tên: %s
-msg.search_preview_desc|Mô tả: %s
-msg.search_preview_tags|Tag: %s
-msg.search_preview_path|Đường dẫn: %s
-msg.search_preview_version|Phiên bản: %s
 msg.search_preview_deps|Dependencies (%s): %s
 msg.search_preview_deps_unknown|Dependencies: không rõ
-msg.search_preview_hooks|Hook: %s
 msg.search_preview_hooks_yes|có
 msg.search_preview_hooks_no|không
-msg.search_preview_warning|Cảnh báo: %s
-msg.search_preview_status|Trạng thái: %s
 msg.search_preview_installed|đã cài %s
 msg.search_preview_not_installed|chưa cài
-msg.search_preview_note|Ghi chú: %s
 msg.search_xbps_missing|Không có xbps-query.
+msg.preview_field_source|Nguồn
+msg.preview_field_name|Tên
+msg.preview_field_desc|Mô tả
+msg.preview_field_long_desc|Mô tả dài
+msg.preview_field_tags|Tag
+msg.preview_field_version|Phiên bản
+msg.preview_field_warning|Cảnh báo
+msg.preview_field_hooks|Hook
+msg.preview_field_path|Đường dẫn
+msg.preview_field_status|Trạng thái
+msg.preview_field_note|Ghi chú

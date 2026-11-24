@@ -130,7 +130,9 @@ Results open in fzf for filtering and preview; action menus, confirmations and
 inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch.
 In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
 cancels. Preview lists profile and package dependencies with a count;
-`Shift+↑`/`Shift+↓` scrolls it.
+`Shift+↑`/`Shift+↓` scrolls it. The fields and their order come from
+`pnix.fzf.conf` (`[profile]`/`[package]`, `fields = ...`); special fields start
+with `@` and missing fields are skipped.
 
 ## 5. Profile fields
 

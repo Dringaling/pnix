@@ -18,20 +18,21 @@ msg.search_col_status|STATUS
 msg.search_group_profiles|Profiles
 msg.search_group_catalog|Catalog
 msg.search_group_repo|Repository
-msg.search_preview_source|Source: %s
-msg.search_preview_name|Name: %s
-msg.search_preview_desc|Description: %s
-msg.search_preview_tags|Tags: %s
-msg.search_preview_path|Path: %s
-msg.search_preview_version|Version: %s
 msg.search_preview_deps|Dependencies (%s): %s
 msg.search_preview_deps_unknown|Dependencies: unknown
-msg.search_preview_hooks|Hooks: %s
 msg.search_preview_hooks_yes|yes
 msg.search_preview_hooks_no|no
-msg.search_preview_warning|Warning: %s
-msg.search_preview_status|Status: %s
 msg.search_preview_installed|installed %s
 msg.search_preview_not_installed|not installed
-msg.search_preview_note|Note: %s
 msg.search_xbps_missing|xbps-query is not available.
+msg.preview_field_source|Source
+msg.preview_field_name|Name
+msg.preview_field_desc|Description
+msg.preview_field_long_desc|Long description
+msg.preview_field_tags|Tags
+msg.preview_field_version|Version
+msg.preview_field_warning|Warning
+msg.preview_field_hooks|Hooks
+msg.preview_field_path|Path
+msg.preview_field_status|Status
+msg.preview_field_note|Note

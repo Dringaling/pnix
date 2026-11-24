@@ -39,10 +39,10 @@ pnix_preview_fields() {
   local -A seen=()
   case "$context" in
     profile)
-      defaults=(NAME DESC TAGS VERSION)
+      defaults=(@source NAME DESC TAGS @hooks @path VERSION @deps WARNING)
       ;;
     package)
-      defaults=(NAME DESC TAGS)
+      defaults=(@source NAME DESC TAGS @status @deps @note)
       ;;
     *) return 1 ;;
   esac
@@ -160,4 +160,5 @@ pnix_preview_render() {
     fi
     [ -n "$line" ] && printf '%s\n' "$line"
   done
+  return 0
 }

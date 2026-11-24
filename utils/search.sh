@@ -3,6 +3,15 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/search.sh - Search result assembly, preview and profile install.
 
+if ! declare -F pnix_preview_render > /dev/null 2>&1; then
+  # shellcheck source=./preview.sh
+  . "${BASH_SOURCE[0]%/*}/preview.sh"
+fi
+if ! declare -F pnix_preview_line_deps > /dev/null 2>&1; then
+  # shellcheck source=./preview-fields.sh
+  . "${BASH_SOURCE[0]%/*}/preview-fields.sh"
+fi
+
 pnix_search_installed_cache() {
   local cache="${1:-}" pkgver pkg ver
   : > "$cache"
@@ -217,54 +226,15 @@ pnix_search_display_plain() {
 }
 
 pnix_search_preview() {
-  local row="${1:-}" source name desc tags installed extra conf version deps hooks warning ver
-  local deps_count deps_list deps_info
-  IFS=$'\t' read -r source name desc tags installed extra <<< "$row"
+  local row="${1:-}" source
+  [ -n "$row" ] || return 1
+  source="${row%%$'\t'*}"
   source="${source#[}"
   source="${source%]}"
-  printf '%s\n' "$(pnix_msg msg.search_preview_source "$source")"
-  printf '%s\n' "$(pnix_msg msg.search_preview_name "$name")"
-  printf '%s\n' "$(pnix_msg msg.search_preview_desc "$desc")"
-  printf '%s\n' "$(pnix_msg msg.search_preview_tags "$tags")"
-  if [ "$source" = "profile" ]; then
-    conf="$extra"
-    version="$(pnix_list_field "$conf" VERSION || true)"
-    hooks="$(pnix_msg msg.search_preview_hooks_no)"
-    pnix_conf_has_hooks "$conf" && hooks="$(pnix_msg msg.search_preview_hooks_yes)"
-    warning="$(pnix_list_field "$conf" WARNING || true)"
-    printf '%s\n' "$(pnix_msg msg.search_preview_hooks "$hooks")"
-    printf '%s\n' "$(pnix_msg msg.search_preview_path "$conf")"
-    [ -n "$version" ] && printf '%s\n' "$(pnix_msg msg.search_preview_version "$version")"
-    deps="$(pnix_profile_read_deps "$conf" || true)"
-    if [ -n "$deps" ]; then
-      deps_count="$(printf '%s\n' "$deps" | wc -l | tr -d ' ')"
-      deps_list="$(printf '%s\n' "$deps" | paste -sd, - | sed 's/,/, /g')"
-    else
-      deps_count=0
-      deps_list="-"
-    fi
-    printf '%s\n' "$(pnix_msg msg.search_preview_deps "$deps_count" "$deps_list")"
-    [ -n "$warning" ] && printf '%s\n' "$(pnix_msg msg.search_preview_warning "$warning")"
-    return 0
-  fi
-  if ver="$(pnix_search_installed_version "$name")"; then
-    printf '%s\n' "$(pnix_msg msg.search_preview_status "$(pnix_msg msg.search_preview_installed "$ver")")"
-  else
-    printf '%s\n' "$(pnix_msg msg.search_preview_status "$(pnix_msg msg.search_preview_not_installed)")"
-  fi
-  if deps_info="$(pnix_search_deps_cached "$name")"; then
-    deps_count="${deps_info%%$'\t'*}"
-    deps_list="${deps_info#*$'\t'}"
-    if [ "$deps_count" = "?" ]; then
-      printf '%s\n' "$(pnix_msg msg.search_preview_deps_unknown)"
-    else
-      printf '%s\n' "$(pnix_msg msg.search_preview_deps "$deps_count" "$deps_list")"
-    fi
-  else
-    printf '%s\n' "$(pnix_msg msg.search_preview_deps_unknown)"
-  fi
-  [ "$extra" != "-" ] && printf '%s\n' "$(pnix_msg msg.search_preview_note "$extra")"
-  return 0
+  case "$source" in
+    profile) pnix_preview_render profile "$row" ;;
+    *) pnix_preview_render package "$row" ;;
+  esac
 }
 
 pnix_search_install_profiles() {

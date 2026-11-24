@@ -65,5 +65,7 @@ pnix-search --explain văn bản
 - The installed status comes from `xbps-query -l`. Preview lists profile and
   package dependencies with a count; package lookups are cached.
 - Use `Shift+↑`/`Shift+↓` to scroll the preview pane.
+- Preview fields and order come from `pnix.fzf.conf` (`[profile]`/`[package]`,
+  `fields = ...`). Special fields start with `@`; missing fields are skipped.
 - Hooks belong to profiles, not packages. Preview shows whether the selected
   profile has `post_install`/`post_remove`.
