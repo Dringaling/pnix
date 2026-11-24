@@ -437,12 +437,12 @@ EOF
 	[ "$status" -ne 0 ]
 }
 
-@test "xbps install: ui_run wraps xbps-install with the gum spinner" {
+@test "xbps install: elevated commands bypass the gum spinner" {
 	make_conf "$WORK/app.conf" app
 	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log"
 	run "$PNIX_ROOT/drivers/xbps/xbpsix-install.sh" "$WORK/app.conf"
 	[ "$status" -eq 0 ]
-	grep -q 'spin' "$MOCK_GUM_LOG"
+	[ ! -s "$MOCK_GUM_LOG" ]
 	grep -q 'xbps-install -Suy' "$BATS_TEST_TMPDIR/backend-args"
 }

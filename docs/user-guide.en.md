@@ -237,7 +237,9 @@ count and sources. `--plain`, `--names` and `PNIX_NO_PROMPT=1` skip it.
 Success and failure messages use a styled box; without gum they become
 `[OK] ...` and `[ERROR] ...` lines.
 Long operations run under a spinner; on failure pnix prints the last log
-lines and the log path.
+lines and the log path. Commands that need administrator rights run without
+the spinner, so the `sudo`/`doas` password prompt stays visible and accepts
+input.
 Interactive commands follow one order: banner, pick, action, confirm,
 spinner, result.
 

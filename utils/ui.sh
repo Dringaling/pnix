@@ -632,6 +632,12 @@ pnix_ui_run() {
     esac
   done
   [ ${#cmd[@]} -gt 0 ] || return 1
+  # gum spin keeps reading stdin while the child runs. Commands that need the
+  # terminal (sudo/doas password prompts) must run directly, otherwise the
+  # prompt is hidden and keystrokes are swallowed.
+  case "${cmd[0]:-}" in
+    elevate) plain=1 ;;
+  esac
   case "$tail" in
     '' | *[!0-9]*) tail=20 ;;
   esac

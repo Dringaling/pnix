@@ -94,7 +94,9 @@ teardown() {
 	[ "$status" -eq 1 ]
 }
 
-@test "spin: the install driver uses the wrapper" {
+@test "spin: elevated install commands bypass the wrapper" {
 	run grep -q 'pnix_ui_spin' "$PNIX_ROOT/drivers/xbps/xbpsix-install.sh"
+	[ "$status" -eq 1 ]
+	run grep -q 'elevate xbps-install' "$PNIX_ROOT/drivers/xbps/xbpsix-install.sh"
 	[ "$status" -eq 0 ]
 }

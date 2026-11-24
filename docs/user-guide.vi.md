@@ -238,7 +238,8 @@ Lệnh tương tác in một banner ngắn gồm lệnh, truy vấn, số kết 
 Thông báo thành công/lỗi dùng khung màu; khi không có gum thì thành dòng
 `[OK] ...` và `[ERROR] ...`.
 Lệnh dài chạy dưới spinner; khi lỗi pnix in các dòng cuối của log kèm
-đường dẫn log.
+đường dẫn log. Các lệnh cần quyền quản trị chạy trực tiếp, không qua spinner,
+để prompt mật khẩu `sudo`/`doas` luôn hiện và nhận được phím gõ.
 Các lệnh tương tác đi theo một thứ tự: banner, chọn, hành động, xác nhận,
 spinner, kết quả.
 
