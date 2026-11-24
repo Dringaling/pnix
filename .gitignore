@@ -76,3 +76,4 @@ git-sync-branches.sh
 
 .crush/
 .stfolder/
+scratch/
