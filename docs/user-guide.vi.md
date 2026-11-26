@@ -350,4 +350,20 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 | VUR | Void User Repository, kho do người dùng cộng đồng quản lý. |
 | `PNIX_LANG` | Mã ngôn ngữ log/help (`en`, `vi`, ...). |
 
+## 11. Tiện ích nhỏ cho desktop
+
+`recent-folders` giữ hai bookmark trong hộp thoại file của GTK:
+
+- `00_Recent` mở thư mục của file vừa mở hoặc lưu gần nhất.
+- `01_Recent_Folders` liệt kê năm thư mục gần đây nhất.
+
+```sh
+pnix-install recent-folders
+# đăng xuất và đăng nhập lại để watcher bắt đầu chạy
+pnix-remove recent-folders
+```
+
+Watcher chỉ đọc `~/.local/share/recently-used.xbel` trên máy, không gửi dữ
+liệu đi đâu. Phiên bản này chỉ hỗ trợ hộp thoại GTK; KDE sẽ làm sau.
+
 Xem thêm help từng lệnh (`pnix-install -h`).

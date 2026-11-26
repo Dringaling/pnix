@@ -351,4 +351,21 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 | VUR | Void User Repository, a community-managed repository. |
 | `PNIX_LANG` | Log/help language code (`en`, `vi`, ...). |
 
+## 11. Small desktop utilities
+
+`recent-folders` keeps two bookmarks in GTK file dialogs:
+
+- `00_Recent` opens the folder of the most recently opened or saved file.
+- `01_Recent_Folders` lists the five most recent folders.
+
+```sh
+pnix-install recent-folders
+# log out and back in to start the watcher
+pnix-remove recent-folders
+```
+
+The watcher reads `~/.local/share/recently-used.xbel` locally and does not
+send data anywhere. This version supports GTK dialogs only; KDE support comes
+later.
+
 See also each command's help (`pnix-install -h`).
