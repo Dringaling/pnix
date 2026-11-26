@@ -45,10 +45,26 @@ Bạn có thể copy nguyên dòng bên trong và dán vào terminal.
 ```bash
 git clone https://github.com/Dringaling/pnix.git
 cd pnix
-sudo make install
+make install
 ```
 
-Trong lúc cài, pnix hỏi hai câu:
+Đầu tiên, installer hỏi cài cho ai:
+
+1. **user** (nhấn Enter): symlink vào `~/.local/bin`, không cần sudo. Nếu thư
+   mục này chưa có trong `PATH`, installer thêm một block có marker vào các
+   file rc đang tồn tại (`.bashrc`, `.zshrc`, `.profile`). Mở terminal mới sau
+   khi cài.
+2. **system**: symlink vào `/usr/local/bin`; script tự chạy lại bằng
+   `sudo`/`doas` khi cần.
+
+Không có terminal thì installer chọn system. Có thể bỏ qua câu hỏi:
+
+```bash
+./install.sh --user      # ~/.local/bin, không cần sudo
+./install.sh --system    # /usr/local/bin, cần root
+```
+
+Sau đó pnix hỏi hai câu:
 
 1. **Ngôn ngữ hiển thị**: chọn `en`, `vi`, `zh`, ... rồi Enter. Enter giữ giá trị
    hiện tại.
@@ -60,6 +76,9 @@ Lựa chọn được ghi vào `.pnix.local.config` (tạo từ `.pnix.config`).
 ```bash
 make configure
 ```
+
+Gỡ lệnh bằng `make uninstall` (hỏi lại phạm vi) hoặc `./uninstall.sh --user`,
+lệnh này xoá luôn block PATH.
 
 Kiểm tra lệnh đã cài:
 
@@ -256,8 +275,10 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 
 **`pnix-*: command not found`**
 
-- Kiểm tra `echo $PATH` có chứa `/usr/local/bin` không.
-- Chạy lại `sudo make install` trong thư mục pnix.
+- Cài cho user: kiểm tra `echo $PATH` có chứa `$HOME/.local/bin` không; mở
+  terminal mới hoặc chạy `source ~/.bashrc`.
+- Cài toàn hệ thống: kiểm tra `echo $PATH` có chứa `/usr/local/bin` không.
+- Chạy lại `make install` (hoặc `./install.sh --user`) trong thư mục pnix.
 
 **`Permission denied`**
 

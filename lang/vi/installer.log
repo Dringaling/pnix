@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (installer) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.install_bindir|Thư mục đích: %s
+msg.install_symlink|Symlink: %s -> %s
+msg.install_missing_script|Không thấy script nguồn: %s (bỏ qua)
+msg.install_done|Đã cài toàn bộ lệnh pnix vào %s
+msg.install_path_hint|%s chưa có trong PATH; hãy mở terminal mới hoặc source file rc của shell.
+msg.install_needs_root|Cài toàn hệ thống cần quyền root. Chạy lại bằng sudo, hoặc dùng --user.
+msg.install_elevating|Đang nâng quyền để cài toàn hệ thống...
+msg.install_user_needs_normal_user|Không xác định được home cho --user khi chạy bằng root. Hãy chạy bằng người dùng thường.
+msg.install_prefix_needs_value|--prefix cần một giá trị.
+msg.install_unknown_option|Tùy chọn không hợp lệ '%s'.
+msg.install_invalid_scope_env|Bỏ qua PNIX_INSTALL_SCOPE='%s'; chỉ nhận user hoặc system.
+msg.install_invalid_scope_using_user|Lựa chọn '%s' không hợp lệ; dùng phạm vi user.
+msg.install_no_tty_default_system|Không có terminal: mặc định cài toàn hệ thống.
+msg.install_configure_skipped|Bỏ qua bước chọn ngôn ngữ/editor (--no-configure).
+msg.rc_path_present|%s đã có trong PATH; không sửa file rc nào.
+msg.rc_path_added|Đã thêm %s vào PATH trong %s
+msg.rc_path_block_present|%s đã có block PATH của pnix; bỏ qua.
+msg.rc_path_no_files|Không tìm thấy file rc nào (.bashrc, .zshrc, .profile); hãy tự thêm %s vào PATH.
+msg.rc_path_cannot_write|Không ghi được %s; hãy tự thêm PATH.
+msg.rc_path_removed|Đã xóa block PATH của pnix khỏi %s
+msg.uninstall_bindir|Đang gỡ lệnh pnix khỏi %s
+msg.uninstall_nothing_at|Không có gì để gỡ trong %s
+msg.uninstall_removed|Đã xóa: %s
+msg.uninstall_skipped_foreign|Bỏ qua %s (không phải symlink của pnix; dùng --force để xóa)
+msg.uninstall_done|Đã gỡ pnix khỏi %s
+msg.uninstall_invalid_scope_using_user|Lựa chọn '%s' không hợp lệ; dùng phạm vi user.
+msg.uninstall_needs_root|Gỡ liên kết toàn hệ thống cần quyền root. Chạy lại bằng sudo, hoặc dùng --user.
+msg.uninstall_prefix_needs_value|--prefix cần một giá trị.
+msg.uninstall_unknown_option|Tùy chọn không hợp lệ '%s'.

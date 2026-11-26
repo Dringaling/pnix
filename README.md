@@ -27,10 +27,22 @@ package names, descriptions, tags). Validate catalog data with
 ## Install and test
 
 ```sh
-sudo make install       # symlink bin/pnix-* into /usr/local/bin
+make install            # asks user (~/.local/bin) or system (/usr/local/bin)
 make test               # bats tests/
 make lint               # shfmt -w . && shellcheck -x
 ```
+
+`make install` only routes to `install.sh`; the script asks where to install:
+
+- **user** (Enter, default): symlinks in `~/.local/bin`, no sudo. When that
+  directory is missing from `PATH`, the installer appends a marked block to the
+  rc files that already exist (`.bashrc`, `.zshrc`, `.profile`).
+- **system**: symlinks in `/usr/local/bin`, re-running itself through
+  `sudo`/`doas` when needed. Non-interactive runs default to system.
+
+Pick a scope without prompting with `./install.sh --user` or
+`./install.sh --system`; `make uninstall` / `./uninstall.sh --user` remove the
+links and the PATH block again.
 
 `make configure` asks again for the display language and editor. Runtime
 settings live in `.pnix.local.config` (created from `.pnix.config`); source

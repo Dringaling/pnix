@@ -15,6 +15,18 @@ the persistent settings (help language, editor, source builds).
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
 | `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
 
+## Installer
+
+`install.sh` and `uninstall.sh` normally run through `make install` /
+`make uninstall`. These switches skip their prompts or make them testable.
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_INSTALL_SCOPE` | `PNIX_INSTALL_SCOPE=user` | `user` or `system`; skips the scope prompt. Non-interactive runs default to `system` without it. |
+| `PNIX_INSTALL_NO_RC` | `PNIX_INSTALL_NO_RC=1` | Same as `--no-rc`: never touch `.bashrc`, `.zshrc` or `.profile`. |
+| `PNIX_INSTALL_NO_CONFIGURE` | `PNIX_INSTALL_NO_CONFIGURE=1` | Same as `--no-configure`: skip the language/editor step. |
+| `PNIX_INSTALL_NO_ELEVATE` | `PNIX_INSTALL_NO_ELEVATE=1` | Never re-run through sudo/doas; fail instead. Used by tests. |
+
 ## Interactive UI
 
 `PNIX_UI` and `PNIX_UI_HEIGHT` are normal settings (environment or

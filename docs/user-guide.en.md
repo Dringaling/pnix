@@ -42,10 +42,26 @@ for package-manager actions; profile files stay owned by your normal user.
 ```bash
 git clone https://github.com/Dringaling/pnix.git
 cd pnix
-sudo make install
+make install
 ```
 
-The installer asks two questions:
+The installer first asks where to install:
+
+1. **user** (press Enter): symlinks in `~/.local/bin`, no sudo needed. If that
+   directory is not in `PATH`, the installer adds a marked block to the rc
+   files that already exist (`.bashrc`, `.zshrc`, `.profile`). Open a new
+   terminal afterwards.
+2. **system**: symlinks in `/usr/local/bin`; the script re-runs itself with
+   `sudo`/`doas` when needed.
+
+Without a terminal the installer uses system. You can skip the question:
+
+```bash
+./install.sh --user      # ~/.local/bin, no sudo
+./install.sh --system    # /usr/local/bin, needs root
+```
+
+Then it asks two questions:
 
 1. **Display language**: choose `en`, `vi`, `zh`, ... and press Enter. Enter keeps
    the current value.
@@ -57,6 +73,9 @@ The choices are written to `.pnix.local.config` (created from `.pnix.config`). C
 ```bash
 make configure
 ```
+
+Remove the commands again with `make uninstall` (same scope question) or
+`./uninstall.sh --user`, which also removes the PATH block.
 
 Check the installed commands:
 
@@ -257,8 +276,10 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 
 **`pnix-*: command not found`**
 
-- Check that `echo $PATH` contains `/usr/local/bin`.
-- Re-run `sudo make install` inside the pnix directory.
+- User install: check that `echo $PATH` contains `$HOME/.local/bin`; open a
+  new terminal or run `source ~/.bashrc`.
+- System install: check that `echo $PATH` contains `/usr/local/bin`.
+- Re-run `make install` (or `./install.sh --user`) inside the pnix directory.
 
 **`Permission denied`**
 

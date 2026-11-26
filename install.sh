@@ -1,46 +1,264 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
+# install.sh - Install the pnix commands for the current user or the system.
+#
+# The Makefile only routes here. All installation logic (vendor extraction,
+# symlinks, shell rc PATH block, language/editor configuration) lives in this
+# script so there is a single place to change.
 set -Eeuo pipefail
 
-# Tự động lấy đường dẫn tuyệt đối của thư mục chứa script
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="${REPO_DIR}/$(basename "${BASH_SOURCE[0]}")"
+PNIX_ROOT="$REPO_DIR"
+export PNIX_ROOT
 # shellcheck source=utils/common.sh
 . "${REPO_DIR}/utils/common.sh"
 pnix_trap_errors
+# shellcheck source=scripts/rc-path.sh
+. "${REPO_DIR}/scripts/rc-path.sh"
 
-# Kiểm tra quyền root
-if [ "${EUID:-$(id -u)}" -ne 0 ]; then
-  echo "Lỗi: Cần quyền root để cài đặt vào /usr/local/bin. Vui lòng chạy: sudo ./install.sh" >&2
-  exit 1
-fi
+SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile)
+
+SCOPE=""
+SCOPE_GIVEN=0
 PREFIX="${PREFIX:-/usr/local}"
-BINDIR="${DESTDIR:-}${PREFIX}/bin"
-SCRIPTS=("init" "install" "remove" "gc" "list" "why" "edit" "search" "select" "create-profile" "update-profile" "add-profile")
+DESTDIR="${DESTDIR:-}"
+NO_RC=0
+NO_CONFIGURE=0
+CONFIGURE_ARGS=()
 
-echo "==> Cấp quyền thực thi cho các script trong ${REPO_DIR}/bin/..."
+usage() {
+  cat << 'EOF'
+Usage: install.sh [OPTIONS]
+
+Install the pnix commands as symlinks. Without a scope option the script asks
+on a terminal (1 = user, Enter keeps user; 2 = system) and defaults to system
+when stdin is not a terminal. Choosing system without root re-runs the script
+through sudo/doas.
+
+Options:
+  --user             Install for the current user in ~/.local/bin.
+  --system           Install system-wide in ${DESTDIR}${PREFIX}/bin.
+  --prefix DIR       System prefix (default /usr/local).
+  --no-rc            Do not touch .bashrc, .zshrc or .profile.
+  --no-configure     Skip the display language / editor questions.
+  --lang CODE        Forward --lang to the configuration step.
+  --editor CMD       Forward --editor to the configuration step.
+  -n, --no-prompt    Never ask; use the non-interactive defaults.
+  -h, --help         Show this help.
+EOF
+}
+
+_current_uid() {
+  printf '%s\n' "${PNIX_FAKE_UID:-$(id -u)}"
+}
+
+_interactive() {
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    return 1
+  fi
+  if [ "${PNIX_ASSUME_TTY:-0}" = "1" ]; then
+    return 0
+  fi
+  [ -t 0 ]
+}
+
+# Home directory the user-scope install targets. When the script runs through
+# sudo, $HOME is /root, so the real home comes from SUDO_USER instead.
+_target_home() {
+  if [ "$(_current_uid)" -ne 0 ]; then
+    printf '%s\n' "${HOME:?HOME is not set}"
+    return 0
+  fi
+  if [ -n "${SUDO_USER:-}" ]; then
+    getent passwd "$SUDO_USER" | awk -F: '{ print $6; exit }'
+    return 0
+  fi
+  return 1
+}
+
+# Give files created through sudo back to the invoking user.
+_give_back() {
+  [ "$(id -u)" -eq 0 ] || return 0
+  [ -n "${SUDO_USER:-}" ] || return 0
+  chown -h "${SUDO_USER}:" "$@" 2> /dev/null \
+    || log_warn_t msg.could_not_give_back_to "$*" "$SUDO_USER"
+}
+
+_prompt_scope() {
+  local choice display_home system_dir
+  display_home="$(_target_home 2> /dev/null || printf '%s\n' "$HOME")"
+  system_dir="${DESTDIR}${PREFIX}/bin"
+  printf '\n==> Install scope / Phạm vi cài đặt\n'
+  printf '  1) user    %s  (default, no sudo)\n' "${display_home}/.local/bin"
+  printf '  2) system  %s  (needs root)\n' "$system_dir"
+  printf 'Choice / Lựa chọn [Enter = user, 1 = user, 2 = system]: '
+  read -r choice || choice=""
+  case "$choice" in
+    '' | 1) SCOPE="user" ;;
+    2) SCOPE="system" ;;
+    *)
+      log_warn_t msg.install_invalid_scope_using_user "$choice"
+      SCOPE="user"
+      ;;
+  esac
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --user)
+      SCOPE="user"
+      SCOPE_GIVEN=1
+      shift
+      ;;
+    --system)
+      SCOPE="system"
+      SCOPE_GIVEN=1
+      shift
+      ;;
+    --prefix)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.install_prefix_needs_value
+        exit 2
+      }
+      PREFIX="$2"
+      shift 2
+      ;;
+    --no-rc)
+      NO_RC=1
+      shift
+      ;;
+    --no-configure)
+      NO_CONFIGURE=1
+      shift
+      ;;
+    --lang)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.lang_needs_a_value
+        exit 2
+      }
+      CONFIGURE_ARGS+=(--lang "$2")
+      shift 2
+      ;;
+    --editor)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.editor_needs_a_value
+        exit 2
+      }
+      CONFIGURE_ARGS+=(--editor "$2")
+      shift 2
+      ;;
+    -n | --no-prompt)
+      PNIX_NO_PROMPT=1
+      export PNIX_NO_PROMPT
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      log_err_t msg.install_unknown_option "$1"
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ "${PNIX_INSTALL_NO_RC:-0}" = "1" ]; then
+  NO_RC=1
+fi
+if [ "${PNIX_INSTALL_NO_CONFIGURE:-0}" = "1" ]; then
+  NO_CONFIGURE=1
+fi
+
+if [ "$SCOPE_GIVEN" -eq 0 ] && [ -n "${PNIX_INSTALL_SCOPE:-}" ]; then
+  case "$PNIX_INSTALL_SCOPE" in
+    user | system) SCOPE="$PNIX_INSTALL_SCOPE" ;;
+    *) log_warn_t msg.install_invalid_scope_env "$PNIX_INSTALL_SCOPE" ;;
+  esac
+fi
+
+if [ -z "$SCOPE" ]; then
+  if _interactive; then
+    _prompt_scope
+  else
+    log_info_t msg.install_no_tty_default_system
+    SCOPE="system"
+  fi
+fi
+
+TARGET_HOME=""
+if [ "$SCOPE" = "user" ]; then
+  if ! TARGET_HOME="$(_target_home)"; then
+    log_err_t msg.install_user_needs_normal_user
+    exit 1
+  fi
+  BINDIR="${TARGET_HOME}/.local/bin"
+else
+  BINDIR="${DESTDIR}${PREFIX}/bin"
+fi
+
+if [ "$SCOPE" = "system" ] && [ "$(_current_uid)" -ne 0 ]; then
+  if [ "${PNIX_INSTALL_NO_ELEVATE:-0}" = "1" ]; then
+    log_err_t msg.install_needs_root
+    exit 1
+  fi
+  log_info_t msg.install_elevating
+  elevated=(--system --prefix "$PREFIX")
+  [ "$NO_RC" -eq 1 ] && elevated+=(--no-rc)
+  [ "$NO_CONFIGURE" -eq 1 ] && elevated+=(--no-configure)
+  if [ "${#CONFIGURE_ARGS[@]}" -gt 0 ]; then
+    elevated+=("${CONFIGURE_ARGS[@]}")
+  fi
+  export DESTDIR PREFIX
+  # elevate is a shell function from utils/common.sh, so it must be called
+  # (not exec'd); the child process keeps the same arguments and exit status.
+  elevate bash "$SELF" "${elevated[@]}"
+  exit $?
+fi
+
+log_info_t msg.install_bindir "$BINDIR"
+
 chmod +x "${REPO_DIR}/bin"/*.sh "${REPO_DIR}/scripts"/*.sh
+bash "${REPO_DIR}/scripts/extract-vendor-docs.sh"
 
-echo "==> Bung nén tài liệu vendor..."
-"${REPO_DIR}/scripts/extract-vendor-docs.sh"
-
-echo "==> Đảm bảo thư mục đích tồn tại: ${BINDIR}"
-mkdir -p "${BINDIR}"
+mkdir -p "$BINDIR"
+if [ "$SCOPE" = "user" ]; then
+  _give_back "$BINDIR"
+fi
 
 for s in "${SCRIPTS[@]}"; do
   src="${REPO_DIR}/bin/pnix-${s}.sh"
   target="${BINDIR}/pnix-${s}"
-
   if [ ! -f "$src" ]; then
-    echo "Cảnh báo: Không tìm thấy file ${src}, bỏ qua." >&2
+    log_warn_t msg.install_missing_script "$src"
     continue
   fi
-
-  echo "Symlink: ${src} -> ${target}"
-  ln -sf "${src}" "${target}"
+  ln -sf "$src" "$target"
+  if [ "$SCOPE" = "user" ]; then
+    _give_back "$target"
+  fi
+  log_info_t msg.install_symlink "$src" "$target"
 done
 
-echo "==> Cấu hình ngôn ngữ hiển thị và editor mặc định..."
-PNIX_ROOT="${REPO_DIR}" "${REPO_DIR}/scripts/install-configure.sh"
+if [ "$SCOPE" = "user" ] && [ "$NO_RC" -eq 0 ]; then
+  pnix_rc_add_path "$BINDIR" "$TARGET_HOME"
+fi
 
-echo "==> Đã cài đặt thành công toàn bộ lệnh pnix-* vào ${BINDIR}"
+if [ "$NO_CONFIGURE" -eq 0 ]; then
+  if [ "${#CONFIGURE_ARGS[@]}" -gt 0 ]; then
+    PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-configure.sh" "${CONFIGURE_ARGS[@]}"
+  else
+    PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-configure.sh"
+  fi
+else
+  log_info_t msg.install_configure_skipped
+fi
+
+if [ "$SCOPE" = "user" ] && ! pnix_rc_dir_in_path "$BINDIR"; then
+  log_info_t msg.install_path_hint "$BINDIR"
+fi
+
+log_info_t msg.install_done "$BINDIR"

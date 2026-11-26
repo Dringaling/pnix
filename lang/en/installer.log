@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (installer) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.install_bindir|Destination: %s
+msg.install_symlink|Symlink: %s -> %s
+msg.install_missing_script|Source script not found: %s (skipping)
+msg.install_done|Installed all pnix commands into %s
+msg.install_path_hint|%s is not in PATH yet; open a new terminal or source your shell rc file.
+msg.install_needs_root|Installing system-wide requires root. Re-run with sudo, or use --user.
+msg.install_elevating|Elevating to install system-wide...
+msg.install_user_needs_normal_user|Cannot resolve a user home for --user when running as root. Run it as your normal user.
+msg.install_prefix_needs_value|--prefix needs a value.
+msg.install_unknown_option|Unknown option '%s'.
+msg.install_invalid_scope_env|Ignoring PNIX_INSTALL_SCOPE='%s'; expected user or system.
+msg.install_invalid_scope_using_user|Invalid choice '%s'; using user scope.
+msg.install_no_tty_default_system|No terminal: installing system-wide by default.
+msg.install_configure_skipped|Skipping language/editor configuration (--no-configure).
+msg.rc_path_present|%s is already in PATH; no shell rc file changed.
+msg.rc_path_added|Added %s to PATH in %s
+msg.rc_path_block_present|%s already has the pnix PATH block; skipping.
+msg.rc_path_no_files|No shell rc file found (checked .bashrc, .zshrc, .profile); add %s to PATH yourself.
+msg.rc_path_cannot_write|Cannot update %s; add the PATH entry yourself.
+msg.rc_path_removed|Removed the pnix PATH block from %s
+msg.uninstall_bindir|Removing pnix commands from %s
+msg.uninstall_nothing_at|Nothing to remove in %s
+msg.uninstall_removed|Removed: %s
+msg.uninstall_skipped_foreign|Skipped %s (not a pnix symlink; use --force to remove)
+msg.uninstall_done|Removed pnix from %s
+msg.uninstall_invalid_scope_using_user|Invalid choice '%s'; using user scope.
+msg.uninstall_needs_root|Removing system-wide links requires root. Re-run with sudo, or use --user.
+msg.uninstall_prefix_needs_value|--prefix needs a value.
+msg.uninstall_unknown_option|Unknown option '%s'.
