@@ -94,6 +94,32 @@ final_cleanup() {
 }
 ```
 
+## Asset của profile
+
+Profile dạng thư mục có thể mang file phụ trong `assets/` cạnh `.conf`:
+
+```text
+cached_profiles/void/example/
+├── example.conf
+├── example-hooks.sh
+└── assets/
+    └── example-tool
+```
+
+Hook đọc qua `$PNIX_PROFILE_DIR`:
+
+```sh
+post_install() {
+  install -Dm755 "${PNIX_PROFILE_DIR}/assets/example-tool" \
+    "$HOME/.local/bin/example-tool"
+}
+```
+
+- Asset là một phần của digest, nên sửa asset sẽ trigger rebuild.
+- Import `.conf` từ ngoài copy luôn thư mục `assets/` bên cạnh.
+- Chỉ file thường được hash và copy; symlink bị bỏ qua.
+- Profile phẳng `<name>.conf` không có `assets/` riêng.
+
 ## File cấu hình và ghi chú
 
 ```sh

@@ -222,9 +222,33 @@ pnix_import_overwrite_ok() {
   pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_overwrite_cached "$dir")"
 }
 
+# Copy regular files from <src>/assets into <dest>, skipping symlinks.
+pnix_copy_assets() {
+  local src="${1:-}" dest="${2:-}" file rel
+  [ -d "$src" ] || return 0
+  mkdir -p "$dest" || return 1
+  while IFS= read -r -d '' file; do
+    rel="${file#"$src"/}"
+    mkdir -p "${dest}/$(dirname "$rel")" || return 1
+    cp --preserve=mode,timestamps -- "$file" "${dest}/${rel}" || return 1
+  done < <(find "$src" -type f -print0 | LC_ALL=C sort -z)
+}
+
+# Return 0 when both asset directories hold the same regular files.
+pnix_assets_match() {
+  local src="${1:-}" dest="${2:-}" src_digest dest_digest
+  if [ ! -d "$src" ] && [ ! -d "$dest" ]; then
+    return 0
+  fi
+  [ -d "$src" ] && [ -d "$dest" ] || return 1
+  src_digest="$(pnix_assets_digest "$src")" || return 1
+  dest_digest="$(pnix_assets_digest "$dest")" || return 1
+  [ "$src_digest" = "$dest_digest" ]
+}
+
 import_profile() {
   local conf="$1" stem dir src_dir src_hooks cached_hooks move_source=0
-  local tmp_conf tmp_hooks
+  local tmp_conf tmp_hooks src_assets cached_assets tmp_assets old_assets
   # Files already inside profiles/ are pnix-managed entries: move them.
   # External caller files are only copied and must stay untouched.
   case "$conf" in
@@ -235,6 +259,8 @@ import_profile() {
   src_dir="$(dirname "$conf")"
   src_hooks="${src_dir}/${stem}-hooks.sh"
   cached_hooks="${dir}/${stem}-hooks.sh"
+  src_assets="${src_dir}/assets"
+  cached_assets="${dir}/assets"
   # A real profile directory in profiles/ is moved as a whole so its hooks and
   # any extra files survive and profiles/ keeps only symlinks. A name collision
   # with cached_profiles/ is reported instead of overwritten.
@@ -254,7 +280,8 @@ import_profile() {
   fi
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     if [ -f "${dir}/${stem}.conf" ] && cmp -s "$conf" "${dir}/${stem}.conf" \
-      && { [ ! -f "$src_hooks" ] || { [ -f "$cached_hooks" ] && cmp -s "$src_hooks" "$cached_hooks"; }; }; then
+      && { [ ! -f "$src_hooks" ] || { [ -f "$cached_hooks" ] && cmp -s "$src_hooks" "$cached_hooks"; }; } \
+      && pnix_assets_match "$src_assets" "$cached_assets"; then
       IMPORTED_DIR="$dir"
       IMPORTED_CONF="${dir}/${stem}.conf"
       IMPORTED_NEW=0
@@ -290,6 +317,27 @@ import_profile() {
       rm -f "$cached_hooks"
       IMPORTED_HOOKS=""
     fi
+    old_assets=""
+    if [ -d "$cached_assets" ]; then
+      old_assets="${dir}/.assets.old.$$"
+      if ! mv "$cached_assets" "$old_assets"; then
+        return 1
+      fi
+    fi
+    if [ -d "$src_assets" ]; then
+      tmp_assets="${dir}/.assets.new.$$"
+      if ! pnix_copy_assets "$src_assets" "$tmp_assets"; then
+        rm -rf "$tmp_assets"
+        [ -z "$old_assets" ] || mv "$old_assets" "$cached_assets" || true
+        return 1
+      fi
+      if ! mv "$tmp_assets" "$cached_assets"; then
+        rm -rf "$tmp_assets"
+        [ -z "$old_assets" ] || mv "$old_assets" "$cached_assets" || true
+        return 1
+      fi
+    fi
+    [ -z "$old_assets" ] || rm -rf "$old_assets"
     if [ "$move_source" -eq 1 ]; then
       rm -f "$conf"
       [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
@@ -324,6 +372,15 @@ import_profile() {
     fi
     IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
     log_info_t msg.copied_hooks_file_hooks_sh_source "${dir}" "${stem}"
+  fi
+  if [ -d "$src_assets" ] && ! pnix_copy_assets "$src_assets" "${dir}/assets"; then
+    rm -rf "${dir}/assets" "${dir}/${stem}-hooks.sh" "${dir}/${stem}.conf"
+    rmdir "$dir" 2> /dev/null || true
+    IMPORTED_DIR=""
+    IMPORTED_CONF=""
+    IMPORTED_HOOKS=""
+    IMPORTED_NEW=0
+    return 1
   fi
   if [ "$move_source" -eq 1 ]; then
     rm -f "$conf"

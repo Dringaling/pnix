@@ -212,18 +212,51 @@ pnix_conf_digest() {
   fi
 }
 
-# Digest of a whole profile: <name>.conf plus <name>-hooks.sh when present.
-# Used for install idempotency so editing hooks also triggers a rebuild.
+# Print the assets/ directory for a directory-layout profile.
+# A flat <name>.conf does not own a shared assets/ directory.
+pnix_profile_assets_dir() {
+  local conf="${1:-}" dir stem assets
+  [ -f "$conf" ] || return 1
+  dir="$(dirname "$conf")"
+  stem="$(pnix_conf_stem "$conf")" || return 1
+  [ "$(basename "$dir")" = "$stem" ] || return 1
+  assets="${dir}/assets"
+  [ -d "$assets" ] || return 1
+  printf '%s\n' "$assets"
+}
+
+# Digest of a profile assets/ directory. Only regular files are hashed;
+# symlinks are skipped so an asset cannot pull in files outside the profile.
+pnix_assets_digest() {
+  local dir="${1:-}" file rel
+  [ -d "$dir" ] || return 1
+  {
+    while IFS= read -r -d '' file; do
+      rel="${file#"$dir"/}"
+      printf 'asset %s\n' "$rel"
+      cat -- "$file" || return 1
+    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
+  } | _pnix_sha256_stdin
+}
+
+# Digest of a whole profile: <name>.conf, <name>-hooks.sh and assets/ when
+# present. Used for install idempotency so editing any of them triggers a
+# rebuild.
 pnix_profile_digest() {
-  local conf="${1:-}" hooks
+  local conf="${1:-}" hooks assets
   [ -f "$conf" ] || return 1
   hooks="$(pnix_conf_hooks "$conf")" || return 1
+  assets="$(pnix_profile_assets_dir "$conf" || true)"
   {
     printf 'conf\n'
     cat -- "$conf" || return 1
     if [ -f "$hooks" ]; then
       printf '\nhooks\n'
       cat -- "$hooks" || return 1
+    fi
+    if [ -n "$assets" ]; then
+      printf '\nassets\n'
+      pnix_assets_digest "$assets" || return 1
     fi
   } | _pnix_sha256_stdin
 }

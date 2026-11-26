@@ -76,6 +76,76 @@ EOF
 	cmp -s "$WORK/myapp.conf" "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
 }
 
+@test "install: external profile assets are copied" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf '#!/bin/sh\n' >"$WORK/myapp/assets/tool.sh"
+	chmod 755 "$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh" ]
+	[ -x "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh" ]
+	[ -f "$WORK/myapp/assets/tool.sh" ]
+}
+
+@test "install: identical profile assets are idempotent" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf 'one\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh")" = "one" ]
+}
+
+@test "install: changed assets are rejected without --overwrite" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf 'one\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf 'two\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"--overwrite"* ]]
+	[ "$(cat "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh")" = "one" ]
+}
+
+@test "install: --overwrite replaces profile assets" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf 'one\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	printf 'two\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --overwrite "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh")" = "two" ]
+}
+
+@test "install: --overwrite removes assets dropped from the source" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf 'one\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	rm -rf "$WORK/myapp/assets"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --overwrite "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp/assets" ]
+}
+
+@test "install: asset symlinks are not copied" {
+	mkdir -p "$WORK/linkapp/assets"
+	make_conf "$WORK/linkapp/linkapp.conf" linkapp
+	printf 'outside\n' >"$BATS_TEST_TMPDIR/outside.txt"
+	ln -s "$BATS_TEST_TMPDIR/outside.txt" "$WORK/linkapp/assets/link"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/linkapp/linkapp.conf"
+	[ "$status" -eq 0 ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/linkapp/assets/link" ]
+}
+
 @test "install: non-interactive changed conf is rejected without --overwrite" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"

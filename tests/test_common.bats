@@ -544,6 +544,45 @@ EOF
 	[ "$(pnix_profile_digest "$conf")" != "$c" ]
 }
 
+@test "pnix_profile_digest: changes when an asset changes" {
+	local dir="$BATS_TEST_TMPDIR/prof/xfce" conf a b
+	mkdir -p "$dir/assets"
+	conf="$dir/xfce.conf"
+	printf 'NAME=xfce\n' >"$conf"
+	printf 'one\n' >"$dir/assets/tool.sh"
+	a="$(pnix_profile_digest "$conf")"
+	b="$(pnix_profile_digest "$conf")"
+	[ -n "$a" ]
+	[ "$a" = "$b" ]
+	printf 'two\n' >"$dir/assets/tool.sh"
+	[ "$(pnix_profile_digest "$conf")" != "$a" ]
+	printf 'three\n' >"$dir/assets/extra.sh"
+	[ "$(pnix_profile_digest "$conf")" != "$b" ]
+}
+
+@test "pnix_profile_digest: ignores assets for a flat profile" {
+	local dir="$BATS_TEST_TMPDIR/prof" conf a
+	mkdir -p "$dir/assets"
+	conf="$dir/xfce.conf"
+	printf 'NAME=xfce\n' >"$conf"
+	printf 'one\n' >"$dir/assets/tool.sh"
+	a="$(pnix_profile_digest "$conf")"
+	printf 'two\n' >"$dir/assets/tool.sh"
+	[ "$(pnix_profile_digest "$conf")" = "$a" ]
+}
+
+@test "pnix_assets_digest: ignores symlinks" {
+	local dir="$BATS_TEST_TMPDIR/prof/xfce/assets" a
+	mkdir -p "$dir"
+	printf 'one\n' >"$dir/tool.sh"
+	printf 'outside\n' >"$BATS_TEST_TMPDIR/outside.txt"
+	ln -s "$BATS_TEST_TMPDIR/outside.txt" "$dir/link"
+	a="$(pnix_assets_digest "$dir")"
+	[ -n "$a" ]
+	printf 'changed\n' >"$BATS_TEST_TMPDIR/outside.txt"
+	[ "$(pnix_assets_digest "$dir")" = "$a" ]
+}
+
 @test "pnix_src_deps_list: strips comments, dedupes and validates names" {
 	run pnix_src_deps_list "$(printf 'brave-bin google-chrome\n# note\nbrave-bin\n')"
 	[ "$status" -eq 0 ]

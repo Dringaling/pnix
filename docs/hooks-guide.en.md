@@ -100,6 +100,33 @@ final_cleanup() {
 }
 ```
 
+## Profile assets
+
+A directory-layout profile may ship helper files in `assets/` next to its
+`.conf`:
+
+```text
+cached_profiles/void/example/
+├── example.conf
+├── example-hooks.sh
+└── assets/
+    └── example-tool
+```
+
+Hooks read them through `$PNIX_PROFILE_DIR`:
+
+```sh
+post_install() {
+  install -Dm755 "${PNIX_PROFILE_DIR}/assets/example-tool" \
+    "$HOME/.local/bin/example-tool"
+}
+```
+
+- Assets are part of the profile digest, so editing one triggers a rebuild.
+- Importing an external `.conf` copies a sibling `assets/` directory.
+- Only regular files are hashed and copied; symlinks are skipped.
+- A flat `<name>.conf` does not own an `assets/` directory.
+
 ## Config files and notes
 
 ```sh
