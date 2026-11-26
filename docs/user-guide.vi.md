@@ -213,6 +213,23 @@ Một số cờ hữu ích:
 - `--no-hooks`: bỏ qua hook cho lần chạy đó.
 - `--`: mọi cờ sau dấu này được chuyển nguyên cho package manager.
 
+### Cập nhật gói
+
+Khi profile không đổi, pnix giữ nguyên version metapackage và có thể làm mới
+các gói mà nó kéo theo thay vì build lại:
+
+```bash
+pnix-install desktop --update      # cập nhật gói của profile
+pnix-install -a -y                 # cập nhật mọi profile đang bật, không hỏi
+pnix-install fcitx5-lotus -- -Suf  # cập nhật toàn hệ thống kiểu xbps
+```
+
+Khi chạy tương tác, profile đã up to date sẽ hỏi
+`Update installed packages? [Y/n]`; Enter là có. Lần chạy non-interactive bỏ
+qua cập nhật trừ khi có `-u`, `-y`, hoặc `PNIX_UPDATE=1`; `--assume-no` luôn bỏ
+qua. Profile có `REPOS` sẽ chuyển repo đó vào lệnh cập nhật, nhờ vậy gói từ kho
+ngoài nhận được version mới.
+
 pnix **không bao giờ** xoá đệ quy dependency. Dọn gói mồ côi là việc của
 `pnix-gc`, và mặc định luôn hỏi trước.
 

@@ -213,6 +213,23 @@ Useful flags:
 - `--no-hooks`: skip hooks for this run.
 - `--`: forward every following flag to the package manager.
 
+### Updating packages
+
+When a profile did not change, pnix keeps its metapackage version and can refresh
+the packages it pulls in instead of rebuilding:
+
+```bash
+pnix-install desktop --update      # update the profile's packages
+pnix-install -a -y                 # update every enabled profile, no prompts
+pnix-install fcitx5-lotus -- -Suf  # xbps-specific full update
+```
+
+On an interactive run, an unchanged profile asks
+`Update installed packages? [Y/n]`; Enter means yes. Non-interactive runs skip
+the update unless `-u`, `-y`, or `PNIX_UPDATE=1` asks for it, and `--assume-no`
+always skips. Profiles with `REPOS` pass those repositories to the update, which
+is how packages from third-party repositories receive new versions.
+
 pnix never removes dependencies recursively. Orphan cleanup belongs to
 `pnix-gc`, and it asks first by default.
 

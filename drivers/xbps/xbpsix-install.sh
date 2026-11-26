@@ -203,6 +203,37 @@ DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   exit 1
 }
 
+UPDATE_REPO_ARGS=()
+if [ -n "${REPOS:-}" ]; then
+  for r in $REPOS; do
+    UPDATE_REPO_ARGS+=("--repository=$r")
+  done
+fi
+
+xbps_has_update_flag() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --update) return 0 ;;
+      -[!-]*) [[ "$arg" == *u* ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
+
+xbps_update_requested() {
+  if [ -z "${PNIX_UPDATE:-}" ] && xbps_has_update_flag "${BACKEND_FLAGS[@]}"; then
+    return 0
+  fi
+  pnix_update_requested "$NAME"
+}
+
+update_installed() {
+  log_info_t msg.updating_installed_packages
+  elevate xbps-install -Suy "${UPDATE_REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}"
+  log_info_t msg.installed_packages_updated
+}
+
 # Idempotency: skip the whole build when the profile and its helpers are
 # unchanged since the last successful install (FORCE=true overrides).
 if [ "${FORCE:-false}" != "true" ]; then
@@ -235,6 +266,10 @@ if [ "${FORCE:-false}" != "true" ]; then
     fi
     if [ "$skip" -eq 1 ]; then
       mark_src_dependencies
+      if xbps_update_requested; then
+        update_installed
+        exit 0
+      fi
       log_info_t msg.profile_is_up_to_date_nothing "$NAME" "${PKG_NAME}" "${rec_version}"
       exit 0
     fi

@@ -369,6 +369,28 @@ EOF
 	[ "$(pnix_conf_stem "$conf")" = "xfce" ]
 }
 
+@test "pnix_update_requested: PNIX_UPDATE wins without prompting" {
+	run env PNIX_UPDATE=1 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_update_requested app"
+	[ "$status" -eq 0 ]
+	run env PNIX_UPDATE=0 bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_update_requested app"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_update_requested: non-interactive defaults to no" {
+	run env -u PNIX_UPDATE PNIX_NO_PROMPT=1 \
+		bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_update_requested app"
+	[ "$status" -eq 1 ]
+}
+
+@test "pnix_update_requested: interactive prompt defaults to yes" {
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_NO_PROMPT; export PNIX_UI=plain PNIX_ASSUME_TTY=1; printf '\n' | pnix_update_requested app"
+	[ "$status" -eq 0 ]
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_NO_PROMPT; export PNIX_UI=plain PNIX_ASSUME_TTY=1; printf 'y\n' | pnix_update_requested app"
+	[ "$status" -eq 0 ]
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_NO_PROMPT; export PNIX_UI=plain PNIX_ASSUME_TTY=1; printf 'n\n' | pnix_update_requested app"
+	[ "$status" -eq 1 ]
+}
+
 @test "pnix_load_conf_hooks: sources the sibling hooks file" {
 	local dir="$BATS_TEST_TMPDIR/prof/xfce" conf
 	mkdir -p "$dir"

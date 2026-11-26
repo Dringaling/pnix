@@ -12,6 +12,9 @@ msg.cannot_read_the_ownership_token_from|Không đọc được token sở hữu
 msg.cannot_derive_the_package_name_for|Không tạo được tên package cho '%s'.
 msg.cannot_compute_a_digest_for|Không tính được digest cho %s.
 msg.profile_is_up_to_date_nothing|Profile '%s' đã up to date (%s %s); không cần làm gì.
+msg.update_installed_packages_for|Profile '%s' đã up to date. Cập nhật các gói đã cài?
+msg.updating_installed_packages|Đang cập nhật các gói đã cài...
+msg.installed_packages_updated|Đã cập nhật các gói đã cài.
 msg.building_metapackage|Đang build metapackage: %s-%s
 msg.equivs_build_did_not_produce_a|equivs-build không tạo file .deb cho '%s'.
 msg.installing_via_apt_get|Đang cài bằng apt-get: %s

@@ -38,5 +38,6 @@ Run `apt-get -h` for the full list.
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, joins with commas for `Depends:`.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>`.
+- On an unchanged profile, an update request runs `apt-get update -y` and `apt-get upgrade -y`, without rebuilding the metapackage; flags after `--` are forwarded.
 - Sets `Section: pnix-<token>` as ownership metadata (the name is the identity).
 - `HOOKS` (default true) controls `post_install()`: `HOOKS=false` or `--no-hooks` skips it and logs a warning when hooks exist. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

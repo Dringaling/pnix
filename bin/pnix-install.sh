@@ -54,6 +54,7 @@ DO_LINK=false
 DO_OVERWRITE=false
 ASSUME_YES=false
 ASSUME_NO=false
+UPDATE_REQUESTED=false
 POSITIONAL=()
 BACKEND_FLAGS=()
 
@@ -77,6 +78,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=true
+      shift
+      ;;
+    -u | --update)
+      UPDATE_REQUESTED=true
       shift
       ;;
     --assume-no)
@@ -155,6 +160,14 @@ fi
 
 if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
   log_warn_t msg.y_yes_assume_yes_no_confirm
+fi
+
+if [ "$ASSUME_NO" = true ]; then
+  export PNIX_UPDATE=0
+elif [ "$UPDATE_REQUESTED" = true ] || [ "$ASSUME_YES" = true ]; then
+  export PNIX_UPDATE=1
+elif [ -n "${PNIX_UPDATE:-}" ]; then
+  export PNIX_UPDATE
 fi
 
 # ------------------------------------------------------------------------------

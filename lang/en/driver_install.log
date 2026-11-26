@@ -12,6 +12,9 @@ msg.cannot_read_the_ownership_token_from|Cannot read the ownership token from %s
 msg.cannot_derive_the_package_name_for|Cannot derive the package name for '%s'.
 msg.cannot_compute_a_digest_for|Cannot compute a digest for %s.
 msg.profile_is_up_to_date_nothing|Profile '%s' is up to date (%s %s); nothing to do.
+msg.update_installed_packages_for|Profile '%s' is up to date. Update installed packages?
+msg.updating_installed_packages|Updating installed packages...
+msg.installed_packages_updated|Installed packages updated.
 msg.building_metapackage|Building metapackage: %s-%s
 msg.equivs_build_did_not_produce_a|equivs-build did not produce a .deb file for '%s'.
 msg.installing_via_apt_get|Installing via apt-get: %s

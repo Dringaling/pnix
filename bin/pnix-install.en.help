@@ -18,8 +18,9 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 | `-a, --all` | Install every profile in `profiles/<distro>/` (directories and single-file profiles). It never scans `cached_profiles/`. |
 | `-l, --link` | After a successful install, symlink the profile directory into the current directory (skipped if the name exists). |
 | `-o, --overwrite` | Replace an existing cached profile when the external `.conf` differs, without asking. |
-| `-y, --yes, --assume-yes, --no-confirm` | Accept a profile `WARNING` without asking (also the generic "assume yes" for prompts). |
-| `--assume-no` | Refuse a profile `WARNING`; wins over the yes flags. |
+| `-y, --yes, --assume-yes, --no-confirm` | Accept a profile `WARNING` without asking and enable package updates (also the generic "assume yes" for prompts). |
+| `-u, --update` | Update installed packages for an unchanged profile without rebuilding it. |
+| `--assume-no` | Refuse a profile `WARNING` and skip package updates; wins over the yes flags. |
 | `--no-hooks` | Skip all hooks for this run, regardless of the profile's `HOOKS`/`HOOKS_DISABLE` values. |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend (e.g. `-Suy`). |
@@ -30,7 +31,8 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 - The installed package is named `pnix-<token>-<NAME>`; the prefix and the checkout's ownership token are added at build time, so profiles use bare names (`NAME="xfce"`).
 - Each build gets a new version (`<VERSION>.<epoch>`), so package managers upgrade in place; `FORCE="true"` only forces a reinstall at the same version.
 - Must run as your normal user (pnix elevates only package-manager commands). Running as root is refused unless `PNIX_ALLOW_ROOT=1`.
-- Idempotent: if the profile's content and its installed package/helpers are unchanged since the last install, the build is skipped (no pre/post hook; `final_cleanup` still runs); `FORCE="true"` forces a rebuild.
+- Idempotent: if the profile's content and its installed package/helpers are unchanged since the last install, the build is skipped (no pre/post hook; `final_cleanup` still runs); `FORCE="true"` forces a rebuild. When updates are requested (`-u`, `-y`, backend `-u`, or an interactive `[Y/n]` prompt), the backend's native update runs without rebuilding the metapackage.
+- Non-interactive runs (`PNIX_NO_PROMPT=1` or no TTY) skip updates unless `-u`, `-y`, or `PNIX_UPDATE=1` asks for them; `--assume-no` always skips. External `REPOS` are passed to the update transaction, so packages from third-party repositories can be refreshed.
 - `LICENSE` is the metapackage's SPDX metadata (default `CC0-1.0`). Only a single identifier is accepted (`MPL-2.0`, `GPL-3.0-or-later`, `MIT`, ...); expressions such as `A OR B` fall back to `CC0-1.0` with a warning. It is not the license of the pnix scripts (those are MPL-2.0) and Debian packages have no `License` control field.
 - `PRE_DEPS` (optional) declares ordered pre-requisite stages separated by `---`. Each stage is built as a helper metapackage `pnix-<token>-<NAME>-r<N>` and installed in its own transaction before the main metapackage, so a stage can add repositories or tooling the rest needs.
 - Rejects `NAME` values outside `[a-z0-9+._-]`, names longer than 45 chars (room for the stage suffix), names ending in `-r<digit>`, and names that shadow a pnix command (`init`, `install`, `remove`, `gc`, `list`, `why`).
@@ -49,5 +51,7 @@ pnix-install -a [pnix-flags] -- [backend-flags]
 ```bash
 pnix-install myapp
 pnix-install -a -- -Suy
+pnix-install fcitx5-lotus -- -Suf
+pnix-install fcitx5-lotus --update
 pnix-install -l ./myapp.conf
 ```

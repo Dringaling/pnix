@@ -14,6 +14,7 @@ the persistent settings (help language, editor, source builds).
 | `PNIX_NO_PROMPT` | `PNIX_NO_PROMPT=1` | Never prompt; use the safe default (**no action**) instead of proceeding, even for prompts that show `[Y/n]` interactively. Use `-y`/`--yes` to accept a profile `WARNING` in automation. Used by the test suite and by non-interactive flows. |
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
 | `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
+| `PNIX_UPDATE` | `PNIX_UPDATE=1` | Force (`1`) or skip (`0`) package updates for unchanged profiles, bypassing the prompt. Set by `pnix-install -u/--update` and `-y`; tests/CI may set it directly. |
 
 ## Installer
 

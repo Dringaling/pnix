@@ -158,6 +158,12 @@ DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
   exit 1
 }
 
+update_installed() {
+  log_info_t msg.updating_installed_packages
+  elevate pacman -Syu --noconfirm "${BACKEND_FLAGS[@]}"
+  log_info_t msg.installed_packages_updated
+}
+
 # Idempotency: skip the whole build when the profile and its helpers are
 # unchanged since the last successful install (FORCE=true overrides).
 if [ "${FORCE:-false}" != "true" ]; then
@@ -178,6 +184,10 @@ if [ "${FORCE:-false}" != "true" ]; then
       done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
     fi
     if [ "$skip" -eq 1 ]; then
+      if pnix_update_requested "$NAME"; then
+        update_installed
+        exit 0
+      fi
       log_info_t msg.profile_is_up_to_date_nothing "$NAME" "${PKG_NAME}" "${rec_version}"
       exit 0
     fi

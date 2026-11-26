@@ -38,6 +38,7 @@ Run `xbps-install -h` for the full list.
 - Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
 - Normalizes DEPS: strips comments/blank lines, appends `>=0` to bare names.
 - Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>_<rev>` (a new version every build, so upgrades happen without FORCE).
+- On an unchanged profile, `-u`/`--update` (or an interactive yes) runs `xbps-install -Suy` with the profile's `REPOS`, without rebuilding the metapackage; other flags after `--` are forwarded.
 - Adds the ownership tag `pnix-<token>` to TAGS (metadata only; the name is the identity).
 - Pre-requisite stages are built as `pnix-<token>-<NAME>-r<N>` and installed first, one transaction per stage (create -> rindex -> install), so a stage can enable repositories used by later stages.
 - When `SRC_DEPS` is set, installs the auto-provisioned `xbps-src-tools` profile and builds/installs each source package with `drivers/xbps/xbpsix-src.sh` before the metapackage; source names are added to `DEPS` and marked as automatic dependencies, so they are not reported as manual installs and `pnix-gc` can clean them up.

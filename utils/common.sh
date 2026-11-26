@@ -638,6 +638,24 @@ pnix_hooks_enabled() {
   return 0
 }
 
+# Decide whether an up-to-date profile should refresh installed packages.
+# PNIX_UPDATE is the backend-neutral contract set by the frontend: 1/yes
+# updates, 0/no skips. When unset, ask on a TTY (default yes); non-interactive
+# runs keep the safe default (skip).
+# Usage: pnix_update_requested [profile name]
+pnix_update_requested() {
+  local name="${1:-}"
+  case "${PNIX_UPDATE:-}" in
+    1 | true | yes) return 0 ;;
+    0 | false | no) return 1 ;;
+  esac
+  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+    return 1
+  fi
+  pnix_ui_confirm --default yes --prompt "$(pnix_msg msg.update_installed_packages_for "$name")"
+}
+
 # ------------------------------------------------------------------------------
 # Build version helpers. Every build gets a version higher than the previous one
 # ("<base>.<epoch>"), so package managers upgrade in place and profiles no
