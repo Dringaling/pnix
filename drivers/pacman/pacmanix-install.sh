@@ -80,7 +80,8 @@ fi
 # 4. TEMP DIR + TRAP
 # ------------------------------------------------------------------------------
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-build-XXXXXX")"
-trap 'pnix_cleanup_tmpdir "${TMP_DIR:-}"' EXIT INT TERM HUP
+trap pnix_hook_exit_trap EXIT
+trap 'exit 130' INT TERM HUP
 
 # ------------------------------------------------------------------------------
 # 5. LOAD PROFILE
@@ -301,7 +302,11 @@ build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:
 # ------------------------------------------------------------------------------
 # 9. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
-pnix_hook_run post_install install fresh
+if [ "$HOOK_PHASE" = "upgrade" ]; then
+  pnix_hook_run post_upgrade upgrade "$HOOK_REASON"
+else
+  pnix_hook_run post_install install fresh
+fi
 
 pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn_t msg.cannot_record_the_build_digest_in "$(pnix_state_file)"
 log_info_t msg.profile_installed_successfully "${PKG_NAME}"

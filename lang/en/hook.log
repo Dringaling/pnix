@@ -7,3 +7,5 @@ msg.hook_text|%s
 msg.hook_run_failed|Hook %s failed with status %s
 msg.hook_unknown|Unknown hook '%s' (ignored)
 msg.hook_disabled_by_list|%s() is disabled by HOOKS_DISABLE; remove it from the list to run it.
+msg.hook_no_prompt_final_cleanup|final_cleanup() cannot prompt; using the default.
+msg.hook_final_cleanup_failed|final_cleanup() failed with status %s; continuing.

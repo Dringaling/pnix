@@ -7,3 +7,5 @@ msg.hook_text|%s
 msg.hook_run_failed|Hook %s lỗi với mã %s
 msg.hook_unknown|Hook không rõ '%s' (bỏ qua)
 msg.hook_disabled_by_list|%s() bị tắt bởi HOOKS_DISABLE; xoá khỏi danh sách để chạy lại.
+msg.hook_no_prompt_final_cleanup|final_cleanup() không được hỏi; dùng giá trị mặc định.
+msg.hook_final_cleanup_failed|final_cleanup() lỗi với mã %s; tiếp tục.

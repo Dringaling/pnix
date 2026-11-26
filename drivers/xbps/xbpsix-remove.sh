@@ -123,6 +123,10 @@ PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
 
 log_info_t msg.profile_metapackage "$(basename "$CONF_FILE")" "$PKG_NAME"
 
+# final_cleanup runs on every exit; the composed trap also removes TMP_DIR.
+trap pnix_hook_exit_trap EXIT
+trap 'exit 130' INT TERM HUP
+
 pnix_hook_run pre_remove remove remove
 
 # ------------------------------------------------------------------------------

@@ -124,6 +124,41 @@ pnix_hook_run() {
   return "$rc"
 }
 
+# EXIT trap for install/remove drivers: run final_cleanup even on failure,
+# then clean the build directory. The hook must never change the exit status.
+pnix_hook_exit_trap() {
+  local rc=$?
+  set +e
+  if [ "${PNIX_HOOK_EXITING:-0}" = "1" ]; then
+    pnix_cleanup_tmpdir "${TMP_DIR:-}"
+    exit "$rc"
+  fi
+  PNIX_HOOK_EXITING=1
+  if [ "$rc" -eq 0 ]; then
+    PNIX_HOOK_RESULT=ok
+  else
+    PNIX_HOOK_RESULT="failed:$rc"
+  fi
+  export PNIX_HOOK_RESULT
+  local hook_rc=0
+  pnix_hook_run final_cleanup || hook_rc=$?
+  if [ "$hook_rc" -ne 0 ]; then
+    log_warn_t msg.hook_final_cleanup_failed "$hook_rc"
+  fi
+  pnix_cleanup_tmpdir "${TMP_DIR:-}"
+  exit "$rc"
+}
+
+# final_cleanup must not block on a prompt. Return 0 when the guard applies.
+pnix_hook_no_prompt_guard() {
+  [ "${PNIX_HOOK:-}" = "final_cleanup" ] || return 1
+  if [ "${PNIX_HOOK_NO_PROMPT_WARNED:-0}" != "1" ]; then
+    log_warn_t msg.hook_no_prompt_final_cleanup
+    PNIX_HOOK_NO_PROMPT_WARNED=1
+  fi
+  return 0
+}
+
 # --- UI facade ---------------------------------------------------------------
 # Hooks call these instead of pnix_ui_* so ui.sh can change without breaking
 # third-party hooks.
@@ -141,10 +176,18 @@ pnix_hook_err() {
 }
 
 pnix_hook_confirm() {
+  if pnix_hook_no_prompt_guard; then
+    PNIX_NO_PROMPT=1 pnix_ui_confirm "$@"
+    return $?
+  fi
   pnix_ui_confirm "$@"
 }
 
 pnix_hook_ask() {
+  if pnix_hook_no_prompt_guard; then
+    PNIX_NO_PROMPT=1 pnix_ui_ask "$@"
+    return $?
+  fi
   pnix_ui_ask "$@"
 }
 
