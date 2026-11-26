@@ -6,7 +6,7 @@ Backend driver for `pnix-install` on Void Linux. Builds a metapackage with `xbps
 
     xbpsix-install <profile.conf> [--no-hooks] [-- xbps-install-flags]
 
-    --no-hooks   Skip post_install() for this run (wins over HOOKS).
+    --no-hooks   Skip all hooks for this run (wins over HOOKS/HOOKS_DISABLE).
 
 ## xbps-install flags (after `--`)
 
@@ -30,7 +30,8 @@ Run `xbps-install -h` for the full list.
                                  Forwarded to xbps-create.
     LICENSE                      Single SPDX identifier (default: CC0-1.0), passed as `-l`.
                                  Invalid values fall back to CC0-1.0 with a warning.
-    HOOKS                        Run post_install() (default: true); false disables it.
+    HOOKS                        Run hooks (default: true); false disables all.
+    HOOKS_DISABLE                Space-separated hooks to skip (default: none).
 
 ## Behavior
 
@@ -40,4 +41,4 @@ Run `xbps-install -h` for the full list.
 - Adds the ownership tag `pnix-<token>` to TAGS (metadata only; the name is the identity).
 - Pre-requisite stages are built as `pnix-<token>-<NAME>-r<N>` and installed first, one transaction per stage (create -> rindex -> install), so a stage can enable repositories used by later stages.
 - When `SRC_DEPS` is set, installs the auto-provisioned `xbps-src-tools` profile and builds/installs each source package with `drivers/xbps/xbpsix-src.sh` before the metapackage; source names are added to `DEPS` and marked as automatic dependencies, so they are not reported as manual installs and `pnix-gc` can clean them up.
-- `HOOKS` (default true) controls `post_install()`: `HOOKS=false` or `--no-hooks` skips it and logs a warning when hooks exist. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `post_install()` if defined and unsets it. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+- `HOOKS` (default true) controls all hooks: `HOOKS=false` or `--no-hooks` skips them and logs a warning when hooks exist. `HOOKS_DISABLE` skips individual hooks. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `pre_install`/`pre_upgrade` before the build and `post_install`/`post_upgrade` after it; `final_cleanup` runs on exit. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.

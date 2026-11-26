@@ -102,7 +102,7 @@ Kết quả:
 ```text
 cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + danh sách gói
-└── desktop-hooks.sh    # hook tuỳ chọn (post_install/post_remove)
+└── desktop-hooks.sh    # hook tuỳ chọn (vòng đời cài/gỡ)
 profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
@@ -174,8 +174,13 @@ Tuỳ chọn:
   profile, nên chúng không bị coi là cài thủ công và `pnix-gc` dọn được khi
   profile bị gỡ.
 - `WARNING="..."`: cảnh báo hiển thị trước khi cài. Có thể nhiều dòng.
-- `HOOKS=true`: bật/tắt `post_install()`/`post_remove()`; mặc định bật. Đặt
-  `false` để tắt cho profile đó.
+- `HOOKS=true`: công tắc tổng (mặc định bật). `HOOKS=false` tắt tất cả.
+- `HOOKS_DISABLE="post_remove pre_upgrade"`: tắt riêng từng hook; hook được
+  định nghĩa vẫn chạy mặc định.
+- `CONFIG_PATHS`/`NOTES`: file profile sở hữu và ghi chú hiện sau khi cài.
+- `REMOVE_CONFIG_PROMPT=true`: hỏi trước khi chuyển `CONFIG_PATHS` vào thùng
+  rác khi remove (mặc định bật; câu hỏi mặc định Không).
+- Vòng đời hook và API `pnix_hook_*`: xem `docs/hooks-guide.vi.md`.
 
 Khi profile có `WARNING`, `pnix-install` in cảnh báo rồi hỏi:
 
@@ -298,8 +303,8 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 
 **Hook bị tắt**
 
-- `HOOKS=false` trong profile hoặc cờ `--no-hooks`. pnix in `[WARN]` nếu profile
-  có hook nhưng bị tắt.
+- `HOOKS=false` hoặc `--no-hooks` tắt tất cả; `HOOKS_DISABLE` chỉ tắt các hook
+  được liệt kê. pnix in `[WARN]` nếu hook có thật nhưng bị bỏ qua.
 
 **Câu hỏi `[y/N]`**
 
@@ -322,7 +327,7 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 | Profile | File mô tả nhóm gói cần cài. |
 | Metapackage | Gói mồi không chứa code, chỉ kéo dependency. |
 | Repo | Kho chứa gói phần mềm. |
-| Hook | Hàm chạy sau khi cài/gỡ (`post_install`, `post_remove`). |
+| Hook | Hàm chạy quanh cài/gỡ (`pre_*`, `post_*`, `final_cleanup`). |
 | VUR | Void User Repository, kho do người dùng cộng đồng quản lý. |
 | `PNIX_LANG` | Mã ngôn ngữ log/help (`en`, `vi`, ...). |
 

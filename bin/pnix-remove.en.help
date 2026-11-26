@@ -16,7 +16,7 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 | --- | --- |
 | `-u, --unused` | Move the real profile directory (or single-file `.conf`) into `unused/<distro>/`, hooks included. A timestamp suffix is added on collision. |
 | `--gc` | Run `pnix-gc` automatically after a successful removal. |
-| `--no-hooks` | Skip `post_remove()` for this run, regardless of the profile's `HOOKS` value. |
+| `--no-hooks` | Skip all hooks and the config-trash prompt for this run. |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend. |
 
@@ -29,7 +29,8 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 - On success, drops the `BUILD` records of the package and its helpers from `.pnix.state`, so a later install rebuilds instead of reporting "up to date".
 - `profiles/<distro>/` only ever holds symlinks: a symlink entry is removed; a real directory/file entry is first moved into `cached_profiles/<distro>/` (the profile is deactivated, data kept).
 - With `-u`, the cached profile directory (or a flat `.conf`) is archived into `unused/<distro>/`, including `<name>-hooks.sh`, and any dangling cached symlink is removed. A name collision keeps the cached profile and archives the incoming entry instead.
-- `HOOKS` (optional, default enabled) controls `post_remove()`: `HOOKS=false` skips it, and `--no-hooks` overrides the profile. When hooks are disabled the hooks file is not validated and pnix warns if the profile defines hooks. `post_remove()` is loaded from `<name>-hooks.sh` when present; inline hooks in the `.conf` still work when enabled.
+- `HOOKS` (optional, default enabled) controls all hooks: `HOOKS=false` skips them, and `--no-hooks` overrides the profile. `HOOKS_DISABLE` disables individual hooks. When hooks are disabled the hooks file is not validated and pnix warns if the profile defines hooks. Hooks are loaded from `<name>-hooks.sh` when present; inline hooks in the `.conf` still work when enabled.
+- `CONFIG_PATHS` (optional) lists files the profile owns. After the backend succeeds, pnix asks whether to move them to the desktop trash (default no; skipped by `REMOVE_CONFIG_PROMPT=false`, `--no-hooks`, `PNIX_NO_PROMPT=1` or a non-interactive run). Only paths under `$HOME` are accepted; files are never deleted in place. See `docs/hooks-guide.en.md`.
 - Without `--gc`, prompts `[y/N]` before running `pnix-gc`.
 
 ## Examples

@@ -64,6 +64,7 @@ builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 
 - `docs/README.md` - user documentation index
 - `docs/user-guide.en.md`, `docs/user-guide.vi.md` - beginner guides
+- `docs/hooks-guide.en.md`, `docs/hooks-guide.vi.md` - profile hook API and lifecycle
 - `tests/ENVIRONMENT.md` - environment-only switches and test hooks
 
 Vendor documentation is shipped as per-tool zip files under `vendor/`;

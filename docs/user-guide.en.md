@@ -99,7 +99,7 @@ This creates:
 ```text
 cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + package list
-└── desktop-hooks.sh    # optional post_install/post_remove hooks
+└── desktop-hooks.sh    # optional lifecycle hooks
 profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
@@ -174,8 +174,13 @@ Optional fields:
   dependencies of the profile, so they are not listed as manual installs and
   `pnix-gc` can remove them once the profile is gone.
 - `WARNING="..."`: text shown before installing; may span multiple lines.
-- `HOOKS=true`: enable/disable `post_install()`/`post_remove()`; enabled by default.
-  Set `false` to skip hooks for that profile.
+- `HOOKS=true`: global hook switch (default enabled). `HOOKS=false` skips all.
+- `HOOKS_DISABLE="post_remove pre_upgrade"`: disable individual hooks; defined
+  hooks run by default.
+- `CONFIG_PATHS`/`NOTES`: files the profile owns and notes shown after install.
+- `REMOVE_CONFIG_PROMPT=true`: ask before moving `CONFIG_PATHS` to the trash on
+  remove (default enabled; the prompt defaults to no).
+- Hook lifecycle and the `pnix_hook_*` API: see `docs/hooks-guide.en.md`.
 
 When a profile has `WARNING`, `pnix-install` prints it and asks:
 
@@ -298,8 +303,8 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 
 **Hooks are disabled**
 
-- `HOOKS=false` in the profile or the `--no-hooks` flag. pnix prints `[WARN]`
-  when a profile defines hooks but they are skipped.
+- `HOOKS=false` or `--no-hooks` disables all hooks; `HOOKS_DISABLE` disables
+  only the listed ones. pnix prints `[WARN]` when a defined hook is skipped.
 
 **A `[y/N]` question**
 
@@ -322,7 +327,7 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 | Profile | A file describing a group of packages to install. |
 | Metapackage | A package with no code that only pulls dependencies. |
 | Repo | A package repository. |
-| Hook | A function run after install/remove (`post_install`, `post_remove`). |
+| Hook | A function run around install/remove (`pre_*`, `post_*`, `final_cleanup`). |
 | VUR | Void User Repository, a community-managed repository. |
 | `PNIX_LANG` | Log/help language code (`en`, `vi`, ...). |
 

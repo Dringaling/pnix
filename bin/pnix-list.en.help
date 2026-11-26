@@ -43,7 +43,9 @@ profile name, path, or metadata. No match exits non-zero.
 - `WARNING`, `REPOS`, `PRE_DEPS`, `SRC_DEPS`, Nix installables;
 - every dependency with its comment/reason;
 - the full hooks script (or inline hooks);
-- when hooks run: `post_install()` after install, `post_remove()` after remove;
+- `HOOKS`/`HOOKS_DISABLE` and the state of every lifecycle hook;
+- `CONFIG_PATHS` and `NOTES`, when declared;
+- when hooks run: `pre_*`/`post_*` around install/upgrade/remove, `final_cleanup` on exit;
 - a safety warning about running unreviewed Bash.
 
 `--details` only reads files. It does not execute the profile or its hooks.
