@@ -12,30 +12,28 @@ if ! declare -F pnix_preview_line_deps > /dev/null 2>&1; then
   . "${BASH_SOURCE[0]%/*}/preview-fields.sh"
 fi
 
+pnix_search_query_driver() {
+  local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
+  [ -x "$driver" ] || return 1
+  printf '%s\n' "$driver"
+}
+
 pnix_search_installed_cache() {
-  local cache="${1:-}" pkgver pkg ver
+  local cache="${1:-}" driver
   : > "$cache"
-  command -v xbps-query > /dev/null 2>&1 || return 0
-  while IFS= read -r line; do
-    case "$line" in
-      'ii '*) ;;
-      *) continue ;;
-    esac
-    pkgver="${line#ii }"
-    pkgver="${pkgver%% *}"
-    if [[ "$pkgver" =~ ^(.+)-([0-9][^-]*)$ ]]; then
-      pkg="${BASH_REMATCH[1]}"
-      ver="${BASH_REMATCH[2]}"
-    else
-      pkg="$pkgver"
-      ver="-"
-    fi
-    printf '%s\t%s\n' "$pkg" "$ver" >> "$cache"
-  done < <(xbps-query -l 2> /dev/null || true)
+  driver="$(pnix_search_query_driver)" || return 1
+  "$driver" --installed > "$cache" 2> /dev/null || return 1
+}
+
+pnix_search_installed_manual() {
+  local driver
+  driver="$(pnix_search_query_driver)" || return 1
+  "$driver" --manual 2> /dev/null
 }
 
 pnix_search_installed_version() {
   local package="$1" cache="${PNIX_SEARCH_CACHE:-}" pkg ver
+  [ "${PNIX_SEARCH_INSTALLED_KNOWN:-1}" = "0" ] && return 2
   [ -n "$cache" ] && [ -f "$cache" ] || return 1
   while IFS=$'\t' read -r pkg ver; do
     if [ "$pkg" = "$package" ]; then

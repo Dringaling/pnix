@@ -14,13 +14,15 @@ pnix_preview_line_source() {
 
 pnix_preview_line_status() {
   local -n c="$1"
-  local ver value
+  local ver value rc
   [ "${c[context]}" = "package" ] || return 0
-  if ver="$(pnix_search_installed_version "${c[name]}")"; then
-    value="$(pnix_msg msg.search_preview_installed "$ver")"
-  else
-    value="$(pnix_msg msg.search_preview_not_installed)"
-  fi
+  ver="$(pnix_search_installed_version "${c[name]}")"
+  rc=$?
+  case "$rc" in
+    0) value="$(pnix_msg msg.search_preview_installed "$ver")" ;;
+    2) value="$(pnix_msg msg.search_preview_status_unknown)" ;;
+    *) value="$(pnix_msg msg.search_preview_not_installed)" ;;
+  esac
   printf '%s: %s\n' "$(pnix_preview_label @status)" "$value"
 }
 

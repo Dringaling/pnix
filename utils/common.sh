@@ -130,23 +130,17 @@ pnix_require_nonroot() {
 
 # Refuse recursive/dependency removal flags forwarded by the user.
 # pnix-remove may only remove its own metapackage and helpers; orphan cleanup is
-# pnix-gc's job. Never allow xbps-remove -R, pacman -Rs/-Rns, apt autoremove, ...
+# pnix-gc's job. The backend-specific flag table lives in
+# drivers/<backend>/remove-guards.sh so this shared file stays neutral.
 # Usage: pnix_reject_recursive_flags <backend> [flags...]
 pnix_reject_recursive_flags() {
-  local backend="${1:-}" flag
+  local backend="${1:-}" guard
   shift || true
-  for flag in "$@"; do
-    case "$backend:$flag" in
-      xbps:-R* | xbps:--recursive*) ;;
-      pacman:-s | pacman:-[!-]*s* | pacman:--recursive*) ;;
-      apt:--autoremove* | apt:--auto-remove*) ;;
-      *) continue ;;
-    esac
-    log_err_t msg.refusing_recursive_dependency_removal_flag "$flag"
-    log_err_t msg.pnix_remove_only_removes_its_own
-    return 1
-  done
-  return 0
+  guard="${PNIX_ROOT:-}/drivers/${backend}/remove-guards.sh"
+  [ -r "$guard" ] || return 0
+  # shellcheck source=/dev/null
+  . "$guard"
+  pnix_backend_reject_recursive_flags "$@"
 }
 
 # ------------------------------------------------------------------------------
@@ -246,7 +240,8 @@ _pnix_sha256_stdin() {
 }
 
 # Normalized, de-duplicated names from SRC_DEPS (comments/blank lines ignored).
-# Returns 1 on an invalid package name.
+# Returns 1 on an invalid package name. Source builds are xbps-only, so only
+# drivers/xbps calls this; it is a generic validator, not package-manager code.
 pnix_src_deps_list() {
   local raw="${1:-}" line name
   local -A seen=()

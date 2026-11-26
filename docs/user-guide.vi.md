@@ -167,7 +167,7 @@ DEPS="
 
 Tuỳ chọn:
 
-- `REPOS`: kho ngoài/VUR, ví dụ `REPOS="https://repo.example.org/x86_64"`.
+- `REPOS`: kho ngoài/VUR (chỉ Void/xbps), ví dụ `REPOS="https://repo.example.org/x86_64"`.
 - `PRE_DEPS`: các cụm cài trước (repo, keyring, tooling), mỗi cụm cách nhau `---`.
 - `SRC_DEPS`: gói build bằng `xbps-src` (chỉ Void), ví dụ `google-chrome`.
   pnix tự cài tooling build và đánh dấu các gói đã build là dependency của
@@ -227,8 +227,8 @@ pnix-install fcitx5-lotus -- -Suf  # cập nhật toàn hệ thống kiểu xbps
 Khi chạy tương tác, profile đã up to date sẽ hỏi
 `Update installed packages? [Y/n]`; Enter là có. Lần chạy non-interactive bỏ
 qua cập nhật trừ khi có `-u`, `-y`, hoặc `PNIX_UPDATE=1`; `--assume-no` luôn bỏ
-qua. Profile có `REPOS` sẽ chuyển repo đó vào lệnh cập nhật, nhờ vậy gói từ kho
-ngoài nhận được version mới.
+qua. Profile có `REPOS` (chỉ Void/xbps) sẽ chuyển repo đó vào lệnh cập nhật,
+nhờ vậy gói từ kho ngoài nhận được version mới.
 
 pnix **không bao giờ** xoá đệ quy dependency. Dọn gói mồ côi là việc của
 `pnix-gc`, và mặc định luôn hỏi trước.
@@ -331,10 +331,12 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 
 ## 9. An toàn và giới hạn
 
-- pnix không tự thêm repo hệ thống; repo ngoài do profile khai báo qua `REPOS`.
+- pnix không tự thêm repo hệ thống; profile Void/xbps khai báo repo ngoài qua
+  `REPOS`.
 - Build từ source cần `void-packages` và có thể mất vài phút/lần đầu.
 - Profile là bash và được source; chỉ dùng profile bạn tin tưởng.
-- Kiểm tra `WARNING`, `REPOS`, `SRC_DEPS` trước khi cài profile lạ.
+- Kiểm tra `WARNING`, `REPOS`, `SRC_DEPS` (hai field sau chỉ có ở xbps) trước
+  khi cài profile lạ.
 - Dự án đang thử nghiệm; sao lưu dữ liệu quan trọng trước thay đổi lớn.
 
 ## 10. Từ điển nhanh

@@ -62,8 +62,9 @@ pnix-search --explain văn bản
 - In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
   cancels. Gum menus keep their built-in keys.
 - Repository search needs an English keyword from `catalog/keyword-map.tsv`.
-- The installed status comes from `xbps-query -l`. Preview lists profile and
-  package dependencies with a count; package lookups are cached.
+- The installed status comes from the active backend's query driver. Preview
+  lists profile and package dependencies with a count; package lookups are
+  cached.
 - Use `Shift+↑`/`Shift+↓` to scroll the preview pane.
 - Preview fields and order come from `pnix.fzf.conf` (`[profile]`/`[package]`,
   `fields = ...`). Special fields start with `@`; missing fields are skipped.

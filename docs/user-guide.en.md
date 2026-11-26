@@ -167,7 +167,7 @@ DEPS="
 
 Optional fields:
 
-- `REPOS`: external/VUR repositories, e.g. `REPOS="https://repo.example.org/x86_64"`.
+- `REPOS`: external/VUR repositories (Void/xbps only), e.g. `REPOS="https://repo.example.org/x86_64"`.
 - `PRE_DEPS`: stages installed before the metapackage; separate stages with `---`.
 - `SRC_DEPS`: packages built with `xbps-src` (Void only), e.g. `google-chrome`.
   pnix installs the build tooling for you and marks the built packages as
@@ -227,8 +227,9 @@ pnix-install fcitx5-lotus -- -Suf  # xbps-specific full update
 On an interactive run, an unchanged profile asks
 `Update installed packages? [Y/n]`; Enter means yes. Non-interactive runs skip
 the update unless `-u`, `-y`, or `PNIX_UPDATE=1` asks for it, and `--assume-no`
-always skips. Profiles with `REPOS` pass those repositories to the update, which
-is how packages from third-party repositories receive new versions.
+always skips. Profiles with `REPOS` (xbps only) pass those repositories to the
+update, which is how packages from third-party repositories receive new
+versions.
 
 pnix never removes dependencies recursively. Orphan cleanup belongs to
 `pnix-gc`, and it asks first by default.
@@ -331,10 +332,12 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 
 ## 9. Safety and limits
 
-- pnix does not add system repositories; profiles declare external repos in `REPOS`.
+- pnix does not add system repositories; Void/xbps profiles declare external
+  repos in `REPOS`.
 - Source builds need `void-packages` and can take several minutes on the first run.
 - Profiles are Bash and are sourced; only use profiles you trust.
-- Review `WARNING`, `REPOS` and `SRC_DEPS` before installing an unknown profile.
+- Review `WARNING`, `REPOS` and `SRC_DEPS` (the last two are xbps-only) before
+  installing an unknown profile.
 - The project is experimental; back up important data before large changes.
 
 ## 10. Quick glossary

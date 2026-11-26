@@ -87,7 +87,11 @@ PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-rows.XXXXXX")"
 PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-deps.XXXXXX")"
 export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_DEPS_CACHE
 trap 'rm -f "$PNIX_SEARCH_CACHE" "$PNIX_SEARCH_ROWS_FILE" "$PNIX_SEARCH_DEPS_CACHE"' EXIT
-pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
+if pnix_search_installed_cache "$PNIX_SEARCH_CACHE"; then
+  export PNIX_SEARCH_INSTALLED_KNOWN=1
+else
+  export PNIX_SEARCH_INSTALLED_KNOWN=0
+fi
 
 ROWS=""
 if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
@@ -108,11 +112,9 @@ if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profiles" ]; then
   done
 fi
 if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "installed" ]; then
-  if command -v xbps-query > /dev/null 2>&1; then
-    while IFS= read -r package; do
-      [ -n "$package" ] && ROWS="${ROWS}repo"$'\t'"${package}"$'\t'"installed"$'\t'"-"$'\t'"yes"$'\t'"-"$'\n'
-    done < <(xbps-query -m 2> /dev/null || true)
-  fi
+  while IFS= read -r package; do
+    [ -n "$package" ] && ROWS="${ROWS}repo"$'\t'"${package}"$'\t'"installed"$'\t'"-"$'\t'"yes"$'\t'"-"$'\n'
+  done < <(pnix_search_installed_manual || true)
 fi
 
 MERGED="$(printf '%s' "$ROWS" | pnix_search_merge)"

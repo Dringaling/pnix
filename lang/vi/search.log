@@ -24,6 +24,7 @@ msg.search_preview_hooks_yes|có
 msg.search_preview_hooks_no|không
 msg.search_preview_installed|đã cài %s
 msg.search_preview_not_installed|chưa cài
+msg.search_preview_status_unknown|không rõ
 msg.search_xbps_missing|Không có xbps-query.
 msg.preview_field_source|Nguồn
 msg.preview_field_name|Tên

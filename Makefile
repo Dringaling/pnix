@@ -22,6 +22,7 @@ test:
 lint:
 	@shfmt -w .
 	@shellcheck -x bin/*.sh drivers/*/*.sh utils/*.sh scripts/*.sh install.sh uninstall.sh tests/cleanup.sh tests/helper.bash tests/mocks/*
+	@scripts/check-frontend-neutral.sh
 
 install:
 	@DESTDIR="$(DESTDIR)" PREFIX="$(PREFIX)" bash $(CURDIR)/install.sh

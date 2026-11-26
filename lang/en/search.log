@@ -24,6 +24,7 @@ msg.search_preview_hooks_yes|yes
 msg.search_preview_hooks_no|no
 msg.search_preview_installed|installed %s
 msg.search_preview_not_installed|not installed
+msg.search_preview_status_unknown|unknown
 msg.search_xbps_missing|xbps-query is not available.
 msg.preview_field_source|Source
 msg.preview_field_name|Name
