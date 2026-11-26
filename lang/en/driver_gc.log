@@ -26,6 +26,7 @@ msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Would remove %s stale m
 msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Checking orphaned packages and the package cache...
 msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Current orphan packages that 'xbps-remove -o' would remove:
 msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Note: after the %s metapackage(s) from step [1/2] are actually removed,
+msg.dry_run_orphan_dependencies_note|            their exclusive dependencies will also appear in this orphan list.
 msg.dry_run_would_clean_the_download|  [DRY-RUN] Would clean the download cache in /var/cache/xbps (equivalent to xbps-remove -O).
 msg.cleaning_orphaned_packages_and_the_package|--> Cleaning orphaned packages and the package cache...
 msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)

@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------
-# 1. ĐỊNH VỊ THƯ MỤC DỰ ÁN
+# 1. LOCATE PROJECT DIRECTORY
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
@@ -16,7 +16,7 @@ PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
-# 2. NẠP THƯ VIỆN DÙNG CHUNG
+# 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
 # shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/detect.sh"
@@ -34,7 +34,7 @@ UNUSED_DIR="${PNIX_PROFILES_ROOT}/unused/${PNIX_DISTRO}"
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 
 # ------------------------------------------------------------------------------
-# 3. XỬ LÝ THAM SỐ ĐẦU VÀO
+# 3. PARSE ARGUMENTS
 # ------------------------------------------------------------------------------
 CLEAN_UNUSED=false
 DRY_RUN=false
@@ -78,8 +78,9 @@ if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
 fi
 
-# Token sở hữu quyết định tên package của mọi profile. Thiếu token thì không
-# thể lập active-list an toàn, nên dừng lại thay vì coi tất cả là rác.
+# The ownership token determines every profile package name. Without a
+# token the active list cannot be built safely, so stop instead of treating
+# everything as garbage.
 PNIX_TOKEN="$(pnix_token)" || {
   log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
   exit 1
@@ -87,7 +88,7 @@ PNIX_TOKEN="$(pnix_token)" || {
 export PNIX_TOKEN
 
 # ------------------------------------------------------------------------------
-# 4. KIỂM TRA SYMLINK HỎNG TRONG PROFILES/
+# 4. CHECK FOR BROKEN SYMLINKS IN PROFILES/
 # ------------------------------------------------------------------------------
 pnix_msg msg.1_3_scanning_broken_symlinks_in "${PROFILES_DIR}"
 BROKEN_LINKS=()
@@ -112,9 +113,9 @@ else
   pnix_msg msg.no_broken_symlinks_found
 fi
 
-# profiles/ chỉ nên chứa symlink: thư mục/file thật được đưa về
-# cached_profiles/<distro>/<name>/ rồi link ngược lại. Trùng tên thì chỉ cảnh
-# báo, không xoá.
+# profiles/ must only contain symlinks: real directories/files are moved into
+# cached_profiles/<distro>/<name>/ and linked back. On a name collision, warn
+# instead of deleting.
 pnix_msg msg.1b_3_normalizing_non_symlink_entries "${PROFILES_DIR}"
 REAL_ENTRIES=()
 shopt -s nullglob
@@ -153,13 +154,13 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 5. ĐỌC DANH SÁCH PACKAGE HỢP LỆ
+# 5. READ THE LIST OF VALID PACKAGES
 # ------------------------------------------------------------------------------
 pnix_msg msg.2_3_building_the_active_package
 declare -A ACTIVE_PACKAGES=()
 while IFS= read -r conf; do
   [ -n "$conf" ] || continue
-  # Bỏ qua nếu file là symlink gãy
+  # Skip broken symlinks
   [ -e "$conf" ] || continue
 
   NAME=""
@@ -185,7 +186,7 @@ if [ "$TOTAL_PROFILES" -gt 0 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 6. CHUYỂN GIAO CHO DRIVER BACKEND
+# 6. HAND OFF TO THE BACKEND DRIVER
 # ------------------------------------------------------------------------------
 pnix_msg msg.3_3_handing_off_to_backend "${PNIX_BACKEND}"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-gc.sh"
@@ -203,7 +204,7 @@ if [ "$BACKEND_RC" -ne 0 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. XỬ LÝ THƯ MỤC UNUSED/ (NẾU CÓ CỜ --unused)
+# 7. CLEAN THE unused/ DIRECTORY (WITH --unused)
 # ------------------------------------------------------------------------------
 if [ "$CLEAN_UNUSED" = true ]; then
   pnix_msg msg.extra_checking_directory "${UNUSED_DIR}"

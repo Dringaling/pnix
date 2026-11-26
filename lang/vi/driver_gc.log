@@ -26,6 +26,7 @@ msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Sẽ gỡ bỏ %s metap
 msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Kiểm tra thư viện mồ côi (orphans) và cache gói...
 msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Danh sách orphan packages hiện tại sẽ bị xóa bởi 'xbps-remove -o':
 msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Lưu ý: Sau khi %s metapackage ở bước [1/2] thực sự bị gỡ,
+msg.dry_run_orphan_dependencies_note|            các dependency độc quyền của chúng sẽ xuất hiện thêm trong danh sách orphan này.
 msg.dry_run_would_clean_the_download|  [DRY-RUN] Sẽ dọn sạch cache tải về trong /var/cache/xbps (tương đương xbps-remove -O).
 msg.cleaning_orphaned_packages_and_the_package|--> Đang dọn thư viện mồ côi và làm sạch cache gói...
 msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)

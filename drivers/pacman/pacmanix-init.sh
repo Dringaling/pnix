@@ -31,28 +31,6 @@ PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
 
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
 
-FALLBACK_TEMPLATE='NAME="__NAME__"
-VERSION="1.0_1"
-DESC="Metapackage dependencies for __NAME__"
-DEPS="
-"
-REPOS=""
-TAGS="pnix metapackage"
-ARCH="noarch"
-MAINTAINER="pnix <pnix@localhost>"
-HOMEPAGE="https://github.com/Dringaling/pnix"
-LICENSE="CC0-1.0"
-BUILT_WITH="pnix-0.1"
-COMPRESSION="zstd"
-LONG_DESC="
-Metapackage managed by pnix.
-Do not install/remove sub-packages manually; Edit this profile and reinstall by pnix-install instead.
-Profile được quản lý bởi pnix.
-Không nên tự ý gỡ gói con; hãy sửa profile này rồi cài lại bằng pnix-install.
-"
-FORCE="true"
-'
-
 # Hooks stub used when no hooks template exists.
 FALLBACK_HOOKS='# Hooks for the __NAME__ profile (sourced by the backend drivers).
 #
@@ -406,15 +384,14 @@ if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ] || [ -e "${CACHED_DIR}/${CONF_FILENA
   exit 1
 fi
 
-mkdir -p "$DEST_DIR"
-
-if [ -n "$SELECTED_TEMPLATE" ]; then
-  log_info_t msg.creating_from_template "${CONF_FILENAME}" "$(basename "$SELECTED_TEMPLATE")"
-  cp "$SELECTED_TEMPLATE" "$DEST_FILE"
-else
-  log_info_t msg.no_template_found_using_built_in
-  printf '%s' "${FALLBACK_TEMPLATE//__NAME__/${BASE_NAME}}" > "$DEST_FILE"
+if [ -z "$SELECTED_TEMPLATE" ]; then
+  log_err_t msg.template_not_found_in "$DEFAULT_TEMPLATE_NAME" "$TEMPLATES_DIR"
+  exit 1
 fi
+
+mkdir -p "$DEST_DIR"
+log_info_t msg.creating_from_template "${CONF_FILENAME}" "$(basename "$SELECTED_TEMPLATE")"
+cp "$SELECTED_TEMPLATE" "$DEST_FILE"
 
 # Normalize NAME / DESC
 if grep -q '^NAME=' "$DEST_FILE"; then

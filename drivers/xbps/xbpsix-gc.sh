@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------
-# 1. ĐỊNH VỊ THƯ MỤC DỰ ÁN & NẠP THƯ VIỆN
+# 1. LOCATE PROJECT DIRECTORY & LOAD LIBRARIES
 # ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
@@ -28,7 +28,7 @@ if [ -n "${BATS_TEST_TMPDIR:-}" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 2. XỬ LÝ THAM SỐ ĐẦU VÀO
+# 2. PARSE ARGUMENTS
 # ------------------------------------------------------------------------------
 ACTIVE_LIST=""
 DRY_RUN=false
@@ -73,7 +73,7 @@ TOKEN="$(pnix_token)" || {
   exit 1
 }
 
-# Chuyển danh sách active thành mảng để tra cứu nhanh
+# Convert the active list into an associative array for fast lookup
 declare -A ACTIVE_PACKAGES=()
 for pkg in $ACTIVE_LIST; do
   ACTIVE_PACKAGES["$pkg"]=1
@@ -86,7 +86,7 @@ if [ "$DRY_RUN" = true ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 3. ĐỐI CHIẾU VÀ TÌM METAPACKAGE THỪA
+# 3. COMPARE AND FIND STALE METAPACKAGES
 # ------------------------------------------------------------------------------
 pnix_msg msg.1_2_comparing_metapackages_pnix_with "${TOKEN}"
 TO_REMOVE=()
@@ -101,7 +101,8 @@ fi
 for pkg_name in "${MANUAL_NAMES[@]}"; do
   [ -n "$pkg_name" ] || continue
 
-  # Chỉ gói mang đúng token sở hữu mới thuộc pnix; --force chấp nhận token bất kỳ
+  # Only packages with the exact ownership token belong to pnix; --force
+  # accepts any token.
   if [ "$FORCE" = true ]; then
     pnix_pkg_name_matches "$pkg_name" any || continue
   elif ! pnix_pkg_name_matches "$pkg_name"; then
@@ -144,7 +145,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 4. QUÉT VÀ DỌN THƯ VIỆN MỒ CÔI (ORPHANS) & CACHE
+# 4. SCAN AND CLEAN ORPHAN LIBRARIES & CACHE
 # ------------------------------------------------------------------------------
 pnix_msg msg.2_2_checking_orphaned_packages_and_2
 if [ "$DRY_RUN" = true ]; then
@@ -160,7 +161,7 @@ if [ "$DRY_RUN" = true ]; then
 
   if [ ${#TO_REMOVE[@]} -gt 0 ]; then
     pnix_msg msg.dry_run_note_after_the_metapackage "${#TO_REMOVE[@]}"
-    echo "            các dependency độc quyền của chúng sẽ xuất hiện thêm trong danh sách orphan này."
+    pnix_msg msg.dry_run_orphan_dependencies_note
   fi
   pnix_msg msg.dry_run_would_clean_the_download
 else
@@ -169,7 +170,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 5. DỌN WORKSPACE XBPS-SRC (hỏi xác nhận, trừ khi -y/--assume-no được truyền)
+# 5. CLEAN THE XBPS-SRC WORKSPACE (ask unless -y/--assume-no)
 # ------------------------------------------------------------------------------
 # Returns 0 when the user agrees, 1 otherwise. Precedence:
 #   --assume-no (always no) > -y/--yes/--assume-yes/--no-confirm (always yes)
