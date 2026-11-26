@@ -472,6 +472,14 @@ install_one() {
     return 1
   fi
 
+  local summary_pkg summary_rec
+  summary_pkg="$(pnix_pkg_name "$stem" 2> /dev/null || true)"
+  summary_rec=""
+  if [ -n "$summary_pkg" ]; then
+    summary_rec="$(pnix_record_get "$summary_pkg" || true)"
+  fi
+  pnix_print_install_summary "$REGISTERED_CONF" "$summary_pkg" "${summary_rec#* }"
+
   if [ "$DO_LINK" = true ]; then
     local link_name target
     link_name="$(basename "$REGISTERED_ENTRY")"

@@ -9,3 +9,9 @@ msg.hook_unknown|Hook không rõ '%s' (bỏ qua)
 msg.hook_disabled_by_list|%s() bị tắt bởi HOOKS_DISABLE; xoá khỏi danh sách để chạy lại.
 msg.hook_no_prompt_final_cleanup|final_cleanup() không được hỏi; dùng giá trị mặc định.
 msg.hook_final_cleanup_failed|final_cleanup() lỗi với mã %s; tiếp tục.
+msg.hook_installed|Đã cài %s
+msg.hook_config_files|File cấu hình:
+msg.hook_notes|Ghi chú:
+msg.hook_remove_config|Chuyển cấu hình của '%s' vào thùng rác?
+msg.hook_config_moved|Đã chuyển vào thùng rác: %s
+msg.hook_trash_failed|Không chuyển được %s vào thùng rác.

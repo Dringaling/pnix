@@ -216,7 +216,7 @@ pnix_list_hook_defined() {
 # Print the full detail view for one entry. Never executes the profile/hooks.
 pnix_list_details() {
   local distro="$1" target="$2" source_filter="$3" include_all="$4"
-  local line source name path conf version desc warning
+  local line source name path conf version desc warning config_paths notes
   local -a rows=() exact=()
   while IFS=$'\t' read -r source name path conf; do
     [ -n "$name" ] || continue
@@ -286,6 +286,17 @@ pnix_list_details() {
     [ -n "$name" ] || continue
     printf '  %-12s %-24s %s\n' "$source" "$name" "$reason"
   done
+
+  config_paths="$(pnix_config_paths "$conf")"
+  notes="$(pnix_profile_notes "$conf")"
+  if [ -n "$config_paths" ]; then
+    printf '\nConfiguration files:\n'
+    printf '%s\n' "$config_paths" | sed 's/^/  /'
+  fi
+  if [ -n "$notes" ]; then
+    printf '\nNotes:\n'
+    printf '%s\n' "$notes" | sed 's/^/  /'
+  fi
 
   local hooks hooks_setting hooks_disable hook state
   hooks="$(pnix_conf_hooks "$conf")"

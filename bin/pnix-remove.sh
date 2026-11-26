@@ -270,6 +270,8 @@ if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
   exit 1
 fi
 
+pnix_prompt_remove_config "$CONF_FILE" "$PROFILE_STEM"
+
 # ------------------------------------------------------------------------------
 # 9. UPDATE PROFILE STATE (only after backend success)
 # ------------------------------------------------------------------------------
