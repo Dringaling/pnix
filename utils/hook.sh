@@ -7,22 +7,85 @@
 # pnix_ui_* or log_*_t directly; this file is the only supported surface.
 # The UI wrappers inherit PNIX_UI, PNIX_UI_PICKER and PNIX_NO_PROMPT.
 
-# Format a hook message. The default is used until a per-profile catalogue is
-# implemented; callers pass the English text as the fallback.
+# Per-profile hook catalogue: <name>-hooks.<lang>.log next to the hooks file.
+declare -gA PNIX_HOOK_MSG_CUR=()
+declare -gA PNIX_HOOK_MSG_EN=()
+PNIX_HOOK_MSG_LANG=""
+
+# Resolve the hook language: env > .pnix.config > PNIX_LANG > en.
+pnix_hook_lang() {
+  local lang="${PNIX_HOOK_LANG:-}"
+  [ -n "$lang" ] || lang="$(pnix_setting PNIX_HOOK_LANG "")"
+  [ -n "$lang" ] || lang="$(pnix_setting PNIX_LANG en)"
+  printf '%s\n' "${lang:-en}"
+}
+
+_pnix_hook_load_into() {
+  local arr="$1" file="$2" line key text
+  local -n target="$arr"
+  [ -f "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    case "$line" in
+      *'|'*) ;;
+      *) continue ;;
+    esac
+    key="${line%%|*}"
+    text="${line#*|}"
+    case "$key" in
+      hook.*) ;;
+      *) continue ;;
+    esac
+    case "$key" in
+      *[!A-Za-z0-9_.-]*) continue ;;
+    esac
+    # shellcheck disable=SC2034 # assigned through the nameref
+    target["$key"]="$text"
+  done < "$file"
+  return 0
+}
+
+# Load the profile catalogue. Called before a hook runs and lazily by
+# pnix_hook_msg when a hook is sourced directly.
+pnix_hook_catalog_load() {
+  local conf="${1:-${PNIX_CONF_FILE:-${CONF_FILE:-}}}" dir stem lang
+  [ -n "$conf" ] || return 0
+  dir="$(dirname "$conf")"
+  stem="$(pnix_conf_stem "$conf")"
+  lang="$(pnix_hook_lang)"
+  PNIX_HOOK_MSG_CUR=()
+  PNIX_HOOK_MSG_EN=()
+  _pnix_hook_load_into PNIX_HOOK_MSG_EN "${dir}/${stem}-hooks.en.log" || true
+  if [ "$lang" != "en" ]; then
+    _pnix_hook_load_into PNIX_HOOK_MSG_CUR "${dir}/${stem}-hooks.${lang}.log" || true
+  fi
+  PNIX_HOOK_MSG_LANG="$lang"
+}
+
+# Format a hook message from the profile catalogue, then English, then the
+# caller's default.
 # Usage: pnix_hook_msg <key> <default> [printf args...]
 pnix_hook_msg() {
-  local key="${1:-}" default="${2:-}" out
+  local key="${1:-}" default="${2:-}" out text
   [ -n "$key" ] || return 1
   if [ "$#" -ge 2 ]; then
     shift 2
   else
     shift "$#"
   fi
-  # shellcheck disable=SC2059 # default is a printf template from the hook
-  if printf -v out -- "$default" "$@" 2> /dev/null; then
+  if [ -z "${PNIX_HOOK_MSG_LANG:-}" ]; then
+    pnix_hook_catalog_load || true
+  fi
+  text="${PNIX_HOOK_MSG_CUR[$key]-}"
+  [ -n "$text" ] || text="${PNIX_HOOK_MSG_EN[$key]-}"
+  [ -n "$text" ] || text="$default"
+  # shellcheck disable=SC2059 # catalogue/default is a printf template
+  if printf -v out -- "$text" "$@" 2> /dev/null; then
     printf '%s\n' "$out"
   else
-    printf '%s\n' "$default"
+    printf '%s\n' "$text"
   fi
 }
 
@@ -114,6 +177,7 @@ pnix_hook_run() {
   [ -n "$phase" ] || phase="$(pnix_hook_phase_for "$hook")"
   [ -n "$reason" ] || reason="$(pnix_hook_reason_for "$hook")"
   pnix_hook_begin "$hook" "$phase" "$reason"
+  pnix_hook_catalog_load || true
   log_info_t msg.hook_running "$hook" "${PKG_NAME:-${NAME:-}}"
   if "$hook"; then
     rc=0
