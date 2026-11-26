@@ -5,6 +5,10 @@
 # MOCK_FAIL_MATCH makes the call fail when its arguments contain the string,
 # which is how staged installs are tested.
 echo "xbps-install $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+if [ -n "${MOCK_REQUIRE_FILE:-}" ] && [ ! -e "$MOCK_REQUIRE_FILE" ]; then
+	echo "missing required file: $MOCK_REQUIRE_FILE" >&2
+	exit 1
+fi
 if [ -n "${MOCK_FAIL_MATCH:-}" ] && [[ "$*" == *"$MOCK_FAIL_MATCH"* ]]; then
 	exit 1
 fi

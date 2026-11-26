@@ -185,6 +185,28 @@ fi
 
 PKG_VERSION="$(pnix_build_version "$VERSION")"
 
+# Pre-hooks: a fresh install runs pre_install; an existing package runs
+# pre_upgrade. FORCE reinstall at the same version keeps the reason explicit.
+INSTALLED_VERSION="$(pkg_installed_version "$PKG_NAME" || true)"
+HOOK_PHASE=install
+HOOK_REASON=fresh
+if [ -n "$INSTALLED_VERSION" ]; then
+  HOOK_PHASE=upgrade
+  HOOK_REASON=upgrade
+  if [ "${FORCE:-false}" = "true" ]; then
+    rec="$(pnix_record_get "$PKG_NAME" || true)"
+    rec_version="${rec#* }"
+    if [ -n "$rec" ] && [ "$INSTALLED_VERSION" = "$rec_version" ]; then
+      HOOK_REASON=reinstall
+    fi
+  fi
+fi
+if [ "$HOOK_PHASE" = "upgrade" ]; then
+  pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
+else
+  pnix_hook_run pre_install install fresh
+fi
+
 # ------------------------------------------------------------------------------
 # 6. ENSURE makepkg IS AVAILABLE
 # ------------------------------------------------------------------------------

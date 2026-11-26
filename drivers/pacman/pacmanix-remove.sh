@@ -124,6 +124,8 @@ PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
 
 log_info_t msg.profile_metapackage "$(basename "$CONF_FILE")" "$PKG_NAME"
 
+pnix_hook_run pre_remove remove remove
+
 # ------------------------------------------------------------------------------
 # 5. REMOVE METAPACKAGE
 # ------------------------------------------------------------------------------

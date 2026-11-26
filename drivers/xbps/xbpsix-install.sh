@@ -244,6 +244,28 @@ PKG_VERSION="$(pnix_build_version "$VERSION")_$(pnix_version_rev "$VERSION")"
 # Token tag is metadata only; the package name is the source of truth.
 TAGS="${TAGS:+$TAGS }pnix-${PKG_TOKEN}"
 
+# Pre-hooks: a fresh install runs pre_install; an existing package runs
+# pre_upgrade. FORCE reinstall at the same version keeps the reason explicit.
+INSTALLED_VERSION="$(pkg_installed_version "$PKG_NAME" || true)"
+HOOK_PHASE=install
+HOOK_REASON=fresh
+if [ -n "$INSTALLED_VERSION" ]; then
+  HOOK_PHASE=upgrade
+  HOOK_REASON=upgrade
+  if [ "${FORCE:-false}" = "true" ]; then
+    rec="$(pnix_record_get "$PKG_NAME" || true)"
+    rec_version="${rec#* }"
+    if [ -n "$rec" ] && [ "$INSTALLED_VERSION" = "$rec_version" ]; then
+      HOOK_REASON=reinstall
+    fi
+  fi
+fi
+if [ "$HOOK_PHASE" = "upgrade" ]; then
+  pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
+else
+  pnix_hook_run pre_install install fresh
+fi
+
 # Test hook: simulate a backend failure.
 if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
   log_err_t msg.simulated_backend_failure_mock_backend_fail

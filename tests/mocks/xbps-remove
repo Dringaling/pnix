@@ -3,4 +3,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # Mock xbps-remove for tests.
 echo "xbps-remove $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+if [ -n "${MOCK_REQUIRE_FILE:-}" ] && [ ! -e "$MOCK_REQUIRE_FILE" ]; then
+	echo "missing required file: $MOCK_REQUIRE_FILE" >&2
+	exit 1
+fi
 exit 0
