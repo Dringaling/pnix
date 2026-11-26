@@ -62,12 +62,54 @@ pnix_hook_reason_for() {
   esac
 }
 
+# Return 0 when the hook name is one pnix understands.
+pnix_hook_name_valid() {
+  case "${1,,}" in
+    pre_install | post_install | pre_remove | post_remove | pre_upgrade | post_upgrade | final_cleanup) return 0 ;;
+  esac
+  return 1
+}
+
+# Return 0 when HOOKS_DISABLE lists the hook. Names are case-insensitive and
+# may be written as post_install().
+pnix_hook_disabled() {
+  local hook="${1:-}" entry
+  [ -n "$hook" ] || return 1
+  hook="${hook,,}"
+  hook="${hook%()}"
+  for entry in ${HOOKS_DISABLE:-}; do
+    entry="${entry,,}"
+    entry="${entry%()}"
+    [ "$entry" = "$hook" ] && return 0
+  done
+  return 1
+}
+
+# Warn once per run about unknown names in HOOKS_DISABLE.
+pnix_hook_check_disable_list() {
+  local entry
+  [ "${PNIX_HOOK_DISABLE_CHECKED:-0}" = "1" ] && return 0
+  PNIX_HOOK_DISABLE_CHECKED=1
+  for entry in ${HOOKS_DISABLE:-}; do
+    entry="${entry,,}"
+    entry="${entry%()}"
+    pnix_hook_name_valid "$entry" || log_warn_t msg.hook_unknown "$entry"
+  done
+}
+
 # Run one hook when it is defined and hooks are enabled.
 # Usage: pnix_hook_run <hook> [phase] [reason]
 pnix_hook_run() {
   local hook="${1:-}" phase="${2:-}" reason="${3:-}" rc=0
   [ -n "$hook" ] || return 1
   pnix_hooks_enabled "${HOOKS:-true}" || return 0
+  pnix_hook_check_disable_list
+  if pnix_hook_disabled "$hook"; then
+    if declare -f "$hook" > /dev/null 2>&1; then
+      log_warn_t msg.hook_disabled_by_list "$hook"
+    fi
+    return 0
+  fi
   declare -f "$hook" > /dev/null 2>&1 || return 0
   [ -n "$phase" ] || phase="$(pnix_hook_phase_for "$hook")"
   [ -n "$reason" ] || reason="$(pnix_hook_reason_for "$hook")"

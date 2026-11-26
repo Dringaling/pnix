@@ -12,3 +12,7 @@ msg.list_hook_remove|post_remove(): chạy sau khi gỡ metapackage.
 msg.list_hooks_safety|Hook là Bash và chạy với quyền người dùng. Hãy đọc kỹ. Nếu không rành, copy script và nhờ người có kinh nghiệm hoặc AI (Gemini/Claude/ChatGPT) kiểm tra. AI không đảm bảo an toàn; đừng chạy code bạn chưa hiểu.
 msg.list_no_hooks|Profile này không có hooks.
 msg.list_template_hint|Template: tạo profile bằng 'pnix-init -t %s'.
+msg.list_hooks_disable|HOOKS_DISABLE=%s
+msg.list_hook_enabled|bật
+msg.list_hook_disabled_by_list|tắt bởi HOOKS_DISABLE
+msg.list_hook_not_defined|chưa định nghĩa

@@ -6,3 +6,4 @@ msg.hook_running|Running %s hook for %s
 msg.hook_text|%s
 msg.hook_run_failed|Hook %s failed with status %s
 msg.hook_unknown|Unknown hook '%s' (ignored)
+msg.hook_disabled_by_list|%s() is disabled by HOOKS_DISABLE; remove it from the list to run it.

@@ -200,10 +200,17 @@ pnix_list_dep_rows() {
 pnix_list_inline_hooks() {
   local conf="$1"
   awk '
-    /^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)/ { print_block = 1 }
+    /^[[:space:]]*(pre_install|post_install|pre_remove|post_remove|pre_upgrade|post_upgrade|final_cleanup)[[:space:]]*\(\)/ { print_block = 1 }
     print_block { print }
     print_block && /^}/ { print_block = 0 }
   ' "$conf"
+}
+
+# Return 0 when a file defines the hook function.
+pnix_list_hook_defined() {
+  local file="$1" hook="$2"
+  [ -f "$file" ] || return 1
+  grep -Eq "^[[:space:]]*${hook}[[:space:]]*\(\)" "$file"
 }
 
 # Print the full detail view for one entry. Never executes the profile/hooks.
@@ -280,14 +287,28 @@ pnix_list_details() {
     printf '  %-12s %-24s %s\n' "$source" "$name" "$reason"
   done
 
-  local hooks hooks_setting
+  local hooks hooks_setting hooks_disable hook state
   hooks="$(pnix_conf_hooks "$conf")"
   hooks_setting="$(pnix_list_field "$conf" HOOKS || true)"
+  hooks_disable="$(pnix_list_field "$conf" HOOKS_DISABLE || true)"
   printf '\nHooks:\n'
   printf '  HOOKS=%s\n' "${hooks_setting:-true (default)}"
+  printf '  %s\n' "$(pnix_msg msg.list_hooks_disable "${hooks_disable:-(none)}")"
   if ! pnix_hooks_enabled "$hooks_setting"; then
     printf '  Disabled: hooks will not run.\n'
   fi
+  for hook in pre_install post_install pre_remove post_remove pre_upgrade post_upgrade final_cleanup; do
+    if pnix_list_hook_defined "$hooks" "$hook" || pnix_list_hook_defined "$conf" "$hook"; then
+      if HOOKS_DISABLE="$hooks_disable" pnix_hook_disabled "$hook"; then
+        state="$(pnix_msg msg.list_hook_disabled_by_list)"
+      else
+        state="$(pnix_msg msg.list_hook_enabled)"
+      fi
+    else
+      state="$(pnix_msg msg.list_hook_not_defined)"
+    fi
+    printf '  %-15s %s\n' "$hook" "$state"
+  done
   if [ -f "$hooks" ]; then
     printf '  %s\n' "$(pnix_msg msg.list_hook_install)"
     printf '  %s\n' "$(pnix_msg msg.list_hook_remove)"

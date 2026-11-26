@@ -581,31 +581,34 @@ pnix_conf_field() {
 # Source the <name>-hooks.sh file that sits next to a profile .conf.
 # Returns 0 when a hooks file was loaded, 1 when there is none.
 pnix_load_conf_hooks() {
-  local conf="${1:-}" hooks
+  local conf="${1:-}" hooks saved_hooks="${HOOKS-}" saved_disable="${HOOKS_DISABLE-}"
   hooks="$(pnix_conf_hooks "$conf")" || return 1
   [ -f "$hooks" ] || return 1
   # shellcheck source=/dev/null
   . "$hooks"
+  # Gating is profile data: the hooks file must not enable or disable itself.
+  HOOKS="$saved_hooks"
+  HOOKS_DISABLE="$saved_disable"
   return 0
 }
 
-# Return 0 when the .conf itself defines post_install()/post_remove().
-# Inline hooks keep working; the hooks file is only a recommendation.
+# Return 0 when the .conf itself defines a lifecycle hook. Inline hooks keep
+# working; the hooks file is only a recommendation.
 pnix_conf_has_inline_hooks() {
   local conf="${1:-}"
   [ -f "$conf" ] || return 1
-  grep -Eq '^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)' "$conf"
+  grep -Eq '^[[:space:]]*(pre_install|post_install|pre_remove|post_remove|pre_upgrade|post_upgrade|final_cleanup)[[:space:]]*\(\)' "$conf"
 }
 
-# Return 0 when a profile defines post_install()/post_remove(), inline in the
-# .conf or in the sibling hooks file.
+# Return 0 when a profile defines any lifecycle hook, inline in the .conf or
+# in the sibling hooks file.
 pnix_conf_has_hooks() {
   local conf="${1:-}" hooks
   [ -f "$conf" ] || return 1
   pnix_conf_has_inline_hooks "$conf" && return 0
   hooks="$(pnix_conf_hooks "$conf")" || return 1
   [ -f "$hooks" ] || return 1
-  grep -Eq '^[[:space:]]*(post_install|post_remove)[[:space:]]*\(\)' "$hooks"
+  grep -Eq '^[[:space:]]*(pre_install|post_install|pre_remove|post_remove|pre_upgrade|post_upgrade|final_cleanup)[[:space:]]*\(\)' "$hooks"
 }
 
 # Return 0 when the HOOKS value is one the driver understands.

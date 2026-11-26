@@ -12,3 +12,7 @@ msg.list_hook_remove|post_remove(): runs after the metapackage is removed.
 msg.list_hooks_safety|Hooks are Bash code and run with your user permissions. Read them carefully. If you are not comfortable, copy the script and ask a trusted person or an AI assistant (Gemini/Claude/ChatGPT) to review it. AI review is not a guarantee; do not run code you do not understand.
 msg.list_no_hooks|This profile has no hooks.
 msg.list_template_hint|Template: create a profile with 'pnix-init -t %s'.
+msg.list_hooks_disable|HOOKS_DISABLE=%s
+msg.list_hook_enabled|enabled
+msg.list_hook_disabled_by_list|disabled by HOOKS_DISABLE
+msg.list_hook_not_defined|not defined

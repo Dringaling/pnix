@@ -6,3 +6,4 @@ msg.hook_running|Đang chạy hook %s cho %s
 msg.hook_text|%s
 msg.hook_run_failed|Hook %s lỗi với mã %s
 msg.hook_unknown|Hook không rõ '%s' (bỏ qua)
+msg.hook_disabled_by_list|%s() bị tắt bởi HOOKS_DISABLE; xoá khỏi danh sách để chạy lại.

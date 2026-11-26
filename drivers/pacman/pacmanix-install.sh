@@ -88,6 +88,7 @@ trap 'pnix_cleanup_tmpdir "${TMP_DIR:-}"' EXIT INT TERM HUP
 unset -f post_install 2> /dev/null || true
 
 HOOKS=""
+HOOKS_DISABLE=""
 NAME=""
 VERSION=""
 ARCH="any"

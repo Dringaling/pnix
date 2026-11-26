@@ -84,6 +84,7 @@ pnix_reject_recursive_flags apt "${BACKEND_FLAGS[@]}" || exit 1
 unset -f post_remove 2> /dev/null || true
 
 HOOKS=""
+HOOKS_DISABLE=""
 NAME=""
 
 . "$CONF_FILE"
