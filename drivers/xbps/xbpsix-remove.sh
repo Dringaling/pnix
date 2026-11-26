@@ -88,13 +88,11 @@ NAME=""
 . "$CONF_FILE"
 
 # Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
-HOOKS_ENABLED=true
 HOOKS_DISABLED_REASON=""
 if ! pnix_hooks_setting_valid "${HOOKS:-}"; then
   log_warn_t msg.invalid_hooks_in_hooks_stay_enabled "${HOOKS}" "$CONF_FILE"
 fi
 if ! pnix_hooks_enabled "${HOOKS:-true}"; then
-  HOOKS_ENABLED=false
   if [ "${PNIX_NO_HOOKS:-0}" = "1" ]; then
     HOOKS_DISABLED_REASON="--no-hooks"
   else
@@ -168,10 +166,6 @@ pnix_record_del "$PKG_NAME" || log_warn_t msg.cannot_drop_the_build_record_for "
 # ------------------------------------------------------------------------------
 # 6. POST-REMOVE HOOK
 # ------------------------------------------------------------------------------
-if [ "$HOOKS_ENABLED" = true ] && declare -f post_remove > /dev/null 2>&1; then
-  log_info_t msg.running_post_remove_for "${PKG_NAME}"
-  post_remove
-  unset -f post_remove 2> /dev/null || true
-fi
+pnix_hook_run post_remove remove remove
 
 log_info_t msg.profile_removed_successfully "${PKG_NAME}"

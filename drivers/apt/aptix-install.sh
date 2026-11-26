@@ -105,13 +105,11 @@ PRIORITY="optional"
 . "$CONF_FILE"
 
 # Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
-HOOKS_ENABLED=true
 HOOKS_DISABLED_REASON=""
 if ! pnix_hooks_setting_valid "${HOOKS:-}"; then
   log_warn_t msg.invalid_hooks_in_hooks_stay_enabled "${HOOKS}" "$CONF_FILE"
 fi
 if ! pnix_hooks_enabled "${HOOKS:-true}"; then
-  HOOKS_ENABLED=false
   if [ "${PNIX_NO_HOOKS:-0}" = "1" ]; then
     HOOKS_DISABLED_REASON="--no-hooks"
   else
@@ -272,11 +270,7 @@ build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
-if [ "$HOOKS_ENABLED" = true ] && declare -f post_install > /dev/null 2>&1; then
-  log_info_t msg.running_post_install_for "${PKG_NAME}"
-  post_install
-  unset -f post_install 2> /dev/null || true
-fi
+pnix_hook_run post_install install fresh
 
 pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn_t msg.cannot_record_the_build_digest_in "$(pnix_state_file)"
 log_info_t msg.profile_installed_successfully "${PKG_NAME}"

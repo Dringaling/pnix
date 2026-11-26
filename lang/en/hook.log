@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (hook) - en
+# Format: key|printf-style template. Keep %s placeholders.
+msg.hook_running|Running %s hook for %s
+msg.hook_text|%s
+msg.hook_run_failed|Hook %s failed with status %s
+msg.hook_unknown|Unknown hook '%s' (ignored)

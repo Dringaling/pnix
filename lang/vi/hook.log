@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (hook) - vi
+# Format: key|printf-style template. Keep %s placeholders.
+msg.hook_running|Đang chạy hook %s cho %s
+msg.hook_text|%s
+msg.hook_run_failed|Hook %s lỗi với mã %s
+msg.hook_unknown|Hook không rõ '%s' (bỏ qua)
