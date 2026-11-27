@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-flow.
+msg.flow_banner|Search several times, build profiles, then install once.
+msg.flow_summary|Cart: %s profile | Draft: %s package
+msg.flow_menu_search|Search and add
+msg.flow_menu_create|Create profile from draft
+msg.flow_menu_update|Add draft to profile
+msg.flow_menu_edit|Edit profile
+msg.flow_menu_recommend|Suggest related items
+msg.flow_menu_review|Review cart and draft
+msg.flow_menu_install|Install all profiles
+msg.flow_menu_clear|Clear cart and draft
+msg.flow_menu_exit|Exit
+msg.flow_query_prompt|Search query
+msg.flow_no_packages|No packages in the draft.
+msg.flow_create_name|Profile name
+msg.flow_create_desc|Description
+msg.flow_create_tags|Extra tags (optional)
+msg.flow_create_now|Create profile from %s package(s)
+msg.flow_search_more|Search for more packages
+msg.flow_discard_draft|Discard draft
+msg.flow_created|Profile '%s' added to the cart.
+msg.flow_updated|Profile '%s' added to the cart.
+msg.flow_failed|Action failed for '%s'.
+msg.flow_pick_profile|Pick a profile
+msg.flow_pick_package|Pick a package
+msg.flow_update_merge|Merge packages
+msg.flow_update_replace|Replace packages
+msg.flow_cancel|Cancel
+msg.flow_review_cart|Cart (profiles to install):
+msg.flow_review_draft|Draft (packages without a profile):
+msg.flow_remove_profile|Remove a profile
+msg.flow_remove_draft|Remove a draft package
+msg.flow_back|Back
+msg.flow_no_cart|The cart is empty.
+msg.flow_install_confirm|Install %s profile(s)?
+msg.flow_install_summary|%s profile(s) succeeded, %s failed.
+msg.flow_install_failed|Failed profile: %s
+msg.flow_draft_remaining|%s package(s) are not in a profile and will not be installed. Continue?
+msg.flow_exit_draft|The draft still has %s package(s). Exit?
+msg.flow_exit_cart|The cart has %s profile(s) and no PNIX_CART_FILE; they will be lost. Exit?
+msg.flow_clear_confirm|Clear the cart and draft?
+msg.flow_cart_exists|Cart file already exists; not overwriting: %s
+msg.flow_cart_saved|Cart saved: %s
+msg.flow_cart_save_failed|Could not save the cart: %s
+msg.flow_bad_profile_name|Invalid profile name: %s
+msg.flow_bad_package_name|Invalid package name: %s
+msg.flow_cart_bad_row|%s:%s: expected 3 columns, got %s.
+msg.flow_bad_limit|Invalid limit: %s
+msg.flow_needs_ui|pnix-flow needs an interactive UI; use pnix-search and pnix-install instead.

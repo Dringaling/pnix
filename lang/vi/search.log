@@ -37,3 +37,5 @@ msg.preview_field_hooks|Hook
 msg.preview_field_path|Đường dẫn
 msg.preview_field_status|Trạng thái
 msg.preview_field_note|Ghi chú
+msg.search_select_conflict|--select-tsv không dùng chung với --plain hoặc --names.
+msg.search_select_needs_ui|--select-tsv cần giao diện tương tác.

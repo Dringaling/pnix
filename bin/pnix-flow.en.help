@@ -1,0 +1,34 @@
+# pnix-flow
+
+Run an interactive session: search several times, collect packages into a draft,
+create or update profiles, put profiles in a cart, then install them once.
+
+## Usage
+
+    pnix-flow [OPTIONS] [QUERY...]
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--cart <file>` | Save the profile cart to this file (same as `PNIX_CART_FILE`). |
+| `--no-recommend` | Do not offer recommendations automatically after create/update. |
+| `--limit <n>` | Maximum recommendations per request; default 5. |
+| `-h`, `--help` | Show this help. |
+
+## Model
+
+- The cart contains **profiles only**. pnix installs profiles, never bare
+  packages.
+- Packages selected from search go into a session **draft**. Search as many
+  times as needed, then create or update a profile from the draft.
+- A successful create/update adds the profile to the cart and clears the draft.
+- The draft is session-only and is never written to `PNIX_CART_FILE`.
+- Installing the cart does not install leftover draft packages; pnix warns
+  before continuing.
+
+## Examples
+
+    pnix-flow
+    pnix-flow "gõ tiếng việt"
+    pnix-flow --cart ~/.local/state/pnix/cart.tsv

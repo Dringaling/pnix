@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-flow.
+msg.flow_banner|Tìm nhiều lần, tạo profile, rồi cài một lần.
+msg.flow_summary|Giỏ: %s profile | Draft: %s package
+msg.flow_menu_search|Tìm và thêm
+msg.flow_menu_create|Tạo profile từ draft
+msg.flow_menu_update|Thêm draft vào profile
+msg.flow_menu_edit|Sửa profile
+msg.flow_menu_recommend|Gợi ý liên quan
+msg.flow_menu_review|Xem giỏ và draft
+msg.flow_menu_install|Cài tất cả profile
+msg.flow_menu_clear|Xoá giỏ và draft
+msg.flow_menu_exit|Thoát
+msg.flow_query_prompt|Từ khóa tìm kiếm
+msg.flow_no_packages|Draft không có package nào.
+msg.flow_create_name|Tên profile
+msg.flow_create_desc|Mô tả
+msg.flow_create_tags|Tag thêm (tùy chọn)
+msg.flow_create_now|Tạo profile từ %s package
+msg.flow_search_more|Tìm thêm package
+msg.flow_discard_draft|Bỏ draft
+msg.flow_created|Đã thêm profile '%s' vào giỏ.
+msg.flow_updated|Đã thêm profile '%s' vào giỏ.
+msg.flow_failed|Thao tác lỗi cho '%s'.
+msg.flow_pick_profile|Chọn profile
+msg.flow_pick_package|Chọn package
+msg.flow_update_merge|Hợp nhất package
+msg.flow_update_replace|Thay thế package
+msg.flow_cancel|Huỷ
+msg.flow_review_cart|Giỏ (profile sẽ cài):
+msg.flow_review_draft|Draft (package chưa thuộc profile):
+msg.flow_remove_profile|Xoá profile
+msg.flow_remove_draft|Xoá package draft
+msg.flow_back|Quay lại
+msg.flow_no_cart|Giỏ đang rỗng.
+msg.flow_install_confirm|Cài %s profile?
+msg.flow_install_summary|%s profile thành công, %s lỗi.
+msg.flow_install_failed|Profile lỗi: %s
+msg.flow_draft_remaining|%s package chưa thuộc profile và sẽ không được cài. Tiếp tục?
+msg.flow_exit_draft|Draft còn %s package. Thoát?
+msg.flow_exit_cart|Giỏ còn %s profile và không có PNIX_CART_FILE; sẽ mất. Thoát?
+msg.flow_clear_confirm|Xoá toàn bộ giỏ và draft?
+msg.flow_cart_exists|File giỏ đã tồn tại; không ghi đè: %s
+msg.flow_cart_saved|Đã lưu giỏ: %s
+msg.flow_cart_save_failed|Không lưu được giỏ: %s
+msg.flow_bad_profile_name|Tên profile không hợp lệ: %s
+msg.flow_bad_package_name|Tên package không hợp lệ: %s
+msg.flow_cart_bad_row|%s:%s: cần 3 cột, nhận %s.
+msg.flow_bad_limit|Limit không hợp lệ: %s
+msg.flow_needs_ui|pnix-flow cần giao diện tương tác; dùng pnix-search và pnix-install thay thế.

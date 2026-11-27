@@ -42,6 +42,7 @@ EXPLAIN=0
 NO_MAP=0
 NO_INSTALL=0
 ASSUME_YES=0
+SELECT_TSV=0
 PREVIEW_ROW=""
 PREVIEW_PICK=""
 QUERY=""
@@ -98,6 +99,10 @@ while [ "$#" -gt 0 ]; do
       NO_INSTALL=1
       shift
       ;;
+    --select-tsv)
+      SELECT_TSV=1
+      shift
+      ;;
     --yes)
       ASSUME_YES=1
       shift
@@ -133,6 +138,15 @@ case "$SRC_FILTER" in
     exit 1
     ;;
 esac
+
+if [ "$SELECT_TSV" -eq 1 ] && { [ "$PLAIN" -eq 1 ] || [ "$NAMES" -eq 1 ]; }; then
+  log_err_t msg.search_select_conflict
+  exit 1
+fi
+if [ "$SELECT_TSV" -eq 1 ] && ! pnix_ui_enabled; then
+  log_err_t msg.search_select_needs_ui
+  exit 1
+fi
 
 if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then
   PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-search-deps.XXXXXX")"
@@ -229,8 +243,10 @@ fi
 printf '%s\n' "$MERGED" > "$PNIX_SEARCH_ROWS_FILE"
 RESULT_COUNT="$(printf '%s\n' "$MERGED" | wc -l | tr -d ' ')"
 RESULT_SOURCES="$(printf '%s\n' "$MERGED" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
-pnix_ui_flow_begin "pnix-search" \
-  "$(pnix_msg msg.ui_banner_subtitle "$QUERY" "$RESULT_COUNT" "$RESULT_SOURCES")"
+if [ "$SELECT_TSV" -eq 0 ]; then
+  pnix_ui_flow_begin "pnix-search" \
+    "$(pnix_msg msg.ui_banner_subtitle "$QUERY" "$RESULT_COUNT" "$RESULT_SOURCES")"
+fi
 PICKER="$(pnix_search_choose_picker)" || exit 0
 [ -n "$PICKER" ] || exit 0
 DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
@@ -240,6 +256,10 @@ SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_flow_select --multi --tool "$PICK
   --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || exit 0
 SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
 [ -n "$SELECTED_TSV" ] || exit 0
+if [ "$SELECT_TSV" -eq 1 ]; then
+  printf '%s\n' "$SELECTED_TSV"
+  exit 0
+fi
 
 PROFILE_NAMES=()
 PACKAGE_NAMES=()

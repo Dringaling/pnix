@@ -37,3 +37,5 @@ msg.preview_field_hooks|Hooks
 msg.preview_field_path|Path
 msg.preview_field_status|Status
 msg.preview_field_note|Note
+msg.search_select_conflict|--select-tsv cannot be combined with --plain or --names.
+msg.search_select_needs_ui|--select-tsv needs an interactive UI.

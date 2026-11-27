@@ -40,6 +40,7 @@ hooks; production uses the bundled `vendor/gum` and `vendor/fzf` binaries.
 | `PNIX_UI_HEIGHT` | `PNIX_UI_HEIGHT=25%` | Picker height. `fzf` takes it as-is; `gum` converts a percentage to lines using `LINES`. |
 | `PNIX_GUM_BIN` | `PNIX_GUM_BIN=/tmp/gum` | Explicit gum binary, bypassing `vendor/gum`. |
 | `PNIX_FZF_BIN` | `PNIX_FZF_BIN=/tmp/fzf` | Explicit fzf binary, bypassing `vendor/fzf`. |
+| `PNIX_CART_FILE` | `PNIX_CART_FILE=/tmp/pnix-cart.tsv` | Save the `pnix-flow` profile cart to this file. Unset = session-only; `none` disables. |
 
 ## Source builds (Void/xbps)
 

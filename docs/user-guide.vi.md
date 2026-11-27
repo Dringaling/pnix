@@ -142,6 +142,7 @@ khi commit thay đổi.
 ```bash
 pnix-search "gõ tiếng việt"     # profile trước, rồi catalog/repo
 pnix-recommend onlyoffice       # profile/package liên quan
+pnix-flow                       # phiên tìm nhiều lần, giỏ, cài một lần
 pnix-select                     # catalog + DEPS profile + gói đã cài
 pnix-create-profile office libreoffice --desc "Bộ văn phòng"
 pnix-update-profile office zathura
@@ -151,9 +152,10 @@ pnix-add-profile office firefox
 `pnix-search` hiển thị `[profile]`, `[catalog]`, `[repo]`. Chọn profile thì hỏi
 cài; chọn package thì mở menu tạo mới/thêm/thay thế. `pnix-recommend` gợi ý
 profile/package liên quan từ `catalog/recommend.tsv` (fallback theo tag/keyword);
-package phải được thêm vào profile, không cài trực tiếp. `pnix-update-profile`
-mặc định hợp nhất; `--replace` mới thay toàn bộ `DEPS`. pnix in diff, hỏi trước
-khi ghi và giữ backup `.bak`.
+package phải được thêm vào profile, không cài trực tiếp. `pnix-flow` giữ giỏ chỉ
+gồm profile: tìm nhiều lần, gom package vào draft, tạo/cập nhật profile, rồi cài
+cả giỏ một lần. `pnix-update-profile` mặc định hợp nhất; `--replace` mới thay
+toàn bộ `DEPS`. pnix in diff, hỏi trước khi ghi và giữ backup `.bak`.
 
 Kết quả mở trong fzf để lọc và xem trước; menu hành động, xác nhận và nhập
 liệu dùng gum. `PNIX_UI_PICKER=gum` là tuỳ chọn cũ.

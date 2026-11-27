@@ -56,6 +56,7 @@ builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 | --- | --- |
 | `pnix-search <keyword>` | Find profiles/catalog packages and install selected profiles. |
 | `pnix-recommend <profile>` | Suggest related profiles/packages from `catalog/recommend.tsv` plus tag similarity. |
+| `pnix-flow` | Interactive session: search several times, draft packages, build profiles, install once. |
 | `pnix-select` | Browse catalog/profile/installed packages and build a profile. |
 | `pnix-create-profile <name> [pkg...]` | Create a profile from packages. |
 | `pnix-update-profile <name> [pkg...]` | Merge or replace `DEPS` (default: merge). |
