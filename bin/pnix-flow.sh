@@ -96,6 +96,9 @@ PNIX_FLOW_DRAFT_FILE="$SESSION_DIR/draft.tsv"
 export PNIX_FLOW_CART_FILE PNIX_FLOW_DRAFT_FILE
 pnix_cart_init
 pnix_draft_init
+if ! pnix_cart_resume; then
+  exit 0
+fi
 
 pnix_flow_persist() {
   local target="${PNIX_CART_FILE:-}"

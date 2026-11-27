@@ -143,6 +143,7 @@ khi commit thay đổi.
 pnix-search "gõ tiếng việt"     # profile trước, rồi catalog/repo
 pnix-recommend onlyoffice       # profile/package liên quan
 pnix-flow                       # phiên tìm nhiều lần, giỏ, cài một lần
+pnix-cart list                  # xem giỏ profile đã lưu
 pnix-select                     # catalog + DEPS profile + gói đã cài
 pnix-create-profile office libreoffice --desc "Bộ văn phòng"
 pnix-update-profile office zathura
@@ -154,7 +155,9 @@ cài; chọn package thì mở menu tạo mới/thêm/thay thế. `pnix-recommen
 profile/package liên quan từ `catalog/recommend.tsv` (fallback theo tag/keyword);
 package phải được thêm vào profile, không cài trực tiếp. `pnix-flow` giữ giỏ chỉ
 gồm profile: tìm nhiều lần, gom package vào draft, tạo/cập nhật profile, rồi cài
-cả giỏ một lần. `pnix-update-profile` mặc định hợp nhất; `--replace` mới thay
+cả giỏ một lần. Nếu đặt `PNIX_CART_FILE`, lần chạy `pnix-flow` sau sẽ in các
+profile còn lại từ lần trước và hỏi dùng lại hay xoá; `pnix-cart` xem/prune file
+mà không mở phiên. `pnix-update-profile` mặc định hợp nhất; `--replace` mới thay
 toàn bộ `DEPS`. pnix in diff, hỏi trước khi ghi và giữ backup `.bak`.
 
 Kết quả mở trong fzf để lọc và xem trước; menu hành động, xác nhận và nhập

@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-cart and cart resume.
+msg.cart_no_file|No cart file configured. Set PNIX_CART_FILE.
+msg.cart_clear_confirm|Clear the cart?
+msg.cart_clear_needs_yes|Refusing to clear non-interactively; use --yes.
+msg.cart_missing_name|Missing profile name.
+msg.cart_removed|Removed profile: %s
+msg.cart_prune_done|Removed %s installed profile(s).
+msg.cart_installed_skipped|Skipped installed profile: %s
+msg.cart_all_installed|All profiles in the cart are already installed.
+msg.cart_clear_installed|Clear the cart file?
+msg.cart_previous_profiles|Cart from the previous run (not installed yet):
+msg.cart_reuse|Reuse these profiles
+msg.cart_reset|Reset the cart
+msg.cart_details|Show details
+msg.cart_exit|Exit
+msg.cart_reset_confirm|Clear the cart file?
+msg.cart_legacy_profile|Legacy cart row for profile '%s'; kept.
+msg.cart_legacy_package_skipped|Legacy cart row for package '%s'; skipped.
+msg.cart_corrupt_backup|Cart file was corrupt; moved to %s.

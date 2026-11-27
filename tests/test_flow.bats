@@ -199,14 +199,23 @@ teardown() {
 	! grep -q 'fcitx5-unikey' "$PNIX_CART_FILE"
 }
 
-@test "flow: existing cart file is not overwritten without resume" {
-	printf 'oldprofile\tsearch\t-\n' >"$PNIX_CART_FILE"
+@test "flow: reuses an existing cart after the resume prompt" {
+	printf 'onlyoffice	search	-
+' >"$PNIX_CART_FILE"
 	printf '%s\n' \
-		"$(pnix_msg msg.flow_menu_search)" \
+		"$(pnix_msg msg.cart_reuse)" \
 		"$(pnix_msg msg.flow_menu_exit)" >"$MOCK_FZF_QUEUE"
 
-	run bash -c 'printf "profile\n" | "$1/bin/pnix-flow.sh"' _ "$PNIX_ROOT"
+	run "$PNIX_ROOT/bin/pnix-flow.sh"
+	[ "$status" -eq 0 ]
+	grep -q '^onlyoffice' "$PNIX_CART_FILE"
+}
+
+@test "flow: exiting the resume prompt leaves the cart untouched" {
+	printf 'oldprofile\tsearch\t-\n' >"$PNIX_CART_FILE"
+	printf '%s\n' "$(pnix_msg msg.cart_exit)" >"$MOCK_FZF_QUEUE"
+
+	run "$PNIX_ROOT/bin/pnix-flow.sh"
 	[ "$status" -eq 0 ]
 	grep -q '^oldprofile' "$PNIX_CART_FILE"
-	[[ "$output" == *"not overwriting"* ]]
 }

@@ -141,6 +141,7 @@ Package search data lives in `pnix-profiles/catalog/<distro>-catalog.tsv`
 pnix-search "gõ tiếng việt"     # profiles first, then catalog/repo
 pnix-recommend onlyoffice       # related profiles/packages
 pnix-flow                       # multi-search session, cart, install once
+pnix-cart list                  # inspect the saved profile cart
 pnix-select                     # browse catalog + profile DEPS + installed
 pnix-create-profile office libreoffice --desc "Office suite"
 pnix-update-profile office zathura
@@ -153,7 +154,10 @@ actions. `pnix-recommend` suggests related profiles and packages from
 `catalog/recommend.tsv` (with tag/keyword fallback); packages are meant to be
 added to a profile, never installed directly. `pnix-flow` keeps a profile-only
 cart: search several times, collect packages in a draft, create or update a
-profile, then install the cart once. `pnix-update-profile` merges by default;
+profile, then install the cart once. If `PNIX_CART_FILE` is set, the next
+`pnix-flow` shows the profiles left from the previous run and asks whether to
+reuse or reset them; `pnix-cart` can inspect or prune the file without starting
+a session. `pnix-update-profile` merges by default;
 use `--replace` to replace the whole `DEPS` block. pnix shows a diff, asks
 before writing and keeps a `.bak` backup.
 

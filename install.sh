@@ -18,7 +18,7 @@ pnix_trap_errors
 # shellcheck source=scripts/rc-path.sh
 . "${REPO_DIR}/scripts/rc-path.sh"
 
-SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile update profile-sync contribute recommend flow)
+SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile update profile-sync contribute recommend flow cart)
 
 SCOPE=""
 SCOPE_GIVEN=0

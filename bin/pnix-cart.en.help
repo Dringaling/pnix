@@ -1,0 +1,31 @@
+# pnix-cart
+
+Inspect and maintain the profile cart saved in `PNIX_CART_FILE`.
+
+The cart contains profile names only. `pnix-cart` never installs anything and
+never loads the cart into a `pnix-flow` session.
+
+## Usage
+
+    pnix-cart [list] [--tsv]
+    pnix-cart path
+    pnix-cart clear [--yes]
+    pnix-cart remove <profile>...
+    pnix-cart prune
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `list` | Print profile names; `--tsv` prints `name<TAB>origin<TAB>note`. |
+| `path` | Print the resolved cart file path. |
+| `clear` | Ask before clearing the cart; `--yes` skips the prompt. |
+| `remove <profile>...` | Remove profiles by name. |
+| `prune` | Remove profiles that are already installed. |
+
+## Notes
+
+- Unset `PNIX_CART_FILE` means the cart is session-only; `list` prints nothing.
+- `PNIX_CART_FILE=none` disables persistence.
+- `pnix-flow` asks whether to reuse or reset an existing cart before starting.
+- The file is written atomically with mode `600`.

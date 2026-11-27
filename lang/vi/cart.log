@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-cart and cart resume.
+msg.cart_no_file|Chưa cấu hình file giỏ. Đặt PNIX_CART_FILE.
+msg.cart_clear_confirm|Xoá giỏ?
+msg.cart_clear_needs_yes|Không xoá khi chạy non-interactive; dùng --yes.
+msg.cart_missing_name|Thiếu tên profile.
+msg.cart_removed|Đã xoá profile: %s
+msg.cart_prune_done|Đã xoá %s profile đã cài.
+msg.cart_installed_skipped|Bỏ qua profile đã cài: %s
+msg.cart_all_installed|Tất cả profile trong giỏ đã cài.
+msg.cart_clear_installed|Xoá file giỏ?
+msg.cart_previous_profiles|Giỏ từ lần chạy trước (chưa cài):
+msg.cart_reuse|Dùng lại các profile này
+msg.cart_reset|Xoá toàn bộ giỏ
+msg.cart_details|Xem chi tiết
+msg.cart_exit|Thoát
+msg.cart_reset_confirm|Xoá file giỏ?
+msg.cart_legacy_profile|Dòng giỏ cũ cho profile '%s'; giữ lại.
+msg.cart_legacy_package_skipped|Dòng giỏ cũ cho package '%s'; bỏ qua.
+msg.cart_corrupt_backup|File giỏ hỏng; đã chuyển tới %s.
