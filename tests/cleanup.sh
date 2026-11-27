@@ -4,9 +4,9 @@
 # Manual cleanup for pnix test artifacts.
 #
 # The test suite already cleans up after itself: every test runs in a sandbox
-# under $BATS_TEST_TMPDIR, backend build dirs follow $TMPDIR, and each run
-# purges leftovers from previous runs. Use this script only after an
-# interrupted run or to verify that nothing is left behind.
+# under $BATS_TEST_TMPDIR, and backend build dirs follow $TMPDIR. Run this
+# script only when no pnix-install is running: it also removes live
+# $TMPDIR/pnix-build-* directories (the local repository of an install).
 #
 # Usage:
 #   tests/cleanup.sh            # remove test artifacts
@@ -39,7 +39,7 @@ for arg in "$@"; do
     -n | --dry-run) DRY_RUN=1 ;;
     -a | --all) CLEAN_ALL=1 ;;
     -h | --help)
-      sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)

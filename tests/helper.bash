@@ -5,16 +5,18 @@
 #
 # Every test runs inside a throw-away sandbox under $BATS_TEST_TMPDIR, which
 # bats creates and removes itself, so the suite only writes in /tmp.
-# Artifacts left behind by earlier runs (killed runs, backend build dirs) are
-# purged once per run from setup_file(); tests/cleanup.sh stays available as a
-# manual tool for the same purpose.
+# Leftovers owned by the suite (stale bats tempdirs) are purged once per run
+# from setup_file(); tests/cleanup.sh stays available as the manual tool for
+# the rest. Backend build dirs are user state: a live pnix-install keeps its
+# local repository there, so the suite must never purge $TMPDIR/pnix-build-*.
 
 # Remove artifacts left behind by previous runs. Call from setup_file().
-# The current run's bats tempdir is skipped so a purge never deletes the
-# sandbox of the run that is in progress.
+# Only suite-owned paths are touched; backend build dirs may belong to an
+# install that is running right now. The current run's bats tempdir is
+# skipped so a purge never deletes the sandbox of the run in progress.
 pnix_test_purge_leftovers() {
   local root="${TMPDIR:-/tmp}" dir
-  rm -rf "${root}"/pnix-build-* "${root}"/pnix-tests-* 2> /dev/null || true
+  rm -rf "${root}"/pnix-tests-* 2> /dev/null || true
   for dir in "${root}"/bats-run-*; do
     if [ -d "$dir" ] && [ "$dir" != "${BATS_RUN_TMPDIR:-}" ]; then
       rm -rf "$dir"
