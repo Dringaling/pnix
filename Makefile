@@ -5,7 +5,7 @@
 PREFIX ?= /usr/local
 DESTDIR ?=
 
-.PHONY: all install uninstall test lint configure
+.PHONY: all install uninstall test lint configure check-profiles
 
 all:
 	@echo "Dùng 'make install' để cài pnix (hỏi cài cho user hay system)"
@@ -18,6 +18,9 @@ configure:
 
 test:
 	@bats tests/
+
+check-profiles:
+	@scripts/check-profiles.sh
 
 lint:
 	@shfmt -w .

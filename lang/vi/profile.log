@@ -24,3 +24,7 @@ msg.profile_merge_conflict|Giữ dependency cũ '%s' thay vì '%s'.
 msg.profile_no_change|Không có thay đổi.
 msg.profile_install_after|Cài %s sau khi cập nhật?
 msg.profile_apply_confirm|Áp dụng thay đổi cho ?
+msg.profile_name_must_match_directory_and_file|NAME phải khớp tên thư mục và tên file .conf: %s
+msg.profile_invalid_text_or_layout|Profile chứa binary/symlink hoặc layout không hợp lệ: %s
+msg.profile_forked|Đã fork %s vào local: %s
+msg.profile_origin_invalid|Metadata .pnix-origin không hợp lệ: %s

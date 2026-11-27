@@ -366,8 +366,8 @@ build_and_install() {
 ensure_src_tooling() {
   local templates_dir cached_dir profiles_dir dir conf tmpl
   templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
-  cached_dir="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
-  profiles_dir="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+  cached_dir="$(pnix_local_cached_dir)"
+  profiles_dir="$(pnix_local_profiles_dir)"
   dir="${cached_dir}/xbps-src-tools"
   conf="${dir}/xbps-src-tools.conf"
   tmpl="${templates_dir}/xbps-src-tools.conf.template"

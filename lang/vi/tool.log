@@ -27,3 +27,6 @@ msg.tool.check_duplicate|Key trùng '%s' trong '%s'.
 msg.tool.check_missing|Thiếu key '%s' trong '%s'.
 msg.tool.check_placeholder|Số placeholder khác nhau cho '%s': %s
 msg.tool.check_extra|Key '%s' chỉ tồn tại trong '%s'.
+msg.check_profiles_ok|Profile hợp lệ: %s
+msg.check_profiles_invalid|Profile không hợp lệ: %s
+msg.check_profiles_root_missing|Không tìm thấy thư mục profile: %s

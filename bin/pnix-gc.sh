@@ -27,9 +27,9 @@ pnix_detect_env
 pnix_trap_errors
 pnix_require_nonroot || exit 1
 
-PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
-UNUSED_DIR="${PNIX_PROFILES_ROOT}/unused/${PNIX_DISTRO}"
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+CACHED_DIR="$(pnix_local_cached_dir)"
+UNUSED_DIR="$(pnix_local_unused_dir)"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 

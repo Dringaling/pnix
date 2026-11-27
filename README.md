@@ -14,7 +14,7 @@ pnix is split into two published repositories:
 | Repository | Contents |
 | --- | --- |
 | `pnix-cores` | this repository: scripts, messages, tests, docs and `vendor/` |
-| `pnix-profiles` | profile data only: `profiles/`, `cached_profiles/`, `unused/`, `templates/`, `catalog/` |
+| `pnix-profiles` | upstream profile data: `cached_profiles/`, `templates/`, `catalog/`; user data lives in the gitignored `local/` |
 
 The profile repository is checked out next to this one (as a git submodule or
 sibling directory). pnix resolves it at runtime with `PNIX_PROFILES_ROOT`; set

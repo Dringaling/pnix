@@ -40,9 +40,10 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
-UNUSED_DIR="${PNIX_PROFILES_ROOT}/unused/${PNIX_DISTRO}"
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+CACHED_DIR="$(pnix_local_cached_dir)"
+UNUSED_DIR="$(pnix_local_unused_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-remove.sh"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
@@ -154,7 +155,7 @@ fi
 # ------------------------------------------------------------------------------
 # Resolve a user-supplied profile argument to its real .conf path.
 resolve_conf() {
-  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR"
+  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
 }
 
 # Find the entry in profiles/<distro>/ for a given conf (symlink, dir or file).

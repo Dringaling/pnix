@@ -60,14 +60,14 @@ EOF
 	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
 	[ "$status" -eq 0 ]
-	[ "$(cat "$EDITOR_ARGS")" = "$PNIX_ROOT/profiles/void/myapp/myapp.conf" ]
+	[ "$(cat "$EDITOR_ARGS")" = "$(readlink -f "$PNIX_ROOT/profiles/void/myapp/myapp.conf")" ]
 }
 
 @test "edit: edits a flat cached profile by name" {
 	make_conf "$PNIX_ROOT/cached_profiles/void/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
 	[ "$status" -eq 0 ]
-	[ "$(cat "$EDITOR_ARGS")" = "$PNIX_ROOT/cached_profiles/void/myapp.conf" ]
+	[ "$(cat "$EDITOR_ARGS")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/myapp.conf")" ]
 }
 
 @test "edit: accepts .conf and external paths" {
@@ -143,7 +143,7 @@ EOF
 	[ -f "$hooks" ]
 	grep -q 'myapp' "$hooks"
 	! grep -q '__NAME__' "$hooks"
-	[ "$(cat "$EDITOR_ARGS")" = "$hooks" ]
+	[ "$(cat "$EDITOR_ARGS")" = "$(readlink -f "$hooks")" ]
 }
 
 @test "edit: edits an existing hooks file" {
@@ -151,7 +151,7 @@ EOF
 	printf 'post_install() { :; }\n' >"$PNIX_ROOT/profiles/void/myapp/myapp-hooks.sh"
 	run "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp-hooks.sh
 	[ "$status" -eq 0 ]
-	[ "$(cat "$EDITOR_ARGS")" = "$PNIX_ROOT/profiles/void/myapp/myapp-hooks.sh" ]
+	[ "$(cat "$EDITOR_ARGS")" = "$(readlink -f "$PNIX_ROOT/profiles/void/myapp/myapp-hooks.sh")" ]
 }
 
 @test "edit: hooks for a missing profile errors" {
@@ -231,7 +231,7 @@ BUNDLE
 	printf 'PNIX_EDITOR=@bundled\n' >"$PNIX_ROOT/.pnix.config"
 	run env -u PNIX_EDITOR "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
 	[ "$status" -eq 0 ]
-	[ "$(cat "$EDITOR_ARGS")" = "$PNIX_ROOT/profiles/void/myapp/myapp.conf" ]
+	[ "$(cat "$EDITOR_ARGS")" = "$(readlink -f "$PNIX_ROOT/profiles/void/myapp/myapp.conf")" ]
 }
 
 @test "edit: @bundled fails clearly when no bundled binary exists" {

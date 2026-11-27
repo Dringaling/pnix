@@ -100,8 +100,9 @@ if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
 fi
 if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profiles" ]; then
   for dir in \
-    "${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}" \
-    "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"; do
+    "$(pnix_local_profiles_dir)" \
+    "$(pnix_local_cached_dir)" \
+    "$(pnix_upstream_cached_dir)"; do
     while IFS= read -r conf; do
       [ -n "$conf" ] || continue
       name="$(pnix_conf_stem "$conf")"

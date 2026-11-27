@@ -9,7 +9,7 @@ if ! declare -F pnix_list_block > /dev/null 2>&1; then
 fi
 
 pnix_profile_dir() {
-  printf '%s\n' "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}/${1:-}"
+  printf '%s\n' "$(pnix_local_cached_dir)/${1:-}"
 }
 
 pnix_profile_conf() {
@@ -25,7 +25,61 @@ pnix_profile_hooks() {
 pnix_profile_exists() {
   local name="${1:-}" dir
   dir="$(pnix_profile_dir "$name")"
+  [ -e "$dir" ] || [ -e "${dir}.conf" ] && return 0
+  dir="$(pnix_upstream_cached_dir)/${name}"
   [ -e "$dir" ] || [ -e "${dir}.conf" ]
+}
+
+# Copy regular files from a profile directory, skipping symlinks and metadata.
+_pnix_profile_copy_unit() {
+  local src="${1:-}" dest="${2:-}" file rel
+  [ -d "$src" ] || return 1
+  mkdir -p "$dest" || return 1
+  while IFS= read -r -d '' file; do
+    rel="${file#"$src"/}"
+    case "$rel" in
+      .pnix-origin) continue ;;
+    esac
+    [ -L "$file" ] && continue
+    [ -f "$file" ] || continue
+    mkdir -p "${dest}/$(dirname "$rel")" || return 1
+    cp -p -- "$file" "${dest}/${rel}" || return 1
+  done < <(find "$src" -type f -print0 | LC_ALL=C sort -z)
+}
+
+# Fork an upstream profile into local/cached_profiles. Writes .pnix-origin when
+# the upstream repository is available. Updates the enabled symlink only when
+# the profile was already enabled.
+pnix_profile_fork() {
+  local name="${1:-}" local_dir upstream_dir commit path conf
+  [ -n "$name" ] || return 1
+  local_dir="$(pnix_local_cached_dir)/${name}"
+  conf="${local_dir}/${name}.conf"
+  if [ -f "$conf" ]; then
+    printf '%s\n' "$conf"
+    return 0
+  fi
+  upstream_dir="$(pnix_upstream_cached_dir)/${name}"
+  if [ -d "$upstream_dir" ]; then
+    _pnix_profile_copy_unit "$upstream_dir" "$local_dir" || return 1
+  elif [ -f "${upstream_dir}.conf" ]; then
+    mkdir -p "$local_dir" || return 1
+    cp -p "${upstream_dir}.conf" "$conf" || return 1
+    if [ -f "${upstream_dir}-hooks.sh" ]; then
+      cp -p "${upstream_dir}-hooks.sh" "${local_dir}/${name}-hooks.sh" || return 1
+    fi
+  else
+    return 1
+  fi
+  [ -f "$conf" ] || return 1
+  path="cached_profiles/${PNIX_DISTRO}/${name}"
+  if commit="$(git -C "$PNIX_PROFILES_ROOT" rev-parse HEAD 2> /dev/null)"; then
+    pnix_profile_origin_write "$local_dir" "$commit" "$path" || true
+  fi
+  if pnix_profile_is_enabled "$name"; then
+    pnix_profile_link "$name" "$local_dir" || return 1
+  fi
+  printf '%s\n' "$conf"
 }
 
 _pnix_profile_set_field() {
@@ -120,7 +174,7 @@ pnix_profile_create() {
   dir="$(pnix_profile_dir "$name")"
   conf="$(pnix_profile_conf "$name")"
   hooks="$(pnix_profile_hooks "$name")"
-  profiles_dir="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+  profiles_dir="$(pnix_local_profiles_dir)"
   templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
   mkdir -p "$dir"
 
@@ -337,13 +391,14 @@ pnix_profile_resolve_writable() {
   local name="${1:-}" conf
   conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
   [ -n "$conf" ] || return 1
-  case "$conf" in
-    "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}/"* | \
-      "${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}/"*)
-      printf '%s\n' "$conf"
-      return 0
-      ;;
-  esac
+  if pnix_profile_is_local "$conf"; then
+    printf '%s\n' "$conf"
+    return 0
+  fi
+  if pnix_profile_is_upstream "$conf"; then
+    pnix_profile_fork "$name"
+    return
+  fi
   return 1
 }
 

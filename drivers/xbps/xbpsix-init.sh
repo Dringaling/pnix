@@ -29,8 +29,9 @@ pnix_mark_backend_called "xbpsix-init"
 # 2. PATHS & CONSTANTS
 # ------------------------------------------------------------------------------
 TEMPLATES_DIR="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
-PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
+CACHED_DIR="$(pnix_local_cached_dir)"
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
 
@@ -160,6 +161,12 @@ if [ -n "$ARG_DUPLICATE" ]; then
     SRC_DIR=""
     SRC_FILE="${CACHED_DIR}/${SRC_STEM}.conf"
     SRC_HOOKS="${CACHED_DIR}/${SRC_STEM}-hooks.sh"
+  fi
+  if [ ! -f "$SRC_FILE" ]; then
+    # Read-only upstream profile.
+    SRC_DIR="${UPSTREAM_CACHED_DIR}/${SRC_STEM}"
+    SRC_FILE="${SRC_DIR}/${SRC_STEM}.conf"
+    SRC_HOOKS="${SRC_DIR}/${SRC_STEM}-hooks.sh"
   fi
   if [ ! -f "$SRC_FILE" ]; then
     log_err_t msg.profile_not_found_in "$ARG_DUPLICATE" "${CACHED_DIR}"

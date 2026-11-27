@@ -106,12 +106,14 @@ A directory-layout profile may ship helper files in `assets/` next to its
 `.conf`:
 
 ```text
-cached_profiles/void/example/
+local/cached_profiles/void/example/
 ├── example.conf
 ├── example-hooks.sh
 └── assets/
     └── example-tool
 ```
+
+Assets are text-only regular files; symlinks and binaries are rejected.
 
 Hooks read them through `$PNIX_PROFILE_DIR`:
 

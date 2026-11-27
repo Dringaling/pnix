@@ -22,13 +22,16 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/profile.sh
+. "${PNIX_ROOT}/utils/profile.sh"
 
 pnix_detect_env
 pnix_trap_errors
 pnix_require_nonroot || exit 1
 
-PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+CACHED_DIR="$(pnix_local_cached_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 
 # ------------------------------------------------------------------------------
 # 3. HELP & ARGUMENTS
@@ -121,7 +124,19 @@ EOF
 TARGET=""
 MODE="conf"
 
-if conf="$(pnix_resolve_conf "$TARGET_ARG" "$PROFILES_DIR" "$CACHED_DIR" 2> /dev/null)"; then
+resolve_target() {
+  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
+}
+
+if conf="$(resolve_target "$TARGET_ARG" 2> /dev/null)"; then
+  if pnix_profile_is_upstream "$conf"; then
+    stem="$(pnix_conf_stem "$conf")"
+    if ! conf="$(pnix_profile_fork "$stem")"; then
+      log_err_t msg.profile_not_writable "$TARGET_ARG"
+      exit 1
+    fi
+    log_info_t msg.profile_forked "$stem" "$(dirname "$conf")"
+  fi
   TARGET="$conf"
   MODE="conf"
 else
@@ -129,9 +144,17 @@ else
     *-hooks | *-hooks.sh)
       base="${TARGET_ARG%.sh}"
       base="${base%-hooks}"
-      if ! conf="$(pnix_resolve_conf "$base" "$PROFILES_DIR" "$CACHED_DIR" 2> /dev/null)"; then
+      if ! conf="$(resolve_target "$base" 2> /dev/null)"; then
         log_err_t msg.profile_not_found_cannot_create_or "$base"
         exit 1
+      fi
+      if pnix_profile_is_upstream "$conf"; then
+        stem="$(pnix_conf_stem "$conf")"
+        if ! conf="$(pnix_profile_fork "$stem")"; then
+          log_err_t msg.profile_not_writable "$base"
+          exit 1
+        fi
+        log_info_t msg.profile_forked "$stem" "$(dirname "$conf")"
       fi
       TARGET="$(pnix_conf_hooks "$conf")"
       MODE="hooks"

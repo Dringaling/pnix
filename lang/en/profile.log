@@ -24,3 +24,7 @@ msg.profile_merge_conflict|Keeping existing dependency '%s' instead of '%s'.
 msg.profile_no_change|No changes needed.
 msg.profile_install_after|Install %s after updating?
 msg.profile_apply_confirm|Apply these changes to ?
+msg.profile_name_must_match_directory_and_file|NAME must match the profile directory and .conf name: %s
+msg.profile_invalid_text_or_layout|Profile contains binary/symlink data or an invalid layout: %s
+msg.profile_forked|Forked %s into local: %s
+msg.profile_origin_invalid|Invalid .pnix-origin metadata: %s

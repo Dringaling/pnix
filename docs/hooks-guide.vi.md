@@ -99,12 +99,14 @@ final_cleanup() {
 Profile dạng thư mục có thể mang file phụ trong `assets/` cạnh `.conf`:
 
 ```text
-cached_profiles/void/example/
+local/cached_profiles/void/example/
 ├── example.conf
 ├── example-hooks.sh
 └── assets/
     └── example-tool
 ```
+
+Asset chỉ là file text thường; symlink và binary bị từ chối.
 
 Hook đọc qua `$PNIX_PROFILE_DIR`:
 

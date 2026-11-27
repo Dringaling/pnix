@@ -52,9 +52,9 @@ done
 # 5. ENSURE WORKSPACE DIRECTORIES EXIST
 # ------------------------------------------------------------------------------
 mkdir -p \
-  "${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}" \
-  "${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}" \
-  "${PNIX_PROFILES_ROOT}/unused/${PNIX_DISTRO}"
+  "$(pnix_local_cached_dir)" \
+  "$(pnix_local_profiles_dir)" \
+  "$(pnix_local_unused_dir)"
 
 # Create the ownership token once; every package name derives from it.
 if ! pnix_token_ensure > /dev/null; then

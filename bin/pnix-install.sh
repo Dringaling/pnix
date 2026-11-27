@@ -40,8 +40,9 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-PROFILES_DIR="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}"
-CACHED_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${PNIX_DISTRO}"
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+CACHED_DIR="$(pnix_local_cached_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
@@ -178,8 +179,9 @@ fi
 # valid bash, 2 when NAME is invalid (bad charset, reserved command name, or too
 # long once prefixed).
 conf_is_valid() {
-  local file="$1" name
+  local file="$1" name stem
   [ -f "$file" ] || return 1
+  pnix_file_is_text "$file" || return 1
   pnix_bash_syntax_ok "$file" || return 1
   name="$(
     . "$file" > /dev/null 2>&1 || exit 1
@@ -189,12 +191,14 @@ conf_is_valid() {
     printf '%s\n' "$NAME"
   )" || return 1
   conf_name_is_valid "$name" || return 2
+  stem="$(pnix_conf_stem "$file")"
+  [ "$name" = "$stem" ] || return 3
   return 0
 }
 
 # Resolve a user-supplied profile argument to its real .conf path.
 resolve_conf() {
-  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR"
+  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
 }
 
 # Import an external .conf into cached_profiles/<distro>/<stem>/.
@@ -229,6 +233,7 @@ pnix_copy_assets() {
   mkdir -p "$dest" || return 1
   while IFS= read -r -d '' file; do
     rel="${file#"$src"/}"
+    pnix_file_is_text "$file" || return 1
     mkdir -p "${dest}/$(dirname "$rel")" || return 1
     cp --preserve=mode,timestamps -- "$file" "${dest}/${rel}" || return 1
   done < <(find "$src" -type f -print0 | LC_ALL=C sort -z)
@@ -413,6 +418,13 @@ register_profile() {
       target="$conf"
       entry="$flat_entry"
       ;;
+    "${UPSTREAM_CACHED_DIR}/${stem}/"*)
+      target="$(dirname "$conf")"
+      ;;
+    "${UPSTREAM_CACHED_DIR}"/*)
+      target="$conf"
+      entry="$flat_entry"
+      ;;
     *)
       import_profile "$conf" || return 1
       conf="$IMPORTED_CONF"
@@ -503,6 +515,8 @@ install_one() {
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 2 ]; then
       log_err_t msg.conf_has_an_invalid_name_use "${stem}"
+    elif [ "$rc" -eq 3 ]; then
+      log_err_t msg.profile_name_must_match_directory_and_file "${stem}"
     else
       log_err_t msg.conf_is_missing_required_fields_name "${stem}"
     fi
@@ -516,11 +530,20 @@ install_one() {
     return 1
   fi
 
+  if [ -d "$(dirname "$REGISTERED_CONF")" ] \
+    && [ "$(basename "$(dirname "$REGISTERED_CONF")")" = "$stem" ]; then
+    if ! pnix_profile_validate "$(dirname "$REGISTERED_CONF")"; then
+      log_err_t msg.profile_invalid_text_or_layout "${stem}"
+      rollback_profile
+      return 1
+    fi
+  fi
+
   # Hooks disabled by --no-hooks or HOOKS=false: skip validation and tips.
   # The driver still warns when the profile actually defines hooks.
   if pnix_hooks_enabled "$(pnix_conf_field "$conf" HOOKS || true)"; then
     hooks="$(pnix_conf_hooks "$REGISTERED_CONF")"
-    if [ -f "$hooks" ] && ! pnix_bash_syntax_ok "$hooks"; then
+    if [ -f "$hooks" ] && { ! pnix_file_is_text "$hooks" || ! pnix_bash_syntax_ok "$hooks"; }; then
       log_err_t msg.hooks_file_has_a_syntax_error "$hooks"
       rollback_profile
       return 1

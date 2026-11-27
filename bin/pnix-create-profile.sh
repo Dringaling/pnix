@@ -164,7 +164,7 @@ fi
 
 CONF="$(pnix_profile_conf "$NAME")"
 HOOKS="$(pnix_profile_hooks "$NAME")"
-LINK="${PNIX_PROFILES_ROOT}/profiles/${PNIX_DISTRO}/${NAME}"
+LINK="$(pnix_local_profiles_dir)/${NAME}"
 
 if [ "$DRY_RUN" -eq 1 ]; then
   log_info_t msg.profile_dry_run "$CONF"

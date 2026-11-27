@@ -62,7 +62,7 @@ EOF
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
 	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/myapp")" ]
 	[ -L "$WORK/myapp" ]
 	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
 }
@@ -76,7 +76,7 @@ EOF
 	grep -q '^NAME="copy"' "$PNIX_ROOT/cached_profiles/void/copy/copy.conf"
 	[ -f "$PNIX_ROOT/cached_profiles/void/copy/copy-hooks.sh" ]
 	[ -L "$PNIX_ROOT/profiles/void/copy" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/copy")" = "$PNIX_ROOT/cached_profiles/void/copy" ]
+	[ "$(readlink -f "$PNIX_ROOT/profiles/void/copy")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/copy")" ]
 }
 
 @test "profile-enable: init migrates a current-dir conf into cached_profiles" {
@@ -86,7 +86,7 @@ EOF
 	[ -f "$PNIX_ROOT/cached_profiles/void/legacy/legacy.conf" ]
 	[ -L "$PNIX_ROOT/profiles/void/legacy" ]
 	[ -L "$WORK/legacy.conf" ]
-	[ "$(readlink -f "$WORK/legacy.conf")" = "$PNIX_ROOT/cached_profiles/void/legacy/legacy.conf" ]
+	[ "$(readlink -f "$WORK/legacy.conf")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/legacy/legacy.conf")" ]
 }
 
 @test "profile-enable: -a moves a real directory in profiles/ into cached_profiles" {
@@ -98,7 +98,7 @@ EOF
 	[ -f "$PNIX_ROOT/cached_profiles/void/real/real.conf" ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/real/real-hooks.sh" ]
 	[ -L "$PNIX_ROOT/profiles/void/real" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/real")" = "$PNIX_ROOT/cached_profiles/void/real" ]
+	[ "$(readlink -f "$PNIX_ROOT/profiles/void/real")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/real")" ]
 	grep -q 'pnix-deadbeef00-real' "$BATS_TEST_TMPDIR/backend-args"
 }
 

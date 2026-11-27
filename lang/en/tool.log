@@ -27,3 +27,6 @@ msg.tool.check_duplicate|Duplicate key '%s' in '%s'.
 msg.tool.check_missing|Key '%s' is missing from '%s'.
 msg.tool.check_placeholder|Placeholder count differs for '%s': %s
 msg.tool.check_extra|Key '%s' exists only in '%s'.
+msg.check_profiles_ok|Profiles OK: %s
+msg.check_profiles_invalid|Invalid profile: %s
+msg.check_profiles_root_missing|Profiles root not found: %s

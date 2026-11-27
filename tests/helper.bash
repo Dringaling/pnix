@@ -69,7 +69,14 @@ pnix_test_setup() {
   if [ -d "$PROFILES_ROOT/templates" ]; then
     cp -a "$PROFILES_ROOT/templates" "$PNIX_ROOT/"
   fi
-  mkdir -p "$PNIX_ROOT/profiles/void" "$PNIX_ROOT/cached_profiles/void" "$PNIX_ROOT/unused/void"
+  mkdir -p "$PNIX_ROOT/local/profiles/void" \
+    "$PNIX_ROOT/local/cached_profiles/void" \
+    "$PNIX_ROOT/local/unused/void"
+  # Compatibility aliases for tests written against the old layout. Production
+  # code only reads local/; the aliases keep the test suite focused on behavior.
+  ln -sfn local/profiles "$PNIX_ROOT/profiles"
+  ln -sfn local/cached_profiles "$PNIX_ROOT/cached_profiles"
+  ln -sfn local/unused "$PNIX_ROOT/unused"
   export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
   # Ensure mocks are executable regardless of repo file modes.
   chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2> /dev/null || true

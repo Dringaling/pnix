@@ -35,6 +35,9 @@ pnix_resolve_profiles_root() {
 }
 PNIX_PROFILES_ROOT="$(pnix_resolve_profiles_root)"
 export PNIX_PROFILES_ROOT
+# User-owned overlay inside the profiles repository. It is gitignored upstream.
+PNIX_LOCAL_PROFILES_ROOT="${PNIX_LOCAL_PROFILES_ROOT:-${PNIX_PROFILES_ROOT}/local}"
+export PNIX_LOCAL_PROFILES_ROOT
 
 # Literal log_info/log_warn/log_err helpers were removed: every message must be
 # catalogued through utils/msg.sh so it can be translated.
@@ -493,12 +496,122 @@ pnix_license_is_valid() {
 # ------------------------------------------------------------------------------
 # Profile layout helpers.
 #
-# A profile is a directory in cached_profiles/<distro>/<name>/ holding
-# <name>.conf and, optionally, <name>-hooks.sh. profiles/<distro>/<name> is a
-# symlink to that directory. A single <name>.conf file is also a valid profile
-# (external input or a cached single-file profile); the directory layout is
-# recommended so hooks can live in their own file.
+# Upstream cached_profiles/<distro>/<name>/ is read-only. User-owned profiles
+# and enabled symlinks live under local/:
+#   local/profiles/<distro>/<name>        symlink, the only enabled list
+#   local/cached_profiles/<distro>/<name>/ local profile definition
+#   local/unused/<distro>/                archived local profiles
+# A flat <name>.conf is an import source, not a stored profile.
 # ------------------------------------------------------------------------------
+
+pnix_local_profiles_root() {
+  printf '%s\n' "${PNIX_LOCAL_PROFILES_ROOT:-${PNIX_PROFILES_ROOT}/local}"
+}
+
+pnix_local_profiles_dir() {
+  printf '%s/profiles/%s\n' "$(pnix_local_profiles_root)" "${PNIX_DISTRO:-}"
+}
+
+pnix_local_cached_dir() {
+  printf '%s/cached_profiles/%s\n' "$(pnix_local_profiles_root)" "${PNIX_DISTRO:-}"
+}
+
+pnix_local_unused_dir() {
+  printf '%s/unused/%s\n' "$(pnix_local_profiles_root)" "${PNIX_DISTRO:-}"
+}
+
+pnix_upstream_cached_dir() {
+  printf '%s/cached_profiles/%s\n' "${PNIX_PROFILES_ROOT}" "${PNIX_DISTRO:-}"
+}
+
+# Print local cached then upstream cached, skipping missing/duplicate dirs.
+pnix_profile_cached_dirs() {
+  local dir
+  local -A seen=()
+  for dir in "$(pnix_local_cached_dir)" "$(pnix_upstream_cached_dir)"; do
+    [ -n "$dir" ] || continue
+    [ -d "$dir" ] || continue
+    [ -n "${seen[$dir]:-}" ] && continue
+    seen["$dir"]=1
+    printf '%s\n' "$dir"
+  done
+}
+
+# Print the profile definition directory (local first, then upstream), or fail.
+pnix_profile_definition_dir() {
+  local name="${1:-}" dir
+  [ -n "$name" ] || return 1
+  for dir in "$(pnix_local_cached_dir)" "$(pnix_upstream_cached_dir)"; do
+    if [ -d "${dir}/${name}" ] || [ -f "${dir}/${name}.conf" ]; then
+      printf '%s\n' "$dir"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Return 0 when a .conf path is inside the user-owned local overlay.
+pnix_profile_is_local() {
+  local conf="${1:-}" root
+  root="$(pnix_local_profiles_root)"
+  case "$conf" in
+    "${root}/"*) return 0 ;;
+  esac
+  return 1
+}
+
+# Return 0 when a .conf path is inside the read-only upstream cache.
+pnix_profile_is_upstream() {
+  local conf="${1:-}" dir
+  dir="$(pnix_upstream_cached_dir)"
+  case "$conf" in
+    "${dir}/"*) return 0 ;;
+  esac
+  return 1
+}
+
+# Return 0 when the profile is enabled through local/profiles.
+pnix_profile_is_enabled() {
+  local name="${1:-}" entry
+  [ -n "$name" ] || return 1
+  entry="$(pnix_local_profiles_dir)/${name}"
+  [ -L "$entry" ] && [ -e "$entry" ]
+}
+
+# Print the absolute path a local/profiles symlink should point to.
+pnix_profile_link_target() {
+  local name="${1:-}" dir
+  [ -n "$name" ] || return 1
+  dir="$(pnix_profile_definition_dir "$name")" || return 1
+  if [ -d "${dir}/${name}" ]; then
+    printf '%s\n' "${dir}/${name}"
+  else
+    printf '%s\n' "${dir}/${name}.conf"
+  fi
+}
+
+# Print a symlink target relative to local/profiles/<distro> when possible.
+pnix_profile_symlink_rel() {
+  local target="${1:-}" base rel
+  [ -n "$target" ] || return 1
+  base="$(pnix_local_profiles_dir)"
+  if rel="$(realpath --relative-to="$base" "$target" 2> /dev/null)"; then
+    printf '%s\n' "$rel"
+  else
+    printf '%s\n' "$target"
+  fi
+}
+
+# Create/update the enabled symlink for a profile.
+pnix_profile_link() {
+  local name="${1:-}" target="${2:-}" dir entry
+  [ -n "$name" ] || return 1
+  [ -n "$target" ] || target="$(pnix_profile_link_target "$name")" || return 1
+  dir="$(pnix_local_profiles_dir)"
+  mkdir -p "$dir" || return 1
+  entry="${dir}/${name}"
+  ln -sfn "$(pnix_profile_symlink_rel "$target")" "$entry"
+}
 
 # Print the .conf path for a profiles/cached entry (directory or flat file).
 # Returns 1 when the entry is missing or a broken symlink.
@@ -532,37 +645,35 @@ pnix_profile_confs() {
 }
 
 # Resolve a user-supplied profile argument to its real .conf path.
-# Search order: literal path -> <profiles>/<name>/<name>.conf ->
-# <profiles>/<name>.conf -> <cached>/<name>/<name>.conf -> <cached>/<name>.conf.
-# Usage: pnix_resolve_conf <name-or-path> [profiles_dir] [cached_dir]
+# Search order: literal path -> local/profiles -> local/cached_profiles ->
+# upstream/cached_profiles. The last two are searched for both a directory
+# layout (<name>/<name>.conf) and a flat <name>.conf.
+# Usage: pnix_resolve_conf <name-or-path> [profiles_dir] [cached_dir] [upstream_cached_dir]
 pnix_resolve_conf() {
-  local arg="${1:-}" profiles="${2:-}" cached="${3:-}" name base
+  local arg="${1:-}" profiles="${2:-}" cached="${3:-}" upstream="${4:-}"
+  local name base dir
   [ -n "$arg" ] || return 1
   if [ -f "$arg" ]; then
     readlink -f "$arg"
     return 0
   fi
-  profiles="${profiles:-${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/profiles/${PNIX_DISTRO:-}}"
-  cached="${cached:-${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${PNIX_DISTRO:-}}"
+  profiles="${profiles:-$(pnix_local_profiles_dir)}"
+  cached="${cached:-$(pnix_local_cached_dir)}"
+  upstream="${upstream:-$(pnix_upstream_cached_dir)}"
   name="$arg"
   [[ "$name" != *.conf ]] && name="${name}.conf"
   base="${name%.conf}"
-  if [ -f "${profiles}/${base}/${name}" ]; then
-    readlink -f "${profiles}/${base}/${name}"
-    return 0
-  fi
-  if [ -f "${profiles}/${name}" ]; then
-    readlink -f "${profiles}/${name}"
-    return 0
-  fi
-  if [ -f "${cached}/${base}/${name}" ]; then
-    readlink -f "${cached}/${base}/${name}"
-    return 0
-  fi
-  if [ -f "${cached}/${name}" ]; then
-    readlink -f "${cached}/${name}"
-    return 0
-  fi
+  for dir in "$profiles" "$cached" "$upstream"; do
+    [ -n "$dir" ] || continue
+    if [ -f "${dir}/${base}/${name}" ]; then
+      readlink -f "${dir}/${base}/${name}"
+      return 0
+    fi
+    if [ -f "${dir}/${name}" ]; then
+      readlink -f "${dir}/${name}"
+      return 0
+    fi
+  done
   return 1
 }
 
@@ -606,6 +717,118 @@ pnix_conf_field() {
     . "$conf" > /dev/null 2>&1 || exit 1
     printf '%s\n' "${!name:-}"
   )
+}
+
+# Return 0 when a file is regular text: no symlink, no NUL byte, UTF-8/ASCII.
+# Empty files are valid text. Iconv is preferred; file(1) is a fallback.
+pnix_file_is_text() {
+  local file="${1:-}" encoding
+  [ -f "$file" ] || return 1
+  [ -L "$file" ] && return 1
+  [ -s "$file" ] || return 0
+  if [ -s "$file" ] && LC_ALL=C od -An -tx1 -v "$file" | tr ' ' '\n' | grep -qx '00'; then
+    return 1
+  fi
+  if command -v iconv > /dev/null 2>&1; then
+    iconv -f UTF-8 -t UTF-8 < "$file" > /dev/null 2>&1 || return 1
+    return 0
+  fi
+  encoding="$(file --mime-encoding -b -- "$file" 2> /dev/null || true)"
+  case "$encoding" in
+    us-ascii | utf-8 | utf-8-bom) return 0 ;;
+  esac
+  return 1
+}
+
+# Validate a profile .conf as an import source or a flat file.
+# Checks text, bash syntax, and NAME matching the file stem.
+pnix_conf_validate() {
+  local conf="${1:-}" stem name
+  [ -f "$conf" ] || return 1
+  [ -L "$conf" ] && return 1
+  pnix_file_is_text "$conf" || return 1
+  pnix_bash_syntax_ok "$conf" || return 1
+  stem="$(pnix_conf_stem "$conf")" || return 1
+  name="$(pnix_conf_field "$conf" NAME || true)"
+  [ "$name" = "$stem" ] || return 1
+  return 0
+}
+
+# Validate a directory-layout profile. Rejects symlinks, binary files, NAME
+# mismatches, non-text hooks, and malformed .pnix-origin metadata.
+pnix_profile_validate() {
+  local dir="${1:-}" stem conf hooks file
+  [ -d "$dir" ] || return 1
+  [ -L "$dir" ] && return 1
+  stem="$(basename "$dir")"
+  conf="${dir}/${stem}.conf"
+  [ -f "$conf" ] || return 1
+  pnix_conf_validate "$conf" || return 1
+  hooks="${dir}/${stem}-hooks.sh"
+  if [ -e "$hooks" ] || [ -L "$hooks" ]; then
+    [ -f "$hooks" ] && [ ! -L "$hooks" ] || return 1
+    pnix_file_is_text "$hooks" || return 1
+  fi
+  while IFS= read -r -d '' file; do
+    [ -d "$file" ] && continue
+    [ -f "$file" ] || return 1
+    [ -L "$file" ] && return 1
+    pnix_file_is_text "$file" || return 1
+  done < <(find "$dir" -mindepth 1 -print0 | LC_ALL=C sort -z)
+  if [ -f "${dir}/.pnix-origin" ]; then
+    pnix_profile_origin_read "$dir" > /dev/null || return 1
+  fi
+  return 0
+}
+
+# Read and validate .pnix-origin. Prints "commit=<hash>" and "path=<path>".
+pnix_profile_origin_read() {
+  local dir="${1:-}" file line key value commit="" path=""
+  [ -n "$dir" ] || return 1
+  file="${dir}/.pnix-origin"
+  [ -f "$file" ] || return 1
+  [ -L "$file" ] && return 1
+  pnix_file_is_text "$file" || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    case "$line" in
+      *=*) ;;
+      *) return 1 ;;
+    esac
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+      commit) commit="$value" ;;
+      path) path="$value" ;;
+    esac
+  done < "$file"
+  [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || return 1
+  case "$path" in
+    cached_profiles/*) ;;
+    *) return 1 ;;
+  esac
+  case "/${path}/" in
+    */../*) return 1 ;;
+  esac
+  printf 'commit=%s\npath=%s\n' "$commit" "$path"
+}
+
+# Write .pnix-origin atomically.
+pnix_profile_origin_write() {
+  local dir="${1:-}" commit="${2:-}" path="${3:-}" tmp
+  [ -n "$dir" ] && [ -n "$commit" ] && [ -n "$path" ] || return 1
+  [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || return 1
+  case "$path" in
+    cached_profiles/*) ;;
+    *) return 1 ;;
+  esac
+  mkdir -p "$dir" || return 1
+  tmp="${dir}/.pnix-origin.$$"
+  printf 'commit=%s\npath=%s\n' "$commit" "$path" > "$tmp" || return 1
+  mv -f "$tmp" "${dir}/.pnix-origin"
 }
 
 # Source the <name>-hooks.sh file that sits next to a profile .conf.

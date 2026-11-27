@@ -97,15 +97,21 @@ thành một “metapackage” (gói mồi) chỉ chứa danh sách phụ thuộ
 pnix-init desktop
 ```
 
-Kết quả:
+Kết quả là profile local và được bật:
 
 ```text
-cached_profiles/<distro>/desktop/
+local/cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + danh sách gói
-└── desktop-hooks.sh    # hook tuỳ chọn (vòng đời cài/gỡ)
-profiles/<distro>/desktop -> ...
+├── desktop-hooks.sh    # hook tuỳ chọn (vòng đời cài/gỡ)
+└── assets/             # file phụ text-only tuỳ chọn
+local/profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
+
+Profile là một thư mục, không phải file `.conf` rời: `NAME`, tên thư mục và
+tên file `.conf` phải trùng nhau. Profile chỉ chứa text (không binary, ảnh,
+font, archive, base64 blob hay symlink). `cached_profiles/` upstream là
+read-only; file của bạn luôn nằm dưới `local/`.
 
 Sửa profile bằng editor:
 
@@ -196,14 +202,14 @@ dùng `pnix-install -y desktop` sau khi đã đọc cảnh báo.
 ```bash
 pnix-install desktop     # cài
 pnix-install -a          # cài mọi profile đang bật
-pnix-remove desktop      # gỡ metapackage, giữ profile
-pnix-remove -u desktop   # gỡ và lưu profile vào unused/
+pnix-remove desktop      # gỡ metapackage, giữ định nghĩa
+pnix-remove -u desktop   # gỡ và lưu profile local vào local/unused/
 pnix-gc                  # dọn gói mồ côi, symlink gãy
 ```
 
-`-a` chỉ đọc `profiles/<distro>/`. Profile chỉ nằm trong
-`cached_profiles/<distro>/` (kho) sẽ không được cài hàng loạt; hãy bật nó bằng
-`pnix-install <name>` trước.
+`-a` chỉ đọc `local/profiles/<distro>/`. Profile chỉ nằm trong thư mục cached
+sẽ không được cài hàng loạt; hãy bật nó bằng `pnix-install <name>` trước. Gỡ
+profile upstream chỉ xoá symlink local; định nghĩa upstream vẫn còn.
 
 Một số cờ hữu ích:
 
@@ -311,7 +317,8 @@ Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 **`Profile 'x' not found`**
 
 - Kiểm tra tên: `pnix-list` (hoặc `pnix-list --details <name>`).
-- Profile phải nằm trong `profiles/<distro>/` hoặc `cached_profiles/<distro>/`.
+- Profile local nằm trong `local/cached_profiles/<distro>/`; profile upstream
+  nằm trong `cached_profiles/<distro>/`. Bật bằng `pnix-install <name>`.
 
 **Không tìm thấy editor**
 

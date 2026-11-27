@@ -103,14 +103,17 @@ pnix_list_matches() {
 # Usage: pnix_list_entries <distro> <source_filter> <include_all> <query>
 pnix_list_entries() {
   local distro="$1" source_filter="$2" include_all="$3" query="$4"
-  local profiles cached templates unused entry conf name source path
+  local local_root profiles cached_local cached_upstream templates unused
+  local entry conf name
   local -A seen=()
   local -a rows=()
 
-  profiles="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/profiles/${distro}"
-  cached="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${distro}"
+  local_root="${PNIX_LOCAL_PROFILES_ROOT:-${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/local}"
+  profiles="${local_root}/profiles/${distro}"
+  cached_local="${local_root}/cached_profiles/${distro}"
+  cached_upstream="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${distro}"
   templates="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/templates/${distro}"
-  unused="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/unused/${distro}"
+  unused="${local_root}/unused/${distro}"
 
   add_row() {
     local src="$1" entry_path="$2" conf_path="$3" row_name="$4"
@@ -138,7 +141,13 @@ pnix_list_entries() {
     name="$(pnix_conf_stem "$conf")"
     add_row enabled "$entry" "$conf" "$name"
   done
-  for entry in "$cached"/*; do
+  for entry in "$cached_local"/*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
+    name="$(pnix_conf_stem "$conf")"
+    add_row local "$entry" "$conf" "$name"
+  done
+  for entry in "$cached_upstream"/*; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue
     conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
     name="$(pnix_conf_stem "$conf")"

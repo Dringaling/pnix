@@ -94,15 +94,21 @@ small package whose only job is to pull in the dependencies.
 pnix-init desktop
 ```
 
-This creates:
+This creates a local profile and enables it:
 
 ```text
-cached_profiles/<distro>/desktop/
+local/cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + package list
-└── desktop-hooks.sh    # optional lifecycle hooks
-profiles/<distro>/desktop -> ...
+├── desktop-hooks.sh    # optional lifecycle hooks
+└── assets/             # optional text-only helper files
+local/profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
+
+A profile is a directory, not a loose `.conf`: `NAME`, the directory name, and
+the `.conf` file name must match. Profiles are text-only (no binaries, images,
+fonts, archives, base64 blobs, or symlinks). Upstream `cached_profiles/` is
+read-only; your files always live under `local/`.
 
 Edit it with:
 
@@ -196,14 +202,15 @@ scripts, use `pnix-install -y desktop` after reading the warning.
 ```bash
 pnix-install desktop     # install
 pnix-install -a          # install every enabled profile
-pnix-remove desktop      # remove the metapackage, keep the profile
-pnix-remove -u desktop   # remove and archive the profile in unused/
+pnix-remove desktop      # remove the metapackage, keep the definition
+pnix-remove -u desktop   # remove and archive a local profile in local/unused/
 pnix-gc                  # clean orphan packages and broken symlinks
 ```
 
-`-a` reads only `profiles/<distro>/`. A profile that exists only in
-`cached_profiles/<distro>/` (the library) is not installed in bulk; enable it
-explicitly with `pnix-install <name>` first.
+`-a` reads only `local/profiles/<distro>/`. A profile that exists only in a
+cached directory is not installed in bulk; enable it explicitly with
+`pnix-install <name>` first. Removing an upstream profile only removes the
+local symlink; the upstream definition stays available.
 
 Useful flags:
 
@@ -313,7 +320,8 @@ Binaries come from `vendor/`, never from `PATH`; override them with
 **`Profile 'x' not found`**
 
 - Check the name with `pnix-list` (or `pnix-list --details <name>`).
-- The profile must be in `profiles/<distro>/` or `cached_profiles/<distro>/`.
+- Local profiles live in `local/cached_profiles/<distro>/`; upstream profiles
+  live in `cached_profiles/<distro>/`. Enable one with `pnix-install <name>`.
 
 **No editor found**
 

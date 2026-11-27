@@ -69,7 +69,7 @@ EOF
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
 	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$PNIX_ROOT/cached_profiles/void/myapp" ]
+	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/myapp")" ]
 	# The caller's file is never replaced by a symlink or moved.
 	[ -f "$WORK/myapp.conf" ]
 	[ ! -L "$WORK/myapp.conf" ]
