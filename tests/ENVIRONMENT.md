@@ -116,3 +116,10 @@ settings (environment or `.pnix.local.config`).
 `PNIX_GC_BIN=tests/mocks/pnix-gc`, `PNIX_SRC_DIR=$BATS_TEST_TMPDIR/src`,
 `PNIX_SRC_MIN_FREE_MB=0`, plus `PNIX_FORCE_DISTRO`/`PNIX_FORCE_BACKEND`.
 Tests may override them per case (e.g. `PNIX_EDITOR`, `PNIX_ASSUME_TTY`).
+
+## Test dependencies
+
+The suite needs `bats`. `tests/test_profile_tmux.bats` also requires `zsh`
+(5.9.2 tested) because it runs the generated rc menu in both Bash and Zsh; the
+test fails with a clear message when `zsh` is missing. One test creates a Unix
+socket with `python3`; it is skipped when `python3` is not installed.
