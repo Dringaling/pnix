@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-recommend.
+msg.recommend_bad_source_kind|%s:%s: invalid source kind '%s' (expected profile or tag).
+msg.recommend_bad_source|%s:%s: invalid source name '%s'.
+msg.recommend_bad_target_kind|%s:%s: invalid target kind '%s' (expected profile or package).
+msg.recommend_bad_target|%s:%s: invalid target name '%s'.
+msg.recommend_bad_weight|%s:%s: invalid weight '%s' (expected 1..100).
+msg.recommend_bad_reason|%s:%s: invalid reason key '%s'.
+msg.recommend_missing_file|Recommendation file not found: %s
+msg.recommend_bad_columns|%s:%s: expected 6 columns, got %s.
+msg.recommend_duplicate|%s:%s: duplicate recommendation for %s -> %s.
+msg.recommend_profile_not_found|Profile '%s' not found.
+msg.recommend_bad_limit|Invalid limit: %s
+msg.recommend_bad_depth|Invalid depth: %s (expected 1 or 2).
+msg.recommend_bad_kind|Invalid kind: %s (expected all, profile or package).
+msg.recommend_select_conflict|--select cannot be combined with --plain, --names or --tsv.
+msg.recommend_output_conflict|--tsv cannot be combined with --names.
+msg.recommend_select_needs_ui|--select needs an interactive UI.
+msg.recommend_explain_header|Recommendations for: %s
+msg.recommend_select_header|Type / name / score / reason / origin / description
+msg.recommend_checked|Checked recommendation file: %s (%s rows)
+msg.recommend_missing_target|%s: recommendation target '%s' (%s) was not found.
+msg.recommend_col_kind|TYPE
+msg.recommend_col_name|NAME
+msg.recommend_col_score|SCORE
+msg.recommend_col_reason|REASON
+msg.recommend_col_origin|ORIGIN
+msg.recommend_col_desc|DESC
+msg.recommend_reason_generic|related
+msg.recommend_reason_input|Vietnamese input
+msg.recommend_reason_fonts|Vietnamese fonts
+msg.recommend_reason_clipboard|copy image to clipboard
+msg.recommend_reason_office_lang|office language pack
+msg.recommend_reason_editor|editor

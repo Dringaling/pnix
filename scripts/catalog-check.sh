@@ -21,6 +21,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/catalog.sh"
 # shellcheck source=../utils/keyword.sh
 . "${PNIX_ROOT}/utils/keyword.sh"
+# shellcheck source=../utils/recommend.sh
+. "${PNIX_ROOT}/utils/recommend.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -97,4 +99,39 @@ if [ -f "$MAP_FILE" ]; then
     map_count="$(printf '%s\n' "$map_rows" | wc -l)"
   fi
   log_info_t msg.keyword_checked "$MAP_FILE" "$map_count"
+fi
+
+RECOMMEND_FILE="${CATALOG_DIR}/recommend.tsv"
+if [ -f "$RECOMMEND_FILE" ]; then
+  rec_rows="$(pnix_recommend_rows "$RECOMMEND_FILE")" || exit 1
+  rec_count=0
+  if [ -n "$rec_rows" ]; then
+    rec_count="$(printf '%s\n' "$rec_rows" | wc -l)"
+  fi
+  log_info_t msg.recommend_checked "$RECOMMEND_FILE" "$rec_count"
+  if [ "$STRICT" -eq 1 ]; then
+    while IFS=$'\t' read -r _ _ target_kind target _ _; do
+      [ -n "$target" ] || continue
+      case "$target_kind" in
+        package)
+          found=0
+          for file in "${FILES[@]}"; do
+            if awk -F'\t' -v pkg="$target" '$2 == pkg { found = 1 } END { exit !found }' "$file"; then
+              found=1
+              break
+            fi
+          done
+          if [ "$found" -ne 1 ]; then
+            log_err_t msg.recommend_missing_target "$RECOMMEND_FILE" "$target" "$target_kind"
+            exit 1
+          fi
+          ;;
+        profile)
+          if ! pnix_resolve_conf "$target" > /dev/null 2>&1; then
+            log_warn_t msg.recommend_missing_target "$RECOMMEND_FILE" "$target" "$target_kind"
+          fi
+          ;;
+      esac
+    done <<< "$rec_rows"
+  fi
 fi

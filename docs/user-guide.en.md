@@ -139,6 +139,7 @@ Package search data lives in `pnix-profiles/catalog/<distro>-catalog.tsv`
 
 ```bash
 pnix-search "gõ tiếng việt"     # profiles first, then catalog/repo
+pnix-recommend onlyoffice       # related profiles/packages
 pnix-select                     # browse catalog + profile DEPS + installed
 pnix-create-profile office libreoffice --desc "Office suite"
 pnix-update-profile office zathura
@@ -147,9 +148,11 @@ pnix-add-profile office firefox
 
 `pnix-search` shows `[profile]`, `[catalog]` and `[repo]` results. Selecting
 profiles offers to install them; selecting packages opens create/add/replace
-actions. `pnix-update-profile` merges by default; use `--replace` to replace the
-whole `DEPS` block. pnix shows a diff, asks before writing and keeps a `.bak`
-backup. Packages are always installed through a profile, never directly.
+actions. `pnix-recommend` suggests related profiles and packages from
+`catalog/recommend.tsv` (with tag/keyword fallback); packages are meant to be
+added to a profile, never installed directly. `pnix-update-profile` merges by
+default; use `--replace` to replace the whole `DEPS` block. pnix shows a diff,
+asks before writing and keeps a `.bak` backup.
 
 Results open in fzf for filtering and preview; action menus, confirmations and
 inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch.

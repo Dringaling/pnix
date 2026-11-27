@@ -21,7 +21,8 @@ sibling directory). pnix resolves it at runtime with `PNIX_PROFILES_ROOT`; set
 that variable to override the lookup.
 
 Package search uses `pnix-profiles/catalog/<distro>-catalog.tsv` (keywords,
-package names, descriptions, tags). Validate catalog data with
+package names, descriptions, tags). `catalog/recommend.tsv` stores directed
+recommendations (tag/profile to profile/package). Validate both with
 `scripts/catalog-check.sh`.
 
 ## Install and test
@@ -54,6 +55,7 @@ builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 | Command | Purpose |
 | --- | --- |
 | `pnix-search <keyword>` | Find profiles/catalog packages and install selected profiles. |
+| `pnix-recommend <profile>` | Suggest related profiles/packages from `catalog/recommend.tsv` plus tag similarity. |
 | `pnix-select` | Browse catalog/profile/installed packages and build a profile. |
 | `pnix-create-profile <name> [pkg...]` | Create a profile from packages. |
 | `pnix-update-profile <name> [pkg...]` | Merge or replace `DEPS` (default: merge). |

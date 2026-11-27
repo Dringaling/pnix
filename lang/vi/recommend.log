@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-recommend.
+msg.recommend_bad_source_kind|%s:%s: loại nguồn không hợp lệ '%s' (cần profile hoặc tag).
+msg.recommend_bad_source|%s:%s: tên nguồn không hợp lệ '%s'.
+msg.recommend_bad_target_kind|%s:%s: loại đích không hợp lệ '%s' (cần profile hoặc package).
+msg.recommend_bad_target|%s:%s: tên đích không hợp lệ '%s'.
+msg.recommend_bad_weight|%s:%s: weight không hợp lệ '%s' (cần 1..100).
+msg.recommend_bad_reason|%s:%s: reason key không hợp lệ '%s'.
+msg.recommend_missing_file|Không tìm thấy file recommend: %s
+msg.recommend_bad_columns|%s:%s: cần 6 cột, nhận %s.
+msg.recommend_duplicate|%s:%s: trùng recommend cho %s -> %s.
+msg.recommend_profile_not_found|Không tìm thấy profile '%s'.
+msg.recommend_bad_limit|Limit không hợp lệ: %s
+msg.recommend_bad_depth|Depth không hợp lệ: %s (cần 1 hoặc 2).
+msg.recommend_bad_kind|Kind không hợp lệ: %s (cần all, profile hoặc package).
+msg.recommend_select_conflict|--select không dùng chung với --plain, --names hoặc --tsv.
+msg.recommend_output_conflict|--tsv không dùng chung với --names.
+msg.recommend_select_needs_ui|--select cần giao diện tương tác.
+msg.recommend_explain_header|Gợi ý cho: %s
+msg.recommend_select_header|Loại / tên / điểm / lý do / nguồn / mô tả
+msg.recommend_checked|Đã kiểm tra file recommend: %s (%s dòng)
+msg.recommend_missing_target|%s: không tìm thấy đích '%s' (%s).
+msg.recommend_col_kind|LOẠI
+msg.recommend_col_name|TÊN
+msg.recommend_col_score|ĐIỂM
+msg.recommend_col_reason|LÝ DO
+msg.recommend_col_origin|NGUỒN
+msg.recommend_col_desc|MÔ TẢ
+msg.recommend_reason_generic|liên quan
+msg.recommend_reason_input|bộ gõ tiếng Việt
+msg.recommend_reason_fonts|font tiếng Việt
+msg.recommend_reason_clipboard|chép ảnh vào clipboard
+msg.recommend_reason_office_lang|gói tiếng Việt cho office
+msg.recommend_reason_editor|trình soạn thảo

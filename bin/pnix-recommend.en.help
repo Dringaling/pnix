@@ -1,0 +1,42 @@
+# pnix-recommend
+
+Suggest related profiles and packages for one or more profiles.
+
+## Usage
+
+    pnix-recommend [OPTIONS] <profile>...
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--limit <n>` | Maximum recommendations; default 5. |
+| `--depth <1\|2>` | Follow profile recommendations one or two levels; default 1. |
+| `--kind <profile\|package\|all>` | Keep only profiles, packages, or both. |
+| `--include-installed` | Include profiles/packages already installed. |
+| `--no-fallback` | Use only `catalog/recommend.tsv`, never similarity fallback. |
+| `--tsv` | Print tab-separated rows for scripts and `pnix-flow`. |
+| `--names` | Print only names. |
+| `--plain` | Print a table (default). |
+| `--select` | Open a multi-select picker and print the selected TSV rows. |
+| `--explain` | Print a short note about the source profile. |
+| `--file <file>` | Use an alternate recommendation file. |
+| `-h`, `--help` | Show this help. |
+
+## Data
+
+Recommendations come from `catalog/recommend.tsv` in the profiles repository.
+Rows are directed: a profile name or tag on the left, a profile or package on
+the right, plus a weight and a reason key. When no explicit row matches, pnix
+falls back to tag/keyword similarity.
+
+Package recommendations are never installed directly. They belong in a profile;
+`pnix-flow` puts them in the session draft so the user can create or update a
+profile.
+
+## Examples
+
+    pnix-recommend onlyoffice
+    pnix-recommend --kind profile onlyoffice
+    pnix-recommend --tsv --limit 10 dev-tools
+    pnix-recommend --no-fallback onlyoffice

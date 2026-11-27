@@ -574,6 +574,10 @@ install_one() {
   fi
   pnix_print_install_summary "$REGISTERED_CONF" "$summary_pkg" "${summary_rec#* }"
 
+  if [ "$DO_ALL" != true ] && pnix_ui_enabled; then
+    log_info_t msg.recommend_hint "$stem"
+  fi
+
   if [ "$DO_LINK" = true ]; then
     local link_name target
     link_name="$(basename "$REGISTERED_ENTRY")"

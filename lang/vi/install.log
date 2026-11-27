@@ -30,3 +30,4 @@ msg.skipping_link_already_exists|Bỏ qua link: '%s' đã tồn tại.
 msg.linked|Đã link: %s -> %s
 msg.no_profiles_found_in|Không có profile trong %s
 msg.profile_not_found|Không tìm thấy profile '%s'.
+msg.recommend_hint|Gợi ý: chạy pnix-recommend %s để xem profile/package liên quan.

@@ -100,6 +100,7 @@ settings (environment or `.pnix.local.config`).
 | `PNIX_INSTALL_BIN` | `PNIX_INSTALL_BIN=/tmp/pnix-install` | Replace `pnix-install` in search/create/update tests. |
 | `PNIX_CREATE_PROFILE_BIN` | `PNIX_CREATE_PROFILE_BIN=/tmp/create` | Replace `pnix-create-profile` in `pnix-init` delegation tests. |
 | `PNIX_CATALOG_FILE` | `PNIX_CATALOG_FILE=/tmp/catalog.tsv` | Override the catalog path. |
+| `PNIX_RECOMMEND_FILE` | `PNIX_RECOMMEND_FILE=/tmp/recommend.tsv` | Override the recommendation file. |
 | `PNIX_KEYWORD_MAP_FILE` | `PNIX_KEYWORD_MAP_FILE=/tmp/map.tsv` | Override the keyword map path. |
 | `PNIX_ASSUME_TTY` | `PNIX_ASSUME_TTY=1` | Pretend stdin is a TTY (test prompts without a terminal). |
 | `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` tests). |
