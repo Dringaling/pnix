@@ -259,6 +259,22 @@ fetches and prints a notice; it asks before pulling. Turn it off with
 `PNIX_SELF_UPDATE_CHECK=0` or make it notice-only with
 `PNIX_SELF_UPDATE_PROMPT=0`.
 
+## 6c. Reconcile local profile forks
+
+When you edit an upstream profile, pnix copies it into `local/` and records
+`.pnix-origin`. After `pnix-update`, compare the two:
+
+```bash
+pnix-profile-sync --check          # list local/upstream status
+pnix-profile-sync --diff office    # see the differences
+pnix-profile-sync --take-upstream office
+```
+
+Statuses: `up to date`, `local changes only`, `upstream changes available`,
+`both changed`, `upstream removed`, `unknown`. The default never writes.
+`--take-upstream` backs up the local profile under `local/backup/` first;
+non-interactive runs only overwrite with `--take-upstream -y`.
+
 ## 7. Log languages
 
 pnix keeps log messages in a catalog per language:

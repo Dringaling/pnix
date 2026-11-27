@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-profile-sync.
+msg.sync_up_to_date|%s: đã mới nhất
+msg.sync_local_changed|%s: chỉ local thay đổi
+msg.sync_upstream_changed|%s: upstream có thay đổi
+msg.sync_both_changed|%s: cả local và upstream đều thay đổi
+msg.sync_removed|%s: upstream đã xoá; giữ local
+msg.sync_unknown|%s: thiếu origin hợp lệ; chỉ diff
+msg.sync_skipped|%s: bỏ qua
+msg.sync_take_confirm|Thay local %s bằng upstream (%s)?
+msg.sync_taken|Đã cập nhật local %s từ upstream.
+msg.sync_backup|Backup: %s
+msg.sync_backup_failed|Không backup được %s; không ghi đè.
+msg.sync_take_failed|Không cập nhật được %s từ upstream.
+msg.sync_diff_header|Diff cho %s
+msg.sync_diff_added|Chỉ có ở upstream: %s
+msg.sync_diff_removed|Chỉ có ở local: %s
+msg.sync_invalid_name|Không có profile local: %s
+msg.sync_requires_selection|Chọn tên profile hoặc dùng --all.
+msg.sync_no_profiles|Không có profile local nào.

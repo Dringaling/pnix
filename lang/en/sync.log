@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-profile-sync.
+msg.sync_up_to_date|%s: up to date
+msg.sync_local_changed|%s: local changes only
+msg.sync_upstream_changed|%s: upstream changes available
+msg.sync_both_changed|%s: local and upstream both changed
+msg.sync_removed|%s: upstream removed; keeping local
+msg.sync_unknown|%s: no valid origin metadata; diff only
+msg.sync_skipped|%s: skipped
+msg.sync_take_confirm|Replace local %s (%s)?
+msg.sync_taken|Updated local %s from upstream.
+msg.sync_backup|Backup: %s
+msg.sync_backup_failed|Could not back up %s; not overwriting.
+msg.sync_take_failed|Could not update %s from upstream.
+msg.sync_diff_header|Diff for %s
+msg.sync_diff_added|Only upstream: %s
+msg.sync_diff_removed|Only local: %s
+msg.sync_invalid_name|Unknown local profile: %s
+msg.sync_requires_selection|Select profile names or pass --all.
+msg.sync_no_profiles|No local cached profiles found.

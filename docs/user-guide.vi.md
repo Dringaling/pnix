@@ -256,6 +256,22 @@ Mọi lệnh pnix khác kiểm tra bản mới tối đa mỗi 24 giờ. Nó ch�
 hỏi trước khi pull. Tắt bằng `PNIX_SELF_UPDATE_CHECK=0` hoặc chỉ nhắc bằng
 `PNIX_SELF_UPDATE_PROMPT=0`.
 
+## 6c. Đồng bộ profile local với upstream
+
+Khi sửa profile upstream, pnix copy sang `local/` và ghi `.pnix-origin`. Sau
+`pnix-update`, so sánh hai bên:
+
+```bash
+pnix-profile-sync --check          # liệt kê trạng thái local/upstream
+pnix-profile-sync --diff office    # xem khác biệt
+pnix-profile-sync --take-upstream office
+```
+
+Trạng thái: `đã mới nhất`, `chỉ local thay đổi`, `upstream có thay đổi`,
+`cả hai thay đổi`, `upstream đã xoá`, `thiếu origin`. Mặc định không ghi.
+`--take-upstream` backup profile local vào `local/backup/` trước; lần chạy
+non-interactive chỉ ghi đè khi có `--take-upstream -y`.
+
 ## 7. Ngôn ngữ log
 
 pnix hỗ trợ catalog log riêng cho từng ngôn ngữ:

@@ -1,0 +1,45 @@
+# pnix-profile-sync
+
+Compare local profile forks with upstream and optionally update local files.
+
+## Usage
+
+    pnix-profile-sync [OPTIONS] [name...]
+
+## Options
+
+    --check          List profile status; exit 1 when upstream changes are available.
+    --diff           Show a unified diff for changed profiles.
+    --take-upstream  Replace local profile files with upstream, after a backup.
+    --all            Apply to every local cached profile.
+    -y, --yes, --assume-yes, --no-confirm
+                     Assume "yes" for prompts.
+    --assume-no      Assume "no" (wins over the yes flags).
+    --keep-local     Keep local files (default).
+    -h, --help       Show this help message.
+
+## Status
+
+    up-to-date        local and upstream match
+    local-changed     only local files changed
+    upstream-changed  only upstream changed; safe to take upstream
+    both-changed      both changed; review the diff before overwriting
+    removed           upstream no longer has the profile; local is kept
+    unknown           .pnix-origin is missing or invalid; diff only
+    local-only        no upstream counterpart; skipped
+
+## Safety
+
+- The default action never writes.
+- `--take-upstream` backs up the local profile under
+  `local/backup/<distro>/<name>.<epoch>/` before replacing it.
+- Non-interactive runs never overwrite local files unless `--take-upstream -y`
+  is explicit.
+- `.pnix-origin`, backups, and symlinks are excluded from comparison.
+
+## Examples
+
+    pnix-profile-sync --check
+    pnix-profile-sync --diff office
+    pnix-profile-sync --take-upstream office
+    pnix-profile-sync --take-upstream --all
