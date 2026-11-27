@@ -60,6 +60,7 @@ builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 | `pnix-add-profile <name> [pkg...]` | Add packages to an existing profile. |
 | `pnix-update` | Fast-forward `pnix-cores` and `pnix-profiles` from git. |
 | `pnix-profile-sync` | Compare local profile forks with upstream; diff or take upstream. |
+| `pnix-contribute` | Send local profile forks to upstream through a pull request. |
 | `pnix-init`, `pnix-install`, `pnix-remove`, `pnix-list`, `pnix-gc`, `pnix-why`, `pnix-edit` | Existing profile lifecycle commands. |
 
 ## Documentation

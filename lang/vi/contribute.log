@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix-contribute.
+msg.contribute_all_distro_conflict|--all-distro không dùng chung với --distro, --all, hoặc tên profile.
+msg.contribute_requires_selection|Chọn tên profile, --all, hoặc --all-distro.
+msg.contribute_distro_missing|Chưa chọn distro và không tự dò được.
+msg.contribute_profile_not_local|Không có định nghĩa profile local: %s
+msg.contribute_invalid_profile|Profile không hợp lệ: %s
+msg.contribute_no_profiles|Không có profile local nào được chọn.
+msg.contribute_upstream_missing|Chưa cấu hình repo upstream.
+msg.contribute_create_fork_needs_gh|--create-fork cần gh CLI đã đăng nhập.
+msg.contribute_create_fork_confirm|Tạo fork của %s ngay?
+msg.contribute_create_fork_failed|Không tạo được fork của %s.
+msg.contribute_fork_missing|Chưa cấu hình repo fork.
+msg.contribute_fork_hint|Dùng --fork <url|remote>, đặt PNIX_CONTRIBUTE_FORK, hoặc --create-fork với gh.
+msg.contribute_base_missing|Không xác định được nhánh base của upstream.
+msg.contribute_branch_invalid|Nhánh PR không hợp lệ '%s' (base: %s).
+msg.contribute_workspace_failed|Không tạo được workspace contribute.
+msg.contribute_pr_update|PR #%s đang mở; lần chạy này sẽ cập nhật: %s
+msg.contribute_clone_failed|Không clone được %s.
+msg.contribute_author_mismatch|HEAD của nhánh PR do %s viết, không phải %s.
+msg.contribute_author_mismatch_hint|Chỉ dùng --allow-author-mismatch sau khi đã xem nhánh.
+msg.contribute_branch_create_failed|Không tạo được nhánh %s.
+msg.contribute_identity_missing|Đặt git user.name và user.email trước khi contribute.
+msg.contribute_copy_failed|Không copy được profile %s vào workspace.
+msg.contribute_origin_leaked|.pnix-origin lọt vào workspace contribute.
+msg.contribute_nothing_to_send|Không có thay đổi để gửi.
+msg.contribute_workspace|Workspace: %s
+msg.contribute_dry_run|Dry run: dừng trước commit/push/PR.
+msg.contribute_commit_message|Commit message: %s
+msg.contribute_title|Tiêu đề PR: %s
+msg.contribute_confirm|Commit và push nhánh %s?
+msg.contribute_cancelled|Đã huỷ.
+msg.contribute_commit_failed|Không tạo được commit contribute.
+msg.contribute_push_failed|Push lỗi; giữ workspace tại %s
+msg.contribute_pushed|Đã push %s tới %s.
+msg.contribute_pr_exists|Đã cập nhật PR đang mở: %s
+msg.contribute_compare_url|Mở PR: %s
+msg.contribute_pr_skipped|Đã push nhánh; chưa tạo PR.
+msg.contribute_pr_created|Đã tạo PR: %s
+msg.contribute_pr_failed|Không tạo được PR.
+msg.contribute_secret_warning|Có thể có secret trong %s; xem diff trước khi push.

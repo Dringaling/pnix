@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix-contribute.
+msg.contribute_all_distro_conflict|--all-distro cannot be combined with --distro, --all, or profile names.
+msg.contribute_requires_selection|Select profile names, --all, or --all-distro.
+msg.contribute_distro_missing|No distro selected and detection failed.
+msg.contribute_profile_not_local|No local profile definition: %s
+msg.contribute_invalid_profile|Profile failed validation: %s
+msg.contribute_no_profiles|No local profiles selected.
+msg.contribute_upstream_missing|No upstream repository configured.
+msg.contribute_create_fork_needs_gh|--create-fork requires an authenticated gh CLI.
+msg.contribute_create_fork_confirm|Create a fork of %s now?
+msg.contribute_create_fork_failed|Could not create a fork of %s.
+msg.contribute_fork_missing|No fork repository configured.
+msg.contribute_fork_hint|Use --fork <url|remote>, set PNIX_CONTRIBUTE_FORK, or pass --create-fork with gh.
+msg.contribute_base_missing|Could not determine the upstream base branch.
+msg.contribute_branch_invalid|Invalid PR branch '%s' (base: %s).
+msg.contribute_workspace_failed|Could not create the contribution workspace.
+msg.contribute_pr_update|PR #%s is open; this run will update it: %s
+msg.contribute_clone_failed|Could not clone %s.
+msg.contribute_author_mismatch|PR branch HEAD was authored by %s, not %s.
+msg.contribute_author_mismatch_hint|Use --allow-author-mismatch only after reviewing the branch.
+msg.contribute_branch_create_failed|Could not create branch %s.
+msg.contribute_identity_missing|Set git user.name and user.email before contributing.
+msg.contribute_copy_failed|Could not copy profile %s into the workspace.
+msg.contribute_origin_leaked|.pnix-origin leaked into the contribution workspace.
+msg.contribute_nothing_to_send|No changes to send.
+msg.contribute_workspace|Workspace: %s
+msg.contribute_dry_run|Dry run: stopping before commit/push/PR.
+msg.contribute_commit_message|Commit message: %s
+msg.contribute_title|PR title: %s
+msg.contribute_confirm|Commit and push branch %s?
+msg.contribute_cancelled|Cancelled.
+msg.contribute_commit_failed|Could not create the contribution commit.
+msg.contribute_push_failed|Push failed; workspace kept at %s
+msg.contribute_pushed|Pushed %s to %s.
+msg.contribute_pr_exists|Updated open PR: %s
+msg.contribute_compare_url|Open a PR: %s
+msg.contribute_pr_skipped|Branch pushed; no PR was created.
+msg.contribute_pr_created|PR created: %s
+msg.contribute_pr_failed|Could not create the PR.
+msg.contribute_secret_warning|Possible secret in %s; review the diff before pushing.

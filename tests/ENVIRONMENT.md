@@ -68,6 +68,17 @@ These override the `.pnix.local.config` defaults for one command. Profile fields
 | `PNIX_SELF_UPDATE_REEXEC` | `PNIX_SELF_UPDATE_REEXEC=1` | Test hook: suppress the check after a re-exec. |
 | `PNIX_GIT_BIN` | `PNIX_GIT_BIN=/nonexistent` | Replace the git binary in update tests. |
 
+## Contribute
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_CONTRIBUTE_UPSTREAM` | `PNIX_CONTRIBUTE_UPSTREAM=upstream` | Upstream URL or remote name. |
+| `PNIX_CONTRIBUTE_FORK` | `PNIX_CONTRIBUTE_FORK=origin` | Fork URL or remote name. |
+| `PNIX_CONTRIBUTE_BASE` | `PNIX_CONTRIBUTE_BASE=contrib/review` | PR base branch. |
+| `PNIX_CONTRIBUTE_BRANCH` | `PNIX_CONTRIBUTE_BRANCH=contrib/profiles` | PR branch. |
+| `PNIX_CONTRIBUTE_CACHE` | `PNIX_CONTRIBUTE_CACHE=/tmp/pnix` | Workspace cache root. |
+| `PNIX_GH_BIN` | `PNIX_GH_BIN=/tmp/fake-gh` | Replace the gh binary. |
+
 ## Editor
 
 | Variable | Example | Meaning |

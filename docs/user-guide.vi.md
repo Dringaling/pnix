@@ -272,6 +272,21 @@ Trạng thái: `đã mới nhất`, `chỉ local thay đổi`, `upstream có tha
 `--take-upstream` backup profile local vào `local/backup/` trước; lần chạy
 non-interactive chỉ ghi đè khi có `--take-upstream -y`.
 
+## 6d. Gửi profile lên upstream
+
+```bash
+pnix-contribute office
+pnix-contribute --all --dry-run
+pnix-contribute --all-distro --no-gh
+```
+
+`pnix-contribute` clone upstream vào `~/.cache/pnix/`, chỉ copy định nghĩa
+`cached_profiles/<distro>/<name>/`, hiện diff, rồi push branch
+`contrib/profiles` lên fork. PR nhắm vào branch `contrib/review` của upstream.
+Không copy symlink `profiles/` hay `.pnix-origin`, không push `main`, không chạy
+hook. Có `gh` thì tạo PR; không có thì in URL compare. Dùng `--dry-run` để xem
+trước, `--keep` giữ workspace, `--no-gh`/`--no-pr` để chỉ dùng git.
+
 ## 7. Ngôn ngữ log
 
 pnix hỗ trợ catalog log riêng cho từng ngôn ngữ:

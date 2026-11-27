@@ -1,0 +1,57 @@
+# pnix-contribute
+
+Send local profile forks to upstream through a pull request.
+
+## Usage
+
+    pnix-contribute [OPTIONS] <name>...
+    pnix-contribute --all [OPTIONS]
+    pnix-contribute --all-distro [OPTIONS]
+
+## Options
+
+    --distro <name>       Profile distro (default: detected distro).
+    --upstream <url|remote>
+                          Upstream repository (default: config > upstream > origin).
+    --fork <url|remote>   Existing fork (default: config, or origin when it differs).
+    --create-fork         Allow `gh repo fork` after confirmation.
+    --branch <name>       PR branch (default: contrib/profiles).
+    --base <branch>       PR base (default: contrib/review).
+    --title <text>        PR title.
+    --body <text>         PR body.
+    --message <text>      Commit message.
+    --all                 Every local profile in the selected distro.
+    --all-distro          Every local profile in every distro.
+    -n, --dry-run         Validate, copy, and diff; do not fork, push, or open a PR.
+    --no-gh               Use git only; print a compare URL.
+    --no-pr               Push the branch but do not create a PR.
+    --keep                Keep the workspace and print its path.
+    -y, --yes, --assume-yes, --no-confirm
+                          Skip commit/push/PR prompts.
+    --assume-no           Answer no (wins over the yes flags).
+    --allow-author-mismatch
+                          Allow updating a PR branch authored by someone else.
+    -h, --help            Show this help message.
+
+## What it does
+
+1. Validates local profiles (text-only, NAME/dir/file match, no symlinks).
+2. Resolves upstream, fork, base, and branch.
+3. Clones into `~/.cache/pnix/contribute-XXXXXX`.
+4. Copies only `cached_profiles/<distro>/<name>/`; never `profiles/` or
+   `.pnix-origin`.
+5. Shows the diff and asks before committing.
+6. Pushes to the fork. A new branch uses `--force-with-lease`; an open PR branch
+   uses a fast-forward push.
+7. Creates a PR with `gh` when available, otherwise prints a compare URL.
+
+The workspace is removed on exit unless `--keep` or a push fails. No hooks are
+executed, no packages are installed, and `main`/`master`/the base branch are
+never pushed.
+
+## Examples
+
+    pnix-contribute office
+    pnix-contribute --all --dry-run
+    pnix-contribute --all-distro --no-gh
+    pnix-contribute office --branch contrib/office-review

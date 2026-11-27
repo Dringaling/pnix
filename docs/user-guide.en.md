@@ -275,6 +275,22 @@ Statuses: `up to date`, `local changes only`, `upstream changes available`,
 `--take-upstream` backs up the local profile under `local/backup/` first;
 non-interactive runs only overwrite with `--take-upstream -y`.
 
+## 6d. Contribute a profile
+
+```bash
+pnix-contribute office
+pnix-contribute --all --dry-run
+pnix-contribute --all-distro --no-gh
+```
+
+`pnix-contribute` clones upstream into `~/.cache/pnix/`, copies only the local
+`cached_profiles/<distro>/<name>/` definition, shows the diff, and pushes a
+branch named `contrib/profiles` to your fork. The PR targets the upstream
+`contrib/review` branch. It never copies `profiles/` symlinks or `.pnix-origin`,
+never pushes `main`, and never runs hooks. With `gh` it creates a PR; otherwise
+it prints a compare URL. Use `--dry-run` to inspect without pushing, `--keep` to
+keep the workspace, and `--no-gh`/`--no-pr` to stay on plain git.
+
 ## 7. Log languages
 
 pnix keeps log messages in a catalog per language:
