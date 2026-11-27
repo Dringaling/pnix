@@ -87,11 +87,25 @@ pnix_catalog_validate_row() {
 }
 
 pnix_catalog_rows() {
-  local file="${1:-}" line lineno=0 nfields keywords package desc tags profiles note
+  local file="${1:-}" line lineno=0 keywords package desc tags profiles note bad
   [ -f "$file" ] || {
     _pnix_catalog_err msg.catalog_missing_file "$file"
     return 1
   }
+  bad="$(awk -F'\t' '
+    {
+      sub(/\r$/, "", $0)
+      if ($0 == "" || $0 ~ /^[[:space:]]*#/) next
+      if (NF != 6) {
+        print NR ":" NF
+        exit
+      }
+    }
+  ' "$file")"
+  if [ -n "$bad" ]; then
+    _pnix_catalog_err msg.catalog_bad_columns "$file" "${bad%%:*}" "${bad#*:}"
+    return 1
+  fi
   # shellcheck disable=SC2094
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
@@ -99,11 +113,6 @@ pnix_catalog_rows() {
     case "$line" in
       '' | '#'*) continue ;;
     esac
-    nfields="$(awk -F'\t' '{print NF}' <<< "$line")"
-    if [ "$nfields" -ne 6 ]; then
-      _pnix_catalog_err msg.catalog_bad_columns "$file" "$lineno" "$nfields"
-      return 1
-    fi
     IFS=$'\t' read -r keywords package desc tags profiles note <<< "$line"
     pnix_catalog_validate_row "$keywords" "$package" "$desc" "$file" "$lineno" || return 1
     [ -n "$tags" ] || tags="-"

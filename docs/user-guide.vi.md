@@ -158,7 +158,9 @@ cả giỏ một lần. `pnix-update-profile` mặc định hợp nhất; `--rep
 toàn bộ `DEPS`. pnix in diff, hỏi trước khi ghi và giữ backup `.bak`.
 
 Kết quả mở trong fzf để lọc và xem trước; menu hành động, xác nhận và nhập
-liệu dùng gum. `PNIX_UI_PICKER=gum` là tuỳ chọn cũ.
+liệu dùng gum. `PNIX_UI_PICKER=gum` là tuỳ chọn cũ. Search có cache index chuẩn
+hóa; dùng `pnix-search --refresh-index` để rebuild hoặc `PNIX_INDEX_CACHE=0`
+để tắt.
 Trong fzf: `Tab` chọn, `Ctrl+A` chọn hết, `Enter` xác nhận, `Esc` huỷ.
 Preview liệt kê dependency của profile/package kèm số lượng; `Shift+↑`/`Shift+↓`
 cuộn preview. Field và thứ tự lấy từ `pnix.fzf.conf` (`[profile]`/`[package]`,

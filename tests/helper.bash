@@ -84,6 +84,7 @@ pnix_test_setup() {
   export PNIX_FORCE_BACKEND=xbps
   export PNIX_NO_PROMPT=1
   export PNIX_SELF_UPDATE_CHECK=0
+  export PNIX_INDEX_CACHE_DIR="$BATS_TEST_TMPDIR/index"
   export PNIX_GC_BIN="$BATS_TEST_DIRNAME/mocks/pnix-gc"
   # Deterministic identity: token prefixes every package name, epoch goes into
   # the version. Tests that exercise token creation must unset PNIX_TOKEN.

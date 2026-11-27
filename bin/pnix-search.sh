@@ -43,6 +43,7 @@ NO_MAP=0
 NO_INSTALL=0
 ASSUME_YES=0
 SELECT_TSV=0
+REFRESH_INDEX=0
 PREVIEW_ROW=""
 PREVIEW_PICK=""
 QUERY=""
@@ -103,6 +104,10 @@ while [ "$#" -gt 0 ]; do
       SELECT_TSV=1
       shift
       ;;
+    --refresh-index)
+      REFRESH_INDEX=1
+      shift
+      ;;
     --yes)
       ASSUME_YES=1
       shift
@@ -146,6 +151,9 @@ fi
 if [ "$SELECT_TSV" -eq 1 ] && ! pnix_ui_enabled; then
   log_err_t msg.search_select_needs_ui
   exit 1
+fi
+if [ "$REFRESH_INDEX" -eq 1 ]; then
+  pnix_index_refresh > /dev/null || true
 fi
 
 if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then

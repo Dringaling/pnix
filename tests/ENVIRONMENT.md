@@ -102,6 +102,8 @@ settings (environment or `.pnix.local.config`).
 | `PNIX_CREATE_PROFILE_BIN` | `PNIX_CREATE_PROFILE_BIN=/tmp/create` | Replace `pnix-create-profile` in `pnix-init` delegation tests. |
 | `PNIX_CATALOG_FILE` | `PNIX_CATALOG_FILE=/tmp/catalog.tsv` | Override the catalog path. |
 | `PNIX_RECOMMEND_FILE` | `PNIX_RECOMMEND_FILE=/tmp/recommend.tsv` | Override the recommendation file. |
+| `PNIX_INDEX_CACHE` | `PNIX_INDEX_CACHE=0` | Disable the normalized search index cache. |
+| `PNIX_INDEX_CACHE_DIR` | `PNIX_INDEX_CACHE_DIR=/tmp/index` | Directory for the normalized search index. |
 | `PNIX_KEYWORD_MAP_FILE` | `PNIX_KEYWORD_MAP_FILE=/tmp/map.tsv` | Override the keyword map path. |
 | `PNIX_ASSUME_TTY` | `PNIX_ASSUME_TTY=1` | Pretend stdin is a TTY (test prompts without a terminal). |
 | `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` tests). |

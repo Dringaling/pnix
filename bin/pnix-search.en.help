@@ -29,6 +29,8 @@ profile or catalog result is found, pnix can expand the query through
 | `--no-map` | Do not use `keyword-map.tsv`. |
 | `--map-file <file>` | Use a custom keyword map. |
 | `--no-install` | Do not ask to install selected profiles. |
+| `--select-tsv` | Pick rows and print their raw TSV without actions. |
+| `--refresh-index` | Rebuild the normalized profile/catalog index before searching. |
 | `--yes` | Accept prompts (repository search, install). |
 | `-h, --help` | Show this help. |
 

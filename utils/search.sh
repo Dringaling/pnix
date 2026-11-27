@@ -11,6 +11,10 @@ if ! declare -F pnix_preview_line_deps > /dev/null 2>&1; then
   # shellcheck source=./preview-fields.sh
   . "${BASH_SOURCE[0]%/*}/preview-fields.sh"
 fi
+if ! declare -F pnix_index_load > /dev/null 2>&1; then
+  # shellcheck source=./index.sh
+  . "${BASH_SOURCE[0]%/*}/index.sh"
+fi
 
 pnix_search_query_driver() {
   local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
@@ -80,10 +84,30 @@ pnix_search_deps_cached() {
 
 pnix_search_profile_rows() {
   local query="${1:-}" include_all="${2:-0}" norm_query source name path conf
-  local desc tags deps haystack word matched
+  local desc tags deps haystack word matched index
+  local kind iname idesc itags isource iconf iextra ihaystack
   local -a query_words=()
   norm_query="$(pnix_keyword_normalize "$query")"
   [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
+  if [ "$include_all" -eq 0 ] && [ "${PNIX_INDEX_CACHE:-1}" != "0" ] \
+    && index="$(pnix_index_load 2> /dev/null)"; then
+    while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
+      [ "$kind" = "profile" ] || continue
+      matched=1
+      for word in "${query_words[@]}"; do
+        case "$ihaystack" in
+          *"$word"*) ;;
+          *)
+            matched=0
+            break
+            ;;
+        esac
+      done
+      [ "$matched" -eq 1 ] || continue
+      printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$iname" "$idesc" "$itags" "$isource" "$iconf"
+    done <<< "$index"
+    return 0
+  fi
   while IFS=$'\t' read -r source name path conf; do
     [ -n "$name" ] || continue
     desc="$(pnix_list_field "$conf" DESC || true)"
@@ -107,6 +131,28 @@ pnix_search_profile_rows() {
 
 pnix_search_catalog_rows() {
   local query="${1:-}" file row keywords package desc tags profiles note extra
+  local index kind iname idesc itags isource iconf iextra ihaystack word matched norm_query
+  local -a query_words=()
+  if [ "${PNIX_INDEX_CACHE:-1}" != "0" ] && index="$(pnix_index_load 2> /dev/null)"; then
+    norm_query="$(pnix_keyword_normalize "$query")"
+    [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
+    while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
+      [ "$kind" = "catalog" ] || continue
+      matched=1
+      for word in "${query_words[@]}"; do
+        case "$ihaystack" in
+          *"$word"*) ;;
+          *)
+            matched=0
+            break
+            ;;
+        esac
+      done
+      [ "$matched" -eq 1 ] || continue
+      printf 'catalog\t%s\t%s\t%s\t-\t%s\n' "$iname" "$idesc" "$itags" "$iextra"
+    done <<< "$index"
+    return 0
+  fi
   file="$(pnix_catalog_file)" || return 0
   # shellcheck disable=SC2034
   while IFS= read -r row; do

@@ -158,7 +158,9 @@ use `--replace` to replace the whole `DEPS` block. pnix shows a diff, asks
 before writing and keeps a `.bak` backup.
 
 Results open in fzf for filtering and preview; action menus, confirmations and
-inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch.
+inputs use gum. `PNIX_UI_PICKER=gum` is a legacy escape hatch. Search caches a
+normalized index; use `pnix-search --refresh-index` to rebuild it or
+`PNIX_INDEX_CACHE=0` to disable it.
 In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
 cancels. Preview lists profile and package dependencies with a count;
 `Shift+↑`/`Shift+↓` scrolls it. The fields and their order come from

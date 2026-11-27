@@ -23,7 +23,8 @@ that variable to override the lookup.
 Package search uses `pnix-profiles/catalog/<distro>-catalog.tsv` (keywords,
 package names, descriptions, tags). `catalog/recommend.tsv` stores directed
 recommendations (tag/profile to profile/package). Validate both with
-`scripts/catalog-check.sh`.
+`scripts/catalog-check.sh`. Search caches a normalized index under the XDG cache
+directory; use `pnix-search --refresh-index` or `PNIX_INDEX_CACHE=0` when needed.
 
 ## Install and test
 
