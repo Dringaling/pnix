@@ -241,6 +241,24 @@ versions.
 pnix never removes dependencies recursively. Orphan cleanup belongs to
 `pnix-gc`, and it asks first by default.
 
+## 6b. Update pnix itself
+
+```bash
+pnix-update              # update cores and profiles after confirmation
+pnix-update --check      # exit 1 when updates are available
+pnix-update --dry-run    # show incoming commits without pulling
+pnix-update --no-profiles
+```
+
+`pnix-update` only fast-forwards git checkouts. It refuses to touch a repository
+with tracked local changes or a diverged history, and never runs `git reset`,
+`stash`, or `clean`.
+
+Every other pnix command checks for updates at most once per 24 hours. It only
+fetches and prints a notice; it asks before pulling. Turn it off with
+`PNIX_SELF_UPDATE_CHECK=0` or make it notice-only with
+`PNIX_SELF_UPDATE_PROMPT=0`.
+
 ## 7. Log languages
 
 pnix keeps log messages in a catalog per language:

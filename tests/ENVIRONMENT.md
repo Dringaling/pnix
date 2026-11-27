@@ -57,6 +57,17 @@ These override the `.pnix.local.config` defaults for one command. Profile fields
 | `PNIX_SRC_KEEP_BINPKGS` | `PNIX_SRC_KEEP_BINPKGS=false` | Keep built `.xbps` files in `hostdir/binpkgs`. |
 | `PNIX_SRC_CLEAN` | `PNIX_SRC_CLEAN=none` | `build`, `none`, or `zap` after building. |
 
+## Self-update
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PNIX_SELF_UPDATE_CHECK` | `PNIX_SELF_UPDATE_CHECK=0` | Disable the throttled update check in tests. |
+| `PNIX_SELF_UPDATE_INTERVAL` | `PNIX_SELF_UPDATE_INTERVAL=24` | Hours between checks. |
+| `PNIX_SELF_UPDATE_PROMPT` | `PNIX_SELF_UPDATE_PROMPT=0` | Notice only; never prompt to pull. |
+| `PNIX_SELF_UPDATE_REMOTE` | `PNIX_SELF_UPDATE_REMOTE=origin` | Remote used for fetch/pull. |
+| `PNIX_SELF_UPDATE_REEXEC` | `PNIX_SELF_UPDATE_REEXEC=1` | Test hook: suppress the check after a re-exec. |
+| `PNIX_GIT_BIN` | `PNIX_GIT_BIN=/nonexistent` | Replace the git binary in update tests. |
+
 ## Editor
 
 | Variable | Example | Meaning |

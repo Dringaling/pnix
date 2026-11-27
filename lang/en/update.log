@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English messages for pnix self-update.
+msg.self_update_repo_cores|pnix-cores
+msg.self_update_repo_profiles|pnix-profiles
+msg.self_update_git_missing|git is required to update pnix.
+msg.self_update_not_git|Not a git checkout, skipping: %s
+msg.self_update_no_branch|Cannot determine the current branch for %s.
+msg.self_update_fetch_failed|Could not fetch %s from %s.
+msg.self_update_up_to_date|%s is up to date.
+msg.self_update_updates_available|%s is %s commit(s) behind.
+msg.self_update_dirty|%s has tracked local changes; refusing to update.
+msg.self_update_diverged|%s has diverged from its upstream; refusing to update.
+msg.self_update_confirm_repo|Update %s now?
+msg.self_update_skipped|Skipped %s.
+msg.self_update_pulling|Updating %s...
+msg.self_update_pulled|Updated %s.
+msg.self_update_pull_failed|Could not update %s.
+msg.self_update_check_behind|%s is %s commit(s) behind.
+msg.self_update_no_repos|Nothing to update; both repositories are disabled.
+msg.self_update_sync_hint|Local profiles may need review; run pnix-profile-sync.
+msg.self_update_sync_confirm|Compare local profiles with upstream now?
+msg.self_update_reexec_failed|pnix was updated; re-run the command to use the new code.
+msg.self_update_autocheck_notice|Updates available for pnix (cores: %s, profiles: %s).
+msg.self_update_autocheck_confirm|Update pnix now?
+msg.self_update_autocheck_done|pnix updated; re-running the command...

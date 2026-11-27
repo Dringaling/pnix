@@ -239,6 +239,23 @@ nhờ vậy gói từ kho ngoài nhận được version mới.
 pnix **không bao giờ** xoá đệ quy dependency. Dọn gói mồ côi là việc của
 `pnix-gc`, và mặc định luôn hỏi trước.
 
+## 6b. Cập nhật chính pnix
+
+```bash
+pnix-update              # cập nhật cores và profiles sau khi xác nhận
+pnix-update --check      # exit 1 nếu có bản mới
+pnix-update --dry-run    # xem commit mới, không pull
+pnix-update --no-profiles
+```
+
+`pnix-update` chỉ fast-forward git checkout. Nó từ chối repo có thay đổi tracked
+hoặc lịch sử phân nhánh, và không bao giờ chạy `git reset`, `stash`, hay
+`clean`.
+
+Mọi lệnh pnix khác kiểm tra bản mới tối đa mỗi 24 giờ. Nó chỉ fetch và in nhắc;
+hỏi trước khi pull. Tắt bằng `PNIX_SELF_UPDATE_CHECK=0` hoặc chỉ nhắc bằng
+`PNIX_SELF_UPDATE_PROMPT=0`.
+
 ## 7. Ngôn ngữ log
 
 pnix hỗ trợ catalog log riêng cho từng ngôn ngữ:

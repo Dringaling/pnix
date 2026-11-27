@@ -31,6 +31,7 @@ export PNIX_ROOT
 
 pnix_detect_env
 pnix_trap_errors
+pnix_self_update_autocheck "$@"
 
 SRC_FILTER="all"
 NO_INSTALL=0

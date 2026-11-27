@@ -1,0 +1,48 @@
+# pnix-update
+
+Fast-forward the pnix-cores and pnix-profiles git checkouts.
+
+## Usage
+
+    pnix-update [OPTIONS]
+
+## Options
+
+    --check          Only report whether updates are available; exit 1 when behind.
+    -n, --dry-run    Fetch and print incoming commits without pulling.
+    -y, --yes, --assume-yes, --no-confirm
+                     Assume "yes" for confirmation prompts.
+    --assume-no      Assume "no" (wins over the yes flags).
+    --no-cores       Do not update pnix-cores.
+    --no-profiles    Do not update pnix-profiles.
+    --no-sync        Do not offer pnix-profile-sync after a profile update.
+    -q, --quiet      Reduce output.
+    -h, --help       Show this help message.
+
+## What it does
+
+1. Must run as your normal user.
+2. Fetches the configured remote for each enabled repository.
+3. Reports incoming commits.
+4. Refuses to update a repository with tracked local changes, or one that has
+   diverged from its upstream.
+5. Pulls with `git merge --ff-only` after confirmation.
+6. After a profile update, offers to run `pnix-profile-sync --check` when local
+   profiles exist.
+
+It never runs `git reset`, `git stash`, `git clean`, or `sudo`, and it does not
+update the private meta repository or submodule pointers.
+
+## Auto-check
+
+Every pnix command except `pnix-update` checks for updates at most once per
+`PNIX_SELF_UPDATE_INTERVAL` hours (default 24). It only fetches, prints a notice,
+and asks before pulling. Disable it with `PNIX_SELF_UPDATE_CHECK=0` or make it
+notice-only with `PNIX_SELF_UPDATE_PROMPT=0`.
+
+## Examples
+
+    pnix-update --check
+    pnix-update --dry-run
+    pnix-update -y
+    pnix-update --no-profiles

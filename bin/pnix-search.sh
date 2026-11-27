@@ -29,6 +29,7 @@ export PNIX_ROOT
 
 pnix_detect_env
 pnix_trap_errors
+pnix_self_update_autocheck "$@"
 
 PLAIN=0
 NAMES=0

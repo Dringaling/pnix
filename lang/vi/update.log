@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese messages for pnix self-update.
+msg.self_update_repo_cores|pnix-cores
+msg.self_update_repo_profiles|pnix-profiles
+msg.self_update_git_missing|Cần git để cập nhật pnix.
+msg.self_update_not_git|Không phải git checkout, bỏ qua: %s
+msg.self_update_no_branch|Không xác định được nhánh hiện tại của %s.
+msg.self_update_fetch_failed|Không fetch được %s từ %s.
+msg.self_update_up_to_date|%s đã mới nhất.
+msg.self_update_updates_available|%s đang chậm %s commit.
+msg.self_update_dirty|%s có thay đổi tracked; từ chối cập nhật.
+msg.self_update_diverged|%s đã phân nhánh khỏi upstream; từ chối cập nhật.
+msg.self_update_confirm_repo|Cập nhật %s ngay?
+msg.self_update_skipped|Bỏ qua %s.
+msg.self_update_pulling|Đang cập nhật %s...
+msg.self_update_pulled|Đã cập nhật %s.
+msg.self_update_pull_failed|Không cập nhật được %s.
+msg.self_update_check_behind|%s đang chậm %s commit.
+msg.self_update_no_repos|Không có gì để cập nhật; cả hai repo đều bị tắt.
+msg.self_update_sync_hint|Profile local có thể cần xem lại; chạy pnix-profile-sync.
+msg.self_update_sync_confirm|So sánh profile local với upstream ngay?
+msg.self_update_reexec_failed|Đã cập nhật pnix; chạy lại lệnh để dùng code mới.
+msg.self_update_autocheck_notice|Có bản cập nhật pnix (cores: %s, profiles: %s).
+msg.self_update_autocheck_confirm|Cập nhật pnix ngay?
+msg.self_update_autocheck_done|Đã cập nhật pnix; đang chạy lại lệnh...

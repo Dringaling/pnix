@@ -1,0 +1,224 @@
+#!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
+make_git_repo() {
+	local dir="$1"
+	git init -q -b main "$dir"
+	git -C "$dir" config user.name Test
+	git -C "$dir" config user.email test@example.com
+}
+
+commit_repo() {
+	local dir="$1" message="$2"
+	git -C "$dir" add -A
+	git -C "$dir" commit -q -m "$message"
+}
+
+make_remote() {
+	local bare="$1" seed="$2"
+	git init -q --bare "$bare"
+	git -C "$seed" remote add origin "$bare"
+	git -C "$seed" push -q -u origin HEAD:main
+}
+
+advance_remote() {
+	local bare="$1" work="$2" file="$3" text="$4"
+	rm -rf "$work"
+	git clone -q "$bare" "$work"
+	git -C "$work" config user.name Test
+	git -C "$work" config user.email test@example.com
+	mkdir -p "$(dirname "$work/$file")"
+	printf '%s\n' "$text" >"$work/$file"
+	git -C "$work" add -A
+	git -C "$work" commit -q -m "upstream: $text"
+	git -C "$work" push -q origin HEAD:main
+}
+
+setup() {
+	pnix_test_setup
+	export PNIX_PROFILES_ROOT="$BATS_TEST_TMPDIR/profiles"
+	mkdir -p \
+		"$PNIX_PROFILES_ROOT/cached_profiles/void" \
+		"$PNIX_PROFILES_ROOT/local/profiles/void" \
+		"$PNIX_PROFILES_ROOT/local/cached_profiles/void" \
+		"$PNIX_PROFILES_ROOT/local/unused/void"
+	make_git_repo "$PNIX_ROOT"
+	make_git_repo "$PNIX_PROFILES_ROOT"
+	printf 'seed\n' >"$PNIX_PROFILES_ROOT/cached_profiles/void/seed.txt"
+	commit_repo "$PNIX_ROOT" "cores base"
+	commit_repo "$PNIX_PROFILES_ROOT" "profiles base"
+	make_remote "$BATS_TEST_TMPDIR/cores.git" "$PNIX_ROOT"
+	make_remote "$BATS_TEST_TMPDIR/profiles.git" "$PNIX_PROFILES_ROOT"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
+}
+
+@test "update: -h prints help and exits 0" {
+	run "$PNIX_ROOT/bin/pnix-update.sh" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"--check"* ]]
+}
+
+@test "update: up-to-date exits 0" {
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+}
+
+@test "update: cores behind pulls with -y" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/update-marker.txt" ]
+}
+
+@test "update: profiles behind pulls with -y" {
+	advance_remote "$BATS_TEST_TMPDIR/profiles.git" "$BATS_TEST_TMPDIR/profileswork" cached_profiles/void/new.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-cores
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_PROFILES_ROOT/cached_profiles/void/new.txt" ]
+}
+
+@test "update: --check exits 1 when behind and does not pull" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" --check --no-profiles
+	[ "$status" -eq 1 ]
+	[ ! -f "$PNIX_ROOT/update-marker.txt" ]
+}
+
+@test "update: --check exits 0 when up to date" {
+	run "$PNIX_ROOT/bin/pnix-update.sh" --check
+	[ "$status" -eq 0 ]
+}
+
+@test "update: --dry-run does not pull" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" --dry-run --no-profiles
+	[ "$status" -eq 0 ]
+	[ ! -f "$PNIX_ROOT/update-marker.txt" ]
+}
+
+@test "update: dirty tracked file refuses the update" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	printf '\n# local\n' >>"$PNIX_ROOT/bin/pnix-list.sh"
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	[ "$status" -eq 1 ]
+	[ ! -f "$PNIX_ROOT/update-marker.txt" ]
+}
+
+@test "update: untracked file does not block the update" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	printf 'note\n' >"$PNIX_ROOT/notes.txt"
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_ROOT/update-marker.txt" ]
+	[ -f "$PNIX_ROOT/notes.txt" ]
+}
+
+@test "update: diverged history refuses the update" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	printf '\n# local\n' >>"$PNIX_ROOT/bin/pnix-list.sh"
+	commit_repo "$PNIX_ROOT" "local change"
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	[ "$status" -eq 1 ]
+}
+
+@test "update: --assume-no does not pull" {
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" --assume-no --no-profiles
+	[ "$status" -eq 0 ]
+	[ ! -f "$PNIX_ROOT/update-marker.txt" ]
+}
+
+@test "update: --no-profiles leaves profiles alone" {
+	advance_remote "$BATS_TEST_TMPDIR/profiles.git" "$BATS_TEST_TMPDIR/profileswork" cached_profiles/void/new.txt new
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	[ "$status" -eq 0 ]
+	[ ! -f "$PNIX_PROFILES_ROOT/cached_profiles/void/new.txt" ]
+}
+
+@test "update: non-git cores is reported" {
+	rm -rf "$PNIX_ROOT/.git"
+	run "$PNIX_ROOT/bin/pnix-update.sh" --no-profiles
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"git"* ]]
+}
+
+@test "update: missing git is reported" {
+	run env PNIX_GIT_BIN=/nonexistent "$PNIX_ROOT/bin/pnix-update.sh" --no-profiles
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"git"* ]]
+}
+
+@test "update: both repositories disabled is an error" {
+	run "$PNIX_ROOT/bin/pnix-update.sh" --no-cores --no-profiles
+	[ "$status" -eq 1 ]
+}
+
+@test "update: install.sh includes the new command" {
+	grep -q 'SCRIPTS=.*update' "$BATS_TEST_DIRNAME/../install.sh"
+}
+
+@test "update: config documents the self-update keys" {
+	grep -q 'PNIX_SELF_UPDATE_CHECK' "$PNIX_ROOT/.pnix.config" 2>/dev/null ||
+		grep -q 'PNIX_SELF_UPDATE_CHECK' "$BATS_TEST_DIRNAME/../.pnix.config"
+}
+
+@test "update: every frontend calls the autocheck hook" {
+	local missing
+	missing="$(grep -L 'pnix_self_update_autocheck' "$BATS_TEST_DIRNAME"/../bin/pnix-*.sh |
+		grep -v 'pnix-update.sh' || true)"
+	[ -z "$missing" ]
+}
+
+@test "update: autocheck is disabled by config" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=0
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[ ! -e "$XDG_CACHE_HOME/pnix/update-check" ]
+}
+
+@test "update: autocheck notices a behind repository" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	export PNIX_NO_PROMPT=1
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Updates available"* ]]
+	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
+}
+
+@test "update: autocheck is throttled" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	mkdir -p "$XDG_CACHE_HOME/pnix"
+	date +%s >"$XDG_CACHE_HOME/pnix/update-check"
+	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Updates available"* ]]
+}
+
+@test "update: --no-sync suppresses the sync hint" {
+	advance_remote "$BATS_TEST_TMPDIR/profiles.git" "$BATS_TEST_TMPDIR/profileswork" cached_profiles/void/new.txt new
+	mkdir -p "$PNIX_PROFILES_ROOT/local/cached_profiles/void/office"
+	printf 'NAME="office"\nVERSION="1"\nDESC="d"\nDEPS=""\nTAGS="pnix"\n' \
+		>"$PNIX_PROFILES_ROOT/local/cached_profiles/void/office/office.conf"
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-cores --no-sync
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"pnix-profile-sync"* ]]
+}
