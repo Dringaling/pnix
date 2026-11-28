@@ -16,3 +16,11 @@ msg.pnix_gc_not_found_skipping_garbage|Không tìm thấy pnix-gc; bỏ qua dọ
 msg.skipped_pnix_gc_non_interactive|Bỏ qua pnix-gc (không tương tác).
 msg.skipped_pnix_gc|Bỏ qua pnix-gc.
 msg.profile_removed|Đã gỡ profile '%s'.
+msg.hook_remove_owned|Xoá các file pnix tạo cho '%s'?
+msg.hook_remove_owned_delete|Xoá hẳn
+msg.hook_remove_owned_trash|Chuyển vào trash
+msg.hook_remove_owned_keep|Giữ lại
+msg.hook_owned_deleted|Đã xoá: %s
+msg.hook_owned_trashed|Đã chuyển vào trash: %s
+msg.hook_owned_delete_failed|Không xoá được: %s
+msg.hook_owned_trash_failed|Không chuyển vào trash được: %s

@@ -42,6 +42,7 @@ PNIX_HOOK PNIX_HOOK_PHASE PNIX_HOOK_REASON
 PNIX_HOOK_RESULT          # chỉ final_cleanup: ok | failed:<code>
 PNIX_ROOT PNIX_PROFILES_ROOT PNIX_DISTRO PNIX_BACKEND
 PNIX_ASSUME_YES PNIX_ASSUME_NO     # 1 khi có -y / --assume-no
+PNIX_OWNED_CLEANUP         # 1 khi pnix-remove; đừng xoá OWNED_PATHS
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
@@ -147,6 +148,24 @@ REMOVE_CONFIG_PROMPT=true
 - `REMOVE_CONFIG_PROMPT=false`, `--no-hooks`, `PNIX_NO_PROMPT=1` hoặc chạy
   non-interactive sẽ bỏ qua câu hỏi.
 - `pnix-list --details` hiển thị path và ghi chú.
+
+## File pnix tạo
+
+```sh
+OWNED_PATHS="
+  ~/.local/bin/example-tool
+  ~/.config/autostart/example.desktop
+"
+```
+
+- `OWNED_PATHS` liệt kê file pnix tạo (script, desktop entry, autostart).
+  `pnix-remove` xoá hẳn với `-y`, chuyển vào trash với `--assume-no`, hoặc hỏi
+  `Xoá hẳn / Trash / Giữ lại` (mặc định trash).
+- Chỉ file thường và symlink dưới `$HOME` được chấp nhận; thư mục phải dùng
+  `CONFIG_PATHS` (trash).
+- `--no-hooks` bỏ qua cleanup này; file có thể còn.
+- Khi `pnix-remove`, hook thấy `PNIX_OWNED_CLEANUP=1`; đừng `rm -f` các file
+  này trong `post_remove`, để `pnix-remove` áp policy.
 
 ## Dịch thông báo hook
 

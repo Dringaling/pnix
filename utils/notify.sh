@@ -48,6 +48,109 @@ pnix_config_path_ok() {
   return 0
 }
 
+# Return 0 when a path is safe to delete or trash as pnix-owned.
+# Files and symlinks under $HOME only; real directories are rejected.
+pnix_owned_path_ok() {
+  local path="${1:-}"
+  [ -n "$path" ] || return 1
+  [ -n "${HOME:-}" ] || return 1
+  case "$path" in
+    / | "$HOME") return 1 ;;
+  esac
+  case "$path" in
+    "$HOME"/*) ;;
+    *) return 1 ;;
+  esac
+  case "$path" in
+    *..* | *\** | *\?* | *\[* | *$'\n'*) return 1 ;;
+  esac
+  [ -d "$path" ] && [ ! -L "$path" ] && return 1
+  if [ -e "$path" ] && [ ! -f "$path" ] && [ ! -L "$path" ]; then
+    return 1
+  fi
+  return 0
+}
+
+# Print safe OWNED_PATHS entries, one per line, with ~ expanded.
+pnix_owned_paths() {
+  local conf="${1:-}" raw line path seen=$'\n'
+  [ -n "$conf" ] || return 1
+  raw="$(pnix_conf_field "$conf" OWNED_PATHS || true)"
+  [ -n "$raw" ] || return 0
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [ -n "$line" ] || continue
+    if [ "$line" = "~" ]; then
+      path="$HOME"
+    elif [ "${line#\~/}" != "$line" ]; then
+      path="$HOME/${line#\~/}"
+    else
+      path="$line"
+    fi
+    pnix_owned_path_ok "$path" || continue
+    case "$seen" in
+      *$'\n'"$path"$'\n'*) continue ;;
+    esac
+    seen+="$path"$'\n'
+    printf '%s\n' "$path"
+  done <<< "$raw"
+}
+
+# Delete or trash pnix-owned files according to the remove policy.
+pnix_remove_owned_paths() {
+  local conf="${1:-}" name="${2:-}" paths path action choice
+  local header delete_label trash_label keep_label
+  [ -n "$conf" ] || return 0
+  [ "${PNIX_NO_HOOKS:-0}" = "1" ] && return 0
+  paths="$(pnix_owned_paths "$conf")"
+  [ -n "$paths" ] || return 0
+
+  if [ "${ASSUME_NO:-false}" = "true" ]; then
+    action="trash"
+  elif [ "${ASSUME_YES:-false}" = "true" ]; then
+    action="delete"
+  elif [ "$(pnix_conf_field "$conf" REMOVE_OWNED_PROMPT || true)" = "false" ]; then
+    action="trash"
+  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
+    || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+    action="trash"
+  else
+    header="$(pnix_msg msg.hook_remove_owned "$name")"
+    delete_label="$(pnix_msg msg.hook_remove_owned_delete)"
+    trash_label="$(pnix_msg msg.hook_remove_owned_trash)"
+    keep_label="$(pnix_msg msg.hook_remove_owned_keep)"
+    while IFS= read -r path; do
+      printf '    %s\n' "$path" >&2
+    done <<< "$paths"
+    choice="$(pnix_ui_menu --header "$header" -- \
+      "$delete_label" "$trash_label" "$keep_label")" || choice="$trash_label"
+    case "$choice" in
+      "$delete_label") action="delete" ;;
+      "$keep_label") action="keep" ;;
+      *) action="trash" ;;
+    esac
+  fi
+
+  [ "$action" = "keep" ] && return 0
+  while IFS= read -r path; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    if [ "$action" = "delete" ]; then
+      if rm -f -- "$path"; then
+        log_info_t msg.hook_owned_deleted "$path"
+      else
+        log_warn_t msg.hook_owned_delete_failed "$path"
+      fi
+    elif pnix_trash_move "$path"; then
+      log_info_t msg.hook_owned_trashed "$path"
+    else
+      log_warn_t msg.hook_owned_trash_failed "$path"
+    fi
+  done <<< "$paths"
+  return 0
+}
+
 # Print NOTES, dropping blank lines.
 pnix_profile_notes() {
   local conf="${1:-}" raw line
@@ -151,22 +254,27 @@ pnix_trash_move() {
 
 # Ask whether to move CONFIG_PATHS to the trash. Safe default: no.
 pnix_prompt_remove_config() {
-  local conf="${1:-}" name="${2:-}" paths path setting
+  local conf="${1:-}" name="${2:-}" paths path setting assume_yes=0
   [ -n "$conf" ] || return 0
   paths="$(pnix_config_paths "$conf")"
   [ -n "$paths" ] || return 0
   setting="$(pnix_conf_field "$conf" REMOVE_CONFIG_PROMPT || true)"
   [ "${setting,,}" = "false" ] && return 0
   [ "${PNIX_NO_HOOKS:-0}" = "1" ] && return 0
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
+  [ "${ASSUME_NO:-false}" = "true" ] && return 0
+  if [ "${ASSUME_YES:-false}" = "true" ]; then
+    assume_yes=1
+  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
     || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
     return 0
   fi
-  while IFS= read -r path; do
-    printf '    %s\n' "$path" >&2
-  done <<< "$paths"
-  pnix_ui_confirm --default no \
-    --prompt "$(pnix_msg msg.hook_remove_config "$name")" || return 0
+  if [ "$assume_yes" -eq 0 ]; then
+    while IFS= read -r path; do
+      printf '    %s\n' "$path" >&2
+    done <<< "$paths"
+    pnix_ui_confirm --default no \
+      --prompt "$(pnix_msg msg.hook_remove_config "$name")" || return 0
+  fi
   while IFS= read -r path; do
     if pnix_trash_move "$path"; then
       log_info_t msg.hook_config_moved "$path"

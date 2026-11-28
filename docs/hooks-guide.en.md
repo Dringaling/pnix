@@ -43,6 +43,7 @@ PNIX_HOOK PNIX_HOOK_PHASE PNIX_HOOK_REASON
 PNIX_HOOK_RESULT          # final_cleanup only: ok | failed:<code>
 PNIX_ROOT PNIX_PROFILES_ROOT PNIX_DISTRO PNIX_BACKEND
 PNIX_ASSUME_YES PNIX_ASSUME_NO     # 1 when -y / --assume-no is active
+PNIX_OWNED_CLEANUP         # 1 during pnix-remove; skip deleting OWNED_PATHS
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
@@ -154,6 +155,24 @@ REMOVE_CONFIG_PROMPT=true
 - `REMOVE_CONFIG_PROMPT=false`, `--no-hooks`, `PNIX_NO_PROMPT=1` or a
   non-interactive run skip the prompt.
 - `pnix-list --details` shows the paths and notes.
+
+## Generated files
+
+```sh
+OWNED_PATHS="
+  ~/.local/bin/example-tool
+  ~/.config/autostart/example.desktop
+"
+```
+
+- `OWNED_PATHS` lists files pnix creates (scripts, desktop entries, autostart
+  files). `pnix-remove` deletes them with `-y`, moves them to trash with
+  `--assume-no`, or asks `Delete / Trash / Keep` (default trash).
+- Only regular files and symlinks under `$HOME` are accepted; directories must
+  use `CONFIG_PATHS` (trash).
+- `--no-hooks` skips this cleanup; files may remain.
+- During `pnix-remove`, hooks see `PNIX_OWNED_CLEANUP=1`; do not `rm -f` these
+  files in `post_remove`, let `pnix-remove` apply the policy.
 
 ## Translating hook messages
 

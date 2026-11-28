@@ -54,6 +54,8 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 # ------------------------------------------------------------------------------
 DO_UNUSED=false
 DO_GC=false
+ASSUME_YES=false
+ASSUME_NO=false
 POSITIONAL=()
 BACKEND_FLAGS=()
 
@@ -69,6 +71,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --gc)
       DO_GC=true
+      shift
+      ;;
+    -y | --yes | --assume-yes | --no-confirm)
+      ASSUME_YES=true
+      shift
+      ;;
+    --assume-no)
+      ASSUME_NO=true
       shift
       ;;
     --no-hooks)
@@ -278,6 +288,7 @@ if pnix_hooks_enabled "$(pnix_conf_field "$CONF_FILE" HOOKS || true)"; then
   fi
 fi
 
+export PNIX_OWNED_CLEANUP=1
 log_info_t msg.removing_profile "${PROFILE_STEM}"
 if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
   log_err_t msg.backend_failed_for_profile_state_left "${PROFILE_STEM}"
@@ -285,6 +296,7 @@ if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
 fi
 
 pnix_prompt_remove_config "$CONF_FILE" "$PROFILE_STEM"
+pnix_remove_owned_paths "$CONF_FILE" "$PROFILE_STEM"
 
 # ------------------------------------------------------------------------------
 # 9. UPDATE PROFILE STATE (only after backend success)
@@ -359,6 +371,10 @@ run_gc() {
 }
 
 if [ "$DO_GC" = true ]; then
+  run_gc
+elif [ "${ASSUME_NO:-false}" = "true" ]; then
+  log_info_t msg.skipped_pnix_gc
+elif [ "${ASSUME_YES:-false}" = "true" ]; then
   run_gc
 elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
   log_info_t msg.skipped_pnix_gc_non_interactive

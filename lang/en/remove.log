@@ -16,3 +16,11 @@ msg.pnix_gc_not_found_skipping_garbage|pnix-gc not found; skipping garbage colle
 msg.skipped_pnix_gc_non_interactive|Skipped pnix-gc (non-interactive).
 msg.skipped_pnix_gc|Skipped pnix-gc.
 msg.profile_removed|Profile '%s' removed.
+msg.hook_remove_owned|Remove pnix-owned files for '%s'?
+msg.hook_remove_owned_delete|Delete permanently
+msg.hook_remove_owned_trash|Move to trash
+msg.hook_remove_owned_keep|Keep
+msg.hook_owned_deleted|Deleted: %s
+msg.hook_owned_trashed|Moved to trash: %s
+msg.hook_owned_delete_failed|Could not delete: %s
+msg.hook_owned_trash_failed|Could not move to trash: %s
