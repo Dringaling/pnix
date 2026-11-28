@@ -19,7 +19,7 @@ pnix_header_show "$@"
 # shellcheck source=scripts/rc-path.sh
 . "${REPO_DIR}/scripts/rc-path.sh"
 
-SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile update profile-sync contribute recommend flow cart)
+SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile update profile-sync contribute recommend flow cart recover)
 
 SCOPE=""
 SCOPE_GIVEN=0

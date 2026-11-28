@@ -28,3 +28,16 @@ msg.snapshot_saved|Đã lưu bản chụp profile tại %s
 msg.snapshot_left|Cài thất bại; bản chụp nháp còn tại %s
 msg.snapshot_backend_mismatch|Bản chụp %s thuộc backend %s, không phải %s
 msg.snapshot_failed|Không ghi được bản chụp profile cho %s
+msg.recover_skip_valid|%s đã có bản chụp hợp lệ
+msg.recover_not_installed|%s chưa được cài
+msg.recover_no_definition|Không tìm thấy định nghĩa profile cho %s
+msg.recover_invalid_definition|Định nghĩa của %s không hợp lệ
+msg.recover_owned_conflict|%s khai báo đường dẫn thuộc bản chụp khác
+msg.recover_would|Sẽ dựng lại bản chụp cho %s từ %s
+msg.recover_quarantined|Đã chuyển bản chụp hỏng của %s sang %s
+msg.recover_done|Đã dựng lại bản chụp cho %s
+msg.recover_skipped|Đã bỏ qua %s
+msg.recover_needs_yes|Thêm --yes để khôi phục mà không hỏi
+msg.recover_no_candidates|Không có gì để khôi phục
+msg.ui_recover_pick|Chọn profile cần khôi phục
+msg.ui_recover_profile|Dựng lại bản chụp cho %s?

@@ -28,3 +28,16 @@ msg.snapshot_saved|Saved the profile snapshot at %s
 msg.snapshot_left|Install failed; the snapshot draft remains at %s
 msg.snapshot_backend_mismatch|Snapshot %s belongs to backend %s, not %s
 msg.snapshot_failed|Could not write the profile snapshot for %s
+msg.recover_skip_valid|%s already has a valid snapshot
+msg.recover_not_installed|%s is not installed
+msg.recover_no_definition|No profile definition found for %s
+msg.recover_invalid_definition|The definition for %s is invalid
+msg.recover_owned_conflict|%s declares paths owned by another snapshot
+msg.recover_would|Would rebuild the snapshot for %s from %s
+msg.recover_quarantined|Moved the broken snapshot of %s to %s
+msg.recover_done|Rebuilt the snapshot for %s
+msg.recover_skipped|Skipped %s
+msg.recover_needs_yes|Pass --yes to recover without prompting
+msg.recover_no_candidates|Nothing to recover
+msg.ui_recover_pick|Select profiles to recover
+msg.ui_recover_profile|Rebuild the snapshot for %s?

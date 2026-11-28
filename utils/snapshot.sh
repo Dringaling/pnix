@@ -206,6 +206,26 @@ pnix_snapshot_owned_paths() {
   pnix_owned_paths "${dir}/${stem}.conf"
 }
 
+# Print the first OWNED_PATHS entry that another installed snapshot also declares.
+pnix_snapshot_duplicate_owned() {
+  local conf="${1:-}" name="${2:-}" root dir path
+  [ -f "$conf" ] || return 1
+  root="$(pnix_state_distro_dir)/installed"
+  [ -d "$root" ] || return 1
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    for dir in "$root"/*; do
+      [ -d "$dir" ] || continue
+      [ "$(basename "$dir")" = "$name" ] && continue
+      if pnix_snapshot_owned_paths "$dir" 2> /dev/null | grep -Fxq -- "$path"; then
+        printf '%s\n' "$path"
+        return 0
+      fi
+    done
+  done < <(pnix_owned_paths "$conf")
+  return 1
+}
+
 # Prepare the staging snapshot for an install and check backend isolation.
 pnix_snapshot_prepare() {
   local conf="${1:-}" name="${2:-}" pkg="${3:-}" token="${4:-}"

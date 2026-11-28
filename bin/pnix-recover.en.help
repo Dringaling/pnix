@@ -1,0 +1,31 @@
+# pnix-recover
+
+Rebuild profile snapshots from the current profile definition.
+
+## Usage
+
+    pnix-recover [<name>...] [OPTIONS]
+
+## Options
+
+    -a, --all        Recover every installed profile without a valid snapshot.
+    -n, --dry-run    Print planned actions; write nothing.
+    -y, --yes        Do not ask for confirmation per profile (required when non-interactive).
+    -h, --help       Show this help message.
+
+## What it does
+
+0. Must run as your normal user.
+1. Finds installed pnix packages (`pnix-<token>-*`) and snapshots that fail validation.
+2. Looks up the profile definition in local cached profiles, then upstream.
+3. Moves a broken snapshot to broken/<name>.<epoch>/.
+4. Writes a new snapshot with ADOPTED=1 and the current profile digest.
+5. Never runs hooks and never installs or removes packages.
+
+After recovering, `pnix-remove` and `pnix-gc` can clean the side effects from the snapshot.
+
+## Examples
+
+    pnix-recover xfce
+    pnix-recover --all --yes
+    pnix-recover --all --dry-run

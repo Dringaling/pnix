@@ -222,11 +222,17 @@ pnix-install -a          # cài mọi profile đang bật
 pnix-remove desktop      # gỡ metapackage, giữ định nghĩa
 pnix-remove -u desktop   # gỡ và lưu profile local vào local/unused/
 pnix-gc                  # dọn gói mồ côi, symlink gãy
+pnix-recover desktop     # dựng lại snapshot thiếu hoặc hỏng
 ```
 
 `-a` chỉ đọc `local/profiles/<distro>/`. Profile chỉ nằm trong thư mục cached
 sẽ không được cài hàng loạt; hãy bật nó bằng `pnix-install <name>` trước. Gỡ
 profile upstream chỉ xoá symlink local; định nghĩa upstream vẫn còn.
+
+Nếu snapshot đã cài bị thiếu hoặc hỏng, `pnix-recover <name>` dựng lại từ
+định nghĩa hiện tại (`--all`, `--dry-run`, `--yes`). Lệnh này không chạy
+hook và không đổi package; `pnix-remove`/`pnix-gc` cần snapshot để dọn
+side effect.
 
 Một số cờ hữu ích:
 

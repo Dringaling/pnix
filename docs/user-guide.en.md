@@ -225,12 +225,18 @@ pnix-install -a          # install every enabled profile
 pnix-remove desktop      # remove the metapackage, keep the definition
 pnix-remove -u desktop   # remove and archive a local profile in local/unused/
 pnix-gc                  # clean orphan packages and broken symlinks
+pnix-recover desktop     # rebuild a missing or broken snapshot
 ```
 
 `-a` reads only `local/profiles/<distro>/`. A profile that exists only in a
 cached directory is not installed in bulk; enable it explicitly with
 `pnix-install <name>` first. Removing an upstream profile only removes the
 local symlink; the upstream definition stays available.
+
+If an installed snapshot is missing or broken, `pnix-recover <name>`
+rebuilds it from the current definition (`--all`, `--dry-run`, `--yes`).
+It never runs hooks or changes packages; `pnix-remove` and `pnix-gc` need
+the snapshot to clean side effects.
 
 Useful flags:
 
