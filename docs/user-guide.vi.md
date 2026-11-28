@@ -364,13 +364,19 @@ một giao diện; export giá trị riêng sau khi khởi động nếu muốn 
 Binary lấy từ `vendor/`, không dò `PATH`; chỉ dùng
 `PNIX_GUM_BIN`/`PNIX_FZF_BIN` khi kiểm thử.
 
-`-h`/`--help` render file help markdown bằng `gum format`. Khi nội dung đã
-render dài hơn chiều cao terminal, pnix mở `gum pager` (cuộn, `/` để tìm,
-`q` để thoát); help ngắn in thẳng ra màn hình. `PNIX_UI_MARKDOWN` nhận `auto`
-(mặc định), `pager` (luôn mở pager), hoặc `plain` (in thô).
-`PNIX_UI_MARKDOWN_LINES` đổi ngưỡng mở pager (`0` = luôn mở); nếu không đo
-được chiều cao terminal, pnix coi như 24 dòng. Khi không có TTY hoặc đặt
-`PNIX_NO_PROMPT=1`, help được in thô để pipe và log vẫn sạch.
+`-h`/`--help` render file help markdown bằng `gum format` với theme đi kèm
+(heading `▌`/`▸` nổi bật, màu SLS08). Văn xuôi được wrap tại ranh giới từ,
+inline code giữ nguyên, code fence không bị đụng, và có đường kẻ phân tách
+help của lệnh với help của backend. Bảng rộng hơn terminal đổi thành list;
+bảng vừa màn hình giữ nguyên. Khi nội dung đã render dài hơn chiều cao
+terminal, pnix mở `gum pager` (cuộn, `/` để tìm, `q` để thoát); help ngắn in
+thẳng ra màn hình. `PNIX_UI_MARKDOWN` nhận `auto` (mặc định), `pager` (luôn mở
+pager), hoặc `plain` (in thô). `PNIX_UI_MARKDOWN_LINES` đổi ngưỡng mở pager
+(`0` = luôn mở); `PNIX_UI_MARKDOWN_WIDTH` đổi chiều rộng wrap. Nếu không đo
+được chiều cao terminal, pnix coi như 24 dòng; nếu không có width, pnix lấy
+chiều rộng terminal trừ indent của gum. Khi không có TTY hoặc đặt
+`PNIX_NO_PROMPT=1`, help được in thô để pipe và log vẫn sạch; `NO_COLOR` tắt
+màu.
 
 ## 8. Xử lý sự cố
 

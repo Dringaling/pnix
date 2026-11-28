@@ -1,0 +1,13 @@
+{
+  "document": { "margin": 1, "color": "252" },
+  "heading": { "block_suffix": "\n", "bold": true, "color": "215" },
+  "h1": { "prefix": "▌ ", "color": "215", "bold": true, "block_prefix": "\n", "block_suffix": "\n" },
+  "h2": { "prefix": "▸ ", "color": "173", "bold": true, "block_suffix": "\n" },
+  "h3": { "prefix": "▹ ", "color": "179", "bold": true },
+  "strong": { "bold": true, "color": "230" },
+  "emph": { "italic": true },
+  "code": { "color": "230" },
+  "code_block": { "color": "230", "background_color": "236", "margin": 1 },
+  "item": { "block_prefix": "• " },
+  "link": { "color": "173", "underline": true }
+}

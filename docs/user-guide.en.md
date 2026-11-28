@@ -372,14 +372,19 @@ share one look; export your own value after startup to change it.
 Binaries come from `vendor/`, never from `PATH`; override them with
 `PNIX_GUM_BIN`/`PNIX_FZF_BIN` only when testing.
 
-`-h`/`--help` renders the markdown help files with `gum format`. When the
-rendered text is taller than the terminal, pnix opens `gum pager` (scroll, `/`
-to search, `q` to quit); shorter help prints in place. `PNIX_UI_MARKDOWN`
-accepts `auto` (default), `pager` (always page), or `plain` (raw text).
+`-h`/`--help` renders the markdown help files with `gum format` using the
+bundled theme (prominent `▌`/`▸` headings and SLS08 colours). Prose is wrapped
+at word boundaries, inline code stays intact, fenced code is left alone, and a
+rule separates the command help from the backend help. Tables wider than the
+terminal become bullet lists; tables that fit stay as tables. When the rendered
+text is taller than the terminal, pnix opens `gum pager` (scroll, `/` to search,
+`q` to quit); shorter help prints in place. `PNIX_UI_MARKDOWN` accepts `auto`
+(default), `pager` (always page), or `plain` (raw text).
 `PNIX_UI_MARKDOWN_LINES` overrides the pager threshold (`0` = always page);
-without a usable terminal height pnix assumes 24 rows. Without a TTY or with
-`PNIX_NO_PROMPT=1`, help is printed as raw markdown so pipes and logs stay
-clean.
+`PNIX_UI_MARKDOWN_WIDTH` overrides the wrap width. Without a usable terminal
+height pnix assumes 24 rows, and without a width it uses the terminal width
+minus the gum indent. Without a TTY or with `PNIX_NO_PROMPT=1`, help is printed
+as raw markdown so pipes and logs stay clean; `NO_COLOR` disables the colours.
 
 ## 8. Troubleshooting
 

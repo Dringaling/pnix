@@ -114,6 +114,44 @@ _pnix_ui_markdown_line_limit() {
   printf '%s\n' "$lines"
 }
 
+# Content width used when wrapping markdown.
+# Usage: _pnix_ui_markdown_width
+# Prints PNIX_UI_MARKDOWN_WIDTH when set, otherwise the terminal width minus
+# the gum indent and pager gutter, falling back to 68 columns.
+_pnix_ui_markdown_width() {
+  local cols="${PNIX_UI_MARKDOWN_WIDTH:-}" size width
+
+  if [ -n "$cols" ]; then
+    case "$cols" in
+      '' | *[!0-9]*) cols=68 ;;
+    esac
+    printf '%s\n' "$cols"
+    return 0
+  fi
+
+  cols="$(tput cols 2> /dev/null || true)"
+  if [ -z "$cols" ]; then
+    size="$(stty size 2> /dev/null < /dev/tty || true)"
+    cols="${size#* }"
+  fi
+  case "$cols" in
+    '' | *[!0-9]*) cols=80 ;;
+  esac
+  width=$((cols - 12))
+  [ "$width" -ge 30 ] || width=30
+  printf '%s\n' "$width"
+}
+
+# Render markdown with gum, forcing colour unless the caller opted out.
+# Usage: _pnix_ui_markdown_gum <gum_binary>
+_pnix_ui_markdown_gum() {
+  if [ -n "${NO_COLOR:-}" ]; then
+    "$1" format
+  else
+    CLICOLOR_FORCE=1 "$1" format
+  fi
+}
+
 # Render markdown files with gum when the UI is interactive.
 # Usage: pnix_ui_markdown <file>...
 # Returns 0 when the files were rendered; returns 1 without printing anything
@@ -121,6 +159,7 @@ _pnix_ui_markdown_line_limit() {
 # missing gum, or a failed/empty render).
 pnix_ui_markdown() {
   local mode gum rendered line_count line_limit use_pager=0
+  local width theme file rule first=1
 
   [ "$#" -gt 0 ] || return 1
   pnix_ui_use_tool gum || return 1
@@ -132,7 +171,30 @@ pnix_ui_markdown() {
   [ "$mode" = "plain" ] && return 1
 
   gum="$(pnix_ui_tool gum)" || return 1
-  rendered="$(cat "$@" | "$gum" format)" || return 1
+  width="$(_pnix_ui_markdown_width)"
+  printf -v rule '%*s' "$width" ''
+  rule="${rule// /─}"
+
+  theme="${PNIX_ROOT:-}/utils/gum-markdown.json"
+  if [ -z "${GUM_FORMAT_THEME:-}" ] && [ -f "$theme" ]; then
+    export GUM_FORMAT_THEME="$theme"
+  fi
+
+  rendered="$(
+    set -o pipefail
+    {
+      for file in "$@"; do
+        if [ "$first" -eq 1 ]; then
+          first=0
+        else
+          printf '\n\n%s\n\n' "$rule"
+        fi
+        cat "$file"
+      done
+    } | awk -v width="$width" -f "${PNIX_ROOT:-}/utils/markdown.awk" \
+      | _pnix_ui_markdown_gum "$gum" \
+      | awk -v width="$width" -f "${PNIX_ROOT:-}/utils/ansi-wrap.awk"
+  )" || return 1
   [ -n "$rendered" ] || return 1
 
   case "$mode" in

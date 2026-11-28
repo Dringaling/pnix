@@ -51,7 +51,8 @@ settings live in `.pnix.local.config` (created from `.pnix.config`); source
 builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
 `gum`/`fzf` (`PNIX_UI=auto|gum|fzf|plain`, `PNIX_UI_HEIGHT`). Help is rendered
 as markdown with `gum format`; long help opens `gum pager`
-(`PNIX_UI_MARKDOWN=auto|pager|plain`, `PNIX_UI_MARKDOWN_LINES`).
+(`PNIX_UI_MARKDOWN=auto|pager|plain`, `PNIX_UI_MARKDOWN_LINES`,
+`PNIX_UI_MARKDOWN_WIDTH`).
 
 ## Commands
 
