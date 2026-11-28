@@ -41,6 +41,7 @@ PNIX_CONF_FILE PNIX_PROFILE_DIR
 PNIX_HOOK PNIX_HOOK_PHASE PNIX_HOOK_REASON
 PNIX_HOOK_RESULT          # chỉ final_cleanup: ok | failed:<code>
 PNIX_ROOT PNIX_PROFILES_ROOT PNIX_DISTRO PNIX_BACKEND
+PNIX_ASSUME_YES PNIX_ASSUME_NO     # 1 khi có -y / --assume-no
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
@@ -57,6 +58,8 @@ Hook gọi `pnix_hook_*`; không gọi trực tiếp `pnix_ui_*`, `gum`, `fzf` h
 | `pnix_hook_ok <text>` | khung thành công; fallback `[OK]` |
 | `pnix_hook_err <text>` | khung lỗi; fallback `[ERROR]`; trả 0 |
 | `pnix_hook_confirm <prompt> [--default no]` | hỏi Có/Không, mặc định Không |
+| `pnix_hook_assume_yes` | trả 0 khi có `-y` |
+| `pnix_hook_assume_no` | trả 0 khi có `--assume-no` |
 | `pnix_hook_ask <prompt> [--default TEXT]` | nhập một dòng |
 | `pnix_hook_menu [--multi]` | menu hành động ngắn (gum) |
 | `pnix_hook_pick [--multi]` | lọc/chọn danh sách dài (mặc định fzf) |
@@ -67,6 +70,8 @@ Hook gọi `pnix_hook_*`; không gọi trực tiếp `pnix_ui_*`, `gum`, `fzf` h
 Quy tắc:
 
 - `pnix_hook_err` trả `0`; hook phải tự `return` mã lỗi nếu muốn abort.
+- `pnix_hook_confirm` trả yes khi có `-y` và no khi có `--assume-no`;
+  `--assume-no` thắng nếu cả hai cùng có.
 - `pnix_hook_menu`/`pnix_hook_pick` trả `1` khi non-interactive, không đọc
   stdin.
 - `pnix_hook_spin` chỉ cho lệnh không cần terminal. Không bọc `elevate`,

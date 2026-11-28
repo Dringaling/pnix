@@ -164,6 +164,12 @@ if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
   log_warn_t msg.y_yes_assume_yes_no_confirm
 fi
 
+PNIX_ASSUME_YES=0
+PNIX_ASSUME_NO=0
+[ "$ASSUME_YES" = true ] && PNIX_ASSUME_YES=1
+[ "$ASSUME_NO" = true ] && PNIX_ASSUME_NO=1
+export PNIX_ASSUME_YES PNIX_ASSUME_NO
+
 if [ "$ASSUME_NO" = true ]; then
   export PNIX_UPDATE=0
 elif [ "$UPDATE_REQUESTED" = true ] || [ "$ASSUME_YES" = true ]; then

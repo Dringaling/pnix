@@ -239,7 +239,24 @@ pnix_hook_err() {
   pnix_ui_err "$@"
 }
 
+# Return 0 when the frontend asked to assume yes for confirmations.
+pnix_hook_assume_yes() {
+  [ "${PNIX_ASSUME_YES:-0}" = "1" ]
+}
+
+# Return 0 when the frontend asked to assume no for confirmations.
+pnix_hook_assume_no() {
+  [ "${PNIX_ASSUME_NO:-0}" = "1" ]
+}
+
+# Confirm through the UI, honoring the frontend assume flags first.
 pnix_hook_confirm() {
+  if pnix_hook_assume_no; then
+    return 1
+  fi
+  if pnix_hook_assume_yes; then
+    return 0
+  fi
   if pnix_hook_no_prompt_guard; then
     PNIX_NO_PROMPT=1 pnix_ui_confirm "$@"
     return $?

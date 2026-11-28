@@ -42,6 +42,7 @@ PNIX_CONF_FILE PNIX_PROFILE_DIR
 PNIX_HOOK PNIX_HOOK_PHASE PNIX_HOOK_REASON
 PNIX_HOOK_RESULT          # final_cleanup only: ok | failed:<code>
 PNIX_ROOT PNIX_PROFILES_ROOT PNIX_DISTRO PNIX_BACKEND
+PNIX_ASSUME_YES PNIX_ASSUME_NO     # 1 when -y / --assume-no is active
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
@@ -58,6 +59,8 @@ directly.
 | `pnix_hook_ok <text>` | success box; `[OK]` fallback |
 | `pnix_hook_err <text>` | error box; `[ERROR]` fallback; returns 0 |
 | `pnix_hook_confirm <prompt> [--default no]` | yes/no, default no |
+| `pnix_hook_assume_yes` | returns 0 when `-y` is active |
+| `pnix_hook_assume_no` | returns 0 when `--assume-no` is active |
 | `pnix_hook_ask <prompt> [--default TEXT]` | one-line input |
 | `pnix_hook_menu [--multi]` | short action menu (gum) |
 | `pnix_hook_pick [--multi]` | filter/pick a long list (fzf by default) |
@@ -68,6 +71,8 @@ directly.
 Rules:
 
 - `pnix_hook_err` returns `0`; return your own non-zero status to abort.
+- `pnix_hook_confirm` answers yes under `-y` and no under `--assume-no`;
+  `--assume-no` wins when both are present.
 - `pnix_hook_menu`/`pnix_hook_pick` return `1` in non-interactive runs instead
   of reading stdin.
 - `pnix_hook_spin` is only for commands that do not need the terminal. Never
