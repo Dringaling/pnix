@@ -82,6 +82,27 @@ pnix_self_update_fetch() {
   fi
 }
 
+# Fetch one repository without allowing any credential or SSH prompt.
+# Input: dir, remote, branch. Output: none; returns git's exit status.
+pnix_self_update_fetch_no_prompt() {
+  local dir="${1:-}" remote="${2:-}" branch="${3:-}" git ssh_command
+  [ -n "$dir" ] && [ -n "$remote" ] && [ -n "$branch" ] || return 1
+  git="$(pnix_self_update_git)"
+  # An empty GIT_ASKPASS also disables SSH_ASKPASS, so no GUI prompt appears.
+  ssh_command="${GIT_SSH_COMMAND:-}"
+  if [ -z "$ssh_command" ]; then
+    ssh_command="$("$git" -C "$dir" config --get core.sshCommand 2> /dev/null || true)"
+  fi
+  [ -n "$ssh_command" ] || ssh_command="ssh -o BatchMode=yes"
+  if command -v timeout > /dev/null 2>&1; then
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GIT_SSH_COMMAND="$ssh_command" \
+      timeout 15 "$git" -C "$dir" fetch --quiet "$remote" "$branch" < /dev/null
+  else
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GIT_SSH_COMMAND="$ssh_command" \
+      "$git" -C "$dir" fetch --quiet "$remote" "$branch" < /dev/null
+  fi
+}
+
 pnix_self_update_counts() {
   local dir="${1:-}" git
   [ -n "$dir" ] || return 1
@@ -118,7 +139,7 @@ pnix_self_update_status() {
   remote="$(pnix_self_update_remote)"
   branch="$(pnix_self_update_branch "$dir")" || return 1
   [ -n "$branch" ] || return 1
-  pnix_self_update_fetch "$dir" "$remote" "$branch" || return 1
+  pnix_self_update_fetch_no_prompt "$dir" "$remote" "$branch" || return 1
   pnix_self_update_counts "$dir"
 }
 

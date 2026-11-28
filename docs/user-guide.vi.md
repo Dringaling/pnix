@@ -270,7 +270,9 @@ hoặc lịch sử phân nhánh, và không bao giờ chạy `git reset`, `stash
 `clean`.
 
 Mọi lệnh pnix khác kiểm tra bản mới tối đa mỗi 24 giờ. Nó chỉ fetch và in nhắc;
-hỏi trước khi pull. Tắt bằng `PNIX_SELF_UPDATE_CHECK=0` hoặc chỉ nhắc bằng
+hỏi trước khi pull. Lần kiểm tra tự động này không bao giờ hỏi credential của
+git, nên máy chưa cấu hình credential helper sẽ bỏ qua im lặng thay vì hỏi
+username GitHub. Tắt bằng `PNIX_SELF_UPDATE_CHECK=0` hoặc chỉ nhắc bằng
 `PNIX_SELF_UPDATE_PROMPT=0`.
 
 ## 6c. Đồng bộ profile local với upstream

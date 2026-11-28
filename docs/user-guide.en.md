@@ -275,9 +275,12 @@ with tracked local changes or a diverged history, and never runs `git reset`,
 `stash`, or `clean`.
 
 Every other pnix command checks for updates at most once per 24 hours. It only
-fetches and prints a notice; it asks before pulling. Turn it off with
-`PNIX_SELF_UPDATE_CHECK=0` or make it notice-only with
-`PNIX_SELF_UPDATE_PROMPT=0`.
+fetches and prints a notice; it asks before pulling.
+
+This automatic check never prompts for git credentials. A machine without a
+credential helper therefore skips the check silently instead of asking for a
+GitHub username. Turn it off with `PNIX_SELF_UPDATE_CHECK=0` or make it
+notice-only with `PNIX_SELF_UPDATE_PROMPT=0`.
 
 ## 6c. Reconcile local profile forks
 

@@ -42,6 +42,28 @@ advance_remote() {
 	git -C "$work" push -q origin HEAD:main
 }
 
+# Install a git wrapper that records the environment of every call and fails
+# fetch on purpose, so tests never touch a real remote.
+write_git_mock() {
+	local mock="$BATS_TEST_TMPDIR/git-mock"
+	REAL_GIT="$(command -v git)"
+	export REAL_GIT
+	export GIT_LOG="$BATS_TEST_TMPDIR/git.log"
+	cat >"$mock" <<'EOF'
+#!/usr/bin/env bash
+printf 'CALL argv=%s prompt=%s askpass=%s ssh=%s stdin=%s\n' \
+	"$*" "${GIT_TERMINAL_PROMPT-<unset>}" "${GIT_ASKPASS-<unset>}" \
+	"${GIT_SSH_COMMAND-<unset>}" \
+	"$(readlink /proc/self/fd/0 2> /dev/null || printf unknown)" >>"$GIT_LOG"
+if [ "${1:-}" = "-C" ] && [ "${3:-}" = "fetch" ]; then
+	exit "${GIT_FETCH_STATUS:-1}"
+fi
+exec "$REAL_GIT" "$@"
+EOF
+	chmod +x "$mock"
+	export PNIX_GIT_BIN="$mock"
+}
+
 setup() {
 	pnix_test_setup
 	export PNIX_PROFILES_ROOT="$BATS_TEST_TMPDIR/profiles"
@@ -211,6 +233,89 @@ teardown() {
 	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Updates available"* ]]
+}
+
+@test "update: autocheck fetch never prompts for credentials" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	export PNIX_NO_PROMPT=1
+	unset GIT_TERMINAL_PROMPT GIT_ASKPASS GIT_SSH_COMMAND
+	write_git_mock
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'prompt=0'
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'askpass= '
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'stdin=/dev/null'
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'ssh=ssh -o BatchMode=yes'
+}
+
+@test "update: autocheck keeps a custom GIT_SSH_COMMAND" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	export PNIX_NO_PROMPT=1
+	export GIT_SSH_COMMAND="ssh -i custom"
+	unset GIT_TERMINAL_PROMPT GIT_ASKPASS
+	write_git_mock
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'ssh=ssh -i custom'
+	! grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'BatchMode'
+}
+
+@test "update: autocheck survives a failed fetch" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	export PNIX_NO_PROMPT=1
+	export GIT_FETCH_STATUS=1
+	write_git_mock
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Username for"* ]]
+	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
+}
+
+@test "update: a failed fetch still throttles the next run" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_SELF_UPDATE_PROMPT=0
+	export PNIX_NO_PROMPT=1
+	export GIT_FETCH_STATUS=1
+	write_git_mock
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	: >"$GIT_LOG"
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[ ! -s "$GIT_LOG" ]
+}
+
+@test "update: disabled autocheck makes no git call" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SELF_UPDATE_CHECK=0
+	write_git_mock
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	[ "$status" -eq 0 ]
+	[ ! -s "$GIT_LOG" ]
+}
+
+@test "update: pnix-update keeps interactive credential prompts" {
+	export GIT_FETCH_STATUS=0
+	unset GIT_TERMINAL_PROMPT GIT_ASKPASS GIT_SSH_COMMAND
+	write_git_mock
+	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
+	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'prompt=<unset>'
+}
+
+@test "update: user guide documents the non-interactive autocheck" {
+	grep -q 'never prompts for git credentials' \
+		"$BATS_TEST_DIRNAME/../docs/user-guide.en.md"
+}
+
+@test "update: vietnamese guide documents the non-interactive autocheck" {
+	grep -q 'không bao giờ hỏi credential' \
+		"$BATS_TEST_DIRNAME/../docs/user-guide.vi.md"
 }
 
 @test "update: --no-sync suppresses the sync hint" {
