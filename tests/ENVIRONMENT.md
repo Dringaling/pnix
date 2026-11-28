@@ -15,6 +15,9 @@ the persistent settings (help language, editor, source builds).
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
 | `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
 | `PNIX_UPDATE` | `PNIX_UPDATE=1` | Force (`1`) or skip (`0`) package updates for unchanged profiles, bypassing the prompt. Set by `pnix-install -u/--update` and `-y`; tests/CI may set it directly. |
+| `PNIX_STATE_DIR` | `PNIX_STATE_DIR=/tmp/pnix-state` | Root of pnix state (default `~/.local/pnix`); pnix appends `<distro>/state`, `installed/`, `staging/`. |
+| `PNIX_STATE_FILE` | `PNIX_STATE_FILE=/tmp/state` | Use this file instead of `<distro>/state` (tests keep the legacy path). |
+| `PNIX_STATE_LOCK_WAIT` | `PNIX_STATE_LOCK_WAIT=1` | Seconds to wait for the per-distro state lock. |
 
 ## Installer
 

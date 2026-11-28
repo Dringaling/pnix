@@ -53,6 +53,7 @@ Desktop.ini
 
 .shellcheckrc
 .pnix.state
+.pnix.state.migrated
 .pnix.local.config
 /vendor/micro/*/micro
 /vendor/micro/micro

@@ -14,3 +14,12 @@ msg.refusing_recursive_dependency_removal_flag|Refusing recursive/dependency rem
 msg.pnix_remove_only_removes_its_own|pnix-remove only removes its own metapackage and helpers; orphan cleanup belongs to pnix-gc.
 msg.invalid_src_deps_entry_use_bare|Invalid SRC_DEPS entry '%s': use bare lowercase package names.
 msg.no_help_file_found_for|No help file found for '%s'
+msg.state_path_not_absolute|State path must be absolute: %s
+msg.state_distro_invalid|Invalid distro name for the state directory: %s
+msg.state_dir_not_owned|State directory is not owned by the current user: %s
+msg.state_file_not_owned|State file is not owned by the current user: %s
+msg.state_legacy_is_symlink|Refusing to migrate a symlinked legacy state file: %s
+msg.state_legacy_invalid|Legacy state file has no PNIX_TOKEN line: %s
+msg.state_legacy_renamed|Renamed the unused legacy state file to %s
+msg.state_migrated|Moved the ownership token into %s
+msg.state_lock_busy|Another pnix process holds the state lock: %s

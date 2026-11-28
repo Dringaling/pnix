@@ -111,6 +111,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+pnix_state_prepare || exit 1
+pnix_state_lock || exit 1
+
 pnix_install_choose_profiles() {
   local rows selected
   rows="$(pnix_list_entries "$PNIX_DISTRO" enabled 0 "" \

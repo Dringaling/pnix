@@ -22,7 +22,7 @@ Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package
 0. Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 1. Removes broken symlinks in profiles/${PNIX_DISTRO}/ and moves real `.conf` entries into cached_profiles/${PNIX_DISTRO}/ (linking them back), so profiles/ holds only symlinks. A name collision is reported and left untouched.
 2. Collects every valid profile's package name (`pnix-<token>-<NAME>`) into an active-package list.
-3. Delegates to the backend driver, which removes `pnix-<token>-*` metapackages no longer backed by a profile (dropping their build records from `.pnix.state`) and cleans orphans/cache. Pre-requisite helpers (`-r<N>`) stay while their parent profile is active.
+3. Delegates to the backend driver, which removes `pnix-<token>-*` metapackages no longer backed by a profile (dropping their build records from the state file) and cleans orphans/cache. Pre-requisite helpers (`-r<N>`) stay while their parent profile is active.
 4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
 5. Flags after `--` are forwarded to the backend driver; backend-specific behaviour is documented in the backend help.
 

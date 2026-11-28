@@ -28,7 +28,7 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 - Never removes recursively: each backend rejects its own dependency-removal flags (for example xbps `-R`, pacman `-Rs`, apt `--autoremove`); see the backend help for details. Only pnix metapackages and their `-rN` helpers are removed; orphan cleanup belongs to `pnix-gc`.
 - Resolves the profile and its entry in `profiles/<distro>/` (by name or by scanning symlinks pointing at the file).
 - Calls the backend first (which removes `pnix-<token>-<NAME>`, then its `-r<N>` pre-requisite helpers in reverse order); on failure the profile state is left unchanged.
-- On success, drops the `BUILD` records of the package and its helpers from `.pnix.state`, so a later install rebuilds instead of reporting "up to date".
+- On success, drops the `BUILD` records of the package and its helpers from the state file, so a later install rebuilds instead of reporting "up to date".
 - `profiles/<distro>/` only ever holds symlinks: a symlink entry is removed; a real directory/file entry is first moved into `cached_profiles/<distro>/` (the profile is deactivated, data kept).
 - With `-u`, the cached profile directory (or a flat `.conf`) is archived into `unused/<distro>/`, including `<name>-hooks.sh`, and any dangling cached symlink is removed. A name collision keeps the cached profile and archives the incoming entry instead.
 - `HOOKS` (optional, default enabled) controls all hooks: `HOOKS=false` skips them, and `--no-hooks` overrides the profile. `HOOKS_DISABLE` disables individual hooks. When hooks are disabled the hooks file is not validated and pnix warns if the profile defines hooks. Hooks are loaded from `<name>-hooks.sh` when present; inline hooks in the `.conf` still work when enabled.

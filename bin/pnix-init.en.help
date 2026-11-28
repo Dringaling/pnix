@@ -31,7 +31,7 @@ Positional arguments map to `-o`, `-t`, `-v`.
 - Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 - `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no prefix (added at install time).
-- Creates `.pnix.state` (gitignored) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`.
+- Creates the per-distro state file (`$PNIX_STATE_DIR/<distro>/state`, default `~/.local/pnix`) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`. A legacy `.pnix.state` in the checkout is migrated and renamed `.pnix.state.migrated`.
 - The generated profile uses `LICENSE="CC0-1.0"` (SPDX metadata for the metapackage) and documents `PRE_DEPS`: ordered pre-requisite stages separated by a `---` line, installed one transaction each before the metapackage.
 - Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
 - After creating or migrating a profile, offers to open it in `pnix-edit` (interactive runs; Enter = yes). Skip with `PNIX_NO_PROMPT=1` or `PNIX_EDIT_AFTER_INIT=0`.

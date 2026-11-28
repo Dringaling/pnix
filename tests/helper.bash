@@ -58,6 +58,10 @@ pnix_test_setup() {
   export PROFILES_ROOT
   unset PNIX_PROFILES_ROOT
   export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
+  # State lives outside the checkout; tests that exercise the real layout
+  # unset PNIX_STATE_FILE. The override keeps older tests on the legacy path.
+  export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/pnix-state"
+  export PNIX_STATE_FILE="$PNIX_ROOT/.pnix.state"
   # Backend build dirs follow TMPDIR, so keep them inside the sandbox.
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$PNIX_ROOT" "$TMPDIR"

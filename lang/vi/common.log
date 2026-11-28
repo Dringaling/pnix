@@ -14,3 +14,12 @@ msg.refusing_recursive_dependency_removal_flag|Từ chối cờ xoá đệ quy/d
 msg.pnix_remove_only_removes_its_own|pnix-remove chỉ xoá metapackage và helper của chính nó; dọn gói mồ côi thuộc về pnix-gc.
 msg.invalid_src_deps_entry_use_bare|Mục SRC_DEPS '%s' không hợp lệ: dùng tên gói thường, chữ thường.
 msg.no_help_file_found_for|Không tìm thấy file help cho '%s'
+msg.state_path_not_absolute|Đường dẫn state phải là tuyệt đối: %s
+msg.state_distro_invalid|Tên distro không hợp lệ cho thư mục state: %s
+msg.state_dir_not_owned|Thư mục state không thuộc user hiện tại: %s
+msg.state_file_not_owned|File state không thuộc user hiện tại: %s
+msg.state_legacy_is_symlink|Từ chối migrate file state cũ là symlink: %s
+msg.state_legacy_invalid|File state cũ không có dòng PNIX_TOKEN: %s
+msg.state_legacy_renamed|Đã đổi tên file state cũ không dùng nữa thành %s
+msg.state_migrated|Đã chuyển token sở hữu vào %s
+msg.state_lock_busy|Tiến trình pnix khác đang giữ lock state: %s

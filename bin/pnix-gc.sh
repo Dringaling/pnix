@@ -80,6 +80,9 @@ if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
 fi
 
+pnix_state_prepare || exit 1
+pnix_state_lock || exit 1
+
 # The ownership token determines every profile package name. Without a
 # token the active list cannot be built safely, so stop instead of treating
 # everything as garbage.

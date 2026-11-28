@@ -102,6 +102,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+pnix_state_prepare || exit 1
+pnix_state_lock || exit 1
+
 pnix_remove_choose_profiles() {
   local installed rows names name pkg selected
   installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null | awk 'NR > 2 { print $1 }')"

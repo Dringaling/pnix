@@ -163,9 +163,153 @@ pnix_reject_recursive_flags() {
 # package, so treat it as fixed.
 PNIX_TOKEN_LEN=10
 
-# Path to the local state file that holds the ownership token.
+# Root directory for pnix state (token, records, snapshots).
+# PNIX_STATE_DIR overrides the default; the distro is appended by pnix.
+pnix_state_dir() {
+  local dir="${PNIX_STATE_DIR:-}"
+  if [ -z "$dir" ]; then
+    [ -n "${HOME:-}" ] || return 1
+    dir="${HOME}/.local/pnix"
+  fi
+  case "$dir" in
+    '~') dir="${HOME:-}" ;;
+  esac
+  if [ "${dir#\~/}" != "$dir" ]; then
+    dir="${HOME:-}/${dir#\~/}"
+  fi
+  case "$dir" in
+    /*) ;;
+    *) return 1 ;;
+  esac
+  case "/${dir}/" in
+    */../*) return 1 ;;
+  esac
+  printf '%s\n' "$dir"
+}
+
+# Per-distro state directory: <root>/<distro>.
+pnix_state_distro_dir() {
+  local root="${1:-}" distro="${PNIX_DISTRO:-}"
+  [ -n "$root" ] || root="$(pnix_state_dir)" || return 1
+  [[ "$distro" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || return 1
+  printf '%s/%s\n' "$root" "$distro"
+}
+
+# Path to the state file: PNIX_STATE_FILE wins, else <distro>/state.
 pnix_state_file() {
-  printf '%s\n' "${PNIX_ROOT:-}/.pnix.state"
+  local dir
+  if [ -n "${PNIX_STATE_FILE:-}" ]; then
+    case "$PNIX_STATE_FILE" in
+      /*) ;;
+      *) return 1 ;;
+    esac
+    printf '%s\n' "$PNIX_STATE_FILE"
+    return 0
+  fi
+  dir="$(pnix_state_distro_dir)" || return 1
+  printf '%s/%s\n' "$dir" "state"
+}
+
+# Return 0 when the path (if it exists) belongs to the current user.
+pnix_state_owner_ok() {
+  local path="${1:-}" owner
+  [ -n "$path" ] || return 1
+  [ -e "$path" ] || return 0
+  owner="$(stat -c '%u' "$path" 2> /dev/null || true)"
+  [ -n "$owner" ] || return 1
+  [ "$owner" = "$(id -u)" ]
+}
+
+# Copy a legacy $PNIX_ROOT/.pnix.state into the new state file, then rename it.
+pnix_state_migrate_legacy() {
+  local new_file="${1:-}" legacy="${PNIX_ROOT:-}/.pnix.state" migrated
+  [ -n "$new_file" ] || return 1
+  [ -n "${PNIX_ROOT:-}" ] || return 0
+  [ -f "$legacy" ] || return 0
+  if [ -L "$legacy" ]; then
+    log_err_t msg.state_legacy_is_symlink "$legacy"
+    return 1
+  fi
+  if [ -e "$new_file" ] \
+    && [ "$(readlink -m "$legacy")" = "$(readlink -m "$new_file")" ]; then
+    return 0
+  fi
+  migrated="${legacy}.migrated"
+  if [ -e "$new_file" ]; then
+    mv -f "$legacy" "$migrated" || return 1
+    log_info_t msg.state_legacy_renamed "$migrated"
+    return 0
+  fi
+  cp -- "$legacy" "$new_file" || return 1
+  chmod 600 "$new_file" 2> /dev/null || true
+  if ! grep -q '^PNIX_TOKEN=' "$new_file"; then
+    rm -f "$new_file"
+    log_err_t msg.state_legacy_invalid "$legacy"
+    return 1
+  fi
+  mv -f "$legacy" "$migrated" || return 1
+  log_info_t msg.state_migrated "$new_file"
+  return 0
+}
+
+# Create the state directory, check ownership and run the legacy migration.
+pnix_state_prepare() {
+  local dir file
+  if [ -n "${PNIX_STATE_FILE:-}" ]; then
+    case "$PNIX_STATE_FILE" in
+      /*) ;;
+      *)
+        log_err_t msg.state_path_not_absolute "$PNIX_STATE_FILE"
+        return 1
+        ;;
+    esac
+    file="$PNIX_STATE_FILE"
+    dir="$(dirname "$file")"
+    mkdir -p "$dir" 2> /dev/null || return 1
+  else
+    dir="$(pnix_state_distro_dir)" || {
+      log_err_t msg.state_distro_invalid "${PNIX_DISTRO:-}"
+      return 1
+    }
+    mkdir -p "$dir" 2> /dev/null || return 1
+    chmod 700 "$dir" 2> /dev/null || true
+    file="${dir}/state"
+  fi
+  if [ -e "$dir" ] && ! pnix_state_owner_ok "$dir"; then
+    log_err_t msg.state_dir_not_owned "$dir"
+    return 1
+  fi
+  if [ -e "$file" ] && ! pnix_state_owner_ok "$file"; then
+    log_err_t msg.state_file_not_owned "$file"
+    return 1
+  fi
+  pnix_state_migrate_legacy "$file" || return 1
+  return 0
+}
+
+# Take the per-distro state lock; PNIX_STATE_LOCK_WAIT tunes the wait in seconds.
+PNIX_STATE_LOCK_FD=""
+pnix_state_lock() {
+  local dir lock wait="${PNIX_STATE_LOCK_WAIT:-10}"
+  command -v flock > /dev/null 2>&1 || return 0
+  dir="$(pnix_state_distro_dir)" || return 1
+  lock="${dir}/lock"
+  mkdir -p "$dir" 2> /dev/null || return 1
+  exec 9> "$lock" || return 1
+  if ! flock -w "$wait" 9; then
+    log_err_t msg.state_lock_busy "$lock"
+    return 1
+  fi
+  PNIX_STATE_LOCK_FD=9
+  return 0
+}
+
+# Release the state lock (the fd also closes on process exit).
+pnix_state_unlock() {
+  [ "${PNIX_STATE_LOCK_FD:-}" = "9" ] || return 0
+  flock -u 9 2> /dev/null || true
+  exec 9>&- 2> /dev/null || true
+  PNIX_STATE_LOCK_FD=""
 }
 
 # Print the ownership token if it exists. Returns 1 when missing.
@@ -176,6 +320,7 @@ pnix_token() {
     printf '%s\n' "$PNIX_TOKEN"
     return 0
   fi
+  pnix_state_prepare || return 1
   file="$(pnix_state_file)"
   if [ -r "$file" ]; then
     line="$(sed -n 's/^PNIX_TOKEN=//p' "$file" | head -n 1)"
@@ -194,6 +339,7 @@ pnix_token_ensure() {
     printf '%s\n' "$token"
     return 0
   fi
+  pnix_state_prepare || return 1
   token="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c "$PNIX_TOKEN_LEN")"
   if [ "${#token}" -ne "$PNIX_TOKEN_LEN" ]; then
     return 1
@@ -201,6 +347,7 @@ pnix_token_ensure() {
   file="$(pnix_state_file)"
   tmp="${file}.$$"
   printf 'PNIX_TOKEN=%s\n' "$token" > "$tmp" || return 1
+  chmod 600 "$tmp" 2> /dev/null || true
   mv -f "$tmp" "$file" || return 1
   printf '%s\n' "$token"
 }
@@ -303,6 +450,7 @@ pnix_src_deps_list() {
 
 # Generic state records: one "<KIND> <pkg> <rest...>" line per package.
 _pnix_record_get_kind() {
+  pnix_state_prepare > /dev/null 2>&1 || true
   local kind="$1" pkg="$2" file line
   [ -n "$pkg" ] || return 1
   file="$(pnix_state_file)"
@@ -315,6 +463,7 @@ _pnix_record_get_kind() {
 # Replace the record of <pkg> with "<KIND> <pkg> <rest>", preserving the token
 # and the records of other packages. Rewrites the state file atomically.
 _pnix_record_set_kind() {
+  pnix_state_prepare > /dev/null 2>&1 || true
   local kind="$1" pkg="$2" rest="$3" file tmp line
   [ -n "$pkg" ] && [ -n "$rest" ] || return 1
   file="$(pnix_state_file)"
@@ -334,6 +483,7 @@ _pnix_record_set_kind() {
 
 # Drop the record of <pkg>, preserving the token and other records.
 _pnix_record_del_kind() {
+  pnix_state_prepare > /dev/null 2>&1 || true
   local kind="$1" pkg="$2" file tmp line
   [ -n "$pkg" ] || return 1
   file="$(pnix_state_file)"
