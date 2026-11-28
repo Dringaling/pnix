@@ -23,3 +23,8 @@ msg.state_legacy_invalid|Legacy state file has no PNIX_TOKEN line: %s
 msg.state_legacy_renamed|Renamed the unused legacy state file to %s
 msg.state_migrated|Moved the ownership token into %s
 msg.state_lock_busy|Another pnix process holds the state lock: %s
+msg.snapshot_staged|Staged the profile snapshot at %s
+msg.snapshot_saved|Saved the profile snapshot at %s
+msg.snapshot_left|Install failed; the snapshot draft remains at %s
+msg.snapshot_backend_mismatch|Snapshot %s belongs to backend %s, not %s
+msg.snapshot_failed|Could not write the profile snapshot for %s

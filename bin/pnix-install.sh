@@ -511,7 +511,7 @@ pnix_confirm_profile_warning() {
 
 # Install a single profile. Returns the backend's exit code.
 install_one() {
-  local conf="$1" stem hooks warning rc=0
+  local conf="$1" stem hooks warning rc=0 snap_pkg="" snap_token=""
   stem="$(pnix_conf_stem "$conf")"
 
   CREATED_SYMLINK=0
@@ -569,11 +569,27 @@ install_one() {
     fi
   fi
 
+  snap_pkg="$(pnix_pkg_name "$stem" 2> /dev/null || true)"
+  snap_token="$(pnix_token 2> /dev/null || true)"
+  if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
+    if ! pnix_snapshot_prepare "$REGISTERED_CONF" "$stem" "$snap_pkg" "$snap_token"; then
+      rollback_profile
+      return 1
+    fi
+  fi
+
   log_info_t msg.installing_profile "${stem}"
   if ! "$DRIVER" "$REGISTERED_CONF" "${BACKEND_FLAGS[@]}"; then
     log_err_t msg.backend_failed_for "${stem}"
+    if [ -d "$(pnix_snapshot_staging_dir "$stem" 2> /dev/null || true)" ]; then
+      log_info_t msg.snapshot_left "$(pnix_snapshot_staging_dir "$stem")"
+    fi
     rollback_profile
     return 1
+  fi
+
+  if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
+    pnix_snapshot_finalize "$stem" || log_warn_t msg.snapshot_failed "$stem"
   fi
 
   local summary_pkg summary_rec

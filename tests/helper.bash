@@ -19,6 +19,7 @@ pnix_test_purge_leftovers() {
   rm -rf "${root}"/pnix-tests-* 2> /dev/null || true
   for dir in "${root}"/bats-run-*; do
     if [ -d "$dir" ] && [ "$dir" != "${BATS_RUN_TMPDIR:-}" ]; then
+      chmod -R u+w "$dir" 2> /dev/null || true
       rm -rf "$dir"
     fi
   done

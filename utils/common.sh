@@ -15,6 +15,7 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/hook.sh"
 # shellcheck source=notify.sh
 . "${_pnix_common_dir}/notify.sh"
+. "${_pnix_common_dir}/snapshot.sh"
 # shellcheck source=update.sh
 . "${_pnix_common_dir}/update.sh"
 unset _pnix_common_dir

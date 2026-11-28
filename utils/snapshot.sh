@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# utils/snapshot.sh - profile snapshots stored under PNIX_STATE_DIR.
+#
+# A snapshot is a text-only copy of a profile plus a `meta` manifest. It is
+# built in staging/ and moved to installed/ only after the backend and hooks
+# succeed, so remove/gc can clean up even when the profile definition is gone.
+
+# Print the installed snapshot directory for a profile.
+pnix_snapshot_installed_dir() {
+  local root name="${1:-}"
+  [ -n "$name" ] || return 1
+  root="$(pnix_state_distro_dir)" || return 1
+  printf '%s/installed/%s\n' "$root" "$name"
+}
+
+# Print the staging snapshot directory for a profile.
+pnix_snapshot_staging_dir() {
+  local root name="${1:-}"
+  [ -n "$name" ] || return 1
+  root="$(pnix_state_distro_dir)" || return 1
+  printf '%s/staging/%s\n' "$root" "$name"
+}
+
+# Print the quarantine directory for a broken snapshot.
+pnix_snapshot_broken_root() {
+  local root
+  root="$(pnix_state_distro_dir)" || return 1
+  printf '%s/broken\n' "$root"
+}
+
+# Read one KEY=VALUE field from a snapshot meta file without sourcing it.
+pnix_snapshot_meta() {
+  local dir="${1:-}" key="${2:-}" file line field value
+  [ -n "$dir" ] && [ -n "$key" ] || return 1
+  file="${dir}/meta"
+  [ -f "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    case "$line" in
+      *=*) ;;
+      *) continue ;;
+    esac
+    field="${line%%=*}"
+    value="${line#*=}"
+    if [ "$field" = "$key" ]; then
+      printf '%s\n' "$value"
+      return 0
+    fi
+  done < "$file"
+  return 1
+}
+
+# Hash every snapshot file except meta.
+pnix_snapshot_hash() {
+  local dir="${1:-}" file rel
+  [ -d "$dir" ] || return 1
+  {
+    while IFS= read -r -d '' file; do
+      rel="${file#"$dir"/}"
+      [ "$rel" = "meta" ] && continue
+      printf 'file %s\n' "$rel"
+      cat -- "$file" || return 1
+    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
+  } | _pnix_sha256_stdin
+}
+
+# Copy one text file into a snapshot, rejecting symlinks and binaries.
+_pnix_snapshot_copy_text() {
+  local src="${1:-}" dest="${2:-}"
+  [ -f "$src" ] && [ ! -L "$src" ] || return 1
+  pnix_file_is_text "$src" || return 1
+  mkdir -p "$(dirname "$dest")" || return 1
+  cp -- "$src" "$dest" || return 1
+}
+
+# Build a staging snapshot from a profile definition.
+pnix_snapshot_write() {
+  local conf="${1:-}" pkg="${2:-}" token="${3:-}" adopted="${4:-0}"
+  local stem dir staging layout digest hash file rel
+  [ -f "$conf" ] && [ ! -L "$conf" ] || return 1
+  [ -n "$pkg" ] && [ -n "$token" ] || return 1
+  stem="$(pnix_conf_stem "$conf")" || return 1
+  dir="$(dirname "$conf")"
+  staging="$(pnix_snapshot_staging_dir "$stem")" || return 1
+  pnix_snapshot_rm "$staging" || return 1
+  mkdir -p "$staging" || return 1
+  chmod 700 "$staging" 2> /dev/null || true
+
+  layout="flat"
+  if [ "$(basename "$dir")" = "$stem" ]; then
+    layout="dir"
+    _pnix_snapshot_copy_text "$conf" "$staging/${stem}.conf" || return 1
+    if [ -e "${dir}/${stem}-hooks.sh" ]; then
+      _pnix_snapshot_copy_text "${dir}/${stem}-hooks.sh" \
+        "$staging/${stem}-hooks.sh" || return 1
+    fi
+    for file in "${dir}/${stem}"-hooks.*.log; do
+      [ -e "$file" ] || continue
+      _pnix_snapshot_copy_text "$file" "$staging/$(basename "$file")" || return 1
+    done
+    if [ -d "${dir}/assets" ]; then
+      if find "${dir}/assets" -type l -print -quit | grep -q .; then
+        return 1
+      fi
+      while IFS= read -r -d '' file; do
+        rel="${file#"$dir"/}"
+        _pnix_snapshot_copy_text "$file" "$staging/$rel" || return 1
+      done < <(find "${dir}/assets" -type f -print0 | LC_ALL=C sort -z)
+    fi
+  else
+    _pnix_snapshot_copy_text "$conf" "$staging/${stem}.conf" || return 1
+  fi
+
+  digest="$(pnix_profile_digest "$conf")" || return 1
+  hash="$(pnix_snapshot_hash "$staging")" || return 1
+  {
+    printf 'PKG_NAME=%s\n' "$pkg"
+    printf 'TOKEN=%s\n' "$token"
+    printf 'DIGEST=%s\n' "$digest"
+    printf 'BACKEND=%s\n' "$PNIX_BACKEND"
+    printf 'LAYOUT=%s\n' "$layout"
+    printf 'ADOPTED=%s\n' "$adopted"
+    printf 'CREATED=%s\n' "$(date +%s)"
+    printf 'SNAPSHOT_HASH=%s\n' "$hash"
+  } > "$staging/meta" || return 1
+  return 0
+}
+
+# Make a snapshot read-only.
+pnix_snapshot_seal() {
+  local dir="${1:-}"
+  [ -d "$dir" ] || return 1
+  find "$dir" -type f -exec chmod 400 {} + || return 1
+  find "$dir" -type d -exec chmod 500 {} + || return 1
+}
+
+# Remove a snapshot or staging directory, making it writable first.
+pnix_snapshot_rm() {
+  local dir="${1:-}"
+  [ -n "$dir" ] || return 1
+  [ -e "$dir" ] || return 0
+  chmod -R u+w "$dir" 2> /dev/null || true
+  rm -rf -- "$dir"
+}
+
+# Move a staging snapshot into installed/, keeping the old one until success.
+pnix_snapshot_commit() {
+  local name="${1:-}" staging installed backup=""
+  [ -n "$name" ] || return 1
+  staging="$(pnix_snapshot_staging_dir "$name")" || return 1
+  installed="$(pnix_snapshot_installed_dir "$name")" || return 1
+  [ -d "$staging" ] || return 1
+  mkdir -p "$(dirname "$installed")" || return 1
+  if [ -e "$installed" ]; then
+    backup="${installed}.old.$(date +%s).$$"
+    chmod -R u+w "$installed" 2> /dev/null || true
+    mv "$installed" "$backup" || return 1
+  fi
+  if ! mv "$staging" "$installed"; then
+    [ -n "$backup" ] && mv "$backup" "$installed"
+    return 1
+  fi
+  if ! pnix_snapshot_seal "$installed"; then
+    [ -n "$backup" ] && {
+      rm -rf "$installed"
+      mv "$backup" "$installed"
+    }
+    return 1
+  fi
+  [ -n "$backup" ] && rm -rf "$backup"
+  return 0
+}
+
+# Validate a snapshot before sourcing anything from it.
+pnix_snapshot_validate() {
+  local dir="${1:-}" stem hash file
+  [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
+  pnix_state_owner_ok "$dir" || return 1
+  if find "$dir" -type l -print -quit | grep -q .; then
+    return 1
+  fi
+  while IFS= read -r -d '' file; do
+    [ -f "$file" ] || return 1
+    pnix_file_is_text "$file" || return 1
+  done < <(find "$dir" -type f -print0)
+  hash="$(pnix_snapshot_hash "$dir")" || return 1
+  [ "$hash" = "$(pnix_snapshot_meta "$dir" SNAPSHOT_HASH)" ] || return 1
+  stem="$(basename "$dir")"
+  [ -f "${dir}/${stem}.conf" ] || return 1
+  pnix_bash_syntax_ok "${dir}/${stem}.conf" || return 1
+  if [ -f "${dir}/${stem}-hooks.sh" ]; then
+    pnix_bash_syntax_ok "${dir}/${stem}-hooks.sh" || return 1
+  fi
+  return 0
+}
+
+# Print the OWNED_PATHS declared by the snapshot's conf.
+pnix_snapshot_owned_paths() {
+  local dir="${1:-}" stem
+  [ -n "$dir" ] || return 1
+  stem="$(basename "$dir")"
+  pnix_owned_paths "${dir}/${stem}.conf"
+}
+
+# Prepare the staging snapshot for an install and check backend isolation.
+pnix_snapshot_prepare() {
+  local conf="${1:-}" name="${2:-}" pkg="${3:-}" token="${4:-}"
+  local installed backend adopted=0
+  installed="$(pnix_snapshot_installed_dir "$name")" || return 1
+  if [ -e "$installed" ]; then
+    backend="$(pnix_snapshot_meta "$installed" BACKEND || true)"
+    if [ -n "$backend" ] && [ "$backend" != "$PNIX_BACKEND" ]; then
+      log_err_t msg.snapshot_backend_mismatch "$installed" "$backend" "$PNIX_BACKEND"
+      return 1
+    fi
+  elif [ -n "$(pnix_record_get "$pkg" || true)" ]; then
+    # The package is recorded but the snapshot is gone: this is an adoption.
+    adopted=1
+  fi
+  pnix_snapshot_write "$conf" "$pkg" "$token" "$adopted" || {
+    log_err_t msg.snapshot_failed "$name"
+    return 1
+  }
+  log_info_t msg.snapshot_staged "$(pnix_snapshot_staging_dir "$name")"
+  return 0
+}
+
+# Commit the staging snapshot, skipping an identical installed snapshot.
+pnix_snapshot_finalize() {
+  local name="${1:-}" staging installed old_digest new_digest
+  staging="$(pnix_snapshot_staging_dir "$name")" || return 1
+  installed="$(pnix_snapshot_installed_dir "$name")" || return 1
+  [ -d "$staging" ] || return 0
+  if [ -d "$installed" ]; then
+    old_digest="$(pnix_snapshot_meta "$installed" DIGEST || true)"
+    new_digest="$(pnix_snapshot_meta "$staging" DIGEST || true)"
+    if [ -n "$old_digest" ] && [ "$old_digest" = "$new_digest" ]; then
+      pnix_snapshot_rm "$staging"
+      return 0
+    fi
+  fi
+  pnix_snapshot_commit "$name" || {
+    log_err_t msg.snapshot_failed "$name"
+    return 1
+  }
+  log_info_t msg.snapshot_saved "$installed"
+  return 0
+}
