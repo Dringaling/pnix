@@ -63,6 +63,7 @@ run() {
 TMP_ROOT="${TMPDIR:-/tmp}"
 for d in "$TMP_ROOT"/pnix-build-* "$TMP_ROOT"/pnix-tests-*; do
   [ -e "$d" ] || continue
+  run chmod -R u+w "$d"
   run rm -rf "$d"
 done
 
@@ -70,6 +71,7 @@ done
 if [ "$CLEAN_ALL" -eq 1 ]; then
   for d in "$TMP_ROOT"/bats-run-*; do
     [ -e "$d" ] || continue
+    run chmod -R u+w "$d"
     run rm -rf "$d"
   done
 fi
