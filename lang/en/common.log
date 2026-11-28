@@ -62,3 +62,11 @@ msg.ui_gc_prune_profile|Clean up %s?
 msg.snapshot_owned_conflict|%s declares paths owned by another snapshot: %s
 msg.pruned_path|Pruned %s
 msg.prune_failed|Could not prune %s
+msg.manifest_path_static|%s: %s is not a static path (no globs, variables or backticks)
+msg.manifest_path_tilde_user|%s: %s uses ~user; only ~/ is allowed
+msg.manifest_path_outside_home|%s: %s is outside $HOME
+msg.manifest_path_duplicate|%s and %s both declare %s
+msg.manifest_path_overlap|%s: %s is in both OWNED_PATHS and CONFIG_PATHS
+msg.manifest_shared_path|%s: %s is a shared file; manage it from a hook
+msg.manifest_no_cleanup|%s: hooks create files but neither post_remove/prune nor a declared path exists
+msg.check_profiles_warnings|%s profile(s) valid, %s manifest warning(s)

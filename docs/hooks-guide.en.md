@@ -184,6 +184,21 @@ OWNED_PATHS="
 - During `pnix-remove`, hooks see `PNIX_OWNED_CLEANUP=1`; do not `rm -f` these
   files in `post_remove`, let `pnix-remove` apply the policy.
 
+## Manifest rules
+
+- Every persistent side effect must be declared: `OWNED_PATHS` for files under
+  `$HOME`, `CONFIG_PATHS` for user files (never deleted), and `post_remove`/
+  `prune` for system effects.
+- Paths are static: no globs, `$VAR`, backticks or `~user`; only `~/...`.
+- Never put shared files (`uca.xml`, `tmux.conf`, `.bashrc`) in `OWNED_PATHS`;
+  manage them from a hook with a marker block.
+- Two installed profiles may not declare the same `OWNED_PATHS` path; the
+  install is refused.
+- When a resource leaves the manifest, bump `VERSION` so the upgrade prunes it;
+  upgrades never delete `CONFIG_PATHS`.
+- `scripts/check-profiles.sh` enforces the static/duplicate rules and warns
+  about shared paths and hooks without a teardown path.
+
 ## Translating hook messages
 
 Add `<name>-hooks.<lang>.log` next to the hooks file:

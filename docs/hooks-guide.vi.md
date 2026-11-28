@@ -176,6 +176,21 @@ OWNED_PATHS="
 - Khi `pnix-remove`, hook thấy `PNIX_OWNED_CLEANUP=1`; đừng `rm -f` các file
   này trong `post_remove`, để `pnix-remove` áp policy.
 
+## Luật manifest
+
+- Mọi side effect lâu dài phải khai báo: `OWNED_PATHS` cho file dưới `$HOME`,
+  `CONFIG_PATHS` cho file người dùng (không bao giờ xoá), và `post_remove`/
+  `prune` cho tác động hệ thống.
+- Đường dẫn phải tĩnh: không glob, `$VAR`, backtick hay `~user`; chỉ `~/...`.
+- Không đưa file dùng chung (`uca.xml`, `tmux.conf`, `.bashrc`) vào
+  `OWNED_PATHS`; quản lý bằng hook với block marker.
+- Hai profile đã cài không được khai cùng một đường dẫn `OWNED_PATHS`; lần
+  cài thứ hai bị từ chối.
+- Bỏ tài nguyên khỏi manifest thì tăng `VERSION` để bản nâng cấp prune; nâng
+  cấp không bao giờ xoá `CONFIG_PATHS`.
+- `scripts/check-profiles.sh` kiểm tra luật tĩnh/trùng và cảnh báo file dùng
+  chung hoặc hook không có đường gỡ.
+
 ## Dịch thông báo hook
 
 Thêm `<name>-hooks.<lang>.log` cạnh hooks file:

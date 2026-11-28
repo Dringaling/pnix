@@ -62,3 +62,11 @@ msg.ui_gc_prune_profile|Dọn %s?
 msg.snapshot_owned_conflict|%s khai báo đường dẫn thuộc bản chụp khác: %s
 msg.pruned_path|Đã dọn %s
 msg.prune_failed|Không dọn được %s
+msg.manifest_path_static|%s: %s không phải đường dẫn tĩnh (không glob, biến hay backtick)
+msg.manifest_path_tilde_user|%s: %s dùng ~user; chỉ cho phép ~/
+msg.manifest_path_outside_home|%s: %s nằm ngoài $HOME
+msg.manifest_path_duplicate|%s và %s cùng khai báo %s
+msg.manifest_path_overlap|%s: %s nằm trong cả OWNED_PATHS và CONFIG_PATHS
+msg.manifest_shared_path|%s: %s là file dùng chung; hãy quản lý bằng hook
+msg.manifest_no_cleanup|%s: hook tạo file nhưng không có post_remove/prune hay đường dẫn khai báo
+msg.check_profiles_warnings|%s profile hợp lệ, %s cảnh báo manifest

@@ -26,6 +26,117 @@ target="${1:-${PNIX_PROFILES_ROOT:-}}"
   exit 1
 }
 
+MANIFEST_ERRORS=0
+MANIFEST_WARNINGS=0
+declare -A MANIFEST_OWNER=()
+
+# Trim leading and trailing whitespace.
+_pnix_trim() {
+  local value="${1:-}"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  printf '%s\n' "$value"
+}
+
+# Expand and validate one manifest path; print the absolute path.
+_pnix_manifest_path() {
+  local conf="$1" raw="$2" path
+  case "$raw" in
+    *'*'* | *'?'* | *'['* | *'$'* | *'`'*)
+      log_err_t msg.manifest_path_static "$conf" "$raw"
+      return 1
+      ;;
+    '~'*) ;;
+    /*) ;;
+    *)
+      log_err_t msg.manifest_path_static "$conf" "$raw"
+      return 1
+      ;;
+  esac
+  case "$raw" in
+    '~') path="$HOME" ;;
+    /*) path="$raw" ;;
+    *)
+      if [ "${raw#\~/}" != "$raw" ]; then
+        path="$HOME/${raw#\~/}"
+      elif [ "${raw#\~}" != "$raw" ]; then
+        log_err_t msg.manifest_path_tilde_user "$conf" "$raw"
+        return 1
+      else
+        log_err_t msg.manifest_path_static "$conf" "$raw"
+        return 1
+      fi
+      ;;
+  esac
+  case "$path" in
+    "$HOME"/*) ;;
+    *)
+      log_err_t msg.manifest_path_outside_home "$conf" "$raw"
+      return 1
+      ;;
+  esac
+  printf '%s\n' "$path"
+}
+
+# Check OWNED_PATHS/CONFIG_PATHS rules and cross-profile duplicates.
+pnix_manifest_check() {
+  local dir="${1:-}" name conf field raw line path hooks
+  local -A owned=() config=()
+  local before="$MANIFEST_ERRORS"
+  [ -d "$dir" ] || return 1
+  name="$(basename "$dir")"
+  conf="${dir}/${name}.conf"
+  hooks="${dir}/${name}-hooks.sh"
+
+  for field in OWNED_PATHS CONFIG_PATHS; do
+    raw="$(pnix_conf_field "$conf" "$field" || true)"
+    while IFS= read -r line; do
+      line="$(_pnix_trim "${line%%#*}")"
+      [ -n "$line" ] || continue
+      if ! path="$(_pnix_manifest_path "$conf" "$line")"; then
+        MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+        continue
+      fi
+      if [ "$field" = "OWNED_PATHS" ]; then
+        owned["$path"]=1
+      else
+        config["$path"]=1
+      fi
+      if [ -n "${MANIFEST_OWNER[$path]:-}" ] \
+        && [ "${MANIFEST_OWNER[$path]}" != "$name" ]; then
+        log_err_t msg.manifest_path_duplicate "$name" "${MANIFEST_OWNER[$path]}" "$path"
+        MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+      else
+        MANIFEST_OWNER["$path"]="$name"
+      fi
+      case "$path" in
+        "$HOME/.config/Thunar/uca.xml" | "$HOME/.tmux.conf" | \
+          "$HOME/.bashrc" | "$HOME/.zshrc" | "$HOME/.profile")
+          log_warn_t msg.manifest_shared_path "$name" "$path"
+          MANIFEST_WARNINGS=$((MANIFEST_WARNINGS + 1))
+          ;;
+      esac
+    done <<< "$raw"
+  done
+
+  for path in "${!owned[@]}"; do
+    if [ -n "${config[$path]:-}" ]; then
+      log_err_t msg.manifest_path_overlap "$name" "$path"
+      MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+    fi
+  done
+
+  if [ -f "$hooks" ] \
+    && grep -Eq '(^|[^a-zA-Z_])(post_install|post_upgrade)[[:space:]]*\(' "$hooks" \
+    && ! grep -Eq '(^|[^a-zA-Z_])(post_remove|prune)[[:space:]]*\(' "$hooks" \
+    && [ ${#owned[@]} -eq 0 ] && [ ${#config[@]} -eq 0 ]; then
+    log_warn_t msg.manifest_no_cleanup "$name"
+    MANIFEST_WARNINGS=$((MANIFEST_WARNINGS + 1))
+  fi
+
+  [ "$MANIFEST_ERRORS" -eq "$before" ]
+}
+
 count=0
 bad=0
 for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
@@ -33,6 +144,7 @@ for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
   while IFS= read -r -d '' dir; do
     if pnix_profile_validate "$dir"; then
       count=$((count + 1))
+      pnix_manifest_check "$dir" || bad=1
     else
       log_err_t msg.check_profiles_invalid "$dir"
       bad=1
@@ -42,5 +154,8 @@ done
 
 if [ "$bad" -ne 0 ]; then
   exit 1
+fi
+if [ "$MANIFEST_WARNINGS" -gt 0 ]; then
+  log_warn_t msg.check_profiles_warnings "$count" "$MANIFEST_WARNINGS"
 fi
 log_info_t msg.check_profiles_ok "$count"
