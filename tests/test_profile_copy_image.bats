@@ -19,12 +19,10 @@ setup() {
 	mkdir -p "$STUB"
 	make_stubs
 	export PATH="$STUB:$PATH"
-	export MOCK_MIME=image/png
-	export MOCK_XCLIP_LOG="$BATS_TEST_TMPDIR/xclip.log"
-	export MOCK_XCLIP_STDIN="$BATS_TEST_TMPDIR/xclip.stdin"
-	export MOCK_WL_LOG="$BATS_TEST_TMPDIR/wl.log"
-	export MOCK_WL_STDIN="$BATS_TEST_TMPDIR/wl.stdin"
-	export MOCK_MAGICK_LOG="$BATS_TEST_TMPDIR/magick.log"
+	export DISPLAY=:0
+	export MOCK_PYTHON_LOG="$BATS_TEST_TMPDIR/python.log"
+	export MOCK_PYTHON_STDIN="$BATS_TEST_TMPDIR/python.stdin"
+	export MOCK_PYTHON_ENV="$BATS_TEST_TMPDIR/python.env"
 	export MOCK_NOTIFY_LOG="$BATS_TEST_TMPDIR/notify.log"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
@@ -35,29 +33,12 @@ teardown() {
 }
 
 make_stubs() {
-	cat >"$STUB/file" <<'EOF'
+	cat >"$STUB/python3" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "${MOCK_MIME:-image/png}"
-EOF
-	cat >"$STUB/xclip" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${MOCK_XCLIP_LOG:?}"
-cat >>"${MOCK_XCLIP_STDIN:?}"
-EOF
-	cat >"$STUB/wl-copy" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${MOCK_WL_LOG:?}"
-cat >>"${MOCK_WL_STDIN:?}"
-EOF
-	cat >"$STUB/magick" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${MOCK_MAGICK_LOG:?}"
-printf 'PNG'
-EOF
-	cat >"$STUB/convert" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${MOCK_MAGICK_LOG:?}"
-printf 'PNG'
+printf '%s\n' "$*" >>"${MOCK_PYTHON_LOG:?}"
+printf 'keep=%s\n' "${PNIX_COPY_IMAGE_KEEP_MS:-}" >>"${MOCK_PYTHON_ENV:?}"
+cat >>"${MOCK_PYTHON_STDIN:?}"
+exit "${MOCK_PYTHON_EXIT:-0}"
 EOF
 	cat >"$STUB/notify-send" <<'EOF'
 #!/usr/bin/env bash
@@ -75,52 +56,56 @@ load_profile() {
 	source "$PNIX_PROFILE_DIR/$name-hooks.sh"
 }
 
-helper_path() {
-	printf '%s\n' "$PNIX_PROFILE_DIR/assets/pnix-copy-image-${PNIX_PROFILE_DIR##*/copy-image-}"
-}
-
-@test "copy-image: PNG is copied without conversion" {
+@test "copy-image: passes the image to the GTK helper" {
 	load_profile copy-image-thunar
 	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/pic.png"
 	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/pic.png"
 	[ "$status" -eq 0 ]
-	grep -q -- '-selection clipboard -t image/png' "$MOCK_XCLIP_LOG"
-	[ "$(cat "$MOCK_XCLIP_STDIN")" = "PNGDATA" ]
-	[ ! -e "$MOCK_MAGICK_LOG" ]
+	grep -qF -- "$BATS_TEST_TMPDIR/pic.png" "$MOCK_PYTHON_LOG"
+	grep -q 'Gtk.Clipboard' "$MOCK_PYTHON_STDIN"
+	grep -q 'set_image' "$MOCK_PYTHON_STDIN"
+	[ ! -e "$MOCK_NOTIFY_LOG" ]
 }
 
-@test "copy-image: JPEG is converted to PNG" {
+@test "copy-image: reports a failed GTK copy" {
 	load_profile copy-image-thunar
-	export MOCK_MIME=image/jpeg
-	printf 'JPEGDATA' >"$BATS_TEST_TMPDIR/pic.jpg"
-	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/pic.jpg"
-	[ "$status" -eq 0 ]
-	grep -q 'png:-' "$MOCK_MAGICK_LOG"
-	[ "$(cat "$MOCK_XCLIP_STDIN")" = "PNG" ]
-}
-
-@test "copy-image: Wayland prefers wl-copy" {
-	load_profile copy-image-thunar
-	export WAYLAND_DISPLAY=wayland-0
 	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/pic.png"
+	export MOCK_PYTHON_EXIT=1
+	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/pic.png"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"could not copy"* ]]
+	grep -q 'Copy image' "$MOCK_NOTIFY_LOG"
+}
+
+@test "copy-image: forwards the keep-alive timeout" {
+	load_profile copy-image-thunar
+	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/pic.png"
+	export PNIX_COPY_IMAGE_KEEP_MS=150
 	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/pic.png"
 	[ "$status" -eq 0 ]
-	grep -q -- '--type image/png' "$MOCK_WL_LOG"
-	[ ! -e "$MOCK_XCLIP_LOG" ]
-	[ "$(cat "$MOCK_WL_STDIN")" = "PNGDATA" ]
+	grep -q '^keep=150$' "$MOCK_PYTHON_ENV"
 }
 
-@test "copy-image: rejects multiple files and non-images" {
+@test "copy-image: rejects multiple files and missing paths" {
 	load_profile copy-image-thunar
 	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/a.png"
 	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/b.png"
 	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" \
 		"$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png"
 	[ "$status" -ne 0 ]
-	export MOCK_MIME=text/plain
-	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/a.png"
+	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/missing.png"
 	[ "$status" -ne 0 ]
-	grep -q 'not an image' "$MOCK_NOTIFY_LOG"
+	[ ! -e "$MOCK_PYTHON_LOG" ]
+}
+
+@test "copy-image: fails without a graphical session" {
+	load_profile copy-image-thunar
+	printf 'PNGDATA' >"$BATS_TEST_TMPDIR/pic.png"
+	unset DISPLAY WAYLAND_DISPLAY
+	run "$PNIX_PROFILE_DIR/assets/pnix-copy-image-thunar" "$BATS_TEST_TMPDIR/pic.png"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"no graphical session"* ]]
+	[ ! -e "$MOCK_PYTHON_LOG" ]
 }
 
 @test "copy-image thunar: adds the action and preserves existing actions" {
