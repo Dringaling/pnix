@@ -14,7 +14,7 @@ Run `pacman -h` for the full flag list.
 
 ## Backend notes
 
-- Offers to open the new profile in `pnix-edit` on interactive runs.
+- Offers to open the new profile in `pnix-edit` on interactive runs, then offers `Install <name> now? [y/N]` (default no).
 - Venv scanning uses `pacman -F` to resolve missing `.so` libraries to packages.
 - Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first non-hooks file in `templates/<distro>/`. A template is required; missing it is an error. The hooks stub comes from `pnix-profile-hooks.sh.template` when present.
-- Real profile: `cached_profiles/<distro>/<name>/<name>.conf` + optional `<name>-hooks.sh`; active symlink: `profiles/<distro>/<name>`; current-dir symlink: `./<name>`.
+- Real profile: `local/cached_profiles/<distro>/<name>/<name>.conf` + optional `<name>-hooks.sh`; enabled symlink (created by `pnix-install`): `local/profiles/<distro>/<name>`; current-dir symlink: `./<name>`. `pnix-init` does not enable the profile.

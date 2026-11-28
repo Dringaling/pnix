@@ -29,3 +29,5 @@ msg.linked_2|Linked:  %s/%s -> %s
 msg.created|Created: %s
 msg.hooks|Hooks:   %s
 msg.edit_the_profile_then_run_pnix|Edit the profile, then run: pnix-install %s
+msg.init_not_enabled|Profile is cached but not enabled; run: pnix-install %s
+msg.init_install_failed|Install failed for %s; profile stays cached and disabled.

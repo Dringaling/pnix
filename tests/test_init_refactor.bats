@@ -70,6 +70,7 @@ EOF
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myprofile/myprofile.conf" ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myprofile/myprofile-hooks.sh" ]
-	[ -L "$PNIX_ROOT/profiles/void/myprofile" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/myprofile" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/myprofile" ]
 	[ -L "$PWD/myprofile" ]
 }

@@ -17,6 +17,7 @@ export PNIX_ROOT
 
 . "${PNIX_ROOT}/utils/detect.sh"
 . "${PNIX_ROOT}/utils/common.sh"
+. "${PNIX_ROOT}/utils/profile.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -27,7 +28,6 @@ pnix_mark_backend_called "$(basename "$0" .sh)"
 # ------------------------------------------------------------------------------
 TEMPLATES_DIR="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
 CACHED_DIR="$(pnix_local_cached_dir)"
-PROFILES_DIR="$(pnix_local_profiles_dir)"
 UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 
 DEFAULT_TEMPLATE_NAME="pnix-profile.conf.template"
@@ -206,16 +206,14 @@ if [ -n "$ARG_DUPLICATE" ]; then
   sed -i "s|^NAME=.*|NAME=\"${BASE_NAME}\"|" "${DEST_DIR}/${CONF_FILENAME}"
   sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "${DEST_DIR}/${CONF_FILENAME}"
 
-  mkdir -p "$PROFILES_DIR"
-  pnix_profile_link "$BASE_NAME" "$DEST_DIR"
   if [ ! -e "${PWD}/${BASE_NAME}" ] && [ ! -L "${PWD}/${BASE_NAME}" ]; then
     ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
   fi
 
   log_info_t msg.duplicated "${SRC_STEM}" "${BASE_NAME}"
   log_info_t msg.cached "$DEST_DIR"
-  log_info_t msg.profile "${PROFILES_DIR}" "${BASE_NAME}"
   prompt_open_editor "$BASE_NAME"
+  pnix_profile_prompt_install "$BASE_NAME" || exit 1
   exit 0
 fi
 
@@ -292,13 +290,12 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   fi
   ln -sfn "${DEST_DIR}/${CONF_FILENAME}" "${PWD}/${CONF_FILENAME}"
   ln -sfn "$DEST_DIR" "$CURRENT_DIR_LINK"
-  mkdir -p "$PROFILES_DIR"
-  pnix_profile_link "$BASE_NAME" "$DEST_DIR"
   log_info_t msg.moved_existing_into_and_re_linked "${CONF_FILENAME}" "${DEST_DIR}"
   if [ ! -f "${DEST_DIR}/${BASE_NAME}-hooks.sh" ] && pnix_conf_has_inline_hooks "${DEST_DIR}/${CONF_FILENAME}"; then
     log_info_t msg.tip_move_post_install_post_remove_2 "${DEST_DIR}" "${BASE_NAME}"
   fi
   prompt_open_editor "$BASE_NAME"
+  pnix_profile_prompt_install "$BASE_NAME" || exit 1
   exit 0
 fi
 
@@ -445,11 +442,8 @@ fi
 sed -i "s|__NAME__|${BASE_NAME}|g" "$HOOKS_FILE"
 
 # ------------------------------------------------------------------------------
-# 13. LINK THE PROFILE DIRECTORY INTO profiles/ AND THE CURRENT DIRECTORY
+# 13. LINK THE PROFILE DIRECTORY INTO THE CURRENT DIRECTORY
 # ------------------------------------------------------------------------------
-mkdir -p "$PROFILES_DIR"
-pnix_profile_link "$BASE_NAME" "$DEST_DIR"
-
 if [ -e "${PWD}/${BASE_NAME}" ] || [ -L "${PWD}/${BASE_NAME}" ]; then
   log_warn_t msg.skipping_link_already_exists_2 "${PWD}" "${BASE_NAME}"
 else
@@ -461,3 +455,4 @@ log_info_t msg.created "${DEST_DIR}"
 log_info_t msg.hooks "${HOOKS_FILE}"
 log_info_t msg.edit_the_profile_then_run_pnix "${BASE_NAME}"
 prompt_open_editor "$BASE_NAME"
+pnix_profile_prompt_install "$BASE_NAME" || exit 1

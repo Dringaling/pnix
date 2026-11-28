@@ -56,18 +56,18 @@ EOF
 	grep -q 'pnix-deadbeef00-flat' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "profile-enable: init creates in cached_profiles and links profiles/" {
+@test "profile-enable: init creates in cached_profiles without enabling" {
 	run "$PNIX_ROOT/bin/pnix-init.sh" myapp
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf" ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh" ]
-	[ -L "$PNIX_ROOT/profiles/void/myapp" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/myapp")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/myapp")" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/myapp" ]
 	[ -L "$WORK/myapp" ]
 	[ ! -e "$PNIX_ROOT/profiles/void/myapp.conf" ]
 }
 
-@test "profile-enable: init -d copies into cached_profiles and links profiles/" {
+@test "profile-enable: init -d copies into cached_profiles without enabling" {
 	mkdir -p "$PNIX_ROOT/cached_profiles/void/base"
 	make_conf "$PNIX_ROOT/cached_profiles/void/base/base.conf" base
 	printf '# hooks\n' >"$PNIX_ROOT/cached_profiles/void/base/base-hooks.sh"
@@ -75,8 +75,8 @@ EOF
 	[ "$status" -eq 0 ]
 	grep -q '^NAME="copy"' "$PNIX_ROOT/cached_profiles/void/copy/copy.conf"
 	[ -f "$PNIX_ROOT/cached_profiles/void/copy/copy-hooks.sh" ]
-	[ -L "$PNIX_ROOT/profiles/void/copy" ]
-	[ "$(readlink -f "$PNIX_ROOT/profiles/void/copy")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/copy")" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/copy" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/copy" ]
 }
 
 @test "profile-enable: init migrates a current-dir conf into cached_profiles" {
@@ -84,7 +84,7 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-init.sh" legacy.conf
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_ROOT/cached_profiles/void/legacy/legacy.conf" ]
-	[ -L "$PNIX_ROOT/profiles/void/legacy" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/legacy" ]
 	[ -L "$WORK/legacy.conf" ]
 	[ "$(readlink -f "$WORK/legacy.conf")" = "$(readlink -f "$PNIX_ROOT/cached_profiles/void/legacy/legacy.conf")" ]
 }

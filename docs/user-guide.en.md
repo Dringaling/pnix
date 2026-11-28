@@ -94,16 +94,24 @@ small package whose only job is to pull in the dependencies.
 pnix-init desktop
 ```
 
-This creates a local profile and enables it:
+This creates a local profile. It is not enabled yet:
 
 ```text
 local/cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + package list
 ├── desktop-hooks.sh    # optional lifecycle hooks
 └── assets/             # optional text-only helper files
-local/profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
+
+Install it to enable the profile:
+
+```bash
+pnix-install desktop
+```
+
+The `local/profiles/<distro>/desktop` symlink appears only after the install
+succeeds.
 
 A profile is a directory, not a loose `.conf`: `NAME`, the directory name, and
 the `.conf` file name must match. Profiles are text-only (no binaries, images,

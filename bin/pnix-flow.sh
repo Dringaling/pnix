@@ -175,7 +175,7 @@ pnix_flow_create_from_draft() {
   [ -n "$name" ] || return 1
   desc="$(pnix_ui_ask --prompt "$(pnix_msg msg.flow_create_desc)" --default "Metapackage dependencies for ${name}")" || return 1
   tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.flow_create_tags)" --default "")" || true
-  local -a args=("$name" --packages "$packages" --desc "$desc" --no-install)
+  local -a args=("$name" --packages "$packages" --desc "$desc" --no-install --no-enable)
   [ -n "$tags" ] && args+=(--tags "$tags")
   "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}" || rc=$?
   if [ "$rc" -eq 0 ]; then

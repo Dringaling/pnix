@@ -82,7 +82,8 @@ teardown() {
 	[ -L "$WORK/work" ]
 	[ -f "$WORK/work/work.conf" ]
 	[ -f "$WORK/work/work-hooks.sh" ]
-	[ -L "$PNIX_ROOT/profiles/void/work" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/work" ]
+	[ ! -e "$PNIX_ROOT/profiles/void/work" ]
 }
 
 @test "init: -o custom name" {

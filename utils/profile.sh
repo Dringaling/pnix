@@ -242,6 +242,32 @@ FORCE="true"
   return 0
 }
 
+# Prompt to install a newly created profile.
+# Input: profile name. Output: 0 when skipped or installed, 1 when install fails.
+pnix_profile_prompt_install() {
+  local name="${1:-}" install_bin
+  [ -n "$name" ] || return 0
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    log_info_t msg.init_not_enabled "$name"
+    return 0
+  fi
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+    log_info_t msg.init_not_enabled "$name"
+    return 0
+  fi
+  if ! pnix_ui_confirm --default no \
+    --prompt "$(pnix_msg msg.profile_install_now "$name")"; then
+    log_info_t msg.init_not_enabled "$name"
+    return 0
+  fi
+  install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
+  if "$install_bin" -y "$name"; then
+    return 0
+  fi
+  log_err_t msg.init_install_failed "$name"
+  return 1
+}
+
 pnix_profile_read_deps() {
   local conf="${1:-}"
   [ -f "$conf" ] || return 1

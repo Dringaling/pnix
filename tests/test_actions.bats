@@ -86,6 +86,7 @@ teardown() {
 	grep -q -- '--packages lib,a' "$MOCK_CREATE_LOG"
 	grep -q -- '--desc My tools' "$MOCK_CREATE_LOG"
 	grep -q -- '--tags office' "$MOCK_CREATE_LOG"
+	grep -q -- '--no-enable' "$MOCK_CREATE_LOG"
 }
 
 @test "actions: modify picks a profile and forwards packages" {

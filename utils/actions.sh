@@ -50,7 +50,7 @@ pnix_actions_create() {
   if [ -n "${PNIX_ACTIONS_TAGS:-}" ]; then
     tags="${tags:+$tags,}${PNIX_ACTIONS_TAGS}"
   fi
-  local -a args=("$name" --packages "$packages" --desc "$desc")
+  local -a args=("$name" --packages "$packages" --desc "$desc" --no-enable)
   [ -n "$tags" ] && args+=(--tags "$tags")
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)

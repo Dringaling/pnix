@@ -29,3 +29,5 @@ msg.linked_2|Đã link: %s/%s -> %s
 msg.created|Đã tạo: %s
 msg.hooks|Hooks: %s
 msg.edit_the_profile_then_run_pnix|Sửa profile rồi chạy: pnix-install %s
+msg.init_not_enabled|Profile đã lưu nhưng chưa bật; chạy: pnix-install %s
+msg.init_install_failed|Cài %s thất bại; profile vẫn ở cached và chưa được bật.

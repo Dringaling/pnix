@@ -97,16 +97,23 @@ thành một “metapackage” (gói mồi) chỉ chứa danh sách phụ thuộ
 pnix-init desktop
 ```
 
-Kết quả là profile local và được bật:
+Kết quả là profile local, chưa được bật:
 
 ```text
 local/cached_profiles/<distro>/desktop/
 ├── desktop.conf        # metadata + danh sách gói
 ├── desktop-hooks.sh    # hook tuỳ chọn (vòng đời cài/gỡ)
 └── assets/             # file phụ text-only tuỳ chọn
-local/profiles/<distro>/desktop -> ...
 ./desktop/ -> ...
 ```
+
+Cài để bật profile:
+
+```bash
+pnix-install desktop
+```
+
+Symlink `local/profiles/<distro>/desktop` chỉ xuất hiện sau khi cài thành công.
 
 Profile là một thư mục, không phải file `.conf` rời: `NAME`, tên thư mục và
 tên file `.conf` phải trùng nhau. Profile chỉ chứa text (không binary, ảnh,

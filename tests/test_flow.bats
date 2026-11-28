@@ -129,6 +129,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q -- '--packages pkg-a,pkg-b' "$MOCK_CREATE_LOG"
 	grep -q -- '--no-install' "$MOCK_CREATE_LOG"
+	grep -q -- '--no-enable' "$MOCK_CREATE_LOG"
 	grep -q '^newprofile' "$PNIX_CART_FILE"
 	! grep -q 'pkg-a' "$PNIX_CART_FILE"
 	! grep -q 'pkg-b' "$PNIX_CART_FILE"
