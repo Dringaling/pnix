@@ -27,6 +27,7 @@ export PNIX_ROOT
 
 pnix_detect_env
 pnix_trap_errors
+pnix_header_show "$@"
 pnix_require_nonroot || exit 1
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then

@@ -353,6 +353,13 @@ PNIX_UI=plain pnix-install      # Bash prompts only
 PNIX_UI_HEIGHT=25% pnix-remove  # shorter picker
 ```
 
+Every command starts with a three-line brand header when stdout is a terminal.
+With gum it is a rounded SLS08 box; otherwise it prints as plain text. The
+header appears once per pnix run, so commands that call other pnix scripts do
+not repeat it. `PNIX_HEADER=off` disables it, `always` prints it even without a
+TTY (avoid when piping), and `auto` is the default. Machine-readable flags such
+as `--names`, `--plain` and `--tsv` skip it.
+
 Interactive commands print a short banner with the command, query, result
 count and sources. `--plain`, `--names` and `PNIX_NO_PROMPT=1` skip it.
 Success and failure messages use a styled box; without gum they become

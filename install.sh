@@ -15,6 +15,7 @@ export PNIX_ROOT
 # shellcheck source=utils/common.sh
 . "${REPO_DIR}/utils/common.sh"
 pnix_trap_errors
+pnix_header_show "$@"
 # shellcheck source=scripts/rc-path.sh
 . "${REPO_DIR}/scripts/rc-path.sh"
 

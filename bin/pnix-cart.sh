@@ -22,6 +22,7 @@ export PNIX_ROOT
 unset PNIX_FLOW_CART_FILE PNIX_FLOW_DRAFT_FILE
 pnix_detect_env
 pnix_trap_errors
+pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 
 CMD="list"

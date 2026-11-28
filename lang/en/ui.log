@@ -27,3 +27,6 @@ msg.ui_banner_subtitle|%s · %s results · %s
 msg.ui_pick_multi_title|Select packages to install:
 msg.ui_pick_multi_hint|(Tab: select • Ctrl+A: select all • Enter: confirm • Esc: cancel)
 msg.ui_pick_preview_scroll|Shift+↑↓: scroll preview
+msg.header_title|PNIX — A Poor Man's Nix
+msg.header_tagline|Your distro, weaponized with ready-to-use installers.
+msg.header_plain|Plain text. Transparent. Never a black box.

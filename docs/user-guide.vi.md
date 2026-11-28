@@ -346,6 +346,13 @@ PNIX_UI=plain pnix-install      # chỉ prompt Bash
 PNIX_UI_HEIGHT=25% pnix-remove  # hộp chọn thấp hơn
 ```
 
+Mỗi lệnh in header thương hiệu 3 dòng khi stdout là terminal. Có gum thì header
+là hộp rounded SLS08; không có thì in text thường. Header chỉ hiện một lần cho
+mỗi lần chạy pnix, nên lệnh gọi script pnix khác không in lặp.
+`PNIX_HEADER=off` tắt, `always` in cả khi không có TTY (tránh dùng khi pipe),
+`auto` là mặc định. Các cờ máy đọc như `--names`, `--plain`, `--tsv` bỏ qua
+header.
+
 Lệnh tương tác in một banner ngắn gồm lệnh, truy vấn, số kết quả và nguồn.
 `--plain`, `--names` và `PNIX_NO_PROMPT=1` bỏ qua banner.
 Thông báo thành công/lỗi dùng khung màu; khi không có gum thì thành dòng

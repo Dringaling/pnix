@@ -49,8 +49,9 @@ links and the PATH block again.
 `make configure` asks again for the display language and editor. Runtime
 settings live in `.pnix.local.config` (created from `.pnix.config`); source
 builds reuse `$HOME/void-packages`. Interactive pickers use the bundled
-`gum`/`fzf` (`PNIX_UI=auto|gum|fzf|plain`, `PNIX_UI_HEIGHT`). Help is rendered
-as markdown with `gum format`; long help opens `gum pager`
+`gum`/`fzf` (`PNIX_UI=auto|gum|fzf|plain`, `PNIX_UI_HEIGHT`). A three-line
+brand header prints on a terminal (`PNIX_HEADER=auto|always|off`). Help is
+rendered as markdown with `gum format`; long help opens `gum pager`
 (`PNIX_UI_MARKDOWN=auto|pager|plain`, `PNIX_UI_MARKDOWN_LINES`,
 `PNIX_UI_MARKDOWN_WIDTH`).
 

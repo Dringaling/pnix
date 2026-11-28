@@ -27,6 +27,7 @@ export PNIX_ROOT
 
 pnix_detect_env
 pnix_trap_errors
+pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 
 LIMIT=5
