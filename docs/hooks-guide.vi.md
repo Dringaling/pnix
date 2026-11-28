@@ -11,10 +11,16 @@ nhưng file hooks thắng khi trùng tên).
 | `pre_install` | trước khi cài mới | abort; symlink profile được rollback |
 | `post_install` | sau khi cài mới | abort; không ghi build record |
 | `pre_upgrade` | trước khi nâng cấp | abort |
+| `prune` | sau khi build bản nâng cấp, trước `post_upgrade`, chỉ khi profile đổi | abort; bản chụp cũ còn |
 | `post_upgrade` | sau khi nâng cấp thành công | abort; record cũ còn |
 | `pre_remove` | trước khi gỡ package | abort; package và record còn |
 | `post_remove` | sau khi gỡ package | abort; frontend giữ entry profile |
 | `final_cleanup` | mọi lần driver thoát, kể cả lỗi và skip | chỉ warn; giữ exit code gốc |
+
+`prune` thấy `PNIX_OLD_PROFILE_DIR` (bản chụp đã cài) và
+`PNIX_NEW_PROFILE_DIR` (bản chụp đang dựng); hook chỉ được xoá phần chênh
+lệch và phải idempotent. `OWNED_PATHS` bị bỏ khỏi manifest được dọn tự
+động trừ khi còn trong `CONFIG_PATHS` hoặc thuộc bản chụp khác.
 
 Cài mới và nâng cấp loại trừ nhau. Lần cài bị skip vì up-to-date không chạy
 pre/post hook, nhưng vẫn chạy `final_cleanup`. `pnix-gc`, `pnix-list` và

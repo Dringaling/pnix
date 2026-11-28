@@ -59,3 +59,6 @@ msg.gc_dry_run_would_remove_staging|Sẽ xoá bản chụp nháp của %s
 msg.gc_dry_run_would_remove_broken|Sẽ xoá bản chụp hỏng %s
 msg.gc_prune_hint|Chạy pnix-gc --prune để xử lý %s
 msg.ui_gc_prune_profile|Dọn %s?
+msg.snapshot_owned_conflict|%s khai báo đường dẫn thuộc bản chụp khác: %s
+msg.pruned_path|Đã dọn %s
+msg.prune_failed|Không dọn được %s

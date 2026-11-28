@@ -59,3 +59,6 @@ msg.gc_dry_run_would_remove_staging|Would remove the staging snapshot for %s
 msg.gc_dry_run_would_remove_broken|Would remove the broken snapshot %s
 msg.gc_prune_hint|Run pnix-gc --prune to handle %s
 msg.ui_gc_prune_profile|Clean up %s?
+msg.snapshot_owned_conflict|%s declares paths owned by another snapshot: %s
+msg.pruned_path|Pruned %s
+msg.prune_failed|Could not prune %s

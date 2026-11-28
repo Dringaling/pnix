@@ -450,6 +450,9 @@ mark_src_dependencies
 # 8. POST-INSTALL HOOK
 # ------------------------------------------------------------------------------
 if [ "$HOOK_PHASE" = "upgrade" ]; then
+  if [ -n "${PNIX_OLD_PROFILE_DIR:-}" ]; then
+    pnix_hook_run prune prune prune
+  fi
   pnix_hook_run post_upgrade upgrade "$HOOK_REASON"
 else
   pnix_hook_run post_install install fresh

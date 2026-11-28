@@ -512,7 +512,9 @@ pnix_confirm_profile_warning() {
 # Install a single profile. Returns the backend's exit code.
 install_one() {
   local conf="$1" stem hooks warning rc=0 snap_pkg="" snap_token=""
+  local old_snapshot="" old_digest="" new_digest="" conflict=""
   stem="$(pnix_conf_stem "$conf")"
+  unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
 
   CREATED_SYMLINK=0
   IMPORTED_DIR=""
@@ -569,12 +571,28 @@ install_one() {
     fi
   fi
 
+  if conflict="$(pnix_snapshot_duplicate_owned "$REGISTERED_CONF" "$stem")"; then
+    log_err_t msg.snapshot_owned_conflict "$stem" "$conflict"
+    rollback_profile
+    return 1
+  fi
+
   snap_pkg="$(pnix_pkg_name "$stem" 2> /dev/null || true)"
   snap_token="$(pnix_token 2> /dev/null || true)"
   if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
     if ! pnix_snapshot_prepare "$REGISTERED_CONF" "$stem" "$snap_pkg" "$snap_token"; then
       rollback_profile
       return 1
+    fi
+    old_snapshot="$(pnix_snapshot_installed_dir "$stem")"
+    if [ -d "$old_snapshot" ]; then
+      old_digest="$(pnix_snapshot_meta "$old_snapshot" DIGEST || true)"
+      new_digest="$(pnix_snapshot_meta "$(pnix_snapshot_staging_dir "$stem")" DIGEST || true)"
+      if [ -n "$old_digest" ] && [ "$old_digest" != "$new_digest" ]; then
+        PNIX_OLD_PROFILE_DIR="$old_snapshot"
+        PNIX_NEW_PROFILE_DIR="$(pnix_snapshot_staging_dir "$stem")"
+        export PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
+      fi
     fi
   fi
 
@@ -584,9 +602,16 @@ install_one() {
     if [ -d "$(pnix_snapshot_staging_dir "$stem" 2> /dev/null || true)" ]; then
       log_info_t msg.snapshot_left "$(pnix_snapshot_staging_dir "$stem")"
     fi
+    unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
     rollback_profile
     return 1
   fi
+
+  if [ -n "${PNIX_OLD_PROFILE_DIR:-}" ] && [ -n "$snap_pkg" ]; then
+    pnix_snapshot_prune_paths "$PNIX_OLD_PROFILE_DIR" \
+      "$(pnix_snapshot_staging_dir "$stem")/${stem}.conf" "$stem"
+  fi
+  unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
 
   if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
     pnix_snapshot_finalize "$stem" || log_warn_t msg.snapshot_failed "$stem"

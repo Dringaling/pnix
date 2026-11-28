@@ -110,6 +110,7 @@ pnix_hook_phase_for() {
     pre_install | post_install) printf 'install\n' ;;
     pre_remove | post_remove) printf 'remove\n' ;;
     pre_upgrade | post_upgrade) printf 'upgrade\n' ;;
+    prune) printf 'prune\n' ;;
     final_cleanup) printf 'cleanup\n' ;;
     *) printf 'install\n' ;;
   esac
@@ -120,6 +121,7 @@ pnix_hook_reason_for() {
   case "${1:-}" in
     pre_remove | post_remove) printf 'remove\n' ;;
     pre_upgrade | post_upgrade) printf 'upgrade\n' ;;
+    prune) printf 'prune\n' ;;
     final_cleanup) printf 'cleanup\n' ;;
     *) printf 'fresh\n' ;;
   esac
@@ -128,7 +130,7 @@ pnix_hook_reason_for() {
 # Return 0 when the hook name is one pnix understands.
 pnix_hook_name_valid() {
   case "${1,,}" in
-    pre_install | post_install | pre_remove | post_remove | pre_upgrade | post_upgrade | final_cleanup) return 0 ;;
+    pre_install | post_install | pre_remove | post_remove | pre_upgrade | post_upgrade | prune | final_cleanup) return 0 ;;
   esac
   return 1
 }

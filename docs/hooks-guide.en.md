@@ -11,10 +11,17 @@ They live in `<name>-hooks.sh` next to `<name>.conf` (inline hooks in the
 | `pre_install` | before a fresh install builds/installs | aborts; the profile symlink is rolled back |
 | `post_install` | after a fresh install | aborts; no build record is written |
 | `pre_upgrade` | before an existing package is upgraded | aborts |
+| `prune` | after an upgrade build, before `post_upgrade`, only when the profile changed | aborts; the previous snapshot remains |
 | `post_upgrade` | after a successful upgrade | aborts; the previous record remains |
 | `pre_remove` | before the backend removes the package | aborts; package and record remain |
 | `post_remove` | after the backend removes the package | aborts; the frontend keeps the profile entry |
 | `final_cleanup` | on every driver exit, including failure and up-to-date skip | warns only; the original exit code is kept |
+
+`prune` sees `PNIX_OLD_PROFILE_DIR` (installed snapshot) and
+`PNIX_NEW_PROFILE_DIR` (staging snapshot); it must only remove the
+difference and stay idempotent. `OWNED_PATHS` removed from the manifest are
+pruned automatically unless they are still in `CONFIG_PATHS` or owned by
+another snapshot.
 
 A fresh install and an upgrade are mutually exclusive. A skipped/up-to-date
 install runs no pre/post hook, but still runs `final_cleanup`. `pnix-gc`,

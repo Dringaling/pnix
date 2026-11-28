@@ -233,6 +233,39 @@ pnix_snapshot_duplicate_owned() {
   return 1
 }
 
+# Prune OWNED_PATHS that the new manifest no longer declares.
+# Paths still owned by CONFIG_PATHS or another snapshot are kept.
+pnix_snapshot_prune_paths() {
+  local old_dir="${1:-}" new_conf="${2:-}" name="${3:-}"
+  local path dir
+  local -A keep=()
+  [ -d "$old_dir" ] && [ -f "$new_conf" ] || return 0
+  while IFS= read -r path; do
+    [ -n "$path" ] && keep["$path"]=1
+  done < <(pnix_owned_paths "$new_conf")
+  while IFS= read -r path; do
+    [ -n "$path" ] && keep["$path"]=1
+  done < <(pnix_config_paths "$new_conf")
+  while IFS= read -r dir; do
+    [ -d "$dir" ] || continue
+    [ "$(basename "$dir")" = "$name" ] && continue
+    while IFS= read -r path; do
+      [ -n "$path" ] && keep["$path"]=1
+    done < <(pnix_snapshot_owned_paths "$dir")
+  done < <(find "$(pnix_state_distro_dir)/installed" -mindepth 1 -maxdepth 1 -type d 2> /dev/null)
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    [ -n "${keep[$path]:-}" ] && continue
+    pnix_owned_path_ok "$path" || continue
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    if rm -f -- "$path"; then
+      log_info_t msg.pruned_path "$path"
+    else
+      log_warn_t msg.prune_failed "$path"
+    fi
+  done < <(pnix_snapshot_owned_paths "$old_dir")
+}
+
 # Prepare the staging snapshot for an install and check backend isolation.
 pnix_snapshot_prepare() {
   local conf="${1:-}" name="${2:-}" pkg="${3:-}" token="${4:-}"
