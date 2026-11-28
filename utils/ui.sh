@@ -94,6 +94,66 @@ pnix_ui_use_tool() {
   pnix_ui_tool "$tool" > /dev/null
 }
 
+# Terminal line limit used to decide when markdown needs the pager.
+# Usage: _pnix_ui_markdown_line_limit
+# Prints PNIX_UI_MARKDOWN_LINES when set, otherwise the terminal height,
+# falling back to 24 rows when neither is available.
+_pnix_ui_markdown_line_limit() {
+  local lines="${PNIX_UI_MARKDOWN_LINES:-}" size
+
+  if [ -z "$lines" ]; then
+    lines="$(tput lines 2> /dev/null || true)"
+  fi
+  if [ -z "$lines" ]; then
+    size="$(stty size 2> /dev/null < /dev/tty || true)"
+    lines="${size%% *}"
+  fi
+  case "$lines" in
+    '' | *[!0-9]*) lines=24 ;;
+  esac
+  printf '%s\n' "$lines"
+}
+
+# Render markdown files with gum when the UI is interactive.
+# Usage: pnix_ui_markdown <file>...
+# Returns 0 when the files were rendered; returns 1 without printing anything
+# when the caller must fall back to plain cat (non-interactive, plain UI,
+# missing gum, or a failed/empty render).
+pnix_ui_markdown() {
+  local mode gum rendered line_count line_limit use_pager=0
+
+  [ "$#" -gt 0 ] || return 1
+  pnix_ui_use_tool gum || return 1
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 1 ]; then
+    return 1
+  fi
+
+  mode="$(pnix_setting PNIX_UI_MARKDOWN auto)"
+  [ "$mode" = "plain" ] && return 1
+
+  gum="$(pnix_ui_tool gum)" || return 1
+  rendered="$(cat "$@" | "$gum" format)" || return 1
+  [ -n "$rendered" ] || return 1
+
+  case "$mode" in
+    pager) use_pager=1 ;;
+    auto)
+      line_count="$(printf '%s\n' "$rendered" | wc -l | tr -d ' ')"
+      line_limit="$(_pnix_ui_markdown_line_limit)"
+      if [ "$line_count" -gt "$line_limit" ]; then
+        use_pager=1
+      fi
+      ;;
+  esac
+
+  if [ "$use_pager" -eq 1 ]; then
+    printf '%s\n' "$rendered" | "$gum" pager --soft-wrap \
+      || printf '%s\n' "$rendered"
+  else
+    printf '%s\n' "$rendered"
+  fi
+}
+
 pnix_ui_banner() {
   local title="${1:-}" subtitle="${2:-}" gum
   local -a text=()

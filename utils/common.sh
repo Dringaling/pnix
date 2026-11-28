@@ -1150,26 +1150,21 @@ _pnix_help_lang() {
   printf '%s\n' "$lang"
 }
 
-# Print a help file for the given script name, honoring language fallback.
+# Resolve the help file for a command, honoring language fallback.
 # A trailing ".sh" is stripped, so callers may pass "$(basename "$0")" directly.
-# Usage: _pnix_print_help_file <script_name> <search_dir>
-# Returns 0 if a file was printed, 1 otherwise.
-_pnix_print_help_file() {
+# Usage: _pnix_help_file <script_name> <search_dir>
+# Prints the file path and returns 0, or returns 1 when no file exists.
+_pnix_help_file() {
   local name="$1" dir="$2" lang candidate
   name="${name%.sh}"
   lang="$(_pnix_help_lang)"
 
-  candidate="${dir}/${name}.${lang}.help"
-  if [ -f "$candidate" ]; then
-    cat "$candidate"
-    return 0
-  fi
-
-  candidate="${dir}/${name}.en.help"
-  if [ -f "$candidate" ]; then
-    cat "$candidate"
-    return 0
-  fi
+  for candidate in "${dir}/${name}.${lang}.help" "${dir}/${name}.en.help"; do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
 
   return 1
 }
@@ -1191,7 +1186,8 @@ pnix_mark_backend_called() {
 # Returns 0 on success, 1 if no help file could be found.
 show_help() {
   local name="$1" search_dir="${2:-}" backend_name="${3:-}"
-  local bin_dir backend_dir="" self_dir found=0
+  local bin_dir backend_dir="" self_dir candidate
+  local -a help_files=()
 
   if [ -n "$search_dir" ]; then
     bin_dir="$search_dir"
@@ -1209,22 +1205,27 @@ show_help() {
   # A driver invoked directly keeps its help next to itself, not in bin/.
   self_dir="$(dirname "$0")"
 
-  if _pnix_print_help_file "$name" "$bin_dir"; then
-    found=1
-  elif [ "$self_dir" != "$bin_dir" ] && _pnix_print_help_file "$name" "$self_dir"; then
-    found=1
+  if candidate="$(_pnix_help_file "$name" "$bin_dir")"; then
+    help_files+=("$candidate")
+  elif [ "$self_dir" != "$bin_dir" ] \
+    && candidate="$(_pnix_help_file "$name" "$self_dir")"; then
+    help_files+=("$candidate")
   fi
 
   if [ -n "$backend_name" ] && [ -n "$backend_dir" ]; then
-    if _pnix_print_help_file "$backend_name" "$backend_dir"; then
-      found=1
+    if candidate="$(_pnix_help_file "$backend_name" "$backend_dir")"; then
+      help_files+=("$candidate")
     fi
   fi
 
-  if [ "$found" -eq 0 ]; then
+  if [ "${#help_files[@]}" -eq 0 ]; then
     log_err_t msg.no_help_file_found_for "${name}" >&2
     return 1
   fi
 
-  return 0
+  if pnix_ui_markdown "${help_files[@]}"; then
+    return 0
+  fi
+
+  cat "${help_files[@]}"
 }

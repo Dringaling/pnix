@@ -372,6 +372,15 @@ share one look; export your own value after startup to change it.
 Binaries come from `vendor/`, never from `PATH`; override them with
 `PNIX_GUM_BIN`/`PNIX_FZF_BIN` only when testing.
 
+`-h`/`--help` renders the markdown help files with `gum format`. When the
+rendered text is taller than the terminal, pnix opens `gum pager` (scroll, `/`
+to search, `q` to quit); shorter help prints in place. `PNIX_UI_MARKDOWN`
+accepts `auto` (default), `pager` (always page), or `plain` (raw text).
+`PNIX_UI_MARKDOWN_LINES` overrides the pager threshold (`0` = always page);
+without a usable terminal height pnix assumes 24 rows. Without a TTY or with
+`PNIX_NO_PROMPT=1`, help is printed as raw markdown so pipes and logs stay
+clean.
+
 ## 8. Troubleshooting
 
 **`pnix-*: command not found`**
