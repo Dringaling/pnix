@@ -179,9 +179,7 @@ trash_path() {
 
 @test "owned: P1 profiles declare OWNED_PATHS" {
 	grep -q '^OWNED_PATHS=' "$PROFILES_ROOT/cached_profiles/void/recent-folders/recent-folders.conf"
-	grep -q '^OWNED_PATHS=' "$PROFILES_ROOT/cached_profiles/void/copy-image-thunar/copy-image-thunar.conf"
-	grep -q '^OWNED_PATHS=' "$PROFILES_ROOT/cached_profiles/void/copy-image-nemo/copy-image-nemo.conf"
-	grep -q '^OWNED_PATHS=' "$PROFILES_ROOT/cached_profiles/void/copy-image-dolphin/copy-image-dolphin.conf"
+	grep -q '^OWNED_PATHS=' "$PROFILES_ROOT/cached_profiles/void/copy-image-to-clipboard/copy-image-to-clipboard.conf"
 }
 
 @test "owned: recent-folders hook leaves owned files to the frontend" {

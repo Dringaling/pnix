@@ -459,17 +459,17 @@ pnix-remove recent-folders
 Watcher chỉ đọc `~/.local/share/recently-used.xbel` trên máy, không gửi dữ
 liệu đi đâu. Phiên bản này chỉ hỗ trợ hộp thoại GTK; KDE sẽ làm sau.
 
-Các profile `copy-image-*` thêm menu chuột phải để chép pixel ảnh thay vì
-đường dẫn file:
+Profile `copy-image-to-clipboard` thêm menu chuột phải để chép pixel ảnh thay
+vì đường dẫn file:
 
 ```sh
-pnix-install copy-image-thunar   # Thunar / XFCE
-pnix-install copy-image-nemo     # Nemo / Cinnamon
-pnix-install copy-image-dolphin  # Dolphin / KDE
+pnix-install copy-image-to-clipboard
 ```
 
-Thao tác chuyển định dạng khác sang PNG bằng ImageMagick và dùng `xclip` trên
-X11 hoặc `wl-copy` trên Wayland. Khởi động lại file manager nếu menu chưa
+Hook cài đặt ghi action cho từng file manager tìm thấy trong Thunar, Nemo và
+Dolphin; cài thêm file manager thì gỡ rồi cài lại profile. Helper dùng chung
+chép ảnh qua GTK nên ứng dụng văn phòng thấy cả `image/bmp`, `image/tiff` lẫn
+`image/png`, trên X11 và Wayland. Khởi động lại file manager nếu menu chưa
 xuất hiện ngay.
 
 Xem thêm help từng lệnh (`pnix-install -h`).

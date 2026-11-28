@@ -40,7 +40,7 @@ setup() {
 	make_profile onlyoffice "pnix metapackage office" "Bộ văn phòng"
 	make_profile fcitx5-lotus "pnix metapackage input" "Bộ gõ Lotus"
 	make_profile vietnamese-fonts "pnix metapackage font" "Font tiếng Việt"
-	make_profile copy-image-dolphin "pnix metapackage clipboard" "Chép ảnh"
+	make_profile copy-image-to-clipboard "pnix metapackage clipboard" "Chép ảnh"
 	make_profile dev-tools "pnix metapackage dev" "Công cụ dev"
 	make_profile theme-user "theme" "Theme user"
 	make_profile theme-tools "theme" "Theme tools"

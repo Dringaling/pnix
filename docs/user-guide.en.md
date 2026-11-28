@@ -467,17 +467,17 @@ The watcher reads `~/.local/share/recently-used.xbel` locally and does not
 send data anywhere. This version supports GTK dialogs only; KDE support comes
 later.
 
-The `copy-image-*` profiles add a right-click action to copy image pixels
-instead of a file path:
+The `copy-image-to-clipboard` profile adds a right-click action to copy image
+pixels instead of a file path:
 
 ```sh
-pnix-install copy-image-thunar   # Thunar / XFCE
-pnix-install copy-image-nemo     # Nemo / Cinnamon
-pnix-install copy-image-dolphin  # Dolphin / KDE
+pnix-install copy-image-to-clipboard
 ```
 
-The action converts other formats to PNG with ImageMagick and uses `xclip` on
-X11 or `wl-copy` on Wayland. Restart the file manager if the menu does not
-appear immediately.
+The install hook writes the action for every file manager it finds among
+Thunar, Nemo and Dolphin; after adding one, remove and install the profile
+again. The shared helper copies through GTK, so office suites see `image/bmp`
+and `image/tiff` as well as `image/png`, on X11 and Wayland. Restart the file
+manager if the menu does not appear immediately.
 
 See also each command's help (`pnix-install -h`).

@@ -108,6 +108,7 @@ settings (environment or `.pnix.local.config`).
 | `PNIX_ASSUME_TTY` | `PNIX_ASSUME_TTY=1` | Pretend stdin is a TTY (test prompts without a terminal). |
 | `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` tests). |
 | `PNIX_TRASH_BIN` | `PNIX_TRASH_BIN=none` | Force the built-in trash fallback, or point to a stub instead of `gio`/`trash-put`. |
+| `PNIX_COPY_IMAGE_MANAGERS` | `PNIX_COPY_IMAGE_MANAGERS="thunar nemo"` | Override the file managers detected by the `copy-image-to-clipboard` hook; `none` forces an empty list. |
 
 ## Test harness exports
 
