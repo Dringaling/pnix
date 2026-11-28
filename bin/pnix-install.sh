@@ -441,13 +441,13 @@ register_profile() {
 
   if [ -L "$entry" ]; then
     if [ "$(readlink -f "$entry")" != "$(readlink -f "$target")" ]; then
-      ln -sfn "$target" "$entry"
+      ln -sfn "$(pnix_profile_symlink_rel "$target")" "$entry"
     fi
   elif [ -e "$entry" ]; then
     log_err_t msg.cannot_register_already_exists_and_is "${stem}" "$entry"
     return 1
   else
-    ln -sfn "$target" "$entry"
+    ln -sfn "$(pnix_profile_symlink_rel "$target")" "$entry"
     CREATED_SYMLINK=1
   fi
 

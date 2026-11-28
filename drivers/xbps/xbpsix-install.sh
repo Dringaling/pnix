@@ -382,7 +382,7 @@ ensure_src_tooling() {
     log_info_t msg.created_build_tooling_profile "$conf"
   fi
   mkdir -p "$profiles_dir"
-  ln -sfn "$dir" "${profiles_dir}/xbps-src-tools"
+  pnix_profile_link "xbps-src-tools" "$dir"
 
   log_info_t msg.installing_build_tooling_profile_pnix_token
   "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"

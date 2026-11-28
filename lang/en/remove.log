@@ -3,7 +3,9 @@
 # pnix messages (remove) - English
 # Format: key|printf-style template. Keep %s placeholders.
 msg.archived|Archived: %s
-msg.already_has_archiving_the_profiles_entry|%s already has '%s'; archiving the profiles/ entry instead.
+msg.already_has_archiving_the_profiles_entry|%s already has '%s'; archiving the local/profiles/ entry instead.
+msg.upstream_profile_not_archived|%s is an upstream profile; upstream definitions are read-only and were not archived.
+msg.refusing_to_archive_upstream|Refusing to archive %s: upstream definitions are read-only.
 msg.removing_profile|Removing profile: %s
 msg.backend_failed_for_profile_state_left|Backend failed for '%s'. Profile state left unchanged.
 msg.removed_symlink|Removed symlink: %s

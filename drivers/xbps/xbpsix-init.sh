@@ -188,7 +188,7 @@ if [ -n "$ARG_DUPLICATE" ]; then
   sed -i "s|^DESC=.*|DESC=\"Metapackage dependencies for ${BASE_NAME}\"|" "${DEST_DIR}/${CONF_FILENAME}"
 
   mkdir -p "$PROFILES_DIR"
-  ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
+  pnix_profile_link "$BASE_NAME" "$DEST_DIR"
   if [ ! -e "${PWD}/${BASE_NAME}" ] && [ ! -L "${PWD}/${BASE_NAME}" ]; then
     ln -sfn "$DEST_DIR" "${PWD}/${BASE_NAME}"
   fi
@@ -274,7 +274,7 @@ if [ -e "$CONF_FILENAME" ] || [ -L "$CONF_FILENAME" ]; then
   ln -sfn "${DEST_DIR}/${CONF_FILENAME}" "${PWD}/${CONF_FILENAME}"
   ln -sfn "$DEST_DIR" "$CURRENT_DIR_LINK"
   mkdir -p "$PROFILES_DIR"
-  ln -sfn "$DEST_DIR" "${PROFILES_DIR}/${BASE_NAME}"
+  pnix_profile_link "$BASE_NAME" "$DEST_DIR"
   log_info_t msg.moved_existing_into_and_re_linked "${CONF_FILENAME}" "${DEST_DIR}"
   if [ ! -f "${DEST_DIR}/${BASE_NAME}-hooks.sh" ] && pnix_conf_has_inline_hooks "${DEST_DIR}/${CONF_FILENAME}"; then
     log_info_t msg.tip_move_post_install_post_remove_2 "${DEST_DIR}" "${BASE_NAME}"

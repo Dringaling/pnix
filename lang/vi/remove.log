@@ -3,7 +3,9 @@
 # pnix messages (remove) - Tiếng Việt
 # Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
 msg.archived|Đã lưu trữ: %s
-msg.already_has_archiving_the_profiles_entry|%s đã có '%s'; lưu trữ entry trong profiles/ thay thế.
+msg.already_has_archiving_the_profiles_entry|%s đã có '%s'; lưu trữ entry trong local/profiles/ thay thế.
+msg.upstream_profile_not_archived|%s là profile upstream; định nghĩa upstream chỉ đọc nên không được lưu trữ.
+msg.refusing_to_archive_upstream|Từ chối lưu trữ %s: định nghĩa upstream chỉ đọc.
 msg.removing_profile|Đang gỡ profile: %s
 msg.backend_failed_for_profile_state_left|Backend lỗi cho '%s'. Trạng thái profile giữ nguyên.
 msg.removed_symlink|Đã xoá symlink: %s

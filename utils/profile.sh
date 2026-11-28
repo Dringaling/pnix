@@ -231,7 +231,7 @@ FORCE="true"
 
   if [ "$no_enable" -eq 0 ]; then
     mkdir -p "$profiles_dir"
-    ln -sfn "$dir" "${profiles_dir}/${name}"
+    pnix_profile_link "$name" "$dir"
   fi
   if [ -n "$local_link" ]; then
     mkdir -p "$local_link"

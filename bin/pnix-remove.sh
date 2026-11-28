@@ -189,7 +189,19 @@ find_profile_entry() {
 # Move a real profile (directory or flat file) into unused/<distro>/, adding a
 # unique suffix on collision.
 archive_to_unused() {
-  local src="$1" base stem ext dest suffix
+  local src="$1" base stem ext dest suffix local_root
+  local_root="$(pnix_local_profiles_root)"
+  case "$src" in
+    "${PNIX_PROFILES_ROOT}"/*)
+      case "$src" in
+        "${local_root}"/*) ;;
+        *)
+          log_err_t msg.refusing_to_archive_upstream "$src"
+          return 1
+          ;;
+      esac
+      ;;
+  esac
   base="$(basename "$src")"
   stem="$base"
   ext=""
@@ -293,18 +305,27 @@ else
   log_warn_t msg.no_entry_found_in_for_this "${PROFILES_DIR}"
 fi
 
-# The profile unit is the directory (or single-file .conf) that backs the conf.
+# The profile unit is the local directory (or single-file .conf) that backs the
+# conf. An explicit external file is archived too, but upstream definitions are
+# read-only and must never be archived.
 PROFILE_UNIT=""
 if [ -d "${CACHED_DIR}/${PROFILE_STEM}" ]; then
   PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}"
 elif [ -f "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
   PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}.conf"
 elif [ -f "$CONF_FILE" ] && [ ! -L "$CONF_FILE" ]; then
-  PROFILE_UNIT="$CONF_FILE"
+  case "$CONF_FILE" in
+    "${UPSTREAM_CACHED_DIR}"/*) ;;
+    *) PROFILE_UNIT="$CONF_FILE" ;;
+  esac
 fi
 
-if [ "$DO_UNUSED" = true ] && [ -n "$PROFILE_UNIT" ]; then
-  archive_to_unused "$PROFILE_UNIT"
+if [ "$DO_UNUSED" = true ]; then
+  if [ -n "$PROFILE_UNIT" ]; then
+    archive_to_unused "$PROFILE_UNIT"
+  elif pnix_profile_is_upstream "$CONF_FILE"; then
+    log_info_t msg.upstream_profile_not_archived "$PROFILE_STEM"
+  fi
 fi
 
 # Drop a dangling single-file symlink left in cached_profiles/.

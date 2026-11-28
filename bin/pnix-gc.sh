@@ -147,8 +147,8 @@ if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
     else
       mv "$real" "${dest}/${stem}.conf"
     fi
-    ln -sfn "$dest" "${PROFILES_DIR}/${stem}"
-    pnix_msg msg.normalized_symlink "${stem}" "${dest}"
+    pnix_profile_link "$stem" "$dest"
+    pnix_msg msg.normalized_symlink "${stem}" "$dest"
   done
 else
   pnix_msg msg.every_entry_in_profiles_is_a
