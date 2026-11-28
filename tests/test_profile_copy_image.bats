@@ -141,6 +141,52 @@ helper_path() {
 	[ ! -e "$HOME/.config/Thunar/uca.xml" ]
 }
 
+@test "copy-image: replaces an action that points to the previous helper" {
+	load_profile copy-image-to-clipboard
+	mkdir -p "$HOME/.config/Thunar"
+	cat >"$HOME/.config/Thunar/uca.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+  <name>Existing action</name>
+  <unique-id>existing</unique-id>
+  <command>true</command>
+</action>
+<action>
+  <name>Copy image to clipboard</name>
+  <unique-id>pnix-copy-image</unique-id>
+  <command>"/home/user/.local/bin/pnix-copy-image-thunar" %f</command>
+</action>
+</actions>
+EOF
+	export PNIX_COPY_IMAGE_MANAGERS=thunar
+	run post_install
+	[ "$status" -eq 0 ]
+	grep -q "<command>\"$HOME/.local/bin/pnix-copy-image\" %f</command>" \
+		"$HOME/.config/Thunar/uca.xml"
+	! grep -q 'pnix-copy-image-thunar' "$HOME/.config/Thunar/uca.xml"
+	grep -q 'Existing action' "$HOME/.config/Thunar/uca.xml"
+	[ "$(grep -c '<unique-id>pnix-copy-image</unique-id>' "$HOME/.config/Thunar/uca.xml")" -eq 1 ]
+}
+
+@test "copy-image: overwrites stale Nemo and Dolphin actions" {
+	load_profile copy-image-to-clipboard
+	mkdir -p "$HOME/.local/share/nemo/actions" "$HOME/.local/share/kio/servicemenus"
+	printf 'Exec="/home/user/.local/bin/pnix-copy-image-nemo" %%f\n' \
+		>"$HOME/.local/share/nemo/actions/pnix-copy-image.nemo_action"
+	printf 'Exec="/home/user/.local/bin/pnix-copy-image-dolphin" %%f\n' \
+		>"$HOME/.local/share/kio/servicemenus/pnix-copy-image.desktop"
+	export PNIX_COPY_IMAGE_MANAGERS="nemo dolphin"
+	run post_install
+	[ "$status" -eq 0 ]
+	grep -q "Exec=\"$HOME/.local/bin/pnix-copy-image\" %f" \
+		"$HOME/.local/share/nemo/actions/pnix-copy-image.nemo_action"
+	grep -q "Exec=\"$HOME/.local/bin/pnix-copy-image\" %f" \
+		"$HOME/.local/share/kio/servicemenus/pnix-copy-image.desktop"
+	! grep -q 'pnix-copy-image-nemo' "$HOME/.local/share/nemo/actions/pnix-copy-image.nemo_action"
+	! grep -q 'pnix-copy-image-dolphin' "$HOME/.local/share/kio/servicemenus/pnix-copy-image.desktop"
+}
+
 @test "copy-image: installs all three actions" {
 	load_profile copy-image-to-clipboard
 	export PNIX_COPY_IMAGE_MANAGERS="thunar nemo dolphin"
