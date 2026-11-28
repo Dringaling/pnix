@@ -46,6 +46,9 @@ PNIX_OWNED_CLEANUP         # 1 khi pnix-remove; đừng xoá OWNED_PATHS
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
+Khi `pnix-remove`/`pnix-gc` chạy, `PNIX_PROFILE_DIR` trỏ vào bản chụp đã
+cài, không phải định nghĩa hiện tại trong `pnix-profiles`.
+
 Dùng `return 1` để abort. Không gọi `exit`: hook chạy trong tiến trình driver.
 
 ## API UI

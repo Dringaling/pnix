@@ -41,3 +41,21 @@ msg.recover_needs_yes|Pass --yes to recover without prompting
 msg.recover_no_candidates|Nothing to recover
 msg.ui_recover_pick|Select profiles to recover
 msg.ui_recover_profile|Rebuild the snapshot for %s?
+msg.snapshot_invalid_recover|Snapshot %s is invalid; run 'pnix-recover %s'
+msg.snapshot_missing_package_installed|Snapshot missing for %s; run 'pnix-recover %s' first
+msg.remove_package_only|Removing only the package for %s; side effects are left for pnix-gc
+msg.snapshot_deleted|Deleted the snapshot at %s
+msg.snapshot_kept|Kept the snapshot at %s
+msg.ui_recover_before_remove|Snapshot missing for %s. Run pnix-recover now?
+msg.ui_delete_snapshot|Delete the snapshot for %s?
+msg.gc_snapshot_skip_token|Skipping snapshot %s from another ownership token
+msg.gc_snapshot_invalid|Snapshot %s is invalid; run pnix-recover or remove it
+msg.gc_snapshot_orphan_type1|Snapshot %s has no installed package; cleaning up
+msg.gc_snapshot_orphan_type2|Snapshot %s is not backed by an enabled profile
+msg.gc_staging_leftover|Incomplete install snapshot for %s
+msg.gc_broken_snapshot|Quarantined snapshot %s
+msg.gc_dry_run_would_remove_snapshot|Would remove the snapshot for %s
+msg.gc_dry_run_would_remove_staging|Would remove the staging snapshot for %s
+msg.gc_dry_run_would_remove_broken|Would remove the broken snapshot %s
+msg.gc_prune_hint|Run pnix-gc --prune to handle %s
+msg.ui_gc_prune_profile|Clean up %s?

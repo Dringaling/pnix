@@ -32,6 +32,7 @@ pnix_require_nonroot || exit 1
 PROFILES_DIR="$(pnix_local_profiles_dir)"
 CACHED_DIR="$(pnix_local_cached_dir)"
 UNUSED_DIR="$(pnix_local_unused_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 
 mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 
@@ -40,6 +41,7 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 # ------------------------------------------------------------------------------
 CLEAN_UNUSED=false
 DRY_RUN=false
+PRUNE=false
 PASSTHRU_ARGS=()
 
 for arg in "$@"; do
@@ -56,6 +58,9 @@ for arg in "$@"; do
       ;;
     -u | --unused)
       CLEAN_UNUSED=true
+      ;;
+    --prune)
+      PRUNE=true
       ;;
     --)
       shift
@@ -179,6 +184,19 @@ while IFS= read -r conf; do
   fi
 done < <(pnix_profile_confs "$PROFILES_DIR")
 
+# Snapshots are installed state: keep their packages active even when the
+# profile is not enabled, so gc can decide based on the snapshot metadata.
+SNAPSHOT_INSTALLED_ROOT="$(pnix_state_distro_dir 2> /dev/null || true)/installed"
+if [ -d "$SNAPSHOT_INSTALLED_ROOT" ]; then
+  for snapshot_dir in "$SNAPSHOT_INSTALLED_ROOT"/*; do
+    [ -d "$snapshot_dir" ] || continue
+    snapshot_token="$(pnix_snapshot_meta "$snapshot_dir" TOKEN || true)"
+    [ -n "$snapshot_token" ] && [ "$snapshot_token" != "$PNIX_TOKEN" ] && continue
+    snapshot_pkg="$(pnix_snapshot_meta "$snapshot_dir" PKG_NAME || true)"
+    [ -n "$snapshot_pkg" ] && ACTIVE_PACKAGES["$snapshot_pkg"]=1
+  done
+fi
+
 set +u
 TOTAL_PROFILES=${#ACTIVE_PACKAGES[@]}
 set -u
@@ -189,6 +207,98 @@ if [ "$TOTAL_PROFILES" -gt 0 ]; then
   ACTIVE_LIST="$(printf '%s\n' "${!ACTIVE_PACKAGES[@]}" | sort | tr '\n' ' ')"
   ACTIVE_LIST="${ACTIVE_LIST% }"
 fi
+
+# Clean up snapshots that no longer match an installed, enabled profile.
+pnix_gc_snapshots() {
+  local root installed_root staging_root broken_root name dir pkg token
+  local enabled definition installed_list
+  root="$(pnix_state_distro_dir)" || return 0
+  installed_root="${root}/installed"
+  staging_root="${root}/staging"
+  broken_root="${root}/broken"
+  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null \
+    | awk 'NR > 2 { print $1 }')"
+
+  if [ -d "$installed_root" ]; then
+    for dir in "$installed_root"/*; do
+      [ -d "$dir" ] || continue
+      name="$(basename "$dir")"
+      token="$(pnix_snapshot_meta "$dir" TOKEN || true)"
+      if [ -n "$token" ] && [ "$token" != "$PNIX_TOKEN" ]; then
+        pnix_msg msg.gc_snapshot_skip_token "$name"
+        continue
+      fi
+      if ! pnix_snapshot_validate "$dir"; then
+        pnix_msg msg.gc_snapshot_invalid "$name"
+        if [ "$PRUNE" = true ] && [ "$DRY_RUN" != true ]; then
+          mkdir -p "$broken_root" || continue
+          chmod -R u+w "$dir" 2> /dev/null || true
+          mv "$dir" "${broken_root}/${name}.$(date +%s)" 2> /dev/null || true
+        fi
+        continue
+      fi
+      pkg="$(pnix_snapshot_meta "$dir" PKG_NAME || true)"
+      [ -n "$pkg" ] || continue
+      enabled=false
+      if [ -e "${PROFILES_DIR}/${name}" ] || [ -L "${PROFILES_DIR}/${name}" ]; then
+        enabled=true
+      fi
+      definition="$(pnix_resolve_conf "$name" "" "$CACHED_DIR" \
+        "$UPSTREAM_CACHED_DIR" 2> /dev/null || true)"
+      if ! printf '%s\n' "$installed_list" | grep -Fxq -- "$pkg"; then
+        pnix_msg msg.gc_snapshot_orphan_type1 "$name"
+        if [ "$DRY_RUN" = true ]; then
+          pnix_msg msg.gc_dry_run_would_remove_snapshot "$name"
+        else
+          PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 \
+            "$PNIX_ROOT/bin/pnix-remove.sh" "$name" -y || true
+        fi
+      elif [ "$enabled" != true ] || [ -z "$definition" ]; then
+        pnix_msg msg.gc_snapshot_orphan_type2 "$name"
+        if [ "$DRY_RUN" = true ]; then
+          pnix_msg msg.gc_dry_run_would_remove_snapshot "$name"
+        elif [ "$PRUNE" = true ] \
+          || pnix_ui_confirm --default no \
+            --prompt "$(pnix_msg msg.ui_gc_prune_profile "$name")"; then
+          PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 \
+            "$PNIX_ROOT/bin/pnix-remove.sh" "$name" -y || true
+        else
+          pnix_msg msg.gc_prune_hint "$name"
+        fi
+      fi
+    done
+  fi
+
+  if [ -d "$staging_root" ]; then
+    for dir in "$staging_root"/*; do
+      [ -d "$dir" ] || continue
+      name="$(basename "$dir")"
+      pnix_msg msg.gc_staging_leftover "$name"
+      if [ "$DRY_RUN" = true ]; then
+        pnix_msg msg.gc_dry_run_would_remove_staging "$name"
+      elif [ "$PRUNE" = true ]; then
+        PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 \
+          "$PNIX_ROOT/bin/pnix-remove.sh" "$name" --no-cleanup || true
+        pnix_snapshot_rm "$dir" || true
+      else
+        pnix_msg msg.gc_prune_hint "$name"
+      fi
+    done
+  fi
+
+  if [ -d "$broken_root" ]; then
+    for dir in "$broken_root"/*; do
+      [ -d "$dir" ] || continue
+      name="$(basename "$dir")"
+      pnix_msg msg.gc_broken_snapshot "$name"
+      if [ "$DRY_RUN" = true ]; then
+        pnix_msg msg.gc_dry_run_would_remove_broken "$name"
+      elif [ "$PRUNE" = true ]; then
+        pnix_snapshot_rm "$dir" || true
+      fi
+    done
+  fi
+}
 
 # ------------------------------------------------------------------------------
 # 6. HAND OFF TO THE BACKEND DRIVER
@@ -207,6 +317,8 @@ if [ "$BACKEND_RC" -ne 0 ]; then
   log_err_t msg.backend_ix_gc_exited_with_status "${PNIX_BACKEND}" "${BACKEND_RC}"
   exit "$BACKEND_RC"
 fi
+
+pnix_gc_snapshots
 
 # ------------------------------------------------------------------------------
 # 7. CLEAN THE unused/ DIRECTORY (WITH --unused)

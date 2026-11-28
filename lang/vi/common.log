@@ -41,3 +41,21 @@ msg.recover_needs_yes|Thêm --yes để khôi phục mà không hỏi
 msg.recover_no_candidates|Không có gì để khôi phục
 msg.ui_recover_pick|Chọn profile cần khôi phục
 msg.ui_recover_profile|Dựng lại bản chụp cho %s?
+msg.snapshot_invalid_recover|Bản chụp %s không hợp lệ; chạy 'pnix-recover %s'
+msg.snapshot_missing_package_installed|Thiếu bản chụp cho %s; chạy 'pnix-recover %s' trước
+msg.remove_package_only|Chỉ gỡ package của %s; side effect để pnix-gc dọn
+msg.snapshot_deleted|Đã xoá bản chụp tại %s
+msg.snapshot_kept|Đã giữ bản chụp tại %s
+msg.ui_recover_before_remove|Thiếu bản chụp cho %s. Chạy pnix-recover ngay?
+msg.ui_delete_snapshot|Xoá bản chụp của %s?
+msg.gc_snapshot_skip_token|Bỏ qua bản chụp %s thuộc token sở hữu khác
+msg.gc_snapshot_invalid|Bản chụp %s không hợp lệ; chạy pnix-recover hoặc xoá nó
+msg.gc_snapshot_orphan_type1|Bản chụp %s không còn package đã cài; đang dọn
+msg.gc_snapshot_orphan_type2|Bản chụp %s không có profile đang bật
+msg.gc_staging_leftover|Bản chụp cài dở của %s
+msg.gc_broken_snapshot|Bản chụp đã cách ly %s
+msg.gc_dry_run_would_remove_snapshot|Sẽ xoá bản chụp của %s
+msg.gc_dry_run_would_remove_staging|Sẽ xoá bản chụp nháp của %s
+msg.gc_dry_run_would_remove_broken|Sẽ xoá bản chụp hỏng %s
+msg.gc_prune_hint|Chạy pnix-gc --prune để xử lý %s
+msg.ui_gc_prune_profile|Dọn %s?

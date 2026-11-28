@@ -19,6 +19,8 @@ pnix-remove <name>.conf [pnix-flags] -- [backend-flags]
 | `-y, --yes, --assume-yes, --no-confirm` | Accept prompts, delete `OWNED_PATHS` files permanently, move `CONFIG_PATHS` to trash, and run GC. |
 | `--assume-no` | Decline prompts: move `OWNED_PATHS` files to trash, keep `CONFIG_PATHS`, and skip GC. Wins over `-y` when both are given. |
 | `--no-hooks` | Skip all hooks, the config-trash prompt, and `OWNED_PATHS` cleanup for this run. |
+| `--no-cleanup` | Remove only the package (and helpers); skip hooks, `OWNED_PATHS`/`CONFIG_PATHS`, and keep the snapshot for `pnix-gc`. |
+| `--force` | Bypass a snapshot hash mismatch; symlinked, binary or foreign-owned snapshots are still refused. |
 | `-h, --help` | Show this help. |
 | `--` | Forward the rest verbatim to the backend. |
 

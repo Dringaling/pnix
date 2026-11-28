@@ -292,6 +292,7 @@ pnix_state_prepare() {
 PNIX_STATE_LOCK_FD=""
 pnix_state_lock() {
   local dir lock wait="${PNIX_STATE_LOCK_WAIT:-10}"
+  [ "${PNIX_STATE_LOCK_HELD:-0}" = "1" ] && return 0
   command -v flock > /dev/null 2>&1 || return 0
   dir="$(pnix_state_distro_dir)" || return 1
   lock="${dir}/lock"

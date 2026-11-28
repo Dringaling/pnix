@@ -175,9 +175,9 @@ pnix_snapshot_commit() {
   return 0
 }
 
-# Validate a snapshot before sourcing anything from it.
-pnix_snapshot_validate() {
-  local dir="${1:-}" stem hash file
+# Validate a snapshot's owner, layout and syntax, without checking the hash.
+pnix_snapshot_validate_structure() {
+  local dir="${1:-}" stem file
   [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
   pnix_state_owner_ok "$dir" || return 1
   if find "$dir" -type l -print -quit | grep -q .; then
@@ -187,14 +187,21 @@ pnix_snapshot_validate() {
     [ -f "$file" ] || return 1
     pnix_file_is_text "$file" || return 1
   done < <(find "$dir" -type f -print0)
-  hash="$(pnix_snapshot_hash "$dir")" || return 1
-  [ "$hash" = "$(pnix_snapshot_meta "$dir" SNAPSHOT_HASH)" ] || return 1
   stem="$(basename "$dir")"
   [ -f "${dir}/${stem}.conf" ] || return 1
   pnix_bash_syntax_ok "${dir}/${stem}.conf" || return 1
   if [ -f "${dir}/${stem}-hooks.sh" ]; then
     pnix_bash_syntax_ok "${dir}/${stem}-hooks.sh" || return 1
   fi
+  return 0
+}
+
+# Validate a snapshot before sourcing anything from it.
+pnix_snapshot_validate() {
+  local dir="${1:-}" hash
+  pnix_snapshot_validate_structure "$dir" || return 1
+  hash="$(pnix_snapshot_hash "$dir")" || return 1
+  [ "$hash" = "$(pnix_snapshot_meta "$dir" SNAPSHOT_HASH)" ] || return 1
   return 0
 }
 

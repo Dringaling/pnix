@@ -47,6 +47,9 @@ PNIX_OWNED_CLEANUP         # 1 during pnix-remove; skip deleting OWNED_PATHS
 PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
 ```
 
+During `pnix-remove` and `pnix-gc`, `PNIX_PROFILE_DIR` points at the
+installed snapshot, not the current definition in `pnix-profiles`.
+
 Use `return 1` to abort. Do not call `exit`: hooks run in the driver process.
 
 ## UI API
