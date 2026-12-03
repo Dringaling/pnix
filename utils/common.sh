@@ -961,7 +961,8 @@ pnix_profile_origin_read() {
       path) path="$value" ;;
     esac
   done < "$file"
-  [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || return 1
+  # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
+  [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
   case "$path" in
     cached_profiles/*) ;;
     *) return 1 ;;
@@ -976,7 +977,8 @@ pnix_profile_origin_read() {
 pnix_profile_origin_write() {
   local dir="${1:-}" commit="${2:-}" path="${3:-}" tmp
   [ -n "$dir" ] && [ -n "$commit" ] && [ -n "$path" ] || return 1
-  [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || return 1
+  # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
+  [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
   case "$path" in
     cached_profiles/*) ;;
     *) return 1 ;;
