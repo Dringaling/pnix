@@ -26,7 +26,21 @@ recommendations (tag/profile to profile/package). Validate both with
 `scripts/catalog-check.sh`. Search caches a normalized index under the XDG cache
 directory; use `pnix-search --refresh-index` or `PNIX_INDEX_CACHE=0` when needed.
 
-## Install and test
+## Quick install (release tarball)
+
+Install `pnix` and `pnix-profiles` in user-space (`~/.local/share/pnix` and
+`~/.local/bin`, no `sudo` or `git clone` required):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
+```
+
+Re-run the same command to upgrade a tarball installation while preserving
+`pnix-profiles/local/`, `.pnix.local.config` and `~/.local/pnix/`. (`pnix-update`
+is for git checkouts.) See [`pnix-installer`](https://github.com/Dringaling/pnix-installer)
+for `--version`, `--system`, `--lang` and `--no-prompt`.
+
+## Install from source and test
 
 ```sh
 make install            # asks user (~/.local/bin) or system (/usr/local/bin)
@@ -70,6 +84,7 @@ rendered as markdown with `gum format`; long help opens `gum pager`
 | `pnix-update` | Fast-forward `pnix-cores` and `pnix-profiles` from git. |
 | `pnix-profile-sync` | Compare local profile forks with upstream; diff or take upstream. |
 | `pnix-contribute` | Send local profile forks to upstream through a pull request. |
+| `pnix-recover <profile>` | Rebuild a missing or damaged installed profile snapshot (`--all`, `--dry-run`, `--yes`). |
 | `pnix-init`, `pnix-install`, `pnix-remove`, `pnix-list`, `pnix-gc`, `pnix-why`, `pnix-edit` | Existing profile lifecycle commands. |
 
 ## Documentation

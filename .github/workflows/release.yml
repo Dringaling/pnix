@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Thin caller workflow: delegates release packaging and Draft Release creation
+# to Dringaling/pnix-installer using the repository's built-in GITHUB_TOKEN.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to package (e.g. v0.1.0)"
+        required: true
+        type: string
+      profiles_tag:
+        description: "Optional pnix-profiles tag (defaults to tag)"
+        required: false
+        default: ""
+        type: string
+      arch:
+        description: "Target architecture (x86_64 | aarch64 | all)"
+        required: false
+        default: "x86_64"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: Dringaling/pnix-installer/.github/workflows/release-reusable.yml@main
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      profiles_tag: ${{ inputs.profiles_tag || '' }}
+      arch: ${{ inputs.arch || 'x86_64' }}
