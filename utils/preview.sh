@@ -152,7 +152,7 @@ pnix_preview_render() {
     key="${key,,}"
     resolver="pnix_preview_line_${key}"
     if declare -F "$resolver" > /dev/null 2>&1; then
-      line="$("$resolver" ctx)"
+      line="$("$resolver" ctx || true)"
     else
       value="$(pnix_preview_raw_value "$context" "$field" "$conf" "$name" "$desc" "$tags")"
       [ -n "$value" ] || continue

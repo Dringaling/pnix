@@ -58,11 +58,11 @@ while [ "$#" -gt 0 ]; do
       ALLOW_EMPTY=1
       shift
       ;;
-    --yes)
+    -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=1
       shift
       ;;
-    --dry-run)
+    -n | --dry-run)
       DRY_RUN=1
       shift
       ;;
@@ -101,9 +101,9 @@ if [ ${#POSITIONAL[@]} -gt 1 ]; then
   PACKAGE_LIST+=("${POSITIONAL[@]:1}")
 fi
 if [ -n "$PACKAGES" ]; then
-  while IFS= read -r package; do
+  while IFS= read -r package || [ -n "$package" ]; do
     [ -n "$package" ] && PACKAGE_LIST+=("$package")
-  done < <(printf '%s' "$PACKAGES" | tr ',' '\n')
+  done < <(printf '%s\n' "$PACKAGES" | tr ',' '\n')
 fi
 if [ -n "$FROM_FILE" ]; then
   [ -f "$FROM_FILE" ] || {

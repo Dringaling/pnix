@@ -165,6 +165,18 @@ pnix_flow_recommend_for() {
   pnix_flow_persist
 }
 
+pnix_flow_maybe_recommend_for() {
+  local name="${1:-}" rows count
+  [ -n "$name" ] || return 0
+  rows="$("${PNIX_ROOT}/bin/pnix-recommend.sh" --tsv --limit "$LIMIT" "$name" 2> /dev/null || true)"
+  [ -n "$rows" ] || return 0
+  count="$(printf '%s\n' "$rows" | awk 'NF { c++ } END { print c + 0 }')"
+  [ "$count" -gt 0 ] || return 0
+  pnix_ui_flow_confirm --default no \
+    --prompt "$(pnix_msg msg.flow_recommend_prompt "$count" "$name")" || return 0
+  pnix_flow_recommend_for "$name"
+}
+
 pnix_flow_create_from_draft() {
   local packages name desc tags rc=0
   packages="$(pnix_draft_list 2> /dev/null | cut -f1 | paste -sd, - || true)"
@@ -184,7 +196,7 @@ pnix_flow_create_from_draft() {
     pnix_draft_clear
     pnix_ui_flow_done "$(pnix_msg msg.flow_created "$name")"
     pnix_flow_persist
-    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_recommend_for "$name"
+    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
     return 0
   fi
   pnix_ui_flow_fail "$(pnix_msg msg.flow_failed "$name")"
@@ -212,7 +224,7 @@ pnix_flow_update_from_draft() {
     pnix_draft_clear
     pnix_ui_flow_done "$(pnix_msg msg.flow_updated "$name")"
     pnix_flow_persist
-    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_recommend_for "$name"
+    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
     return 0
   fi
   pnix_ui_flow_fail "$(pnix_msg msg.flow_failed "$name")"
@@ -249,7 +261,7 @@ pnix_flow_search() {
       "$(pnix_msg msg.flow_search_more)" \
       "$(pnix_msg msg.flow_discard_draft)")" || return 0
     case "$choice" in
-      "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")") pnix_flow_create_from_draft ;;
+      "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")") pnix_flow_create_from_draft || true ;;
       "$(pnix_msg msg.flow_discard_draft)") pnix_draft_clear ;;
     esac
     pnix_flow_persist
@@ -363,7 +375,7 @@ while true; do
     "$(pnix_msg msg.flow_menu_clear)" \
     "$(pnix_msg msg.flow_menu_exit)")" || exit 0
   case "$CHOICE" in
-    "$(pnix_msg msg.flow_menu_search)") pnix_flow_search ;;
+    "$(pnix_msg msg.flow_menu_search)") pnix_flow_search || true ;;
     "$(pnix_msg msg.flow_menu_create)") pnix_flow_create_from_draft || true ;;
     "$(pnix_msg msg.flow_menu_update)") pnix_flow_update_from_draft || true ;;
     "$(pnix_msg msg.flow_menu_edit)") pnix_flow_edit || true ;;

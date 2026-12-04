@@ -19,6 +19,7 @@ msg.recommend_output_conflict|--tsv cannot be combined with --names.
 msg.recommend_select_needs_ui|--select needs an interactive UI.
 msg.recommend_explain_header|Recommendations for: %s
 msg.recommend_select_header|Type / name / score / reason / origin / description
+msg.recommend_select_instruction|Related recommendations (Tab to select, Enter to add, Esc to skip):
 msg.recommend_checked|Checked recommendation file: %s (%s rows)
 msg.recommend_missing_target|%s: recommendation target '%s' (%s) was not found.
 msg.recommend_col_kind|TYPE

@@ -49,3 +49,4 @@ msg.flow_bad_package_name|Invalid package name: %s
 msg.flow_cart_bad_row|%s:%s: expected 3 columns, got %s.
 msg.flow_bad_limit|Invalid limit: %s
 msg.flow_needs_ui|pnix-flow needs an interactive UI; use pnix-search and pnix-install instead.
+msg.flow_recommend_prompt|Review %s related recommendation(s) for '%s'?

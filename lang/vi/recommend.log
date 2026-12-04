@@ -19,6 +19,7 @@ msg.recommend_output_conflict|--tsv không dùng chung với --names.
 msg.recommend_select_needs_ui|--select cần giao diện tương tác.
 msg.recommend_explain_header|Gợi ý cho: %s
 msg.recommend_select_header|Loại / tên / điểm / lý do / nguồn / mô tả
+msg.recommend_select_instruction|Gợi ý liên quan (Tab chọn, Enter thêm, Esc bỏ qua):
 msg.recommend_checked|Đã kiểm tra file recommend: %s (%s dòng)
 msg.recommend_missing_target|%s: không tìm thấy đích '%s' (%s).
 msg.recommend_col_kind|LOẠI

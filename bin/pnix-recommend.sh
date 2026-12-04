@@ -151,7 +151,7 @@ if [ ${#PROFILES[@]} -eq 0 ]; then
   show_help "$(basename "$0")"
   exit 1
 fi
-if [ "$SELECT" -eq 1 ] && ! pnix_ui_enabled; then
+if [ "$SELECT" -eq 1 ] && ! pnix_ui_capture_enabled; then
   log_err_t msg.recommend_select_needs_ui
   exit 1
 fi
@@ -197,7 +197,7 @@ fi
 if [ "$SELECT" -eq 1 ]; then
   printf '%s\n' "$ROWS" | pnix_ui_flow_select --multi \
     --header "$(pnix_msg msg.recommend_select_header)" \
-    --instruction "$(pnix_msg msg.ui_pick_multi_title)"
+    --instruction "$(pnix_msg msg.recommend_select_instruction)" || exit 0
   exit 0
 fi
 printf '%s\n' "$ROWS" | pnix_recommend_format_table

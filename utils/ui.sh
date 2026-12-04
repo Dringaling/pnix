@@ -77,6 +77,21 @@ pnix_ui_enabled() {
   [ -t 0 ] && [ -t 1 ]
 }
 
+# Interactive check for widgets/commands whose stdout is intentionally captured
+# in command substitution (e.g. var="$(...)"), so fd 1 is a pipe while fd 0 or
+# fd 2 stays attached to the terminal.
+pnix_ui_capture_enabled() {
+  local mode
+  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
+  mode="$(pnix_ui_mode)"
+  [ "$mode" = "plain" ] && return 1
+  case "$mode" in
+    gum | fzf) return 0 ;;
+  esac
+  [ "${PNIX_ASSUME_TTY:-0}" = "1" ] && return 0
+  [ -t 0 ] || [ -t 2 ]
+}
+
 pnix_ui_use_tool() {
   local tool="${1:-}" mode
   [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
@@ -88,6 +103,25 @@ pnix_ui_use_tool() {
     auto)
       if [ "${PNIX_ASSUME_TTY:-0}" != "1" ]; then
         [ -t 0 ] && [ -t 1 ] || return 1
+      fi
+      ;;
+  esac
+  pnix_ui_tool "$tool" > /dev/null
+}
+
+# Same as pnix_ui_use_tool, but allows stdout (and stdin for piped pickers) to
+# be non-TTY as long as stdin or stderr is connected to the terminal.
+pnix_ui_use_tool_capture() {
+  local tool="${1:-}" mode
+  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
+  mode="$(pnix_ui_mode)"
+  [ "$mode" = "plain" ] && return 1
+  case "$mode" in
+    gum) [ "$tool" = "gum" ] || return 1 ;;
+    fzf) [ "$tool" = "fzf" ] || return 1 ;;
+    auto)
+      if [ "${PNIX_ASSUME_TTY:-0}" != "1" ]; then
+        [ -t 0 ] || [ -t 2 ] || return 1
       fi
       ;;
   esac
@@ -430,7 +464,7 @@ pnix_ui_pick() {
     [ "$rc" -eq 130 ] && return 1
   fi
   if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
-    && { { [ "$tool" = "auto" ] && pnix_ui_use_tool fzf; } \
+    && { { [ "$tool" = "auto" ] && pnix_ui_use_tool_capture fzf; } \
       || { [ "$tool" != "auto" ] && pnix_ui_tool fzf > /dev/null; }; }; then
     fzf="$(pnix_ui_tool fzf)" || return 1
     args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
@@ -624,7 +658,7 @@ pnix_ui_ask() {
     printf '%s\n' "$default"
     return 0
   fi
-  if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
+  if [ "$plain" -eq 0 ] && pnix_ui_use_tool_capture gum; then
     gum="$(pnix_ui_tool gum)" || return 1
     args=(input)
     [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
@@ -691,7 +725,7 @@ pnix_ui_confirm() {
     [ "$default" = "yes" ]
     return
   fi
-  if [ "$plain" -eq 0 ] && pnix_ui_use_tool gum; then
+  if [ "$plain" -eq 0 ] && pnix_ui_use_tool_capture gum; then
     gum="$(pnix_ui_tool gum)" || return 1
     args=(confirm)
     [ "$default" = "yes" ] && args+=(--default)
@@ -708,7 +742,7 @@ pnix_ui_confirm() {
   else
     suffix="[y/N]"
   fi
-  printf '[?] %s %s ' "$prompt" "$suffix"
+  printf '[?] %s %s ' "$prompt" "$suffix" >&2
   IFS= read -r answer || answer=""
   case "$answer" in
     y | Y | yes | YES) return 0 ;;

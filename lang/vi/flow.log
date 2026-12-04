@@ -49,3 +49,4 @@ msg.flow_bad_package_name|Tên package không hợp lệ: %s
 msg.flow_cart_bad_row|%s:%s: cần 3 cột, nhận %s.
 msg.flow_bad_limit|Limit không hợp lệ: %s
 msg.flow_needs_ui|pnix-flow cần giao diện tương tác; dùng pnix-search và pnix-install thay thế.
+msg.flow_recommend_prompt|Xem %s gợi ý liên quan cho '%s'?

@@ -14,10 +14,9 @@ pnix_preview_line_source() {
 
 pnix_preview_line_status() {
   local -n c="$1"
-  local ver value rc
+  local ver value rc=0
   [ "${c[context]}" = "package" ] || return 0
-  ver="$(pnix_search_installed_version "${c[name]}")"
-  rc=$?
+  ver="$(pnix_search_installed_version "${c[name]}")" || rc=$?
   case "$rc" in
     0) value="$(pnix_msg msg.search_preview_installed "$ver")" ;;
     2) value="$(pnix_msg msg.search_preview_status_unknown)" ;;

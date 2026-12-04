@@ -73,7 +73,7 @@ while [ "$#" -gt 0 ]; do
       REPO=0
       shift
       ;;
-    --all)
+    -a | --all)
       ALL=1
       shift
       ;;
@@ -109,7 +109,7 @@ while [ "$#" -gt 0 ]; do
       REFRESH_INDEX=1
       shift
       ;;
-    --yes)
+    -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=1
       shift
       ;;
@@ -149,7 +149,7 @@ if [ "$SELECT_TSV" -eq 1 ] && { [ "$PLAIN" -eq 1 ] || [ "$NAMES" -eq 1 ]; }; the
   log_err_t msg.search_select_conflict
   exit 1
 fi
-if [ "$SELECT_TSV" -eq 1 ] && ! pnix_ui_enabled; then
+if [ "$SELECT_TSV" -eq 1 ] && ! pnix_ui_capture_enabled; then
   log_err_t msg.search_select_needs_ui
   exit 1
 fi
@@ -216,9 +216,17 @@ if [ "$WANT_REPO" -eq 1 ] && [ -z "$TERMS" ]; then
   log_err_t msg.search_repo_needs_english
   exit 1
 fi
-if [ "$NO_REPO" -eq 0 ] && [ -z "$ROWS" ] && [ -n "$TERMS" ] && [ "$WANT_REPO" -eq 0 ]; then
-  if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
-    WANT_REPO=1
+if [ "$NO_REPO" -eq 0 ] && [ -z "$ROWS" ] && [ "$WANT_REPO" -eq 0 ]; then
+  if [ -z "$TERMS" ] && [ -n "$QUERY" ]; then
+    query_lc="${QUERY,,}"
+    if [[ "$query_lc" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
+      TERMS="$query_lc"
+    fi
+  fi
+  if [ -n "$TERMS" ]; then
+    if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
+      WANT_REPO=1
+    fi
   fi
 fi
 if [ "$WANT_REPO" -eq 1 ] && [ "$NO_REPO" -eq 0 ]; then
@@ -244,7 +252,7 @@ if [ "$NAMES" -eq 1 ]; then
   exit 0
 fi
 
-if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
+if [ "$PLAIN" -eq 1 ] || { [ "$SELECT_TSV" -eq 0 ] && ! pnix_ui_enabled; }; then
   printf '%s\n' "$MERGED" | pnix_search_display_plain
   exit 0
 fi
