@@ -38,3 +38,8 @@ msg.install_fonts_sha_mismatch|SHA-256 của font không khớp: %s
 msg.install_fonts_skipped|Bỏ qua bước cài font đi kèm.
 msg.install_fonts_cache_updated|Đã cập nhật bộ đệm font trong %s
 msg.uninstall_fonts_removed|Đã xóa thư mục font của pnix: %s
+msg.install_profiles_missing|Không tìm thấy pnix-profiles tại %s hoặc %s. Hãy đặt pnix-profiles ngang hàng hoặc bên trong pnix-cores, hoặc đặt biến PNIX_PROFILES_ROOT.
+msg.install_profiles_prompt|Nhập đường dẫn tới thư mục pnix-profiles (bỏ trống để bỏ qua):
+msg.install_profiles_skipped|Đã bỏ qua bước liên kết pnix-profiles.
+msg.install_profiles_invalid|Thư mục không giống pnix-profiles (thiếu cached_profiles/ hoặc templates/): %s
+msg.install_profiles_linked|Đã liên kết pnix-profiles: %s -> %s

@@ -30,7 +30,7 @@
 
 ---
 
-## Quick install (release tarball)
+## Quick install (one-line script)
 
 Install `pnix` and `pnix-profiles` into user-space (`~/.local/share/pnix` and `~/.local/bin`, no `sudo` or `git clone` required):
 
@@ -39,6 +39,50 @@ curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix
 ```
 
 Upgrade anytime with `pnix-update` (preserves `pnix-profiles/local/`, `.pnix.local.config`, and `~/.local/pnix/`). See [`pnix-installer`](https://github.com/Dringaling/pnix-installer) for `--version`, `--system`, `--lang`, and `--no-prompt`.
+
+## Manual install (download from Releases — no `curl` or `git` required)
+
+Download the archive(s) and `.sha256` file(s) from the [GitHub Releases](https://github.com/Dringaling/pnix/releases) page (replace `0.1.0` and `x86_64` with your version and architecture).
+
+### Option A: All-in-one bundle (recommended)
+
+Download `pnix-0.1.0-x86_64.tar.gz` and `pnix-0.1.0-x86_64.tar.gz.sha256`.
+
+> **Where to extract?** `pnix` runs in place from **any** directory you prefer (for example `~/pnix` or `/opt/pnix`), so keep the extracted folder after installing (command binaries in `~/.local/bin` are symlinks pointing to it). Extracting into **`~/.local/share/pnix`** is recommended to follow the standard XDG layout and stay consistent with the one-line installer.
+
+```sh
+# 1. Verify checksum
+sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
+
+# 2. Extract into ~/.local/share/pnix (creates cores/, pnix-profiles/, install.sh, uninstall.sh)
+mkdir -p ~/.local/share/pnix
+tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
+
+# 3. Run the installer (choose user or system scope, language, editor, and optional Noto fonts)
+chmod +x ~/.local/share/pnix/install.sh
+~/.local/share/pnix/install.sh
+```
+
+### Option B: Separate archives (`pnix-cores` + `pnix-profiles`)
+
+If you downloaded the two separate archives (`pnix-cores-0.1.0-x86_64.tar.gz` and `pnix-profiles-0.1.0.tar.gz`), extract them side by side under `~/.local/share/pnix/`:
+
+```sh
+# 1. Verify checksums
+sha256sum -c pnix-cores-0.1.0-x86_64.tar.gz.sha256
+sha256sum -c pnix-profiles-0.1.0.tar.gz.sha256
+
+# 2. Create sibling directories and extract both archives
+mkdir -p ~/.local/share/pnix/cores ~/.local/share/pnix/pnix-profiles
+tar -xzf pnix-cores-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix/cores
+tar -xzf pnix-profiles-0.1.0.tar.gz --strip-components=1 -C ~/.local/share/pnix/pnix-profiles
+
+# 3. Run the installer
+chmod +x ~/.local/share/pnix/cores/install.sh
+~/.local/share/pnix/cores/install.sh
+```
+
+> **Note:** Both options produce the exact same `~/.local/share/pnix/{cores,pnix-profiles}` layout, so `pnix-update` works automatically afterward. If you unpack `pnix-profiles` somewhere else, `install.sh` will prompt for its path and symlink it into `cores/pnix-profiles` (or you can export `PNIX_PROFILES_ROOT`).
 
 ## Install from source
 

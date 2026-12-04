@@ -55,6 +55,8 @@ Desktop.ini
 .pnix.state
 .pnix.state.migrated
 .pnix.local.config
+/pnix-profiles
+/pnix-profiles/
 /vendor/micro/*/micro
 /vendor/micro/micro
 /vendor/gum/*/gum

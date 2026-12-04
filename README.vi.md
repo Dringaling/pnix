@@ -30,7 +30,7 @@
 
 ---
 
-## Cài đặt nhanh (bản phát hành tarball)
+## Cài đặt nhanh (lệnh 1 dòng)
 
 Cài `pnix` và `pnix-profiles` vào không gian người dùng (`~/.local/share/pnix` và `~/.local/bin`, không cần `sudo` hay `git clone`):
 
@@ -39,6 +39,50 @@ curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix
 ```
 
 Chạy `pnix-update` bất cứ lúc nào để cập nhật bản tarball mà vẫn giữ nguyên `pnix-profiles/local/`, `.pnix.local.config` và `~/.local/pnix/`. Xem thêm các cờ `--version`, `--system`, `--lang`, `--no-prompt` tại [`pnix-installer`](https://github.com/Dringaling/pnix-installer).
+
+## Cài đặt thủ công (tải file nén từ Releases — không cần `curl` hay `git`)
+
+Tải file nén và file `.sha256` tương ứng từ trang [GitHub Releases](https://github.com/Dringaling/pnix/releases) (thay `0.1.0` và `x86_64` theo phiên bản và kiến trúc CPU của bạn).
+
+### Cách A: Tải 1 file gộp trọn bộ (khuyên dùng)
+
+Tải `pnix-0.1.0-x86_64.tar.gz` và `pnix-0.1.0-x86_64.tar.gz.sha256`.
+
+> **Nên giải nén vào đâu?** `pnix` chạy trực tiếp tại **bất kỳ** thư mục nào bạn muốn (ví dụ `~/pnix` hay `/opt/pnix`), vì vậy hãy giữ lại thư mục sau khi cài (các lệnh trong `~/.local/bin` là symlink trỏ về thư mục này). Tuy nhiên, **khuyên dùng `~/.local/share/pnix`** để đúng chuẩn chung (XDG) và đồng bộ với trình cài đặt 1 dòng.
+
+```sh
+# 1. Kiểm tra mã băm SHA-256
+sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
+
+# 2. Tạo thư mục và giải nén (bên trong có sẵn cores/, pnix-profiles/, install.sh, uninstall.sh)
+mkdir -p ~/.local/share/pnix
+tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
+
+# 3. Cấp quyền thực thi và chạy trình cài đặt (chọn user/system, ngôn ngữ, editor và font Noto)
+chmod +x ~/.local/share/pnix/install.sh
+~/.local/share/pnix/install.sh
+```
+
+### Cách B: Tải 2 file tách rời (`pnix-cores` + `pnix-profiles`)
+
+Nếu bạn tải riêng 2 file `pnix-cores-0.1.0-x86_64.tar.gz` và `pnix-profiles-0.1.0.tar.gz`, hãy giải nén chúng **ngang hàng** trong `~/.local/share/pnix/`:
+
+```sh
+# 1. Kiểm tra mã băm SHA-256
+sha256sum -c pnix-cores-0.1.0-x86_64.tar.gz.sha256
+sha256sum -c pnix-profiles-0.1.0.tar.gz.sha256
+
+# 2. Tạo 2 thư mục ngang hàng và giải nén từng file vào đúng thư mục
+mkdir -p ~/.local/share/pnix/cores ~/.local/share/pnix/pnix-profiles
+tar -xzf pnix-cores-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix/cores
+tar -xzf pnix-profiles-0.1.0.tar.gz --strip-components=1 -C ~/.local/share/pnix/pnix-profiles
+
+# 3. Cấp quyền thực thi và chạy trình cài đặt
+chmod +x ~/.local/share/pnix/cores/install.sh
+~/.local/share/pnix/cores/install.sh
+```
+
+> **Lưu ý:** Cả hai cách đều tạo ra cùng cấu trúc `~/.local/share/pnix/{cores,pnix-profiles}` nên sau này bạn vẫn dùng `pnix-update` bình thường. Nếu đặt `pnix-profiles` ở thư mục khác, `install.sh` sẽ tự hỏi đường dẫn để gắn symlink vào `cores/pnix-profiles` (hoặc bạn đặt biến môi trường `PNIX_PROFILES_ROOT`).
 
 ## Cài đặt từ mã nguồn
 

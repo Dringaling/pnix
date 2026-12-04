@@ -38,3 +38,8 @@ msg.install_fonts_sha_mismatch|SHA-256 mismatch for font: %s
 msg.install_fonts_skipped|Skipping bundled font installation.
 msg.install_fonts_cache_updated|Updated font cache in %s
 msg.uninstall_fonts_removed|Removed pnix fonts directory: %s
+msg.install_profiles_missing|pnix-profiles was not found at %s or %s. Place pnix-profiles alongside or inside pnix-cores, or set PNIX_PROFILES_ROOT.
+msg.install_profiles_prompt|Path to pnix-profiles directory (leave blank to skip):
+msg.install_profiles_skipped|Skipped linking pnix-profiles.
+msg.install_profiles_invalid|Directory does not look like pnix-profiles (missing cached_profiles/ or templates/): %s
+msg.install_profiles_linked|Linked pnix-profiles: %s -> %s

@@ -314,7 +314,54 @@ _install_bundled_fonts() {
   esac
 }
 
+_is_valid_profiles_dir() {
+  local d="${1:-}"
+  [ -d "$d" ] || return 1
+  [ -d "${d}/cached_profiles" ] || [ -d "${d}/templates" ] || [ -d "${d}/profiles" ]
+}
+
+_ensure_profiles_dir() {
+  local cand input expanded target
+  if [ -n "${PNIX_PROFILES_ROOT:-}" ] && _is_valid_profiles_dir "$PNIX_PROFILES_ROOT"; then
+    return 0
+  fi
+  for cand in "$REPO_DIR" "${REPO_DIR}/pnix-profiles" "${REPO_DIR}/../pnix-profiles"; do
+    if _is_valid_profiles_dir "$cand"; then
+      return 0
+    fi
+  done
+
+  log_warn_t msg.install_profiles_missing "${REPO_DIR}/pnix-profiles" "${REPO_DIR}/../pnix-profiles"
+  if ! _interactive; then
+    return 0
+  fi
+
+  printf '\n[?] %s ' "$(pnix_msg msg.install_profiles_prompt)"
+  read -r input || input=""
+  if [ -z "$input" ]; then
+    log_info_t msg.install_profiles_skipped
+    return 0
+  fi
+  expanded="$input"
+  # shellcheck disable=SC2088 # intentional literal tilde prefix match
+  case "$expanded" in
+    '~/'*) expanded="${TARGET_HOME:-${HOME}}/${expanded#~/}" ;;
+    '~') expanded="${TARGET_HOME:-${HOME}}" ;;
+  esac
+  if ! _is_valid_profiles_dir "$expanded"; then
+    log_warn_t msg.install_profiles_invalid "$expanded"
+    return 0
+  fi
+  target="$(cd -P "$expanded" && pwd -P)"
+  ln -sfn "$target" "${REPO_DIR}/pnix-profiles"
+  if [ "$SCOPE" = "user" ]; then
+    _give_back "${REPO_DIR}/pnix-profiles"
+  fi
+  log_info_t msg.install_profiles_linked "${REPO_DIR}/pnix-profiles" "$target"
+}
+
 _install_bundled_fonts
+_ensure_profiles_dir
 
 if [ "$SCOPE" = "user" ] && ! pnix_rc_dir_in_path "$BINDIR"; then
   log_info_t msg.install_path_hint "$BINDIR"
