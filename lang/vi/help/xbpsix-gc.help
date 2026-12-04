@@ -1,0 +1,38 @@
+## xbpsix-gc — Backend: xbps (Void Linux)
+
+Tìm các metapackage `pnix-<token>-*` mồ côi bằng `xbps-query`, gỡ bằng `xbps-remove`, dọn gói mồ côi/cache hệ thống, và tuỳ chọn dọn workspace `xbps-src`.
+
+### Truyền cờ backend (sau `--`)
+
+Đặt cờ `pnix-gc` trước `--`; các cờ sau `--` được chuyển tiếp tới `xbpsix-gc.sh`:
+
+```bash
+pnix-gc -n
+pnix-gc -y
+pnix-gc -f -u
+```
+
+### Các lệnh xbps được sử dụng
+
+| Lệnh | Vai trò |
+| --- | --- |
+| `xbps-query -m` | Liệt kê gói cài thủ công để lọc `pnix-<token>-*`. |
+| `xbps-query -oO` | Xem trước các gói mồ côi ở chế độ `--dry-run`. |
+| `xbps-remove -y` | Gỡ các metapackage pnix không còn trong danh sách hoạt động. |
+| `xbps-remove -yoO` | Dọn gói phụ thuộc mồ côi và xoá cache xbps. |
+
+### Lưu ý riêng của xbps
+
+- Giữ nguyên gói trợ giúp `-r<N>` khi profile cha còn hoạt động; `-f`/`--force` khớp mọi gói mang dạng pnix bất kể ownership token (đường khôi phục nếu mất state file).
+- Nếu tồn tại `$PNIX_SRC_DIR` (mặc định `~/void-packages`), `xbpsix-gc` hỏi 2 câu `[y/N]`:
+  1. Dọn thư mục build và repocache (`xbps-src clean` + `clean-repocache`).
+  2. Dọn sạch masterdir và distfiles cũ (`xbps-src zap` + `purge-distfiles`).
+  Cả hai mặc định là No; `-y` đồng ý cả hai, `--assume-no` từ chối cả hai (thắng `-y`), và không bao giờ xoá repo git gốc.
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường luôn chạy `pnix-gc`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force] [-y|--assume-no]
+```

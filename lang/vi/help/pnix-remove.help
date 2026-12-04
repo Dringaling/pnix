@@ -1,0 +1,55 @@
+# pnix-remove
+
+Tắt một hoặc nhiều profile, gỡ metapackage qua backend đang dùng, dọn file sở hữu/snapshot, và tuỳ chọn lưu trữ profile local vào `unused/` rồi chạy `pnix-gc`.
+
+- **Phạm vi:** Một hoặc nhiều profile (`<name>...`). Không bao giờ gỡ đệ quy các gói phụ thuộc (dọn gói mồ côi thuộc về `pnix-gc`).
+- **Tương tác:** Khi chạy trên TTY mà không truyền tên profile, mở picker chọn nhiều trong số các profile đang cài.
+
+## Cách dùng
+
+```bash
+pnix-remove [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
+```
+
+`<name>` có thể là tên profile trần hoặc đường dẫn tới file `.conf`.
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-u, --unused` | Chuyển định nghĩa profile local vào `local/unused/<distro>/` (profile upstream chỉ-đọc, không bao giờ bị di chuyển). |
+| `--gc` | Tự động chạy `pnix-gc` một lần sau khi gỡ xong toàn bộ. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự chấp nhận câu hỏi: xoá vĩnh viễn `OWNED_PATHS`, đưa `CONFIG_PATHS` vào thùng rác, và chạy `pnix-gc`. |
+| `--assume-no` | Từ chối câu hỏi: đưa `OWNED_PATHS` vào thùng rác, giữ `CONFIG_PATHS`, và bỏ qua `pnix-gc` (thắng `-y`). |
+| `--no-hooks` | Bỏ qua toàn bộ hook, câu hỏi `CONFIG_PATHS`, và dọn `OWNED_PATHS`; hỏi lại trước khi xoá snapshot. |
+| `--no-cleanup` | Chỉ gỡ metapackage và gói trợ giúp `-r<N>`; bỏ qua hook và dọn file, giữ snapshot cho `pnix-gc`. |
+| `-f, --force` | Bỏ qua lỗi lệch hash snapshot (vẫn từ chối snapshot là symlink, nhị phân hoặc khác chủ sở hữu). |
+| `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
+| `--` | Ngừng phân tích cờ của `pnix-remove` và chuyển nguyên phần sau `--` cho driver backend. |
+
+## Cách hoạt động
+
+- Phải chạy bằng người dùng thường (từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
+- Đọc từ snapshot đã niêm phong tại `$PNIX_STATE_DIR/<distro>/installed/<name>/` để chạy đúng hook và dọn đúng `OWNED_PATHS`/`CONFIG_PATHS` lúc cài. Nếu gói đã cài nhưng thiếu snapshot, sẽ đề nghị chạy `pnix-recover`.
+- Chạy backend driver trước; nếu backend lỗi thì symlink, snapshot và profile cached được giữ nguyên vẹn.
+- Sau khi backend thành công: xử lý `CONFIG_PATHS` (hỏi chuyển vào thùng rác, mặc định No) và `OWNED_PATHS` (`-y` xoá hẳn, `--assume-no` chuyển thùng rác, tương tác mặc định chuyển thùng rác), xoá snapshot, gỡ symlink trong `local/profiles/<distro>/`, và lưu trữ profile local nếu có `-u`.
+- Khi gỡ nhiều profile cùng lúc, từng profile được xử lý độc lập và `pnix-gc` chỉ chạy **một lần duy nhất** ở cuối lô.
+
+## Ví dụ
+
+```bash
+# Gỡ một profile (hỏi tương tác cho config/owned và GC)
+pnix-remove myapp
+
+# Gỡ nhiều profile, chuyển profile local vào unused/ và chạy GC 1 lần
+pnix-remove -u -y myapp old-tools
+
+# Bỏ qua lệch hash snapshot khi gỡ
+pnix-remove -f myapp
+
+# Chỉ gỡ metapackage, không chạy hook hay chạm tới file cấu hình
+pnix-remove --no-cleanup myapp
+
+# Truyền cờ riêng của backend sau `--` (xem mục backend phía dưới)
+pnix-remove myapp -- <backend-flags>
+```

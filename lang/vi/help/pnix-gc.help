@@ -1,0 +1,52 @@
+# pnix-gc
+
+Dọn symlink profile hỏng, metapackage pnix mồ côi, snapshot cũ, profile lưu trữ trong `unused/`, và gói mồ côi/cache của trình quản lý gói.
+
+- **Phạm vi:** Toàn hệ thống trên `local/profiles/<distro>/`, `$PNIX_STATE_DIR/<distro>/installed/`, `local/unused/<distro>/`, và gói backend.
+- **Tương tác:** Hỏi xác nhận `[y/N]` trước các bước dọn tuỳ chọn có tính xoá (mặc định No); nên chạy `-n` xem trước.
+
+## Cách dùng
+
+```bash
+pnix-gc [OPTIONS] [-- <backend-flags>...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-n, --dry-run` | Mô phỏng, chỉ in kế hoạch dọn dẹp mà không xoá gì. |
+| `-f, --force` | Dọn cả các gói dạng pnix mang ownership token khác (đường khôi phục nếu mất state file). |
+| `-u, --unused` | Xoá vĩnh viễn toàn bộ profile đã lưu trữ trong `local/unused/<distro>/`. |
+| `--prune` | Dọn snapshot của profile đã tắt/xoá định nghĩa cùng thư mục staging/broken còn sót. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự động chấp nhận các câu hỏi xác nhận. |
+| `--assume-no` | Tự động từ chối các câu hỏi xác nhận (thắng `-y`). |
+| `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
+| `--` | Chuyển phần cờ còn lại sang driver GC của backend. |
+
+## Cách hoạt động
+
+- Phải chạy bằng người dùng thường (từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
+- Quét xoá symlink hỏng trong `local/profiles/<distro>/` và di dời thư mục/file thật bị đặt nhầm tại đây về `local/cached_profiles/<distro>/` rồi gắn lại symlink.
+- Hợp nhất danh sách profile đang bật và snapshot hợp lệ làm danh sách hoạt động, sau đó gọi driver backend gỡ metapackage `pnix-<token>-*` mồ côi (giữ `-r<N>` khi profile cha còn bật) và dọn gói mồ côi/cache hệ thống.
+- Snapshot mồ côi loại 1 (gói đã bị gỡ) được dọn tự động; loại 2 (profile đã tắt/mất nguồn) và thư mục broken/staging cần cờ `--prune`.
+- Không bao giờ động tới `cached_profiles/` upstream.
+
+## Ví dụ
+
+```bash
+# Xem trước mọi thứ sẽ được dọn
+pnix-gc -n
+
+# Xem trước kể cả thư mục unused/ và snapshot cũ
+pnix-gc -n -u --prune
+
+# Dọn dẹp tiêu chuẩn
+pnix-gc
+
+# Dọn toàn bộ không hỏi (gồm unused/ và snapshot cũ)
+pnix-gc -u --prune -y
+
+# Dọn khôi phục sau khi mất state file / ownership token
+pnix-gc -f
+```

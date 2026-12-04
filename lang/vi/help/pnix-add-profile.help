@@ -1,0 +1,42 @@
+# pnix-add-profile
+
+Thêm gói vào cuối khối `DEPS` của một profile có sẵn. Là lệnh bọc an toàn của `pnix-update-profile` ở chế độ chỉ gộp (`--replace` bị từ chối có chủ đích).
+
+- **Phạm vi:** Một profile có sẵn (chỉ gộp thêm; không bao giờ xoá các gói cũ trong `DEPS`).
+- **Tương tác:** Hiển thị diff và hỏi xác nhận trước khi ghi file và trước khi cài đặt.
+
+## Cách dùng
+
+```bash
+pnix-add-profile [OPTIONS] <name> [package...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--packages <list>` | Danh sách gói phân tách bằng dấu phẩy hoặc xuống dòng. |
+| `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
+| `-y, --yes, --assume-yes, --no-confirm` | Bỏ qua câu hỏi xác nhận ghi và cài đặt. |
+| `-n, --dry-run` | Chỉ hiện diff, không sửa file nào. |
+| `--no-backup` | Không tạo bản sao lưu `<name>.conf.bak`. |
+| `--no-install` | Không hỏi chạy `pnix-install` sau khi cập nhật. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Uỷ quyền trực tiếp cho `pnix-update-profile` ở chế độ merge và từ chối `--replace` để tránh vô tình ghi đè danh sách gói và chú thích cũ.
+- Tự động fork profile upstream sang `local/cached_profiles/` trước khi sửa.
+
+## Ví dụ
+
+```bash
+# Thêm một gói vào profile
+pnix-add-profile office zathura
+
+# Xem trước thay đổi mà không ghi file
+pnix-add-profile -n office firefox
+
+# Thêm gói từ file không hỏi và không cài ngay
+pnix-add-profile -y --no-install --from-file extra.txt office
+```

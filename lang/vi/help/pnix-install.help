@@ -1,0 +1,58 @@
+# pnix-install
+
+Kiểm tra hợp lệ một hoặc nhiều profile, bật symlink trong `local/profiles/<distro>/`, và cài metapackage tương ứng thông qua backend đang dùng.
+
+- **Phạm vi:** Một hoặc nhiều profile (`<name>...`), hoặc toàn bộ profile đã bật với `-a`.
+- **Tương tác:** Khi chạy trên TTY mà không truyền tên profile, mở picker chọn nhiều trong số các profile đã bật. Chạy không tương tác bắt buộc truyền tên profile hoặc `-a`.
+
+## Cách dùng
+
+```bash
+pnix-install [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
+pnix-install -a [OPTIONS] [-- <backend-flags>...]
+```
+
+`<name>` có thể là tên profile trần (tự tìm trong enabled, local cached hoặc upstream cached) hoặc đường dẫn trực tiếp tới file `.conf`.
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-a, --all` | Cài toàn bộ profile đã bật trong `local/profiles/<distro>/` (không quét profile cached chưa bật). |
+| `-u, --update` | Cập nhật gói cho profile không đổi mà không build lại metapackage. |
+| `-l, --link` | Tạo symlink thư mục profile vừa cài vào thư mục làm việc hiện tại. |
+| `-o, --overwrite` | Ghi đè bản local cached cũ khi nhập `.conf` ngoài có nội dung khác mà không cần hỏi. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự chấp nhận câu hỏi (`WARNING`, cập nhật gói) mà không hỏi lại. |
+| `--assume-no` | Từ chối câu hỏi và bỏ qua cập nhật; thắng `-y` nếu truyền cả hai. |
+| `--no-hooks` | Bỏ qua toàn bộ hook vòng đời trong lần chạy này, ghi đè `HOOKS`/`HOOKS_DISABLE`. |
+| `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
+| `--` | Ngừng phân tích cờ của `pnix-install` và chuyển nguyên phần sau `--` cho driver backend. |
+
+## Cách hoạt động
+
+- Phải chạy bằng người dùng thường (`pnix` chỉ nâng quyền khi gọi trình quản lý gói; từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
+- Kiểm tra định dạng text-only, các trường bắt buộc (`NAME`, `VERSION`, `DESC`, `DEPS`), và cú pháp hook trước khi tác động hệ thống.
+- File `.conf` bên ngoài được chép vào `local/cached_profiles/<distro>/<name>/` (giữ nguyên file gốc) rồi tạo symlink bật trong `local/profiles/<distro>/<name>`.
+- Tính luỹ đẳng: profile không đổi sẽ bỏ qua bước build và hook (trừ `final_cleanup`). Dùng `-u` để cập nhật gói qua backend mà không build lại metapackage.
+- Đóng gói snapshot chỉ-đọc tại `$PNIX_STATE_DIR/<distro>/installed/<name>/` để `pnix-remove` và lần nâng cấp sau dọn đúng `OWNED_PATHS` và hooks.
+- Khi truyền nhiều profile hoặc `-a`, từng profile được xử lý độc lập; trả mã lỗi nếu có ít nhất 1 profile thất bại.
+- Nếu lỗi kiểm tra, hook hoặc backend, các symlink và file vừa nhập sẽ được hoàn tác.
+
+## Ví dụ
+
+```bash
+# Cài một profile theo tên
+pnix-install office
+
+# Cài nhiều profile trong một lệnh
+pnix-install -y brave office fonts
+
+# Cập nhật toàn bộ profile đã bật không cần hỏi
+pnix-install -a -u -y
+
+# Nhập file profile bên ngoài và gắn symlink tại thư mục hiện tại
+pnix-install -l ./myapp.conf
+
+# Truyền cờ riêng của backend sau `--` (xem mục backend phía dưới)
+pnix-install myapp -- <backend-flags>
+```

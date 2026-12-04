@@ -1,21 +1,23 @@
-# xbpsix-init (backend: xbps)
+## xbpsix-init — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-init` on Void Linux. Generates a profile directory (`<name>.conf` + `<name>-hooks.sh`) from a template, a cached profile, or a venv scan.
+Creates a Void Linux profile directory (`<name>.conf` and `<name>-hooks.sh`) from a template, a duplicated cached profile, or a Python venv scan.
 
-## Usage
+### xbps tools used
 
-    xbpsix-init [OPTIONS] [output] [template] [venv]
+| Tool | Role |
+| --- | --- |
+| `xlocate <lib.so>` | Resolves missing shared libraries found by `-v / --venv` into Void package names (falls back to commented hints when `xlocate` is unavailable). |
 
-## xbps tools used
+### xbps-specific notes
 
-    xlocate <lib.so>     Resolve a missing shared library to a package name.
+- Generated `.conf` files include commented examples for `REPOS` and `SRC_DEPS` (`xbps-src` builds; see `drivers/xbps/xbpsix-src.en.help`).
+- Template fallback order: `-t` / positional template -> `DEFAULT_TEMPLATE_NAME` -> first template in `templates/void/` -> built-in fallback.
+- Real files are stored in `local/cached_profiles/void/<name>/` and linked into `./<name>`; `pnix-init` never enables the profile in `local/profiles/void/` (run `pnix-install <name>` when ready).
 
-Run `xlocate -h` for the full flag list.
+### Direct driver invocation (dev/debug)
 
-## Backend notes
+Normal users always run `pnix-init`. To invoke the driver directly while developing or testing:
 
-- Offers to open the new profile in `pnix-edit` on interactive runs, then offers `Install <name> now? [y/N]` (default no).
-- Venv scanning uses `xlocate` to resolve missing `.so` libraries to packages.
-- The generated `.conf` documents `SRC_DEPS` (xbps-src source builds) and the auto-installed `xbps-src-tools` profile; see `xbpsix-src.en.help`.
-- Template resolution: `-t`/positional → `DEFAULT_TEMPLATE_NAME` → first non-hooks file in `templates/<distro>/` → built-in `FALLBACK_TEMPLATE`. The hooks stub comes from `pnix-profile-hooks.sh.template` when present.
-- Real profile: `local/cached_profiles/<distro>/<name>/<name>.conf` + optional `<name>-hooks.sh`; enabled symlink (created by `pnix-install`): `local/profiles/<distro>/<name>`; current-dir symlink: `./<name>`. `pnix-init` does not enable the profile.
+```bash
+drivers/xbps/xbpsix-init.sh [OPTIONS] [output] [template] [venv]
+```

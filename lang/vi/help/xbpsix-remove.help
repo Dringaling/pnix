@@ -1,0 +1,36 @@
+## xbpsix-remove — Backend: xbps (Void Linux)
+
+Gỡ metapackage `pnix-<token>-<NAME>` và các gói trợ giúp tiền đề `-r<N>` bằng `xbps-remove`.
+
+### Truyền cờ `xbps-remove` (sau `--`)
+
+Đặt cờ của `pnix-remove` **trước `--`** và cờ của `xbps-remove` **sau `--`**:
+
+```bash
+pnix-remove myapp -- -n
+pnix-remove -f -y myapp -- -F
+```
+
+| Cờ | Tác dụng |
+| --- | --- |
+| `-y, --yes` | Tự động đồng ý với câu hỏi của `xbps-remove`. |
+| `-F, --force` | Ép gỡ kể cả khi có gói khác phụ thuộc. |
+| `-n, --dry-run` | Chỉ mô phỏng thao tác gỡ, không xoá thật. |
+
+**Cờ bị chặn:** `-R`, `-Rs`, `-Rns` và `--recursive` bị từ chối tuyệt đối. `pnix-remove` không bao giờ gỡ đệ quy các gói phụ thuộc; dọn gói mồ côi thuộc về `pnix-gc`.
+
+Chạy `xbps-remove -h` để xem đầy đủ danh sách cờ gốc.
+
+### Lưu ý riêng của xbps
+
+- Gỡ `pnix-<token>-<NAME>` trước bằng `elevate xbps-remove -y` (bỏ qua gọn nếu chưa cài), rồi gỡ các gói trợ giúp `-r<N>` theo thứ tự giảm dần.
+- Xoá bản ghi build của gói và các gói `-r<N>` khỏi state file để lần `pnix-install` sau build mới lại sạch sẽ.
+- Các hook vòng đời (`pre_remove`, `post_remove`, `final_cleanup`) chạy quanh `xbps-remove` trừ khi bị tắt bởi `HOOKS=false`, `HOOKS_DISABLE`, hoặc `--no-hooks`.
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường luôn chạy `pnix-remove`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-remove.sh <duong-dan/profile.conf> [--no-hooks] [-- <co-xbps-remove>...]
+```

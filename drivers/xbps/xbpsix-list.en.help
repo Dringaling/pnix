@@ -1,20 +1,24 @@
-# xbpsix-list (backend: xbps)
+## xbpsix-list — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-list --installed` on Void Linux. Lists installed metapackages owned by this checkout (the `--installed` mode).
+Lists installed pnix metapackages on Void Linux for `pnix-list --installed`.
 
-## Usage
+### xbps commands used
 
-    xbpsix-list.sh
+| Command | Role |
+| --- | --- |
+| `xbps-query -m` | Enumerates manually installed packages and filters by `pnix-<token>-*`. |
+| `xbps-query <pkg>` | Checks package presence and version. |
 
-## xbps commands used
+### xbps-specific notes
 
-    xbps-query -m        List manually-installed packages.
-    xbps-query <pkg>     Check whether a package is installed.
+- Matches packages by ownership token (`pnix-<token>-*`) rather than metadata tags.
+- Hides `-r<N>` pre-requisite helper packages from the table.
+- `STATUS` shows `Active` when backed by an enabled profile, or `Unregistered` when the symlink was removed without running `pnix-remove`.
 
-Run `xbps-query -h` for the full flag list.
+### Direct driver invocation (dev/debug)
 
-## Backend notes
+Normal users run `pnix-list --installed`. To invoke the driver directly while developing or testing:
 
-- Enumerates manually-installed packages (`xbps-query -m`) and keeps those named `pnix-<token>-*`.
-- Hides pre-requisite helpers (`-r<N>`).
-- STATUS is Active when the metapackage is installed, Unregistered otherwise.
+```bash
+drivers/xbps/xbpsix-list.sh
+```

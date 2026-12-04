@@ -1,11 +1,13 @@
 # pnix-select
 
-Browse packages from the catalog, existing profile `DEPS`, and installed
-packages, then create or update a profile from the selection.
+Browse packages from the catalog, existing profile `DEPS`, or currently installed packages, then create or update a profile from your selection.
+
+- **Scope:** Candidate package browser; writes changes to one new or existing profile.
+- **Interactive:** On a TTY (without `--plain`), opens `fzf` multi-select with live dependency preview (`Tab` toggle, `Ctrl+A` all, `Shift+Up/Down` scroll preview) followed by a profile action menu.
 
 ## Usage
 
-```
+```bash
 pnix-select [OPTIONS]
 ```
 
@@ -13,38 +15,34 @@ pnix-select [OPTIONS]
 
 | Flag | Description |
 | --- | --- |
-| `--source <src>` | `catalog`, `profiles`, `installed`, or `all` (default). |
-| `--installed` | Same as `--source installed`. |
-| `--no-install` | Do not ask to install after writing. |
-| `--yes` | Do not ask for confirmation. |
-| `--plain` | Print the candidate table instead of opening the picker. |
+| `--source <src>` | Choose package source: `all` (default), `catalog`, `profiles`, or `installed`. |
+| `--installed` | Shorthand for `--source installed`. |
+| `--plain` | Print the candidate table instead of opening `fzf`. |
+| `--no-install` | Do not prompt to install the profile after creating or updating it. |
+| `-y, --yes, --assume-yes, --no-confirm` | Auto-accept confirmation prompts. |
 | `-h, --help` | Show this help. |
 
-## Actions
+## How it works
 
-After selecting packages:
-
-- **Create a new profile**: asks for name, description and extra tags; tags
-  from the selected catalog rows are included automatically.
-- **Add to an existing profile**: merges the packages into `DEPS`.
-- **Replace an existing profile**: replaces the whole `DEPS` block.
-- **Edit an existing profile**: opens `pnix-edit`; pnix does not write the file.
-
-A diff is shown before adding or replacing, and a `.bak` backup is created by
-default. Installing is delegated to `pnix-install`.
-
-Results open in fzf for filtering and preview. `PNIX_UI_PICKER=gum` is a
-legacy fallback; action menus, confirmations and inputs always use gum.
-In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
-cancels. Gum menus keep their built-in keys. Preview lists dependencies with a
-count; `Shift+↑`/`Shift+↓` scrolls it. Fields and order come from
-`pnix.fzf.conf`; special fields start with `@`.
+- After picking one or more packages, choose an action:
+  - **Create a new profile**: prompts for name, description, and extra tags (catalog tags are merged automatically).
+  - **Add to an existing profile**: merges selected packages into `DEPS` with a diff preview.
+  - **Replace an existing profile**: replaces the `DEPS` block with a diff preview and `.bak` backup.
+  - **Edit an existing profile**: opens `pnix-edit` without modifying files automatically.
+- Installation is always delegated to `pnix-install`.
 
 ## Examples
 
 ```bash
+# Browse all candidate packages interactively
 pnix-select
-pnix-select --source installed
+
+# Pick from packages already installed on this machine to build a profile
+pnix-select --installed
+
+# Print the catalog table without opening fzf
 pnix-select --plain --source catalog
-pnix-select --no-install
+
+# Build/update a profile without installing immediately
+pnix-select --no-install -y
 ```

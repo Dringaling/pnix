@@ -1,0 +1,45 @@
+# pnix-update-profile
+
+Cập nhật khối `DEPS` của một profile đã có theo chế độ gộp thêm (mặc định) hoặc thay thế toàn bộ danh sách (`--replace`).
+
+- **Phạm vi:** Một profile có sẵn (tự fork profile upstream sang `local/cached_profiles/` trước khi sửa).
+- **Tương tác:** Hiển thị unified diff và hỏi xác nhận `[y/N]` trước khi ghi file và trước khi chạy `pnix-install`.
+
+## Cách dùng
+
+```bash
+pnix-update-profile [OPTIONS] <name> [package...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--replace` | Thay thế toàn bộ khối `DEPS` thay vì gộp thêm. |
+| `--packages <list>` | Danh sách gói phân tách bằng dấu phẩy hoặc xuống dòng. |
+| `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
+| `--allow-empty` | Cho phép thay `DEPS` bằng danh sách rỗng. |
+| `-y, --yes, --assume-yes, --no-confirm` | Bỏ qua câu hỏi xác nhận ghi và cài đặt. |
+| `-n, --dry-run` | Chỉ hiện diff, không sửa file nào. |
+| `--no-backup` | Không tạo bản sao lưu `<name>.conf.bak`. |
+| `--no-install` | Không hỏi chạy `pnix-install` sau khi cập nhật. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Từ chối ghi lên template và mục đang lưu trong `unused/`.
+- Chế độ gộp giữ nguyên các dòng và chú thích sẵn có trong `DEPS`, chỉ thêm gói mới chưa trùng; `--replace` viết lại danh sách đã sắp xếp và loại trùng.
+- Mặc định tạo bản sao lưu `.bak`, kiểm tra bằng `bash -n`, và ghi file atomic.
+
+## Ví dụ
+
+```bash
+# Gộp thêm một gói vào profile có sẵn
+pnix-update-profile office zathura
+
+# Xem trước khi thay toàn bộ danh sách gói
+pnix-update-profile -n --replace office libreoffice zathura
+
+# Cập nhật từ file không hỏi và không cài ngay
+pnix-update-profile -y --no-install --from-file packages.txt office
+```

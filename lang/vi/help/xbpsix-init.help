@@ -1,0 +1,23 @@
+## xbpsix-init — Backend: xbps (Void Linux)
+
+Tạo thư mục profile cho Void Linux (`<name>.conf` và `<name>-hooks.sh`) từ mẫu template, nhân bản profile có sẵn, hoặc quét môi trường ảo Python venv.
+
+### Công cụ xbps được sử dụng
+
+| Công cụ | Vai trò |
+| --- | --- |
+| `xlocate <lib.so>` | Tra cứu thư viện chia sẻ bị thiếu khi dùng `-v / --venv` sang tên gói Void (nếu không có `xlocate`, ghi chú dưới dạng comment gợi ý). |
+
+### Lưu ý riêng của xbps
+
+- File `.conf` sinh ra có sẵn ví dụ chú thích cho `REPOS` và `SRC_DEPS` (build nguồn `xbps-src`, xem `drivers/xbps/xbpsix-src.en.help`).
+- Thứ tự tìm mẫu: `-t` / tham số vị trí -> `DEFAULT_TEMPLATE_NAME` -> mẫu đầu tiên trong `templates/void/` -> mẫu mặc định dựng sẵn.
+- File thật nằm tại `local/cached_profiles/void/<name>/` và gắn symlink `./<name>`; `pnix-init` không tự bật profile trong `local/profiles/void/` (chạy `pnix-install <name>` khi sẵn sàng).
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường luôn chạy `pnix-init`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-init.sh [OPTIONS] [output] [template] [venv]
+```

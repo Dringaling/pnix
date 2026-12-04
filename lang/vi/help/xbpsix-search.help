@@ -1,0 +1,23 @@
+## xbpsix-search — Backend: xbps (Void Linux)
+
+Trình trợ giúp nội bộ của `pnix-search` để tìm gói trên kho Void và tra cứu dependencies. Xuất TSV cho máy đọc và không vẽ giao diện tương tác.
+
+### Các lệnh xbps được sử dụng
+
+| Lệnh | Vai trò |
+| --- | --- |
+| `xbps-query -Rs <term>` | Tìm kiếm trên kho gói Void (`[*]` = đã cài, `[-]` = chưa cài). |
+| `xbps-query -x <pkg>` | Liệt kê dependencies của gói đã cài. |
+| `xbps-query -R -x <pkg>` | Dự phòng tra cứu dependencies từ kho khi gói chưa cài. |
+
+### Định dạng đầu ra
+
+- `--term <tu-khoa>` in TSV 6 cột: `repo<TAB>package<TAB>description<TAB>-<TAB>yes|no<TAB>-` (tách phiên bản bằng `^(.+)-([0-9][^-]*)$`).
+- `--deps <goi>` in mỗi dependency một dòng (được `pnix-search` cache lại).
+
+### Gọi trực tiếp driver (dev/debug)
+
+```bash
+drivers/xbps/xbpsix-search.sh --term <tu-khoa-tieng-anh>
+drivers/xbps/xbpsix-search.sh --deps <ten-goi>
+```

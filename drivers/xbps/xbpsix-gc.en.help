@@ -1,46 +1,38 @@
-# xbpsix-gc (backend: xbps)
+## xbpsix-gc — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-gc` on Void Linux. Invoked by the frontend; not usually called directly.
+Finds orphaned `pnix-<token>-*` metapackages via `xbps-query`, removes them via `xbps-remove`, cleans system orphans/cache, and optionally cleans an `xbps-src` workspace.
 
-## Usage
+### Passing backend flags (after `--`)
 
-    xbpsix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run] [--force]
-                 [-y | --assume-yes | --no-confirm | --assume-no]
+Put `pnix-gc` flags before `--`. Extra flags after `--` are forwarded to `xbpsix-gc.sh`:
 
-    # via the frontend:
-    pnix-gc -y
-    pnix-gc --no-confirm
-    pnix-gc --assume-no
+```bash
+pnix-gc -n
+pnix-gc -y
+pnix-gc -f -u
+```
 
-## Options
+### xbps commands used
 
-    --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
-    -n, --dry-run        Simulate only; print planned changes.
-    -f, --force          Also remove pnix-looking packages with a different ownership token.
-    -y, --yes, --assume-yes, --no-confirm
-                         Answer "yes" to both xbps-src cleanup questions.
-    --assume-no          Answer "no" to both (wins over the yes flags).
-    -h, --help           Show this help message.
+| Command | Role |
+| --- | --- |
+| `xbps-query -m` | List manually installed packages to find `pnix-<token>-*` entries. |
+| `xbps-query -oO` | Preview orphaned packages in `--dry-run` mode. |
+| `xbps-remove -y` | Remove orphaned pnix metapackages not in the active set. |
+| `xbps-remove -yoO` | Remove orphaned dependencies and clean the xbps cache. |
 
-## xbps commands used
+### xbps-specific notes
 
-    xbps-query -m        List manually-installed packages.
-    xbps-query -oO       List orphaned packages.
-    xbps-remove -y       Remove a package.
-    xbps-remove -yoO     Remove orphans and clean the cache.
+- Keeps `-r<N>` helpers while their parent profile remains active; `-f`/`--force` matches pnix-shaped packages with any ownership token (recovery path if the state file was lost).
+- If `$PNIX_SRC_DIR` (default `~/void-packages`) exists, `xbpsix-gc` asks two `[y/N]` prompts:
+  1. Clean build directory and repocache (`xbps-src clean` + `clean-repocache`).
+  2. Purge masterdir and old distfiles (`xbps-src zap` + `purge-distfiles`).
+  Both default to No; `-y` accepts both, `--assume-no` declines both (wins over `-y`), and the git clone itself is never deleted.
 
-Run `xbps-query -h` / `xbps-remove -h` for the full flag list.
+### Direct driver invocation (dev/debug)
 
-## What it does
+Normal users always run `pnix-gc`. To invoke the driver directly while developing or testing:
 
-1. Enumerates manually-installed packages (`xbps-query -m`).
-2. Keeps only packages named `pnix-<token>-*`; `--force` accepts any token.
-3. Keeps `-r<N>` helpers while their parent profile is still active.
-4. Removes metapackages not in --active-list via `xbps-remove -y` and drops their build records from `.pnix.state`.
-5. Cleans orphans and cache via `xbps-remove -yoO`.
-6. When a xbps-src checkout exists, asks two questions: (a) clean the build
-   directory (`xbps-src clean` + `clean-repocache`), (b) purge the masterdir,
-   old distfiles and binpkgs (`zap` + `purge-distfiles`). Both default to No;
-   `-y`/`--yes`/`--assume-yes`/`--no-confirm` accept both, `--assume-no`
-   declines both (and wins if a yes flag is also given), and `PNIX_NO_PROMPT=1`
-   skips the prompts answering No. The clone is never deleted.
+```bash
+drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force] [-y|--assume-no]
+```

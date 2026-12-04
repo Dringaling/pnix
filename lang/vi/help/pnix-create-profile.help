@@ -1,0 +1,52 @@
+# pnix-create-profile
+
+Tạo thư mục profile local mới (`<name>.conf` + `<name>-hooks.sh`) từ danh sách tên gói truyền qua dòng lệnh hoặc từ file.
+
+- **Phạm vi:** Tạo 1 profile mới trong `local/cached_profiles/<distro>/<name>/` (tạo symlink bật trong `local/profiles/` trừ khi truyền `--no-enable`).
+- **Tương tác:** Hỏi tên profile nếu thiếu và hỏi `[y/N]` chạy `pnix-install` sau khi tạo (bỏ qua bằng `--no-install` hoặc `-y`).
+
+## Cách dùng
+
+```bash
+pnix-create-profile [OPTIONS] <name> [package...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--desc <text>` | Mô tả ngắn (mặc định: `Metapackage dependencies for <name>`). |
+| `--tags <list>` | Tag bổ sung; luôn tự thêm `pnix metapackage`. |
+| `--packages <list>` | Danh sách tên gói phân tách bằng dấu phẩy hoặc xuống dòng (gộp với tham số vị trí). |
+| `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
+| `--template <file>` | File template `.conf` tuỳ chọn. |
+| `--hooks-template <file>` | File template hooks tuỳ chọn. |
+| `--no-enable` | Chỉ tạo trong `local/cached_profiles/`, không tạo symlink bật. |
+| `--local-link <dir>` | Tạo thêm symlink thư mục profile vào `<dir>`. |
+| `--allow-empty` | Cho phép tạo profile với khối `DEPS` rỗng. |
+| `--edit` | Mở profile vừa tạo trong `pnix-edit`. |
+| `-q, --quiet` | Ẩn tóm tắt sau khi tạo. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý câu hỏi cài đặt sau khi tạo. |
+| `-n, --dry-run` | Chỉ in đường dẫn và danh sách gói dự kiến, không ghi file. |
+| `--no-install` | Không hỏi cài đặt sau khi tạo. |
+| `--no-backup` | Dành riêng để đồng nhất cờ với lệnh cập nhật. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Ghi `DEPS` theo kiểu atomic và kiểm tra cú pháp file `.conf` sinh ra bằng `bash -n`.
+- Không tạo symlink trong thư mục hiện tại trừ khi truyền `--local-link`.
+- Mọi thao tác cài đặt đều uỷ quyền cho `pnix-install -y <name>`.
+
+## Ví dụ
+
+```bash
+# Tạo profile từ danh sách gói và chưa cài ngay
+pnix-create-profile office libreoffice zathura --desc "Office tools" --no-install
+
+# Xem trước kế hoạch tạo profile từ file danh sách gói
+pnix-create-profile -n dev-cli --from-file packages.txt --tags cli
+
+# Tạo im lặng trong cached_profiles (dùng cho script và pnix-flow)
+pnix-create-profile my-tools --packages "ripgrep,fd" --no-enable --no-install -q
+```

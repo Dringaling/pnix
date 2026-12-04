@@ -1,0 +1,49 @@
+## xbpsix-install — Backend: xbps (Void Linux)
+
+Đóng gói metapackage `.xbps` nội bộ bằng `xbps-create`, tạo chỉ mục với `xbps-rindex`, rồi cài đặt bằng `xbps-install`.
+
+### Truyền cờ `xbps-install` (sau `--`)
+
+Đặt cờ của `pnix-install` **trước `--`** và cờ của `xbps-install` **sau `--`**:
+
+```bash
+pnix-install myapp -- -Suy
+pnix-install -a -- -Su
+pnix-install fcitx5-lotus -- -f
+```
+
+| Cờ | Tác dụng |
+| --- | --- |
+| `-S, --sync` | Đồng bộ chỉ mục kho gói từ xa trước khi cài. |
+| `-u, --update` | Cập nhật các gói đã cài trong cùng giao dịch. |
+| `-y, --yes` | Tự động đồng ý với câu hỏi của `xbps-install`. |
+| `-f, --force` | Ép cài lại metapackage. |
+| `-R <repo>` | Thêm URL hoặc đường dẫn kho gói phụ. |
+| `-n, --dry-run` | Chỉ mô phỏng thao tác của `xbps-install`, không cài thật. |
+
+Chạy `xbps-install -h` để xem đầy đủ danh sách cờ gốc.
+
+### Các trường profile riêng cho xbps
+
+| Trường | Mục đích |
+| --- | --- |
+| `ARCH` | Kiến trúc mục tiêu cho `xbps-create` (mặc định: `noarch`). |
+| `REPOS` | Danh sách kho gói phụ truyền vào `xbps-install` (cũng dùng khi chạy `-u`). |
+| `SRC_DEPS` | Gói build từ template Void qua `drivers/xbps/xbpsix-src.sh` trước metapackage; tự động cài `xbps-src-tools` và đánh dấu gói vừa build là phụ thuộc tự động. |
+| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `BUILT_WITH`, `COMPRESSION` | Truyền thẳng cho `xbps-create`. |
+| `LICENSE` | Mã SPDX đơn truyền qua `-l` (mặc định: `CC0-1.0`). |
+
+### Lưu ý riêng của xbps
+
+- Quá trình build diễn ra trong `${TMPDIR:-/tmp}/pnix-build-XXXXXX` và tự dọn khi thoát.
+- Tên gói trần trong `DEPS` được chuẩn hóa thành `<pkg>>=0`; phiên bản dùng dạng `<VERSION>.<epoch>_<rev>` để nâng cấp tại chỗ.
+- Các giai đoạn `PRE_DEPS` (tách bằng dòng `---`) được đóng gói thành `pnix-<token>-<NAME>-r<N>` và cài từng giao dịch một trước gói chính.
+- Với profile không đổi, `-u`/`--update` (hoặc đồng ý cập nhật) chạy `xbps-install -Suy` kèm `REPOS` của profile mà không build lại metapackage.
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường luôn chạy `pnix-install`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-install.sh <duong-dan/profile.conf> [--no-hooks] [-- <co-xbps-install>...]
+```

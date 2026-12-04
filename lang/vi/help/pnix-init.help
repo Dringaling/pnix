@@ -1,0 +1,46 @@
+# pnix-init
+
+Khởi tạo workspace pnix nội bộ và tạo một thư mục profile mới (`<name>.conf` + `<name>-hooks.sh`) từ mẫu template, nhân bản profile có sẵn, hoặc quét môi trường ảo Python venv.
+
+- **Phạm vi:** Tạo 1 profile mới trong `local/cached_profiles/<distro>/<name>/` (không tự bật symlink).
+- **Tương tác:** Đề nghị mở profile mới bằng `pnix-edit` (mặc định có), sau đó hỏi `Install <name> now? [y/N]` (mặc định không).
+
+## Cách dùng
+
+```bash
+pnix-init [OPTIONS] [output] [template] [venv]
+```
+
+Các tham số vị trí lần lượt tương ứng với `-o`, `-t`, và `-v`.
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-o, --output <name>` | Tên profile (mặc định theo tên thư mục hiện tại). Lưu tại `local/cached_profiles/<distro>/<name>/<name>.conf`. |
+| `-t, --template <name>` | Chọn template làm mẫu (mặc định theo `DEFAULT_TEMPLATE_NAME`, rồi mẫu đầu tiên tìm thấy). |
+| `-d, --duplicate <name>` | Nhân bản thư mục profile có sẵn (conf + hooks) sang tên mới, tự cập nhật `NAME` và `DESC`. |
+| `-v, --venv <path>` | Quét môi trường ảo Python tìm thư viện chia sẻ bị thiếu và gợi ý gói vào `DEPS`. |
+| `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
+
+## Cách hoạt động
+
+- Phải chạy bằng người dùng thường (từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
+- Tự tạo `local/cached_profiles/<distro>/`, `local/profiles/<distro>/`, `local/unused/<distro>/` và state file theo distro (`$PNIX_STATE_DIR/<distro>/state`) kèm ownership token duy nhất.
+- Tạo `<name>/<name>.conf` và file mẫu `<name>-hooks.sh` trong `local/cached_profiles/<distro>/`, đồng thời tạo symlink tiện lợi `./<name>` ở thư mục hiện tại.
+- **Không** tự bật profile trong `local/profiles/<distro>/`; chạy `pnix-install <name>` khi sẵn sàng cài.
+- Tự chuyển đổi file phẳng `<name>.conf` sẵn có ở thư mục hiện tại sang cấu trúc thư mục khuyến nghị.
+- Tắt lời mời mở editor bằng `PNIX_EDIT_AFTER_INIT=0` hoặc `PNIX_NO_PROMPT=1`. Dùng `pnix-list` để duyệt các profile và template hiện có.
+
+## Ví dụ
+
+```bash
+# Tạo profile lấy tên theo thư mục hiện tại
+pnix-init
+
+# Tạo profile từ template cụ thể và quét thư mục .venv
+pnix-init -t base -v .venv -o ml-stack
+
+# Nhân bản một profile có sẵn để tùy biến riêng
+pnix-init -d office -o my-office
+```

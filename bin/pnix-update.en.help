@@ -1,48 +1,48 @@
 # pnix-update
 
-Fast-forward the pnix-cores and pnix-profiles git checkouts.
+Update `pnix-cores` and `pnix-profiles` safely, automatically detecting git checkouts (fast-forward pull) or release tarball installations (verified GitHub Release upgrade).
+
+- **Scope:** Updates the `pnix-cores` and `pnix-profiles` installations (never touches the meta repository, submodule pointers, `local/`, or `.pnix.local.config`).
+- **Interactive:** Reports incoming updates and asks `[y/N]` before applying unless `-y` is given.
 
 ## Usage
 
-    pnix-update [OPTIONS]
+```bash
+pnix-update [OPTIONS]
+```
 
 ## Options
 
-    --check          Only report whether updates are available; exit 1 when behind.
-    -n, --dry-run    Fetch and print incoming commits without pulling.
-    -y, --yes, --assume-yes, --no-confirm
-                     Assume "yes" for confirmation prompts.
-    --assume-no      Assume "no" (wins over the yes flags).
-    --no-cores       Do not update pnix-cores.
-    --no-profiles    Do not update pnix-profiles.
-    --no-sync        Do not offer pnix-profile-sync after a profile update.
-    -q, --quiet      Reduce output.
-    -h, --help       Show this help message.
+| Flag | Description |
+| --- | --- |
+| `--check` | Check for updates without applying; exits `1` when updates are available. |
+| `-n, --dry-run` | Show incoming updates without modifying files. |
+| `-y, --yes, --assume-yes, --no-confirm` | Apply available updates without prompting. |
+| `--assume-no` | Decline applying updates (wins over `-y`). |
+| `--no-cores` | Skip updating `pnix-cores`. |
+| `--no-profiles` | Skip updating `pnix-profiles`. |
+| `--no-sync` | Do not offer `pnix-profile-sync --check` after updating profiles. |
+| `-q, --quiet` | Reduce output. |
+| `-h, --help` | Show this help. |
 
-## What it does
+## How it works
 
-1. Must run as your normal user.
-2. Fetches the configured remote for each enabled repository.
-3. Reports incoming commits.
-4. Refuses to update a repository with tracked local changes, or one that has
-   diverged from its upstream.
-5. Pulls with `git merge --ff-only` after confirmation.
-6. After a profile update, offers to run `pnix-profile-sync --check` when local
-   profiles exist.
-
-It never runs `git reset`, `git stash`, `git clean`, or `sudo`, and it does not
-update the private meta repository or submodule pointers.
-
-## Auto-check
-
-Every pnix command except `pnix-update` checks for updates at most once per
-`PNIX_SELF_UPDATE_INTERVAL` hours (default 24). It only fetches, prints a notice,
-and asks before pulling. Disable it with `PNIX_SELF_UPDATE_CHECK=0` or make it
-notice-only with `PNIX_SELF_UPDATE_PROMPT=0`.
+- **Git checkout mode** (`.git` present): fetches the configured remote, refuses dirty tracked files or diverged history, and pulls with `git merge --ff-only`. Never runs `reset`, `stash`, `clean`, or `sudo`.
+- **Release tarball mode** (`MANIFEST` present without `.git`): queries the latest GitHub Release of `PNIX_SELF_UPDATE_RELEASE_REPO`, verifies `.sha256` checksums and tar paths, atomically swaps directories while preserving `.pnix.local.config` and `pnix-profiles/local/`, and rolls back on failure.
+- Other pnix commands perform a throttled background check at most once every `PNIX_SELF_UPDATE_INTERVAL` hours (default `24`; set `PNIX_SELF_UPDATE_CHECK=0` to disable or `PNIX_SELF_UPDATE_PROMPT=0` for notice-only).
 
 ## Examples
 
-    pnix-update --check
-    pnix-update --dry-run
-    pnix-update -y
-    pnix-update --no-profiles
+```bash
+# Check whether updates are available
+pnix-update --check
+
+# Preview updates without changing anything
+pnix-update -n
+
+# Apply all updates non-interactively
+pnix-update -y
+
+# Update only pnix-cores (skip profiles)
+pnix-update --no-profiles
+```

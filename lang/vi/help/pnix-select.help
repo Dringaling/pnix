@@ -1,0 +1,48 @@
+# pnix-select
+
+Duyệt các gói từ catalog, `DEPS` của profile có sẵn, hoặc các gói đang cài trên máy, rồi tạo mới hoặc cập nhật một profile từ lựa chọn đó.
+
+- **Phạm vi:** Trình duyệt chọn gói; ghi thay đổi vào một profile mới hoặc có sẵn.
+- **Tương tác:** Trên TTY (khi không có `--plain`), mở `fzf` chọn nhiều kèm xem trước phụ thuộc (`Tab` chọn, `Ctrl+A` chọn hết, `Shift+Up/Down` cuộn xem trước) rồi mở menu thao tác profile.
+
+## Cách dùng
+
+```bash
+pnix-select [OPTIONS]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--source <src>` | Chọn nguồn gói: `all` (mặc định), `catalog`, `profiles`, hoặc `installed`. |
+| `--installed` | Viết tắt của `--source installed`. |
+| `--plain` | In bảng danh sách gói thay vì mở `fzf`. |
+| `--no-install` | Không hỏi cài đặt profile sau khi tạo hoặc cập nhật. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự động đồng ý các bước xác nhận. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Sau khi chọn một hoặc nhiều gói, bạn chọn một hành động:
+  - **Tạo profile mới**: hỏi tên, mô tả và tag phụ (tag từ catalog được tự động gộp vào).
+  - **Thêm vào profile có sẵn**: gộp gói vào `DEPS` kèm xem trước diff.
+  - **Thay thế profile có sẵn**: viết lại toàn bộ khối `DEPS` kèm xem trước diff và sao lưu `.bak`.
+  - **Sửa profile có sẵn**: mở `pnix-edit` mà không tự ghi đè file.
+- Mọi bước cài đặt đều uỷ quyền cho `pnix-install`.
+
+## Ví dụ
+
+```bash
+# Duyệt toàn bộ gói khả dụng tương tác
+pnix-select
+
+# Chọn từ các gói đang cài sẵn trên máy để đóng thành profile
+pnix-select --installed
+
+# In bảng catalog không mở fzf
+pnix-select --plain --source catalog
+
+# Tạo/cập nhật profile không cài ngay
+pnix-select --no-install -y
+```

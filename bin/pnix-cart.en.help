@@ -1,31 +1,55 @@
 # pnix-cart
 
-Inspect and maintain the profile cart saved in `PNIX_CART_FILE`.
+Inspect and maintain the saved profile cart file configured via `PNIX_CART_FILE`.
 
-The cart contains profile names only. `pnix-cart` never installs anything and
-never loads the cart into a `pnix-flow` session.
+- **Scope:** Manages entries in the saved cart file only; never installs or removes system packages.
+- **Interactive:** Only `clear` prompts `[y/N]` unless `-y` is passed; all other subcommands are non-interactive.
 
 ## Usage
 
-    pnix-cart [list] [--tsv]
-    pnix-cart path
-    pnix-cart clear [--yes]
-    pnix-cart remove <profile>...
-    pnix-cart prune
+```bash
+pnix-cart [list] [--tsv]
+pnix-cart path
+pnix-cart clear [-y]
+pnix-cart remove <profile>...
+pnix-cart prune
+```
 
-## Commands
+## Options
 
-| Command | Description |
+| Flag | Description |
 | --- | --- |
-| `list` | Print profile names; `--tsv` prints `name<TAB>origin<TAB>note`. |
-| `path` | Print the resolved cart file path. |
-| `clear` | Ask before clearing the cart; `--yes` skips the prompt. |
-| `remove <profile>...` | Remove profiles by name. |
-| `prune` | Remove profiles that are already installed. |
+| `--tsv` | With `list`, print full 3-column TSV (`name<TAB>origin<TAB>note`) instead of names only. |
+| `-y, --yes, --assume-yes, --no-confirm` | With `clear`, empty the cart without asking for confirmation. |
+| `-h, --help` | Show this help. |
 
-## Notes
+## Subcommands
 
-- Unset `PNIX_CART_FILE` means the cart is session-only; `list` prints nothing.
-- `PNIX_CART_FILE=none` disables persistence.
-- `pnix-flow` asks whether to reuse or reset an existing cart before starting.
-- The file is written atomically with mode `600`.
+| Subcommand | Description |
+| --- | --- |
+| `list` | Print queued profile names (default when no subcommand is given). |
+| `path` | Print the resolved `PNIX_CART_FILE` path (exits non-zero when unset or `none`). |
+| `clear` | Empty the cart file after `[y/N]` confirmation. |
+| `remove <profile>...` | Delete one or more profile names from the cart. |
+| `prune` | Remove profiles from the cart that are already installed. |
+
+## How it works
+
+- Cart files store profile names only and are written atomically with mode `0600`.
+- When `PNIX_CART_FILE` is unset or `none`, carts are session-only and `list` prints nothing.
+
+## Examples
+
+```bash
+# List profiles currently queued in the saved cart
+pnix-cart
+
+# Remove two entries from the cart
+pnix-cart remove office brave
+
+# Drop profiles that are already installed
+pnix-cart prune
+
+# Clear the cart without prompting
+pnix-cart clear -y
+```

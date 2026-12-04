@@ -1,45 +1,49 @@
-# xbpsix-install (backend: xbps)
+## xbpsix-install — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-install` on Void Linux. Builds a metapackage with `xbps-create`, indexes it with `xbps-rindex`, then installs it with `xbps-install`.
+Builds a local `.xbps` metapackage with `xbps-create`, indexes it with `xbps-rindex`, and installs it with `xbps-install`.
 
-## Usage
+### Passing xbps-install flags (after `--`)
 
-    xbpsix-install <profile.conf> [--no-hooks] [-- xbps-install-flags]
+Put `pnix-install` options before `--` and `xbps-install` options after `--`:
 
-    --no-hooks   Skip all hooks for this run (wins over HOOKS/HOOKS_DISABLE).
+```bash
+pnix-install myapp -- -Suy
+pnix-install -a -- -Su
+pnix-install fcitx5-lotus -- -f
+```
 
-## xbps-install flags (after `--`)
+| Flag | Effect |
+| --- | --- |
+| `-S, --sync` | Sync remote repository indexes before installing. |
+| `-u, --update` | Upgrade installed packages during the transaction. |
+| `-y, --yes` | Assume yes to `xbps-install` prompts. |
+| `-f, --force` | Force reinstall of the metapackage. |
+| `-R <repo>` | Add an extra repository URL or path. |
+| `-n, --dry-run` | Show what `xbps-install` would do without changing packages. |
 
-    -S, --sync        Sync repository index before installing.
-    -y, --yes         Assume yes to all questions.
-    -u, --update      Update installed packages.
-    -f, --force       Force reinstall.
-    -R <repo>         Add an extra repository.
-    -n, --dry-run     Show what would be done without doing it.
+Run `xbps-install -h` for the complete list of native flags.
 
-Run `xbps-install -h` for the full list.
+### xbps-specific profile fields
 
-## Profile fields
+| Field | Purpose |
+| --- | --- |
+| `ARCH` | Target architecture for `xbps-create` (default: `noarch`). |
+| `REPOS` | Extra repositories passed to `xbps-install` (also used during `-u` update-only runs). |
+| `SRC_DEPS` | Packages built from Void templates via `drivers/xbps/xbpsix-src.sh` before the metapackage; auto-provisions `xbps-src-tools` and marks built packages as automatic dependencies. |
+| `LONG_DESC`, `MAINTAINER`, `HOMEPAGE`, `CONFLICTS`, `PROVIDES`, `REPLACES`, `BUILT_WITH`, `COMPRESSION` | Forwarded to `xbps-create`. |
+| `LICENSE` | Single SPDX identifier passed as `-l` (default: `CC0-1.0`). |
 
-    NAME, VERSION, DESC, DEPS    Required.
-    ARCH                         Default: noarch.
-    REPOS                        Extra repositories passed to xbps-install.
-    PRE_DEPS                     Ordered pre-requisite stages, separated by a `---` line.
-    TAGS                         Default: "pnix metapackage".
-    LONG_DESC, MAINTAINER, HOMEPAGE, CONFLICTS, PROVIDES, REPLACES, BUILT_WITH, COMPRESSION
-                                 Forwarded to xbps-create.
-    LICENSE                      Single SPDX identifier (default: CC0-1.0), passed as `-l`.
-                                 Invalid values fall back to CC0-1.0 with a warning.
-    HOOKS                        Run hooks (default: true); false disables all.
-    HOOKS_DISABLE                Space-separated hooks to skip (default: none).
+### xbps-specific notes
 
-## Behavior
+- Builds happen in `${TMPDIR:-/tmp}/pnix-build-XXXXXX` and are cleaned up on exit.
+- Bare package names in `DEPS` are normalized to `<pkg>>=0`; versioned metapackages use `<VERSION>.<epoch>_<rev>` so upgrades happen in place.
+- Pre-requisite stages (`PRE_DEPS` separated by `---`) build and install as `pnix-<token>-<NAME>-r<N>` one transaction per stage before the main package.
+- For an unchanged profile, `-u`/`--update` (or answering yes to the update prompt) runs `xbps-install -Suy` with the profile's `REPOS` without rebuilding the metapackage.
 
-- Builds in ${TMPDIR:-/tmp}/pnix-build-XXXXXX (removed via trap).
-- Normalizes DEPS: strips comments/blank lines, appends `>=0` to bare names.
-- Installs the metapackage as `pnix-<token>-<NAME>`, versioned `<VERSION>.<epoch>_<rev>` (a new version every build, so upgrades happen without FORCE).
-- On an unchanged profile, `-u`/`--update` (or an interactive yes) runs `xbps-install -Suy` with the profile's `REPOS`, without rebuilding the metapackage; other flags after `--` are forwarded.
-- Adds the ownership tag `pnix-<token>` to TAGS (metadata only; the name is the identity).
-- Pre-requisite stages are built as `pnix-<token>-<NAME>-r<N>` and installed first, one transaction per stage (create -> rindex -> install), so a stage can enable repositories used by later stages.
-- When `SRC_DEPS` is set, installs the auto-provisioned `xbps-src-tools` profile and builds/installs each source package with `drivers/xbps/xbpsix-src.sh` before the metapackage; source names are added to `DEPS` and marked as automatic dependencies, so they are not reported as manual installs and `pnix-gc` can clean them up.
-- `HOOKS` (default true) controls all hooks: `HOOKS=false` or `--no-hooks` skips them and logs a warning when hooks exist. `HOOKS_DISABLE` skips individual hooks. When enabled, loads `<name>-hooks.sh` from the profile directory when present, then runs `pre_install`/`pre_upgrade` before the build and `post_install`/`post_upgrade` after it; `final_cleanup` runs on exit. Inline hooks in the `.conf` still work but the hooks file wins. Inside the hook `NAME` is the profile name and `PKG_NAME` the installed package name.
+### Direct driver invocation (dev/debug)
+
+Normal users always run `pnix-install`. To invoke the driver directly while developing or testing:
+
+```bash
+drivers/xbps/xbpsix-install.sh <path/to/profile.conf> [--no-hooks] [-- <xbps-install-flags>...]
+```

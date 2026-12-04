@@ -1,35 +1,23 @@
-# xbpsix-search (backend: xbps)
+## xbpsix-search — Backend: xbps (Void Linux)
 
-Repository search driver for `pnix-search`. It returns tab-separated rows and
-does not draw any UI.
+Internal repository search and dependency lookup helper for `pnix-search`. Prints machine-readable TSV rows and never renders interactive UI.
 
-## Usage
+### xbps commands used
 
+| Command | Role |
+| --- | --- |
+| `xbps-query -Rs <term>` | Searches the remote Void repository (`[*]` = installed, `[-]` = not installed). |
+| `xbps-query -x <pkg>` | Lists dependencies of an installed package. |
+| `xbps-query -R -x <pkg>` | Falls back to repository metadata when `<pkg>` is not installed. |
+
+### Output format
+
+- `--term <keyword>` prints 6-column TSV: `repo<TAB>package<TAB>description<TAB>-<TAB>yes|no<TAB>-` (version stripped via `^(.+)-([0-9][^-]*)$`).
+- `--deps <package>` prints one dependency name per line (cached by `pnix-search`).
+
+### Direct driver invocation (dev/debug)
+
+```bash
+drivers/xbps/xbpsix-search.sh --term <english-keyword>
+drivers/xbps/xbpsix-search.sh --deps <package>
 ```
-xbpsix-search.sh --term <english-keyword>
-xbpsix-search.sh --deps <package>
-```
-
-## xbps commands used
-
-```
-xbps-query -Rs <term>
-xbps-query -x <package>        # installed dependencies
-xbps-query -R -x <package>     # repository dependencies (fallback)
-```
-
-`[*]` means installed, `[-]` means not installed. The driver strips the version
-and prints:
-
-```
-repo<TAB>package<TAB>description<TAB>-<TAB>yes|no<TAB>-
-```
-
-## Notes
-
-- Run one query per English keyword; `pnix-search` merges the results.
-- Package names may contain hyphens; the version is split with
-  `^(.+)-([0-9][^-]*)$`.
-- Missing `xbps-query` is reported by the frontend.
-- `--deps` prints one dependency per line and is called by
-  `pnix_search_package_deps`; the frontend caches the result.

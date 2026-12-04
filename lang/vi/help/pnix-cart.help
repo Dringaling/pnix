@@ -1,0 +1,55 @@
+# pnix-cart
+
+Xem và bảo trì file giỏ profile đã lưu theo biến `PNIX_CART_FILE`.
+
+- **Phạm vi:** Chỉ thao tác trên file giỏ đã lưu; không bao giờ cài hoặc gỡ gói hệ thống.
+- **Tương tác:** Chỉ lệnh con `clear` hỏi xác nhận `[y/N]` trừ khi có `-y`; các lệnh còn lại chạy thẳng không tương tác.
+
+## Cách dùng
+
+```bash
+pnix-cart [list] [--tsv]
+pnix-cart path
+pnix-cart clear [-y]
+pnix-cart remove <profile>...
+pnix-cart prune
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--tsv` | Đi kèm `list`, in đủ 3 cột TSV (`name<TAB>origin<TAB>note`) thay vì chỉ tên. |
+| `-y, --yes, --assume-yes, --no-confirm` | Đi kèm `clear`, xoá sạch giỏ không cần hỏi. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Lệnh con
+
+| Lệnh con | Mô tả |
+| --- | --- |
+| `list` | In tên các profile trong giỏ (mặc định khi không truyền lệnh con). |
+| `path` | In đường dẫn file `PNIX_CART_FILE` (trả lỗi nếu chưa cấu hình hoặc đặt `none`). |
+| `clear` | Xoá rỗng giỏ sau khi xác nhận `[y/N]`. |
+| `remove <profile>...` | Xoá một hoặc nhiều tên profile khỏi giỏ. |
+| `prune` | Tự động bỏ các profile đã được cài sẵn trên hệ thống. |
+
+## Cách hoạt động
+
+- File giỏ chỉ lưu tên profile và được ghi atomic với quyền `0600`.
+- Khi `PNIX_CART_FILE` rỗng hoặc `none`, giỏ chỉ tồn tại trong phiên và `list` không in gì.
+
+## Ví dụ
+
+```bash
+# Xem các profile đang chờ trong giỏ
+pnix-cart
+
+# Xoá 2 profile khỏi giỏ
+pnix-cart remove office brave
+
+# Lọc bỏ các profile đã cài
+pnix-cart prune
+
+# Xoá sạch giỏ không cần hỏi
+pnix-cart clear -y
+```

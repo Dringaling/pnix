@@ -1,19 +1,34 @@
-
 # pnix-why
 
-Trace which profile(s) declare a given package in their `DEPS`.
+Show which enabled pnix profile(s) declare a given package in `DEPS` or `PRE_DEPS`.
+
+- **Scope:** One exact package name across all enabled profiles in `local/profiles/<distro>/`.
+- **Interactive:** Non-interactive lookup; prints matching profile metadata or a not-found notice.
 
 ## Usage
 
-    pnix-why <package_name>
+```bash
+pnix-why <package_name>
+```
 
 ## Options
 
-    -h, --help    Show this help message.
+| Flag | Description |
+| --- | --- |
+| `-h, --help` | Show this help (followed by active backend help). |
 
-## Behavior
+## How it works
 
-- Scans every `.conf` in `profiles/${PNIX_DISTRO}/`.
-- Matches `<package_name>` as a whole token in `DEPS` and every `PRE_DEPS` stage (no substring matches).
-- For each match, prints the profile name, the installed package name (`pnix-<token>-<NAME>`), the `Stage` (when the package comes from `PRE_DEPS`), version, install status, purpose, and the resolved profile path.
-- If no profile declares the package, prints a "not found" notice.
+- Scans every enabled profile in `local/profiles/<distro>/` and matches `<package_name>` as a whole token (never substrings, so `gcc` will not match `libgcc`).
+- Checks both `DEPS` and every stage of `PRE_DEPS` (reporting the stage number when matched in `PRE_DEPS`).
+- Prints the profile name, metapackage name (`pnix-<token>-<NAME>`), version, install status, description, and resolved `.conf` path.
+
+## Examples
+
+```bash
+# Find out which profile pulls in ripgrep
+pnix-why ripgrep
+
+# Check a dependency declared in a pre-requisite stage
+pnix-why void-repo-nonfree
+```

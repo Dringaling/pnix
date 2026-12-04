@@ -1,0 +1,42 @@
+# pnix-edit
+
+Mở file `.conf` hoặc `-hooks.sh` của một profile trong trình soạn thảo terminal; tự động fork profile upstream sang `local/cached_profiles/` để giữ nguyên dữ liệu upstream chỉ-đọc.
+
+- **Phạm vi:** Một profile (`.conf` hoặc `-hooks.sh`).
+- **Tương tác:** Hiện bảng phím tắt trước khi mở editor (bỏ qua bằng `-n` hoặc `PNIX_EDIT_HELP=0`); sau khi sửa `.conf` sẽ hỏi có muốn sửa luôn file hooks không.
+
+## Cách dùng
+
+```bash
+pnix-edit [OPTIONS] <name|name.conf|name-hooks>
+```
+
+- `<name>` hoặc `<name>.conf`: mở `<name>.conf`.
+- `<name>-hooks` hoặc `<name>-hooks.sh`: mở `<name>-hooks.sh` (tự tạo từ mẫu hooks nếu chưa có).
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-n, --no-help` | Bỏ qua màn hình hướng dẫn phím tắt và mở editor ngay. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Nếu profile chỉ có ở upstream `cached_profiles/`, lệnh tự sao chép (fork) sang `local/cached_profiles/<distro>/<name>/` và ghi `.pnix-origin` để sau này chạy `pnix-profile-sync`.
+- Thứ tự chọn editor: `PNIX_EDITOR` (env -> `.pnix.local.config`) -> `VISUAL` -> `EDITOR` -> `PNIX_MICRO_BIN` -> `vendor/micro` đi kèm -> `micro` -> `nano` -> `vi`. Đặt `PNIX_EDITOR=@bundled` để luôn dùng `micro` đi kèm.
+- Kiểm tra cú pháp bằng `bash -n` sau khi lưu (giữ file nếu có lỗi để bạn sửa lại) và nhắc chạy `pnix-install <name>` để áp dụng thay đổi.
+- Biến cấu hình: `PNIX_EDITOR`, `PNIX_EDIT_HELP=0`, `PNIX_EDIT_HOOKS=0`, `PNIX_MICRO_BIN`.
+
+## Ví dụ
+
+```bash
+# Sửa file cấu hình của profile
+pnix-edit office
+
+# Mở ngay không hiện màn hình phím tắt
+pnix-edit -n office
+
+# Sửa (hoặc tạo mới) script hooks của profile
+pnix-edit office-hooks
+```

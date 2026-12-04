@@ -1,47 +1,46 @@
 # pnix-init
 
-Initialize a pnix workspace and generate a profile directory (`<name>.conf` + `<name>-hooks.sh`) from a template, a cached profile, or a venv scan.
+Initialize the local pnix workspace and create a new profile directory (`<name>.conf` + `<name>-hooks.sh`) from a template, an existing profile, or a Python venv scan.
+
+- **Scope:** One profile created in `local/cached_profiles/<distro>/<name>/` (never auto-enabled).
+- **Interactive:** Offers to open the new profile in `pnix-edit` (default yes) and then asks `Install <name> now? [y/N]` (default no).
 
 ## Usage
 
-```
+```bash
 pnix-init [OPTIONS] [output] [template] [venv]
 ```
 
-Positional arguments map to `-o`, `-t`, `-v`.
+Positional arguments map in order to `-o`, `-t`, and `-v`.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-o, --output <name>` | Profile name. Defaults to `<current_dir>.conf`; stored as `<name>/<name>.conf`. |
-| `-t, --template <name>` | Template to use. Falls back to `DEFAULT_TEMPLATE_NAME`, then a built-in fallback. |
-| `-d, --duplicate <name>` | Duplicate a cached profile directory (conf and hooks); `NAME`/`DESC` are rewritten. |
-| `-v, --venv <path>` | Scan for missing `.so` libraries and add package suggestions to `DEPS`. |
-| `-h, --help` | Show this help. |
+| `-o, --output <name>` | Profile name (default: current directory name). Stored at `local/cached_profiles/<distro>/<name>/<name>.conf`. |
+| `-t, --template <name>` | Template to base the profile on (defaults to `DEFAULT_TEMPLATE_NAME`, then first available template). |
+| `-d, --duplicate <name>` | Clone an existing cached profile directory (conf + hooks) under a new name, rewriting `NAME` and `DESC`. |
+| `-v, --venv <path>` | Scan a Python virtual environment for missing shared libraries and suggest packages for `DEPS`. |
+| `-h, --help` | Show this help (followed by active backend help). |
 
-## Behavior
+## How it works
 
-- Creates `local/cached_profiles/<distro>/`, `local/profiles/<distro>/`, `local/unused/<distro>/` if missing.
-- Creates a profile directory `local/cached_profiles/<distro>/<name>/` holding the real `<name>.conf` and a `<name>-hooks.sh` stub, then symlinks that directory into the current directory (`./<name>/`). It does not enable the profile; run `pnix-install <name>` to enable and install it.
-- The real files always live in `local/cached_profiles/<distro>/`; `local/profiles/<distro>/` only holds enabled symlinks.
-- A valid single-file `<name>.conf` (plus an optional sibling `<name>-hooks.sh`) in the current directory is converted into a profile directory and re-linked.
-- Hooks live in `<name>-hooks.sh` (not in the `.conf`) so they can be shellchecked and tested on their own; the file marks the `[settings]` and `[hooks]` sections. Hooks written inline in the `.conf` still work.
-- The `.conf` uses `[mandatory]` / `[optional]` section markers for readability.
-- Aborts if an existing `.conf` lacks `NAME`, `VERSION`, `DESC`, `DEPS`, or `TAGS`, or has an invalid `NAME`.
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
-- `NAME` is the bare profile name: lowercase `[a-z0-9+._-]`, no prefix (added at install time).
-- Creates the per-distro state file (`$PNIX_STATE_DIR/<distro>/state`, default `~/.local/pnix`) with the checkout's random ownership token; package names are `pnix-<token>-<NAME>`. A legacy `.pnix.state` in the checkout is migrated and renamed `.pnix.state.migrated`.
-- The generated profile uses `LICENSE="CC0-1.0"` (SPDX metadata for the metapackage) and documents `PRE_DEPS`: ordered pre-requisite stages separated by a `---` line, installed one transaction each before the metapackage.
-- Missing libraries are resolved via `xlocate` when available; otherwise added as commented hints.
-- After creating or migrating a profile, offers to open it in `pnix-edit` (interactive runs; Enter = yes). Skip with `PNIX_NO_PROMPT=1` or `PNIX_EDIT_AFTER_INIT=0`.
-- Interactive runs then offer `Install <name> now? [y/N]` (default no). Non-interactive runs skip the prompt and print the `pnix-install` hint.
-- `pnix-init` only creates profiles. Use `pnix-list` to browse templates and cached profiles, and `pnix-list --details <name>` to inspect one. Use `pnix-install <name>` to enable and install one.
+- Ensures `local/cached_profiles/<distro>/`, `local/profiles/<distro>/`, `local/unused/<distro>/`, and the per-distro state file (`$PNIX_STATE_DIR/<distro>/state`) exist with a unique ownership token.
+- Creates `<name>/<name>.conf` and a `<name>-hooks.sh` stub in `local/cached_profiles/<distro>/`, and creates a convenience symlink `./<name>` in the current directory.
+- Does **not** enable the profile in `local/profiles/<distro>/`; run `pnix-install <name>` when ready.
+- Migrates an existing flat `<name>.conf` in the current directory into the recommended directory layout.
+- Skip the post-init editor prompt with `PNIX_EDIT_AFTER_INIT=0` or `PNIX_NO_PROMPT=1`. Use `pnix-list` to browse templates and existing profiles.
 
 ## Examples
 
 ```bash
+# Create a profile named after the current directory
 pnix-init
-pnix-init -t kde -v .venv -o my-app.conf
-pnix-init -d base -o my-app.conf
+
+# Create a profile from a specific template and scan a Python venv
+pnix-init -t base -v .venv -o ml-stack
+
+# Duplicate an existing cached profile as a starting point
+pnix-init -d office -o my-office
 ```

@@ -1,0 +1,41 @@
+# pnix-flow
+
+Phiên làm việc tương tác nhiều bước: tìm kiếm nhiều lần, gom gói lẻ vào bản nháp (draft), tạo hoặc cập nhật profile, xếp profile vào giỏ (cart), rồi cài tất cả một lần.
+
+- **Phạm vi:** Phiên tương tác quản lý giỏ chỉ chứa profile và bản nháp gói tạm thời.
+- **Tương tác:** Bắt buộc chạy trên terminal có UI tương tác (TTY); khi viết script hãy gọi trực tiếp `pnix-search` và `pnix-install`.
+
+## Cách dùng
+
+```bash
+pnix-flow [OPTIONS] [QUERY...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--cart <file>` | Lưu giỏ profile vào `<file>` (ghi đè `PNIX_CART_FILE`). |
+| `--no-recommend` | Không tự động hỏi xem gợi ý liên quan sau khi tạo hoặc cập nhật profile. |
+| `--limit <n>` | Số gợi ý tối đa mỗi lần hỏi (mặc định: `5`). |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- **Giỏ (Cart) = chỉ chứa profile:** `pnix` chỉ cài profile, không bao giờ cài gói lẻ.
+- **Nháp (Draft) = gói tạm theo phiên:** gói chọn từ tìm kiếm được gom vào draft (không bao giờ ghi vào `PNIX_CART_FILE`). Tạo hoặc cập nhật profile sẽ đưa profile đó vào giỏ và xoá sạch draft.
+- Sau khi tạo/cập nhật profile, `pnix-flow` hỏi `[y/N]` trước khi mở gợi ý liên quan để bấm Enter là quay thẳng về menu chính.
+- Chọn **Cài tất cả profile** sẽ in mọi `WARNING`, hỏi xác nhận 1 lần, cài từng profile bằng `pnix-install -y <name>`, gỡ profile thành công khỏi giỏ và giữ lại profile lỗi để thử lại.
+
+## Ví dụ
+
+```bash
+# Bắt đầu phiên làm việc pnix-flow
+pnix-flow
+
+# Bắt đầu ngay bằng một từ khoá tìm kiếm
+pnix-flow gõ tiếng việt
+
+# Lưu giỏ profile giữa nhiều phiên
+pnix-flow --cart ~/.local/state/pnix/cart.tsv
+```

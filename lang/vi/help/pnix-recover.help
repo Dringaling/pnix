@@ -1,0 +1,42 @@
+# pnix-recover
+
+Dựng lại các snapshot profile bị thiếu hoặc hỏng trong `$PNIX_STATE_DIR/<distro>/installed/` từ định nghĩa profile hiện tại để `pnix-remove` và `pnix-gc` dọn dẹp an toàn.
+
+- **Phạm vi:** Một hoặc nhiều profile (`<name>...`), hoặc toàn bộ profile đã cài nhưng thiếu snapshot hợp lệ (`-a`).
+- **Tương tác:** Hỏi xác nhận `[y/N]` cho từng profile trừ khi có `-y` (chạy không tương tác bắt buộc truyền `-y` hoặc `-n`).
+
+## Cách dùng
+
+```bash
+pnix-recover [OPTIONS] <name>...
+pnix-recover -a [OPTIONS]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-a, --all` | Khôi phục toàn bộ gói pnix đã cài chưa có snapshot hợp lệ. |
+| `-n, --dry-run` | Chỉ in kế hoạch khôi phục, không ghi lên đĩa. |
+| `-y, --yes, --assume-yes, --no-confirm` | Khôi phục không hỏi từng profile (bắt buộc khi chạy tự động). |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Phải chạy bằng người dùng thường.
+- Tìm định nghĩa profile ở `local/cached_profiles/<distro>/` trước, sau đó tới upstream `cached_profiles/<distro>/`.
+- Di chuyển snapshot hỏng sang `broken/<name>.<epoch>/` trước khi ghi snapshot niêm phong mới (`0500`/`0400`) đánh dấu `ADOPTED=1` kèm digest hiện tại.
+- Không bao giờ chạy hook và không cài hay gỡ gói nào.
+
+## Ví dụ
+
+```bash
+# Xem trước những profile nào cần khôi phục snapshot
+pnix-recover -a -n
+
+# Khôi phục một profile cụ thể
+pnix-recover xfce
+
+# Khôi phục toàn bộ snapshot thiếu/hỏng không cần hỏi
+pnix-recover -a -y
+```

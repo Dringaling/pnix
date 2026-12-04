@@ -1,0 +1,60 @@
+# pnix-contribute
+
+Kiểm tra hợp lệ các profile local và gửi đóng góp lên kho profiles upstream thông qua nhánh git sạch và pull request.
+
+- **Phạm vi:** Một hoặc nhiều profile local (`<name>...`), toàn bộ profile local của 1 distro (`-a`), hoặc mọi distro local (`--all-distro`).
+- **Tương tác:** Hiển thị diff và hỏi `[y/N]` trước khi commit, push hoặc mở PR (nên dùng `-n` xem trước).
+
+## Cách dùng
+
+```bash
+pnix-contribute [OPTIONS] <name>...
+pnix-contribute -a [OPTIONS]
+pnix-contribute --all-distro [OPTIONS]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-a, --all` | Chọn toàn bộ profile local của distro hiện tại. |
+| `--all-distro` | Chọn toàn bộ profile local ở mọi distro. |
+| `--distro <name>` | Chỉ định distro mục tiêu (mặc định theo distro phát hiện). |
+| `-n, --dry-run` | Kiểm tra, sao chép và xem diff trong bản clone tạm; không fork, push hay mở PR. |
+| `--upstream <url\|remote>` | Kho profiles upstream (mặc định: config > `MANIFEST` > `upstream` > `origin`). |
+| `--fork <url\|remote>` | Kho fork đích để đẩy nhánh đóng góp. |
+| `--create-fork` | Cho phép chạy `gh repo fork` sau khi xác nhận nếu chưa có fork. |
+| `--branch <name>` | Tên nhánh trên fork (mặc định: `contrib/profiles`). |
+| `--base <branch>` | Nhánh đích PR trên upstream (mặc định: `contrib/review`). |
+| `--title <text>` | Tiêu đề Pull Request. |
+| `--body <text>` | Nội dung Pull Request. |
+| `--message <text>` | Thông điệp git commit. |
+| `--no-gh` | Chỉ dùng `git` thuần và in URL so sánh thay vì gọi `gh`. |
+| `--no-pr` | Chỉ push nhánh lên fork, không mở PR. |
+| `--keep` | Giữ lại workspace tạm tại `~/.cache/pnix/contribute-*` khi thoát. |
+| `-y, --yes, --assume-yes, --no-confirm` | Bỏ qua xác nhận commit, push và mở PR. |
+| `--assume-no` | Từ chối xác nhận (thắng `-y`). |
+| `--allow-author-mismatch` | Cho phép cập nhật nhánh PR do tác giả khác tạo. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Kiểm tra mọi profile đều là văn bản thuần (text-only), khớp `NAME`/thư mục/`.conf`, không có symlink.
+- Làm việc trong bản clone độc lập tại `~/.cache/pnix/contribute-XXXXXX`, chỉ sao chép `cached_profiles/<distro>/<name>/` (không chép symlink `local/profiles/` hay `.pnix-origin`).
+- Không chạy hook, không cài gói, và tuyệt đối không push lên `main`, `master`, hay nhánh base.
+
+## Ví dụ
+
+```bash
+# Xem trước đóng góp một profile local
+pnix-contribute -n office
+
+# Gửi một profile qua GitHub CLI
+pnix-contribute office
+
+# Gửi toàn bộ profile local của distro trên nhánh riêng
+pnix-contribute -a --branch contrib/my-profiles
+
+# Đẩy tất cả distro chỉ dùng git thuần (in compare URL)
+pnix-contribute --all-distro --no-gh
+```

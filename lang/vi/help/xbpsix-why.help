@@ -1,0 +1,17 @@
+## xbpsix-why — Backend: xbps (Void Linux)
+
+Kiểm tra tình trạng cài đặt của một gói trên Void Linux và báo profile nào đang khai báo gói đó.
+
+### Các lệnh xbps được sử dụng
+
+| Lệnh | Vai trò |
+| --- | --- |
+| `xbps-query <pkg>` | Kiểm tra gói `<package>` có đang được cài trên hệ thống không. |
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường luôn chạy `pnix-why <package>`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-why.sh <ten_goi>
+```

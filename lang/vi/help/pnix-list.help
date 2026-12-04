@@ -1,0 +1,62 @@
+# pnix-list
+
+Duyệt danh sách profile khả dụng, xem chi tiết một profile, hoặc chọn hàng loạt để cài đặt/gỡ bỏ tương tác.
+
+- **Phạm vi:** Các profile khả dụng (`local`, `cached`, `enabled` theo mặc định; dùng `--source template|unused|all` để xem mẫu/lưu trữ, hoặc `-i` để xem metapackage đã cài).
+- **Tương tác:** Trên TTY (khi không có `--plain`, `--names`, `--details`, `--installed`, hay `--source template`), mở picker `fzf` chọn nhiều kèm khung xem trước và menu 4 hành động (`Install`, `Remove`, `Remove & archive local to unused`, `Cancel`). Không có TTY sẽ in bảng tĩnh.
+
+## Cách dùng
+
+```bash
+pnix-list [QUERY...] [OPTIONS]
+pnix-list --details <name>
+pnix-list --installed
+```
+
+`QUERY` tìm không phân biệt hoa thường theo tên, đường dẫn và metadata (mọi từ đều phải khớp; không khớp trả mã lỗi).
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-i, --installed` | Liệt kê các metapackage pnix đã cài thuộc checkout này (chuyển cho driver backend). |
+| `-d, --details <name>` | Xem đầy đủ thông tin tĩnh của một profile hoặc template (phụ thuộc, hooks, cảnh báo; không chạy Bash). |
+| `-s, --source <src>` | Lọc theo `available` (mặc định), `local`, `cached`, `enabled`, `template`, `unused`, hoặc `all`. |
+| `-a, --all` | Hiển thị cả tên trùng giữa các tầng và mục đã lưu trong `unused/`. |
+| `--plain` | Ép in bảng tĩnh kể cả trên terminal tương tác. |
+| `--long` | Thêm cột đường dẫn file `.conf` thật trong bảng tĩnh. |
+| `--names` | Chỉ in tên profile (mỗi dòng một tên; tắt picker tương tác). |
+| `--action <act>` | Bỏ qua menu hành động sau khi chọn và chạy thẳng `install`, `remove`, hoặc `remove-unused`. |
+| `--no-install` | Ở chế độ tương tác, chỉ in danh sách tên profile đã chọn ra stdout. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý các prompt `[y/N]` bên trong hành động đã chọn (không bỏ qua menu hành động trừ khi kèm `--action`). |
+| `--assume-no` | Bỏ qua thực thi cài/gỡ sau khi chọn (thắng `-y`). |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Thứ tự hiển thị & menu hành động
+
+- Kết quả sắp theo ưu tiên nguồn để các profile chưa bật hiện trước: `local` -> `cached` -> `enabled` (A-Z trong từng nhóm).
+- Template bị loại khỏi kết quả mặc định và khỏi picker `fzf` vì chỉ là mẫu khởi tạo cho `pnix-init -t <name>` (dùng `--source template` để liệt kê bảng tĩnh hoặc `--details <template>` để xem chi tiết).
+- Sau khi chọn profile trong `fzf`, menu gồm:
+  - **Install**: cài toàn bộ profile đã chọn qua `pnix-install`.
+  - **Remove**: gỡ các profile đang bật (bỏ qua profile chưa bật kèm cảnh báo) và chạy `pnix-gc` 1 lần cuối lô.
+  - **Remove & archive local to unused** *(chỉ hiện khi có ít nhất 1 profile local)*: liệt kê rõ tên từng profile local sẽ chuyển vào `local/unused/` (profile upstream giữ nguyên), cảnh báo `unused/` có thể bị `pnix-gc` xoá hẳn, hỏi xác nhận cuối, gỡ các profile bật, chuyển profile local chưa bật vào `unused/`, và chạy `pnix-gc` 1 lần.
+  - **Cancel**: thoát sạch không thay đổi gì.
+
+## Ví dụ
+
+```bash
+# Mở picker fzf kèm khung xem trước và menu 4 hành động
+pnix-list
+
+# Lọc nhanh theo từ khoá rồi vào thẳng luồng cài đặt
+pnix-list brave --action install
+
+# In bảng tĩnh (tiện cho script hoặc nhìn nhanh)
+pnix-list --plain
+
+# Xem chi tiết phụ thuộc, cảnh báo và hooks an toàn (không chạy code)
+pnix-list --details office
+
+# Liệt kê metapackage đang cài trên hệ thống
+pnix-list --installed
+```

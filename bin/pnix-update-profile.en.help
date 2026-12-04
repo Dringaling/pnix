@@ -1,11 +1,13 @@
 # pnix-update-profile
 
-Update the `DEPS` list of an existing profile. The default is a merge; use
-`--replace` to replace the whole list. A diff is shown before writing.
+Update the `DEPS` block of an existing profile by merging new packages (default) or replacing the entire list (`--replace`).
+
+- **Scope:** One existing profile (forks upstream profiles into `local/cached_profiles/` automatically).
+- **Interactive:** Shows a unified diff and asks `[y/N]` before writing and before running `pnix-install`.
 
 ## Usage
 
-```
+```bash
 pnix-update-profile [OPTIONS] <name> [package...]
 ```
 
@@ -14,30 +16,30 @@ pnix-update-profile [OPTIONS] <name> [package...]
 | Flag | Description |
 | --- | --- |
 | `--replace` | Replace the entire `DEPS` block instead of merging. |
-| `--packages <list>` | Comma- or newline-separated packages. |
-| `--from-file <file>` | Read packages from a file. |
-| `--allow-empty` | Allow replacing with an empty list. |
-| `--yes` | Do not ask for confirmation. |
-| `--dry-run` | Show the diff without writing. |
-| `--no-backup` | Do not create `<name>.conf.bak`. |
-| `--no-install` | Do not ask to install after updating. |
+| `--packages <list>` | Comma- or newline-separated package names. |
+| `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
+| `--allow-empty` | Allow replacing `DEPS` with an empty list. |
+| `-y, --yes, --assume-yes, --no-confirm` | Skip write and install confirmation prompts. |
+| `-n, --dry-run` | Show the diff without modifying any files. |
+| `--no-backup` | Do not write `<name>.conf.bak` before updating. |
+| `--no-install` | Do not ask to run `pnix-install` after updating. |
 | `-h, --help` | Show this help. |
 
-## Behaviour
+## How it works
 
-- Only profiles in `cached_profiles/` or `profiles/` are writable; templates
-  and `unused/` entries are refused.
-- Merge keeps existing entries and comments, then adds new packages.
-- Replace rewrites the block, sorted and deduplicated.
-- The result is checked with `bash -n` and written atomically.
-- A backup is created by default.
-- Installing is delegated to `pnix-install`.
+- Refuses templates and archived `unused/` entries.
+- Merge mode preserves existing `DEPS` lines and inline comments while appending new unique packages; `--replace` writes a sorted, deduplicated list.
+- Creates a `.bak` backup by default, validates with `bash -n`, and writes atomically.
 
 ## Examples
 
 ```bash
+# Add one package to an existing profile (merge mode)
 pnix-update-profile office zathura
-pnix-update-profile --replace office libreoffice zathura
-pnix-update-profile --dry-run office firefox
-pnix-update-profile --from-file packages.txt --no-install office
+
+# Preview replacing the entire package list
+pnix-update-profile -n --replace office libreoffice zathura
+
+# Update from a file without prompting or installing
+pnix-update-profile -y --no-install --from-file packages.txt office
 ```

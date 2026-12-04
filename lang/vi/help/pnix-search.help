@@ -1,0 +1,57 @@
+# pnix-search
+
+Tìm kiếm profile, danh mục gói tuyển chọn (catalog) và kho gói của distro, sau đó cài các profile đã chọn hoặc biến các gói đã chọn thành một profile.
+
+- **Phạm vi:** Tìm trên profile local/upstream, `catalog/<distro>-catalog.tsv`, và kho gói của backend đang dùng.
+- **Tương tác:** Trên TTY (khi không có `--plain` hoặc `--names`), mở `fzf` chọn nhiều kèm khung xem trước (`Tab` chọn, `Ctrl+A` chọn hết, `Shift+Up/Down` cuộn xem trước, `Enter` xác nhận, `Esc` huỷ).
+
+## Cách dùng
+
+```bash
+pnix-search [OPTIONS] [QUERY...]
+```
+
+Từ khoá được chuẩn hoá (chữ thường, bỏ dấu tiếng Việt). Khi không tìm thấy ở profile hoặc catalog, `pnix-search` mở rộng qua `catalog/keyword-map.tsv` — hoặc dùng trực tiếp tên gói ASCII hợp lệ — rồi hỏi trước khi tra cứu kho gói hệ thống.
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-a, --all` | Bao gồm cả profile trong `unused/` và template khi tìm profile. |
+| `--source <src>` | Giới hạn kết quả ở `all` (mặc định), `profile`, `catalog`, hoặc `repo`. |
+| `--repo` | Bắt buộc tìm trên kho gói (yêu cầu có từ khoá tiếng Anh mở rộng). |
+| `--no-repo` | Không bao giờ tra cứu kho gói từ xa. |
+| `--limit <n>` | Giữ tối đa `n` kết quả sau khi gộp. |
+| `--plain` | In bảng tĩnh theo nhóm thay vì mở picker. |
+| `--names` | Chỉ in tên duy nhất khớp tìm kiếm (mỗi dòng một tên). |
+| `--select-tsv` | Mở picker và xuất các dòng TSV thô đã chọn ra stdout (dùng cho `pnix-flow`). |
+| `--no-install` | Chỉ in tên các profile đã chọn thay vì cài đặt. |
+| `--explain` | Hiển thị quá trình chuẩn hoá từ khoá và mở rộng sang tiếng Anh. |
+| `--no-map` | Tắt mở rộng từ `keyword-map.tsv`. |
+| `--map-file <file>` | Dùng file bảng từ khoá tuỳ chỉnh. |
+| `--refresh-index` | Tạo lại chỉ mục tìm kiếm profile/catalog trước khi tìm. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý các xác nhận tìm kho gói và cài đặt. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Thứ tự ưu tiên kết quả: `[profile]` -> `[catalog]` / `[catalog+repo]` -> `[repo]`.
+- Chọn profile sẽ chuyển sang cài tuần tự bằng `pnix-install -y <name>` sau một lần xác nhận (trừ khi có `-y` hoặc `--no-install`).
+- Chọn gói lẻ sẽ mở menu tạo profile mới, thêm/thay gói vào profile có sẵn, hoặc mở `pnix-edit` (pnix không bao giờ cài gói ngoài profile).
+- Các trường hiển thị trong khung preview có thể tuỳ chỉnh trong `pnix.fzf.conf`.
+
+## Ví dụ
+
+```bash
+# Tìm kiếm tương tác bằng tiếng Việt hoặc tiếng Anh
+pnix-search gõ tiếng việt
+
+# Tìm trực tiếp một tên gói distro không cần hỏi
+pnix-search --plain -y parallel
+
+# Liệt kê tên gói/profile khớp cho script
+pnix-search --names pdf
+
+# Kiểm tra cách chuẩn hoá và mở rộng từ khoá
+pnix-search --explain --plain văn bản
+```

@@ -1,11 +1,13 @@
 # pnix-add-profile
 
-Add packages to an existing profile. This is a convenience alias for
-`pnix-update-profile` in merge mode; it never replaces the whole `DEPS` block.
+Append packages to an existing profile's `DEPS` block. Safe merge-only wrapper around `pnix-update-profile` (`--replace` is intentionally rejected).
+
+- **Scope:** One existing profile (merge only; never wipes existing `DEPS`).
+- **Interactive:** Shows a diff and confirms before writing and before installing.
 
 ## Usage
 
-```
+```bash
 pnix-add-profile [OPTIONS] <name> [package...]
 ```
 
@@ -13,21 +15,28 @@ pnix-add-profile [OPTIONS] <name> [package...]
 
 | Flag | Description |
 | --- | --- |
-| `--packages <list>` | Comma- or newline-separated packages. |
-| `--from-file <file>` | Read packages from a file. |
-| `--yes` | Do not ask for confirmation. |
-| `--dry-run` | Show the diff without writing. |
-| `--no-backup` | Do not create `<name>.conf.bak`. |
-| `--no-install` | Do not ask to install after updating. |
+| `--packages <list>` | Comma- or newline-separated package names. |
+| `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
+| `-y, --yes, --assume-yes, --no-confirm` | Skip write and install confirmation prompts. |
+| `-n, --dry-run` | Show the diff without modifying any files. |
+| `--no-backup` | Do not write `<name>.conf.bak` before updating. |
+| `--no-install` | Do not ask to run `pnix-install` after updating. |
 | `-h, --help` | Show this help. |
 
-`--replace` is intentionally rejected; use `pnix-update-profile --replace` when
-you really want to replace the whole list.
+## How it works
+
+- Delegates directly to `pnix-update-profile` in merge mode and rejects `--replace` so existing entries and comments are never accidentally overwritten.
+- Forks upstream profiles into `local/cached_profiles/` automatically before editing.
 
 ## Examples
 
 ```bash
+# Add a package to a profile
 pnix-add-profile office zathura
-pnix-add-profile --dry-run office firefox
-pnix-add-profile --from-file extra-packages.txt office
+
+# Preview adding packages without writing
+pnix-add-profile -n office firefox
+
+# Add packages from a file non-interactively without installing
+pnix-add-profile -y --no-install --from-file extra.txt office
 ```

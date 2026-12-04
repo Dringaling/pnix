@@ -1,36 +1,52 @@
 # pnix-gc
 
-Garbage-collect orphaned pnix metapackages, broken profile symlinks, and package-manager orphans/cache.
+Clean up broken profile symlinks, orphaned pnix metapackages, stale snapshots, archived `unused/` profiles, and backend package orphans/cache.
+
+- **Scope:** System-wide across `local/profiles/<distro>/`, `$PNIX_STATE_DIR/<distro>/installed/`, `local/unused/<distro>/`, and backend packages.
+- **Interactive:** Prompts `[y/N]` before destructive optional cleanups (default no); use `-n` to preview safely first.
 
 ## Usage
 
-    pnix-gc [OPTIONS]
+```bash
+pnix-gc [OPTIONS] [-- <backend-flags>...]
+```
 
 ## Options
 
-    -n, --dry-run    Simulate only; print planned changes without deleting anything.
-    -f, --force      Also remove pnix-looking packages that carry a different ownership token.
-    -u, --unused     Also purge all archived profiles in unused/${PNIX_DISTRO}/.
-    --prune          Clean snapshots whose profile is no longer enabled or whose definition is gone, plus staging/broken leftovers.
-    -y, --yes, --assume-yes, --no-confirm
-                     Assume "yes" for backend confirmation prompts.
-    --assume-no      Assume "no" for backend prompts (wins over the yes flags).
-    -h, --help       Show this help message.
-    --               Pass the remaining flags to the backend driver.
+| Flag | Description |
+| --- | --- |
+| `-n, --dry-run` | Preview planned changes without deleting packages, snapshots, or files. |
+| `-f, --force` | Also clean pnix-shaped packages carrying a different ownership token (recovery path if state was lost). |
+| `-u, --unused` | Permanently purge all archived profiles in `local/unused/<distro>/`. |
+| `--prune` | Remove snapshots whose profile is disabled or missing, plus leftover staging/broken snapshot directories. |
+| `-y, --yes, --assume-yes, --no-confirm` | Accept confirmation prompts automatically. |
+| `--assume-no` | Decline confirmation prompts (wins over `-y`). |
+| `-h, --help` | Show this help (followed by active backend help). |
+| `--` | Forward remaining flags to the backend GC driver. |
 
-## What it does
+## How it works
 
-0. Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
-1. Removes broken symlinks in profiles/${PNIX_DISTRO}/ and moves real `.conf` entries into cached_profiles/${PNIX_DISTRO}/ (linking them back), so profiles/ holds only symlinks. A name collision is reported and left untouched.
-2. Collects every valid profile's package name (`pnix-<token>-<NAME>`) into an active-package list.
-3. Delegates to the backend driver, which removes `pnix-<token>-*` metapackages no longer backed by a profile (dropping their build records from the state file) and cleans orphans/cache. Pre-requisite helpers (`-r<N>`) stay while their parent profile is active.
-4. With --unused, wipes the contents of unused/${PNIX_DISTRO}/.
-5. Flags after `--` are forwarded to the backend driver; backend-specific behaviour is documented in the backend help.
+- Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
+- Sweeps broken symlinks in `local/profiles/<distro>/` and relocates any stray real profile files there into `local/cached_profiles/<distro>/` with a symlink back.
+- Unions enabled profiles and valid snapshots to build the active package list, then delegates to the backend driver to remove unreferenced `pnix-<token>-*` metapackages (keeping `-r<N>` helpers while their parent is active) and clean system orphans/cache.
+- Type-1 orphan snapshots (package already gone) are cleaned automatically; type-2 snapshots (disabled/missing definition) and broken/staging dirs require `--prune`.
+- Never touches upstream `cached_profiles/`.
 
 ## Examples
 
-    pnix-gc --dry-run
-    pnix-gc --dry-run --unused
-    pnix-gc
-    pnix-gc --unused
-    pnix-gc --force
+```bash
+# Preview everything that would be cleaned
+pnix-gc -n
+
+# Preview including archived unused/ profiles and stale snapshots
+pnix-gc -n -u --prune
+
+# Standard cleanup
+pnix-gc
+
+# Full non-interactive cleanup including unused/ archives and stale snapshots
+pnix-gc -u --prune -y
+
+# Recovery cleanup after losing the state file / ownership token
+pnix-gc -f
+```

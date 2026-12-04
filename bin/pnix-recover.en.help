@@ -1,31 +1,42 @@
 # pnix-recover
 
-Rebuild profile snapshots from the current profile definition.
+Rebuild missing or damaged profile snapshots under `$PNIX_STATE_DIR/<distro>/installed/` from current profile definitions so `pnix-remove` and `pnix-gc` can safely clean up side effects.
+
+- **Scope:** One or more profiles (`<name>...`), or every installed profile missing a valid snapshot (`-a`).
+- **Interactive:** Confirms `[y/N]` per profile unless `-y` is given (non-interactive runs require `-y` or `-n`).
 
 ## Usage
 
-    pnix-recover [<name>...] [OPTIONS]
+```bash
+pnix-recover [OPTIONS] <name>...
+pnix-recover -a [OPTIONS]
+```
 
 ## Options
 
-    -a, --all        Recover every installed profile without a valid snapshot.
-    -n, --dry-run    Print planned actions; write nothing.
-    -y, --yes        Do not ask for confirmation per profile (required when non-interactive).
-    -h, --help       Show this help message.
+| Flag | Description |
+| --- | --- |
+| `-a, --all` | Recover every installed pnix package that lacks a valid snapshot. |
+| `-n, --dry-run` | Print planned snapshot recoveries without modifying disk. |
+| `-y, --yes, --assume-yes, --no-confirm` | Recover without prompting per profile (required for non-interactive writes). |
+| `-h, --help` | Show this help. |
 
-## What it does
+## How it works
 
-0. Must run as your normal user.
-1. Finds installed pnix packages (`pnix-<token>-*`) and snapshots that fail validation.
-2. Looks up the profile definition in local cached profiles, then upstream.
-3. Moves a broken snapshot to broken/<name>.<epoch>/.
-4. Writes a new snapshot with ADOPTED=1 and the current profile digest.
-5. Never runs hooks and never installs or removes packages.
-
-After recovering, `pnix-remove` and `pnix-gc` can clean the side effects from the snapshot.
+- Must run as your normal user.
+- Looks up each profile definition in `local/cached_profiles/<distro>/` first, then upstream `cached_profiles/<distro>/`.
+- Moves any corrupted snapshot directory to `broken/<name>.<epoch>/` before writing a fresh sealed (`0500`/`0400`) snapshot marked `ADOPTED=1` with the current profile digest.
+- Never runs hooks and never installs or removes packages.
 
 ## Examples
 
-    pnix-recover xfce
-    pnix-recover --all --yes
-    pnix-recover --all --dry-run
+```bash
+# Preview which installed profiles need snapshot recovery
+pnix-recover -a -n
+
+# Recover one profile interactively
+pnix-recover xfce
+
+# Recover all missing/broken snapshots non-interactively
+pnix-recover -a -y
+```

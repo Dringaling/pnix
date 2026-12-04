@@ -1,42 +1,50 @@
 # pnix-recommend
 
-Suggest related profiles and packages for one or more profiles.
+Suggest related profiles and packages for one or more given profiles using curated rules (`catalog/recommend.tsv`) with tag/keyword similarity fallback.
+
+- **Scope:** One or more input profiles (`<profile>...`); read-only (never installs packages directly).
+- **Interactive:** Prints a plain table by default; pass `--select` on a TTY to pick recommendations in `fzf` and emit raw TSV rows.
 
 ## Usage
 
-    pnix-recommend [OPTIONS] <profile>...
+```bash
+pnix-recommend [OPTIONS] <profile>...
+```
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `--limit <n>` | Maximum recommendations; default 5. |
-| `--depth <1\|2>` | Follow profile recommendations one or two levels; default 1. |
-| `--kind <profile\|package\|all>` | Keep only profiles, packages, or both. |
-| `--include-installed` | Include profiles/packages already installed. |
-| `--no-fallback` | Use only `catalog/recommend.tsv`, never similarity fallback. |
-| `--tsv` | Print tab-separated rows for scripts and `pnix-flow`. |
-| `--names` | Print only names. |
-| `--plain` | Print a table (default). |
-| `--select` | Open a multi-select picker and print the selected TSV rows. |
-| `--explain` | Print a short note about the source profile. |
-| `--file <file>` | Use an alternate recommendation file. |
-| `-h`, `--help` | Show this help. |
+| `--limit <n>` | Maximum recommendations to return (default: `5`). |
+| `--depth <1\|2>` | Follow profile-to-profile recommendations 1 or 2 hops (default: `1`). |
+| `--kind <kind>` | Filter output to `profile`, `package`, or `all` (default: `all`). |
+| `--include-installed` | Keep profiles and packages that are already installed. |
+| `--no-fallback` | Use explicit `catalog/recommend.tsv` rows only; disable similarity fallback. |
+| `--plain` | Print a formatted table (default). |
+| `--names` | Print recommended names only (one per line). |
+| `--tsv` | Print raw tab-separated rows for scripts and `pnix-flow`. |
+| `--select` | Open `fzf` multi-select and print selected TSV rows (`Esc` exits 0 cleanly). |
+| `--explain` | Include source-profile reasoning before results. |
+| `--file <file>` | Override the recommendation rules TSV file. |
+| `-h, --help` | Show this help. |
 
-## Data
+## How it works
 
-Recommendations come from `catalog/recommend.tsv` in the profiles repository.
-Rows are directed: a profile name or tag on the left, a profile or package on
-the right, plus a weight and a reason key. When no explicit row matches, pnix
-falls back to tag/keyword similarity.
-
-Package recommendations are never installed directly. They belong in a profile;
-`pnix-flow` puts them in the session draft so the user can create or update a
-profile.
+- Evaluates directed rules in `catalog/recommend.tsv` (profile name or tag -> target profile/package with weight and reason), then falls back to shared meaningful tags when no explicit rows match.
+- Recommended packages are never installed standalone; `pnix-flow` adds them to the session draft so you can save them into a profile first.
 
 ## Examples
 
-    pnix-recommend onlyoffice
-    pnix-recommend --kind profile onlyoffice
-    pnix-recommend --tsv --limit 10 dev-tools
-    pnix-recommend --no-fallback onlyoffice
+```bash
+# Show related profiles and packages for office
+pnix-recommend office
+
+# Suggest up to 10 profiles only, following 2 hops
+pnix-recommend --kind profile --depth 2 --limit 10 dev-tools
+
+# Emit machine-readable TSV rows
+pnix-recommend --tsv office
+
+# Pick recommendations interactively (used by pnix-flow)
+pnix-recommend --select office
+```

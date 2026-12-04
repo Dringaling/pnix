@@ -1,73 +1,62 @@
 # pnix-list
 
-Discover profiles and templates you can install or use to create a profile.
-With `--installed`, list the pnix metapackages installed on this system.
+Browse available profiles and templates, inspect a profile in detail, or batch install/remove selected profiles interactively.
+
+- **Scope:** Available profiles (`local`, `cached`, `enabled` by default; pass `--source template|unused|all` for templates/archives, or `-i` for installed metapackages).
+- **Interactive:** On a TTY (without `--plain`, `--names`, `--details`, `--installed`, or `--source template`), opens an `fzf` multi-select picker with live preview and a 4-item action menu (`Install`, `Remove`, `Remove & archive local to unused`, `Cancel`). Non-TTY runs print a static table.
 
 ## Usage
 
-```
-pnix-list [QUERY] [OPTIONS]
+```bash
+pnix-list [QUERY...] [OPTIONS]
 pnix-list --details <name>
 pnix-list --installed
 ```
 
-`QUERY` is a case-insensitive substring. Multiple words must all match the
-profile name, path, or metadata. No match exits non-zero.
+`QUERY` matches case-insensitively across profile name, path, and metadata (all words must match; 0 matches exits non-zero).
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-i, --installed` | Show installed metapackages (old `pnix-list` behaviour). |
-| `-d, --details <name>` | Show one profile/template in detail. |
-| `-s, --source <src>` | Filter by `enabled`, `cached`, `template`, `unused`, or `all`. Default: `available` (enabled + cached + template). |
-| `--long` | Add the real file path column. |
-| `--names` | Print names only (one per line). |
-| `-a, --all` | Include duplicates and archived (`unused/`) entries. |
+| `-i, --installed` | List installed pnix metapackages owned by this checkout (delegates to backend driver). |
+| `-d, --details <name>` | Print full static inspection of one profile or template (dependencies, hooks, warnings; never executes Bash). |
+| `-s, --source <src>` | Filter by `available` (default), `local`, `cached`, `enabled`, `template`, `unused`, or `all`. |
+| `-a, --all` | Include duplicate names across layers and archived `unused/` entries. |
+| `--plain` | Print the static table even on an interactive terminal. |
+| `--long` | Include the real `.conf` file path column in static table output. |
+| `--names` | Print profile names only (one per line; disables interactive picker). |
+| `--action <act>` | Skip the post-selection action menu and run `install`, `remove`, or `remove-unused` directly. |
+| `--no-install` | In interactive mode, print selected profile names to stdout instead of running an action. |
+| `-y, --yes, --assume-yes, --no-confirm` | Auto-confirm `[y/N]` prompts inside the chosen action (does not skip the action menu unless `--action` is also given). |
+| `--assume-no` | Skip executing any install/remove action after picking (wins over `-y`). |
 | `-h, --help` | Show this help. |
 
-## Sources
+## Ordering and interactive actions
 
-| Source | Meaning | Install with |
-| --- | --- | --- |
-| `enabled` | Profile linked in `profiles/<distro>/` | `pnix-install <name>` |
-| `cached` | Profile in `cached_profiles/<distro>/` but not enabled | `pnix-install <name>` |
-| `template` | `templates/<distro>/*.conf.template` | `pnix-init -t <template>` |
-| `unused` | Archived by `pnix-remove -u` | restore manually |
-
-## Details
-
-`pnix-list --details vscode` prints:
-
-- metadata, source, path, install/remove commands;
-- `WARNING`, `PRE_DEPS`, Nix installables, and the backend-specific `REPOS`
-  and `SRC_DEPS` fields (currently xbps-only);
-- every dependency with its comment/reason;
-- the full hooks script (or inline hooks);
-- `HOOKS`/`HOOKS_DISABLE` and the state of every lifecycle hook;
-- `CONFIG_PATHS` and `NOTES`, when declared;
-- when hooks run: `pre_*`/`post_*` around install/upgrade/remove, `final_cleanup` on exit;
-- a safety warning about running unreviewed Bash.
-
-`--details` only reads files. It does not execute the profile or its hooks.
+- Entries are ordered by source priority so unenabled profiles appear first: `local` -> `cached` -> `enabled` (A-Z within each group).
+- Templates are excluded from default `pnix-list` output and from the interactive `fzf` picker because they are starter blueprints for `pnix-init -t <name>` (use `--source template` to list templates statically, or `--details <template>` to inspect one).
+- After selecting profiles in `fzf`, choose from:
+  - **Install**: installs all selected profiles via `pnix-install`.
+  - **Remove**: removes selected enabled profiles (skips unenabled ones with a warning) and runs `pnix-gc` once at the end.
+  - **Remove & archive local to unused** *(shown only when at least one selected profile is local)*: lists the exact local profiles to be moved into `local/unused/` (upstream profiles stay intact), warns that `pnix-gc` can permanently delete `unused/`, asks for final confirmation, removes enabled ones, moves unenabled local ones to `unused/`, and runs `pnix-gc` once.
+  - **Cancel**: exits cleanly with no changes.
 
 ## Examples
 
 ```bash
+# Open interactive fzf picker with live preview and action menu
 pnix-list
-pnix-list brave
-pnix-list --source template
-pnix-list --details vscode
+
+# Filter interactively by keyword and go straight to install
+pnix-list brave --action install
+
+# Print static table (good for scripts or quick scanning)
+pnix-list --plain
+
+# Inspect dependencies, warnings, and hooks safely without executing code
+pnix-list --details office
+
+# List installed metapackages on this system
 pnix-list --installed
-pnix-list --names
 ```
-
-## Notes
-
-- `pnix-list` does not source profiles while listing; complex metadata may show
-  as `-`.
-- `pnix-list --installed` delegates to the backend driver and keeps the old
-  table (NAME/STATUS/VERSION/DEPS/DESC).
-- Hooks are Bash code. Read them before installing. If you are not comfortable,
-  ask a trusted person or an AI assistant to review them; AI review is not a
-  guarantee.

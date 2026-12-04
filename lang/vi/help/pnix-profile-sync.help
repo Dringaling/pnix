@@ -1,0 +1,47 @@
+# pnix-profile-sync
+
+So sánh các profile local đã fork trong `local/cached_profiles/<distro>/` với bản upstream và tuỳ chọn cập nhật từ upstream kèm sao lưu tự động.
+
+- **Phạm vi:** Một hoặc nhiều profile local (`<name>...`), hoặc toàn bộ profile local cached (`-a`).
+- **Tương tác:** Chế độ mặc định chỉ đọc; `--take-upstream` hỏi `[y/N]` trước khi ghi đè file local trừ khi có `-y`.
+
+## Cách dùng
+
+```bash
+pnix-profile-sync [OPTIONS] [name...]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--check` | Liệt kê trạng thái đồng bộ của từng profile; trả mã `1` nếu có bản cập nhật mới từ upstream. |
+| `--diff` | Hiển thị unified diff cho các profile có thay đổi. |
+| `--take-upstream` | Sao lưu bản local vào `local/backup/<distro>/<name>.<epoch>/` rồi thay bằng bản upstream. |
+| `--keep-local` | Giữ nguyên file local (mặc định). |
+| `-a, --all` | Áp dụng cho toàn bộ profile local cached của distro hiện tại. |
+| `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý ghi đè (bắt buộc khi chạy `--take-upstream` không tương tác). |
+| `--assume-no` | Từ chối ghi đè (thắng `-y`). |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Dựa vào `.pnix-origin` (`commit=` + `digest=` + `path=`) để phân loại `up-to-date`, `local-changed`, `upstream-changed`, `both-changed`, `removed`, `unknown`, hoặc `local-only`.
+- Hoạt động ở cả git checkout lẫn bản cài tarball release (dùng `digest=` khi không có `.git`).
+- Không bao giờ tự ý ghi đè chỉnh sửa local và loại trừ `.pnix-origin`, backup, symlink khi so sánh.
+
+## Ví dụ
+
+```bash
+# Kiểm tra trạng thái toàn bộ profile local (chỉ đọc)
+pnix-profile-sync --check -a
+
+# Xem khác biệt của một profile đã fork
+pnix-profile-sync --diff office
+
+# Lấy bản mới từ upstream cho một profile (tự backup bản cũ)
+pnix-profile-sync --take-upstream office
+
+# Cập nhật toàn bộ profile local theo upstream không hỏi
+pnix-profile-sync --take-upstream -a -y
+```

@@ -1,11 +1,13 @@
 # pnix-create-profile
 
-Create a pnix profile from a list of packages. This is the batch-friendly core;
-`pnix-init` calls it for the interactive create flow.
+Create a new local profile directory (`<name>.conf` + `<name>-hooks.sh`) from package names passed on the command line or from a file.
+
+- **Scope:** One new profile in `local/cached_profiles/<distro>/<name>/` (linked into `local/profiles/` unless `--no-enable`).
+- **Interactive:** Prompts for the profile name if omitted and asks `[y/N]` to run `pnix-install` afterward (skip with `--no-install` or `-y`).
 
 ## Usage
 
-```
+```bash
 pnix-create-profile [OPTIONS] <name> [package...]
 ```
 
@@ -14,35 +16,37 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | Flag | Description |
 | --- | --- |
 | `--desc <text>` | Short description (default: `Metapackage dependencies for <name>`). |
-| `--tags <list>` | Extra tags; `pnix metapackage` is always added. |
-| `--packages <list>` | Comma- or newline-separated package names. |
-| `--from-file <file>` | Read one package per line; `#` comments and blanks are skipped. |
-| `--template <file>` | Profile template to copy. |
-| `--hooks-template <file>` | Hooks template to copy. |
-| `--no-enable` | Create in `cached_profiles/` only; do not link into `profiles/`. |
-| `--local-link <dir>` | Also link into `<dir>` (used by `pnix-init`). |
-| `--allow-empty` | Allow an empty `DEPS` block. |
-| `--edit` | Open the new profile in the editor. |
-| `--quiet` | Do not print the summary (used by `pnix-init`). |
-| `--yes` | Accept the install prompt. |
-| `--dry-run` | Print the planned path and packages, do not write. |
-| `--no-backup` | Reserved for update flows. |
-| `--no-install` | Do not ask to install after creating. |
+| `--tags <list>` | Extra tags; `pnix metapackage` is always included. |
+| `--packages <list>` | Comma- or newline-separated package names (merged with positional packages). |
+| `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
+| `--template <file>` | Custom `.conf` template file. |
+| `--hooks-template <file>` | Custom hooks template file. |
+| `--no-enable` | Create in `local/cached_profiles/` only without creating an enabled symlink. |
+| `--local-link <dir>` | Also create a symlink to the profile directory inside `<dir>`. |
+| `--allow-empty` | Allow creating a profile with an empty `DEPS` block. |
+| `--edit` | Open the created profile in `pnix-edit`. |
+| `-q, --quiet` | Suppress creation summary output. |
+| `-y, --yes, --assume-yes, --no-confirm` | Auto-accept the post-create install prompt. |
+| `-n, --dry-run` | Print planned path and packages without writing files. |
+| `--no-install` | Do not prompt to install after creating. |
+| `--no-backup` | Reserved for parity with update commands. |
 | `-h, --help` | Show this help. |
 
-## Notes
+## How it works
 
-- The profile lives in `cached_profiles/<distro>/<name>/` with `<name>.conf` and
-  `<name>-hooks.sh`.
-- The new profile is linked into `profiles/<distro>/` unless `--no-enable`.
-- No symlink is created in the current directory.
-- `DEPS` is written atomically and the result is checked with `bash -n`.
-- Installing is always delegated to `pnix-install`.
+- Writes `DEPS` atomically and verifies the generated `.conf` with `bash -n`.
+- Never creates a symlink in the current directory unless `--local-link` is passed.
+- Any installation is delegated to `pnix-install -y <name>`.
 
 ## Examples
 
 ```bash
-pnix-create-profile office libreoffice onlyoffice-bin --desc "Office suite"
-pnix-create-profile --from-file packages.txt --tags office
-pnix-create-profile --allow-empty empty-profile --no-install
+# Create a profile from positional packages without installing yet
+pnix-create-profile office libreoffice zathura --desc "Office tools" --no-install
+
+# Preview creation from a package list file
+pnix-create-profile -n dev-cli --from-file packages.txt --tags cli
+
+# Create quietly in cached_profiles only (used by automation and pnix-flow)
+pnix-create-profile my-tools --packages "ripgrep,fd" --no-enable --no-install -q
 ```

@@ -1,55 +1,34 @@
-# xbpsix-src (backend: xbps)
+## xbpsix-src — Backend: xbps (Void Linux)
 
-Helper driver that builds packages with `xbps-src` and installs the resulting
-binary packages. Called by `pnix-install` when a profile declares `SRC_DEPS`;
-not usually called directly. Void/xbps only.
+Source-build driver that compiles Void Linux templates with `xbps-src` and installs the resulting `.xbps` packages. Called automatically by `pnix-install` when a profile declares `SRC_DEPS`.
 
-## Usage
+### Settings (profile or environment)
 
-    xbpsix-src run <package>...
-    xbpsix-src build <package>...
-    xbpsix-src status <package>...
-    xbpsix-src clean
-    xbpsix-src purge [--binpkgs]
-    xbpsix-src conf-restore
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SRC_DEPS` | unset | Profile field listing template names to build from source. |
+| `SRC_UPDATE` | `false` | Run `git pull --ff-only` in `$PNIX_SRC_DIR` before building. |
+| `SRC_ALLOW_RESTRICTED` | `true` | Allow restricted templates using a temporary `etc/conf.pnix`. |
+| `SRC_KEEP_BINPKGS` | `true` | Keep built `.xbps` files in `hostdir/binpkgs`. |
+| `SRC_CLEAN` | `build` | Post-build cleanup mode: `build`, `none`, or `zap`. |
+| `PNIX_SRC_DIR` | `~/void-packages` | Path to the `void-packages` checkout (cloned `--depth=1` only if absent). |
+| `PNIX_SRC_REPO` | `void-linux/void-packages` | Clone source repository. |
+| `PNIX_SRC_FORCE` | `0` | Set `1` to rebuild even when the installed version matches. |
+| `PNIX_SRC_MIN_FREE_MB` | `5120` | Warn when free disk space falls below this threshold. |
 
-## Settings (profile or environment)
+### Safety & workspace rules
 
-    SRC_DEPS                Profile field: packages to build from source.
-    SRC_UPDATE              git pull --ff-only before building (default: false).
-    SRC_ALLOW_RESTRICTED    Allow restricted templates (default: true).
-    SRC_KEEP_BINPKGS        Keep built .xbps in hostdir/binpkgs (default: true).
-    SRC_CLEAN               build | none | zap (default: build).
-    PNIX_SRC_DIR            void-packages checkout (default: ~/void-packages).
-    PNIX_SRC_REPO           Clone URL (default: void-linux/void-packages).
-    PNIX_SRC_FORCE=1        Rebuild even when the version is unchanged.
-    PNIX_SRC_MIN_FREE_MB    Warn below this free space (default: 5120).
+- Never modifies your `etc/conf`: writes a temporary `etc/conf.pnix`, runs `./xbps-src -c pnix ...`, and restores the directory via an exit hook (even on failure).
+- Never registers local binpkgs in `/etc/xbps.d`; passes `--repository=<repo>` explicitly during install.
+- Writes `SRC <pkg> <version> <repo>` records to the state file so `pnix-install` flips built packages to automatic dependencies (`xbps-pkgdb -m auto`) and `pnix-gc` can clean them later.
 
-## Workspace
+### Direct driver invocation (dev/debug)
 
-- Reuses `$PNIX_SRC_DIR` when it already contains `xbps-src`; only clones
-  `--depth=1` when the directory is missing.
-- Never edits the user's `etc/conf`. When `SRC_ALLOW_RESTRICTED=true` it writes
-  a temporary `etc/conf.pnix` and runs `./xbps-src -c pnix ...`; an exit hook
-  restores the directory right after the build (also on failure).
-- Builds into `hostdir/binpkgs[/nonfree]`; binary packages are kept unless
-  `SRC_KEEP_BINPKGS=false` (then the file is removed and `xbps-rindex -c` prunes
-  the index).
-- The repository is not registered in `/etc/xbps.d`; installs pass
-  `--repository=<repo>` explicitly.
-
-## Commands
-
-    run           Ensure repo/bootstrap, build and install each package, then
-                  clean according to SRC_CLEAN. Source-build records are written
-                  to .pnix.state as "SRC <pkg> <version> <repo>". pnix-install
-                  then marks the built packages as automatic dependencies of the
-                  metapackage (xbps-pkgdb -m auto) so they are not treated as
-                  manual installs.
-    build         Ensure repo/bootstrap and build only (no install, no record);
-                  prints the resulting .xbps path.
-    status        Print template version, installed version and record.
-    clean         xbps-src clean + clean-repocache (used by pnix-gc prompts).
-    purge         xbps-src zap + purge-distfiles; --binpkgs also deletes the
-                  local binary repository (used by pnix-gc prompts).
-    conf-restore  Run the etc/conf.pnix restore hook manually.
+```bash
+drivers/xbps/xbpsix-src.sh run <package>...     # bootstrap, build, install, record, clean
+drivers/xbps/xbpsix-src.sh build <package>...   # build only and print .xbps path
+drivers/xbps/xbpsix-src.sh status <package>...  # print template, installed, and recorded versions
+drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + clean-repocache
+drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles
+drivers/xbps/xbpsix-src.sh conf-restore         # manually run etc/conf.pnix restore hook
+```

@@ -1,17 +1,17 @@
-# xbpsix-why (backend: xbps)
+## xbpsix-why — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-why` on Void Linux. Traces which profile(s) declare a package in their `DEPS`.
+Checks whether a package is installed on Void Linux and reports which enabled pnix profiles declare it.
 
-## Usage
+### xbps commands used
 
-    xbpsix-why.sh <package_name>
+| Command | Role |
+| --- | --- |
+| `xbps-query <pkg>` | Checks whether `<package>` is currently installed on the system. |
 
-## xbps commands used
+### Direct driver invocation (dev/debug)
 
-    xbps-query <pkg>     Check whether a package is installed.
+Normal users always run `pnix-why <package>`. To invoke the driver directly while developing or testing:
 
-Run `xbps-query -h` for the full flag list.
-
-## Backend notes
-
-- Install status is checked via `xbps-query <package_name>`.
+```bash
+drivers/xbps/xbpsix-why.sh <package_name>
+```

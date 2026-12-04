@@ -1,0 +1,50 @@
+# pnix-recommend
+
+Gợi ý các profile và gói liên quan cho một hoặc nhiều profile dựa trên luật `catalog/recommend.tsv`, có dự phòng theo độ tương đồng tag/từ khoá.
+
+- **Phạm vi:** Một hoặc nhiều profile đầu vào (`<profile>...`); chỉ đọc (không bao giờ tự cài gói).
+- **Tương tác:** Mặc định in bảng tĩnh; truyền `--select` trên TTY để chọn gợi ý trong `fzf` và xuất dòng TSV thô.
+
+## Cách dùng
+
+```bash
+pnix-recommend [OPTIONS] <profile>...
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--limit <n>` | Số lượng gợi ý tối đa (mặc định: `5`). |
+| `--depth <1\|2>` | Lần theo gợi ý profile qua 1 hoặc 2 bước (mặc định: `1`). |
+| `--kind <kind>` | Lọc kết quả: `profile`, `package`, hoặc `all` (mặc định: `all`). |
+| `--include-installed` | Giữ lại cả profile/gói đã cài sẵn. |
+| `--no-fallback` | Chỉ dùng luật rõ ràng trong `catalog/recommend.tsv`, tắt dự phòng tương đồng. |
+| `--plain` | In bảng định dạng đẹp (mặc định). |
+| `--names` | Chỉ in tên gợi ý (mỗi dòng một tên). |
+| `--tsv` | Xuất dòng TSV phân tách bằng tab cho script và `pnix-flow`. |
+| `--select` | Mở `fzf` chọn nhiều và in TSV các dòng đã chọn (bấm `Esc` thoát 0 sạch sẽ). |
+| `--explain` | In thêm ghi chú lý do từ profile nguồn. |
+| `--file <file>` | Dùng file luật gợi ý TSV khác. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- Đọc luật có hướng từ `catalog/recommend.tsv` (tên profile hoặc tag -> profile/gói đích kèm trọng số và lý do), rồi tự dự phòng bằng các tag có nghĩa dùng chung khi không có luật tường minh.
+- Gói được gợi ý không bao giờ được cài rời; `pnix-flow` đưa chúng vào draft của phiên để bạn lưu vào profile trước khi cài.
+
+## Ví dụ
+
+```bash
+# Xem gợi ý liên quan cho profile office
+pnix-recommend office
+
+# Gợi ý tối đa 10 profile, đi sâu 2 bậc
+pnix-recommend --kind profile --depth 2 --limit 10 dev-tools
+
+# Xuất bảng TSV cho script
+pnix-recommend --tsv office
+
+# Chọn gợi ý tương tác (được pnix-flow sử dụng)
+pnix-recommend --select office
+```

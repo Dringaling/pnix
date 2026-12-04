@@ -1,0 +1,24 @@
+## xbpsix-list — Backend: xbps (Void Linux)
+
+Liệt kê các metapackage pnix đã cài trên Void Linux khi chạy `pnix-list --installed`.
+
+### Các lệnh xbps được sử dụng
+
+| Lệnh | Vai trò |
+| --- | --- |
+| `xbps-query -m` | Liệt kê gói cài thủ công và lọc theo `pnix-<token>-*`. |
+| `xbps-query <pkg>` | Kiểm tra trạng thái cài đặt và phiên bản gói. |
+
+### Lưu ý riêng của xbps
+
+- Nhận diện gói sở hữu theo ownership token (`pnix-<token>-*`), không dựa vào tag metadata.
+- Ẩn các gói trợ giúp tiền đề `-r<N>` khỏi bảng kết quả.
+- Cột `STATUS` báo `Active` khi có profile bật tương ứng, hoặc `Unregistered` khi symlink đã bị xoá mà chưa chạy `pnix-remove`.
+
+### Gọi trực tiếp driver (dev/debug)
+
+Người dùng thông thường chạy `pnix-list --installed`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
+
+```bash
+drivers/xbps/xbpsix-list.sh
+```

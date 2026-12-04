@@ -1,0 +1,34 @@
+## xbpsix-src — Backend: xbps (Void Linux)
+
+Driver biên dịch gói từ mã nguồn qua `xbps-src` và cài file `.xbps` vừa tạo. Được `pnix-install` gọi tự động khi profile khai báo `SRC_DEPS`.
+
+### Cài đặt (trong profile hoặc biến môi trường)
+
+| Biến | Mặc định | Mục đích |
+| --- | --- | --- |
+| `SRC_DEPS` | trống | Trường profile liệt kê tên template cần build từ nguồn. |
+| `SRC_UPDATE` | `false` | Chạy `git pull --ff-only` trong `$PNIX_SRC_DIR` trước khi build. |
+| `SRC_ALLOW_RESTRICTED` | `true` | Cho phép build template `restricted` qua `etc/conf.pnix` tạm thời. |
+| `SRC_KEEP_BINPKGS` | `true` | Giữ lại file `.xbps` đã build trong `hostdir/binpkgs`. |
+| `SRC_CLEAN` | `build` | Chế độ dọn sau build: `build`, `none`, hoặc `zap`. |
+| `PNIX_SRC_DIR` | `~/void-packages` | Đường dẫn checkout `void-packages` (chỉ clone `--depth=1` nếu thiếu). |
+| `PNIX_SRC_REPO` | `void-linux/void-packages` | Kho nguồn để clone. |
+| `PNIX_SRC_FORCE` | `0` | Đặt `1` để ép build lại dù phiên bản không đổi. |
+| `PNIX_SRC_MIN_FREE_MB` | `5120` | Cảnh báo nếu dung lượng ổ đĩa trống thấp hơn ngưỡng này. |
+
+### Quy tắc an toàn & workspace
+
+- Không bao giờ sửa trực tiếp `etc/conf` của người dùng: ghi `etc/conf.pnix` tạm, chạy `./xbps-src -c pnix ...`, và khôi phục lại qua hook EXIT kể cả khi lỗi.
+- Không đăng ký kho nội bộ vào `/etc/xbps.d`; luôn truyền tường minh `--repository=<repo>`.
+- Ghi bản ghi `SRC <pkg> <version> <repo>` vào state file để `pnix-install` chuyển gói build sang phụ thuộc tự động (`xbps-pkgdb -m auto`), giúp `pnix-gc` dọn sạch sau này.
+
+### Gọi trực tiếp driver (dev/debug)
+
+```bash
+drivers/xbps/xbpsix-src.sh run <package>...     # bootstrap, build, cài đặt, ghi state, dọn dẹp
+drivers/xbps/xbpsix-src.sh build <package>...   # chỉ build và in đường dẫn .xbps
+drivers/xbps/xbpsix-src.sh status <package>...  # in phiên bản template, đã cài và state
+drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + clean-repocache
+drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles
+drivers/xbps/xbpsix-src.sh conf-restore         # chạy thủ công hook khôi phục etc/conf.pnix
+```

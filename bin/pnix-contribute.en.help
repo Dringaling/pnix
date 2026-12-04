@@ -1,57 +1,60 @@
 # pnix-contribute
 
-Send local profile forks to upstream through a pull request.
+Validate local profiles and submit them to the upstream profiles repository as a clean git branch and pull request.
+
+- **Scope:** One or more local profiles (`<name>...`), all local profiles for one distro (`-a`), or every local distro (`--all-distro`).
+- **Interactive:** Shows the diff and asks `[y/N]` before committing, pushing, or opening a PR (use `-n` to preview safely).
 
 ## Usage
 
-    pnix-contribute [OPTIONS] <name>...
-    pnix-contribute --all [OPTIONS]
-    pnix-contribute --all-distro [OPTIONS]
+```bash
+pnix-contribute [OPTIONS] <name>...
+pnix-contribute -a [OPTIONS]
+pnix-contribute --all-distro [OPTIONS]
+```
 
 ## Options
 
-    --distro <name>       Profile distro (default: detected distro).
-    --upstream <url|remote>
-                          Upstream repository (default: config > upstream > origin).
-    --fork <url|remote>   Existing fork (default: config, or origin when it differs).
-    --create-fork         Allow `gh repo fork` after confirmation.
-    --branch <name>       PR branch (default: contrib/profiles).
-    --base <branch>       PR base (default: contrib/review).
-    --title <text>        PR title.
-    --body <text>         PR body.
-    --message <text>      Commit message.
-    --all                 Every local profile in the selected distro.
-    --all-distro          Every local profile in every distro.
-    -n, --dry-run         Validate, copy, and diff; do not fork, push, or open a PR.
-    --no-gh               Use git only; print a compare URL.
-    --no-pr               Push the branch but do not create a PR.
-    --keep                Keep the workspace and print its path.
-    -y, --yes, --assume-yes, --no-confirm
-                          Skip commit/push/PR prompts.
-    --assume-no           Answer no (wins over the yes flags).
-    --allow-author-mismatch
-                          Allow updating a PR branch authored by someone else.
-    -h, --help            Show this help message.
+| Flag | Description |
+| --- | --- |
+| `-a, --all` | Include every local profile in the selected distro. |
+| `--all-distro` | Include every local profile across all local distros. |
+| `--distro <name>` | Override target distro (default: detected distro). |
+| `-n, --dry-run` | Validate, copy, and show diff in a temp clone; do not fork, push, or open a PR. |
+| `--upstream <url\|remote>` | Upstream profiles repo (default: config > `MANIFEST` > `upstream` > `origin`). |
+| `--fork <url\|remote>` | Target fork repository for pushing the contribution branch. |
+| `--create-fork` | Allow running `gh repo fork` after confirmation if no fork exists. |
+| `--branch <name>` | Fork branch name (default: `contrib/profiles`). |
+| `--base <branch>` | Upstream PR base branch (default: `contrib/review`). |
+| `--title <text>` | Pull request title. |
+| `--body <text>` | Pull request body. |
+| `--message <text>` | Git commit message. |
+| `--no-gh` | Use plain `git` only and print a web compare URL instead of calling `gh`. |
+| `--no-pr` | Push the branch to the fork without opening a PR. |
+| `--keep` | Keep the temporary workspace under `~/.cache/pnix/contribute-*` on exit. |
+| `-y, --yes, --assume-yes, --no-confirm` | Skip commit, push, and PR confirmation prompts. |
+| `--assume-no` | Decline prompts (wins over `-y`). |
+| `--allow-author-mismatch` | Allow updating an existing PR branch authored by another user. |
+| `-h, --help` | Show this help. |
 
-## What it does
+## How it works
 
-1. Validates local profiles (text-only, NAME/dir/file match, no symlinks).
-2. Resolves upstream, fork, base, and branch.
-3. Clones into `~/.cache/pnix/contribute-XXXXXX`.
-4. Copies only `cached_profiles/<distro>/<name>/`; never `profiles/` or
-   `.pnix-origin`.
-5. Shows the diff and asks before committing.
-6. Pushes to the fork. A new branch uses `--force-with-lease`; an open PR branch
-   uses a fast-forward push.
-7. Creates a PR with `gh` when available, otherwise prints a compare URL.
-
-The workspace is removed on exit unless `--keep` or a push fails. No hooks are
-executed, no packages are installed, and `main`/`master`/the base branch are
-never pushed.
+- Validates every profile as text-only with matching `NAME`/directory/`.conf` and no symlinks.
+- Works in an isolated clone under `~/.cache/pnix/contribute-XXXXXX`, copying only `cached_profiles/<distro>/<name>/` (never `local/profiles/` symlinks or `.pnix-origin`).
+- Never executes hooks, never installs packages, and refuses to push to `main`, `master`, or the base branch.
 
 ## Examples
 
-    pnix-contribute office
-    pnix-contribute --all --dry-run
-    pnix-contribute --all-distro --no-gh
-    pnix-contribute office --branch contrib/office-review
+```bash
+# Preview contributing a single local profile
+pnix-contribute -n office
+
+# Submit one profile via GitHub CLI
+pnix-contribute office
+
+# Submit all local profiles for the active distro on a custom branch
+pnix-contribute -a --branch contrib/my-profiles
+
+# Push all distros using plain git only (prints compare URL)
+pnix-contribute --all-distro --no-gh
+```

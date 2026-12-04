@@ -1,34 +1,41 @@
 # pnix-flow
 
-Run an interactive session: search several times, collect packages into a draft,
-create or update profiles, put profiles in a cart, then install them once.
+Interactive multi-step workspace: search as many times as needed, collect loose packages into a session draft, create or update profiles, queue profiles in a cart, and install everything in one go.
+
+- **Scope:** Interactive session managing a profile-only cart and a temporary package draft.
+- **Interactive:** Requires an interactive UI (TTY); for non-interactive/scripted use, run `pnix-search` and `pnix-install` directly.
 
 ## Usage
 
-    pnix-flow [OPTIONS] [QUERY...]
+```bash
+pnix-flow [OPTIONS] [QUERY...]
+```
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `--cart <file>` | Save the profile cart to this file (same as `PNIX_CART_FILE`). |
-| `--no-recommend` | Do not offer recommendations automatically after create/update. |
-| `--limit <n>` | Maximum recommendations per request; default 5. |
-| `-h`, `--help` | Show this help. |
+| `--cart <file>` | Persist the profile cart to `<file>` (overrides `PNIX_CART_FILE`). |
+| `--no-recommend` | Do not offer related recommendations automatically after creating or updating a profile. |
+| `--limit <n>` | Maximum recommendations shown per prompt (default: `5`). |
+| `-h, --help` | Show this help. |
 
-## Model
+## How it works
 
-- The cart contains **profiles only**. pnix installs profiles, never bare
-  packages.
-- Packages selected from search go into a session **draft**. Search as many
-  times as needed, then create or update a profile from the draft.
-- A successful create/update adds the profile to the cart and clears the draft.
-- The draft is session-only and is never written to `PNIX_CART_FILE`.
-- Installing the cart does not install leftover draft packages; pnix warns
-  before continuing.
+- **Cart = profiles only:** `pnix` only installs profiles, never bare packages.
+- **Draft = temporary packages:** packages picked during search accumulate in the session draft (never written to `PNIX_CART_FILE`). Creating or updating a profile moves that profile into the cart and clears the draft.
+- After creating or updating a profile, `pnix-flow` asks `[y/N]` before opening related recommendations so you return to the main menu immediately on Enter.
+- Selecting **Install all profiles** prints any `WARNING`s, confirms once, installs each queued profile via `pnix-install -y <name>`, removes succeeded profiles from the cart, and keeps failed ones for retry.
 
 ## Examples
 
-    pnix-flow
-    pnix-flow "gõ tiếng việt"
-    pnix-flow --cart ~/.local/state/pnix/cart.tsv
+```bash
+# Start an interactive flow session
+pnix-flow
+
+# Start by searching immediately
+pnix-flow office
+
+# Persist the cart across sessions
+pnix-flow --cart ~/.local/state/pnix/cart.tsv
+```

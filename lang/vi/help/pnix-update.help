@@ -1,0 +1,48 @@
+# pnix-update
+
+Cập nhật an toàn `pnix-cores` và `pnix-profiles`, tự động nhận diện chế độ git checkout (fast-forward pull) hoặc bản cài tarball release (nâng cấp từ GitHub Releases có kiểm tra SHA-256).
+
+- **Phạm vi:** Cập nhật `pnix-cores` và `pnix-profiles` (không chạm tới meta repo, submodule pointer, `local/` hay `.pnix.local.config`).
+- **Tương tác:** Báo các bản cập nhật mới và hỏi `[y/N]` trước khi áp dụng trừ khi truyền `-y`.
+
+## Cách dùng
+
+```bash
+pnix-update [OPTIONS]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--check` | Chỉ kiểm tra có bản mới không; trả mã `1` khi có bản cập nhật. |
+| `-n, --dry-run` | Báo chi tiết cập nhật sắp tải về mà không thay đổi file. |
+| `-y, --yes, --assume-yes, --no-confirm` | Áp dụng cập nhật không cần hỏi. |
+| `--assume-no` | Từ chối áp dụng cập nhật (thắng `-y`). |
+| `--no-cores` | Bỏ qua cập nhật `pnix-cores`. |
+| `--no-profiles` | Bỏ qua cập nhật `pnix-profiles`. |
+| `--no-sync` | Không đề nghị chạy `pnix-profile-sync --check` sau khi cập nhật profiles. |
+| `-q, --quiet` | Giảm lượng log in ra. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Cách hoạt động
+
+- **Chế độ git checkout** (khi có `.git`): fetch remote cấu hình, từ chối nếu có file theo dõi bị bẩn hoặc lịch sử rẽ nhánh, và cập nhật bằng `git merge --ff-only`. Không bao giờ chạy `reset`, `stash`, `clean` hay `sudo`.
+- **Chế độ release tarball** (khi có `MANIFEST`, không có `.git`): tra bản GitHub Release mới nhất của `PNIX_SELF_UPDATE_RELEASE_REPO`, xác thực `.sha256` và đường dẫn tar, hoán đổi atomic giữ nguyên `.pnix.local.config` và `pnix-profiles/local/`, tự rollback nếu lỗi.
+- Các lệnh pnix khác tự kiểm tra nền tối đa mỗi `PNIX_SELF_UPDATE_INTERVAL` giờ (mặc định `24`; đặt `PNIX_SELF_UPDATE_CHECK=0` để tắt hoặc `PNIX_SELF_UPDATE_PROMPT=0` để chỉ nhắc).
+
+## Ví dụ
+
+```bash
+# Kiểm tra có bản mới hay không
+pnix-update --check
+
+# Xem trước bản cập nhật mà không thay đổi gì
+pnix-update -n
+
+# Cập nhật toàn bộ không cần hỏi
+pnix-update -y
+
+# Chỉ cập nhật pnix-cores (bỏ qua profiles)
+pnix-update --no-profiles
+```

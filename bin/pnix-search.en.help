@@ -1,74 +1,57 @@
 # pnix-search
 
-Find profiles and packages by keyword, then install selected profiles. Results
-are ordered profiles, catalog, repository.
+Search profiles, the curated package catalog, and (optionally) the distro repository, then install selected profiles or turn selected packages into a profile.
+
+- **Scope:** Queries across local/upstream profiles, `catalog/<distro>-catalog.tsv`, and the active backend's package repository.
+- **Interactive:** On a TTY (without `--plain` or `--names`), opens `fzf` multi-select with live preview (`Tab` toggle, `Ctrl+A` all, `Shift+Up/Down` scroll preview, `Enter` confirm, `Esc` cancel).
 
 ## Usage
 
-```
+```bash
 pnix-search [OPTIONS] [QUERY...]
 ```
 
-`QUERY` is normalized (lower case, Vietnamese diacritics removed) and matched
-against profile names/metadata and `catalog/<distro>-catalog.tsv`. When no
-profile or catalog result is found, pnix can expand the query through
-`catalog/keyword-map.tsv` and search the repository.
+Queries are normalized (lowercase, accents folded). When no profile or catalog match is found, `pnix-search` expands the query via `catalog/keyword-map.tsv` — or uses a valid ASCII package name directly — and asks before querying the repository.
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `--plain` | Print a table instead of opening the picker. |
-| `--names` | Print names only, one per line. |
-| `--repo` | Search the repository if an English keyword is available. |
-| `--no-repo` | Never search the repository. |
-| `--all` | Include unused profiles and templates. |
-| `--source <src>` | `profile`, `catalog`, `repo`, or `all` (default). |
-| `--limit <n>` | Keep only the first `n` rows. |
-| `--explain` | Print the normalized query and English expansion. |
-| `--no-map` | Do not use `keyword-map.tsv`. |
-| `--map-file <file>` | Use a custom keyword map. |
-| `--no-install` | Do not ask to install selected profiles. |
-| `--select-tsv` | Pick rows and print their raw TSV without actions. |
-| `--refresh-index` | Rebuild the normalized profile/catalog index before searching. |
-| `--yes` | Accept prompts (repository search, install). |
+| `-a, --all` | Include archived `unused/` profiles and templates in profile results. |
+| `--source <src>` | Restrict results to `all` (default), `profile`, `catalog`, or `repo`. |
+| `--repo` | Force repository search (requires an English keyword expansion). |
+| `--no-repo` | Never query the remote package repository. |
+| `--limit <n>` | Show at most `n` merged results. |
+| `--plain` | Print a grouped static table instead of opening the picker. |
+| `--names` | Print unique matching names only (one per line). |
+| `--select-tsv` | Open the picker and print raw selected TSV rows to stdout (used by `pnix-flow`). |
+| `--no-install` | Print selected profile names instead of installing them. |
+| `--explain` | Show query normalization and keyword-map expansion before results. |
+| `--no-map` | Disable `keyword-map.tsv` expansion. |
+| `--map-file <file>` | Override the keyword map file path. |
+| `--refresh-index` | Rebuild the cached profile/catalog search index before searching. |
+| `-y, --yes, --assume-yes, --no-confirm` | Auto-accept repository search and install confirmations. |
 | `-h, --help` | Show this help. |
 
-## Result sources
+## How it works
 
-| Prefix | Meaning |
-| --- | --- |
-| `[profile]` | Enabled or cached profile |
-| `[catalog]` | Curated package entry |
-| `[catalog+repo]` | Catalog entry also present in the repository |
-| `[repo]` | Repository result |
-
-Selecting profiles offers to install them with `pnix-install -y`, one by one.
-Selecting packages only shows a message in this module; profile creation and
-updates are handled by `pnix-select`/`pnix-create-profile` in later modules.
+- Results are ranked: `[profile]` -> `[catalog]` / `[catalog+repo]` -> `[repo]`.
+- Selecting profiles hands them to `pnix-install -y <name>` sequentially after confirming once (unless `-y` or `--no-install`).
+- Selecting packages opens an action menu to create a new profile, add/replace packages in an existing profile, or edit a profile (packages are never installed outside a profile).
+- Preview fields and order are configurable via `pnix.fzf.conf`.
 
 ## Examples
 
 ```bash
-pnix-search gõ tiếng việt
-pnix-search --plain pdf
-pnix-search --repo văn phòng
-pnix-search --names unikey
-pnix-search --explain văn bản
+# Search interactively and pick profiles/packages
+pnix-search office
+
+# Search directly for a distro package name without prompts
+pnix-search --plain -y parallel
+
+# List matching names only for scripting
+pnix-search --names pdf
+
+# Debug keyword expansion
+pnix-search --explain --plain browser
 ```
-
-## Notes
-
-- Results open in fzf for filtering and preview. `PNIX_UI_PICKER=gum` is a
-  legacy fallback; action menus, confirmations and inputs always use gum.
-- In fzf, `Tab` selects, `Ctrl+A` selects all, `Enter` confirms and `Esc`
-  cancels. Gum menus keep their built-in keys.
-- Repository search needs an English keyword from `catalog/keyword-map.tsv`.
-- The installed status comes from the active backend's query driver. Preview
-  lists profile and package dependencies with a count; package lookups are
-  cached.
-- Use `Shift+↑`/`Shift+↓` to scroll the preview pane.
-- Preview fields and order come from `pnix.fzf.conf` (`[profile]`/`[package]`,
-  `fields = ...`). Special fields start with `@`; missing fields are skipped.
-- Hooks belong to profiles, not packages. Preview shows whether the selected
-  profile has `post_install`/`post_remove`.

@@ -1,0 +1,34 @@
+# pnix-why
+
+Truy vết xem những profile đang bật nào khai báo một gói cụ thể trong `DEPS` hoặc `PRE_DEPS`.
+
+- **Phạm vi:** Một tên gói chính xác trên toàn bộ profile đã bật trong `local/profiles/<distro>/`.
+- **Tương tác:** Tra cứu trực tiếp không tương tác; in thông tin các profile khớp hoặc thông báo không tìm thấy.
+
+## Cách dùng
+
+```bash
+pnix-why <package_name>
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
+
+## Cách hoạt động
+
+- Quét toàn bộ profile đã bật trong `local/profiles/<distro>/` và so khớp trọn vẹn `<package_name>` theo token (không khớp chuỗi con, nên `gcc` không lẫn với `libgcc`).
+- Kiểm tra cả `DEPS` lẫn mọi giai đoạn của `PRE_DEPS` (in kèm số giai đoạn nếu khớp trong `PRE_DEPS`).
+- In tên profile, tên metapackage (`pnix-<token>-<NAME>`), phiên bản, trạng thái cài đặt, mô tả và đường dẫn thật của file `.conf`.
+
+## Ví dụ
+
+```bash
+# Tìm profile nào kéo gói ripgrep vào hệ thống
+pnix-why ripgrep
+
+# Kiểm tra gói nằm ở giai đoạn tiền đề (PRE_DEPS)
+pnix-why void-repo-nonfree
+```

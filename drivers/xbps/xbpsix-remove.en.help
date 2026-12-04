@@ -1,27 +1,36 @@
-# xbpsix-remove (backend: xbps)
+## xbpsix-remove — Backend: xbps (Void Linux)
 
-Backend driver for `pnix-remove` on Void Linux. Removes the metapackage with `xbps-remove`.
+Removes the `pnix-<token>-<NAME>` metapackage and its `-r<N>` pre-requisite helpers with `xbps-remove`.
 
-## Usage
+### Passing xbps-remove flags (after `--`)
 
-    xbpsix-remove <profile.conf> [--no-hooks] [-- xbps-remove-flags]
+Put `pnix-remove` options before `--` and `xbps-remove` options after `--`:
 
-    --no-hooks   Skip all hooks and the config-trash prompt for this run.
+```bash
+pnix-remove myapp -- -n
+pnix-remove -f -y myapp -- -F
+```
 
-## xbps-remove flags (after `--`)
+| Flag | Effect |
+| --- | --- |
+| `-y, --yes` | Assume yes to `xbps-remove` prompts. |
+| `-F, --force` | Force removal even if another package depends on it. |
+| `-n, --dry-run` | Show what `xbps-remove` would do without removing anything. |
 
-    -y, --yes         Assume yes to all questions.
-    -R, --recursive   Recursively remove unneeded dependencies.
-    -F, --force       Force removal even if it breaks other packages.
-    -n, --dry-run     Show what would be done without doing it.
+**Blocked flags:** `-R`, `-Rs`, `-Rns`, and `--recursive` are rejected. `pnix-remove` never removes dependencies recursively; orphan cleanup belongs to `pnix-gc`.
 
-Run `xbps-remove -h` for the full list.
+Run `xbps-remove -h` for the complete list of native flags.
 
-## Behavior
+### xbps-specific notes
 
-- Never removes recursively: recursive/dependency flags (`-R`, `-Rs`, `-Rns`, `pacman -Rs`, `apt-get autoremove`) are rejected. Orphan cleanup belongs to `pnix-gc`.
-- Sources the profile; NAME is required.
-- If `pnix-<token>-<NAME>` is installed, runs `elevate xbps-remove -y` on it; otherwise logs and skips.
-- Then removes installed pre-requisite helpers `pnix-<token>-<NAME>-r<N>` in descending stage order.
-- Drops the build records of the package and its helpers from `.pnix.state`.
-- `HOOKS` (default true) controls all hooks: `HOOKS=false` or `--no-hooks` skips them and logs a warning when hooks exist. `HOOKS_DISABLE` skips individual hooks. When enabled, loads `<name>-hooks.sh` from the profile directory when present (inline hooks in the `.conf` still work), runs `pre_remove` before the backend and `post_remove` after it, and `final_cleanup` on exit. `CONFIG_PATHS` may be moved to the trash after a successful removal.
+- Removes `pnix-<token>-<NAME>` first with `elevate xbps-remove -y` (skips cleanly if not installed), then removes `-r<N>` helpers in descending stage order.
+- Drops the build records for the metapackage and its helpers from the state file so a future `pnix-install` rebuilds cleanly.
+- Lifecycle hooks (`pre_remove`, `post_remove`, `final_cleanup`) run around the `xbps-remove` call unless disabled by `HOOKS=false`, `HOOKS_DISABLE`, or `--no-hooks`.
+
+### Direct driver invocation (dev/debug)
+
+Normal users always run `pnix-remove`. To invoke the driver directly while developing or testing:
+
+```bash
+drivers/xbps/xbpsix-remove.sh <path/to/profile.conf> [--no-hooks] [-- <xbps-remove-flags>...]
+```
