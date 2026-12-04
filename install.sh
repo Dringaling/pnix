@@ -27,6 +27,7 @@ PREFIX="${PREFIX:-/usr/local}"
 DESTDIR="${DESTDIR:-}"
 NO_RC=0
 NO_CONFIGURE=0
+FONTS_MODE=""
 CONFIGURE_ARGS=()
 
 usage() {
@@ -44,6 +45,8 @@ Options:
   --prefix DIR       System prefix (default /usr/local).
   --no-rc            Do not touch .bashrc, .zshrc or .profile.
   --no-configure     Skip the display language / editor questions.
+  --install-fonts    Install bundled Noto Sans fonts without asking.
+  --no-fonts         Skip bundled font installation without asking.
   --lang CODE        Forward --lang to the configuration step.
   --editor CMD       Forward --editor to the configuration step.
   -n, --no-prompt    Never ask; use the non-interactive defaults.
@@ -134,6 +137,14 @@ while [ "$#" -gt 0 ]; do
       NO_CONFIGURE=1
       shift
       ;;
+    --install-fonts)
+      FONTS_MODE="install"
+      shift
+      ;;
+    --no-fonts)
+      FONTS_MODE="skip"
+      shift
+      ;;
     --lang)
       [ "$#" -ge 2 ] || {
         log_err_t msg.lang_needs_a_value
@@ -210,6 +221,8 @@ if [ "$SCOPE" = "system" ] && [ "$(_current_uid)" -ne 0 ]; then
   elevated=(--system --prefix "$PREFIX")
   [ "$NO_RC" -eq 1 ] && elevated+=(--no-rc)
   [ "$NO_CONFIGURE" -eq 1 ] && elevated+=(--no-configure)
+  [ "$FONTS_MODE" = "install" ] && elevated+=(--install-fonts)
+  [ "$FONTS_MODE" = "skip" ] && elevated+=(--no-fonts)
   if [ "${#CONFIGURE_ARGS[@]}" -gt 0 ]; then
     elevated+=("${CONFIGURE_ARGS[@]}")
   fi
@@ -257,6 +270,51 @@ if [ "$NO_CONFIGURE" -eq 0 ]; then
 else
   log_info_t msg.install_configure_skipped
 fi
+
+_install_bundled_fonts() {
+  local font_dest ans
+  local -a bundled_fonts=() font_args=()
+  shopt -s nullglob
+  bundled_fonts=("${REPO_DIR}/vendor/fonts"/*.ttf "${REPO_DIR}/vendor/fonts"/*.otf)
+  shopt -u nullglob
+  [ "${#bundled_fonts[@]}" -gt 0 ] || return 0
+
+  if [ "$SCOPE" = "user" ]; then
+    font_dest="${TARGET_HOME}/.local/share/fonts/pnix"
+    font_args=(--user --target-home "$TARGET_HOME")
+  else
+    font_dest="${DESTDIR}${PREFIX}/share/fonts/pnix"
+    font_args=(--system --prefix "$PREFIX")
+  fi
+
+  case "$FONTS_MODE" in
+    skip)
+      log_info_t msg.install_fonts_skipped
+      return 0
+      ;;
+    install)
+      DESTDIR="$DESTDIR" PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-fonts.sh" "${font_args[@]}"
+      return 0
+      ;;
+  esac
+
+  if ! _interactive; then
+    return 0
+  fi
+
+  printf '\n[?] %s [y/N] ' "$(pnix_msg msg.install_fonts_prompt "$font_dest")"
+  read -r ans || ans=""
+  case "$ans" in
+    y | Y | yes | YES)
+      DESTDIR="$DESTDIR" PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-fonts.sh" "${font_args[@]}"
+      ;;
+    *)
+      log_info_t msg.install_fonts_skipped
+      ;;
+  esac
+}
+
+_install_bundled_fonts
 
 if [ "$SCOPE" = "user" ] && ! pnix_rc_dir_in_path "$BINDIR"; then
   log_info_t msg.install_path_hint "$BINDIR"

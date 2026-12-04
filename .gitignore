@@ -61,6 +61,8 @@ Desktop.ini
 /vendor/gum/gum
 /vendor/fzf/*/fzf
 /vendor/fzf/fzf
+/vendor/fonts/*.ttf
+/vendor/fonts/*.otf
 /vendor/README.md
 /vendor/micro/README.md
 /vendor/micro/README-upstream.md

@@ -20,7 +20,7 @@ pnix_header_show "$@"
 # shellcheck source=scripts/rc-path.sh
 . "${REPO_DIR}/scripts/rc-path.sh"
 
-SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile recover)
+SCRIPTS=(init install remove gc list why edit search select create-profile update-profile add-profile update profile-sync contribute recommend flow cart recover)
 
 SCOPE=""
 SCOPE_GIVEN=0
@@ -174,6 +174,9 @@ _remove_user_scope() {
   if [ "$NO_RC" -eq 0 ]; then
     pnix_rc_remove_path "$home"
   fi
+  if [ -d "${home}/.local/share/fonts/pnix" ] && [ -f "${REPO_DIR}/scripts/install-fonts.sh" ]; then
+    PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-fonts.sh" --user --target-home "$home" --uninstall
+  fi
   log_info_t msg.uninstall_done "$bindir"
 }
 
@@ -274,12 +277,18 @@ case "$SCOPE" in
   system)
     BINDIR="${DESTDIR}${PREFIX}/bin"
     _remove_links "$BINDIR"
+    if [ -d "${DESTDIR}${PREFIX}/share/fonts/pnix" ] && [ -f "${REPO_DIR}/scripts/install-fonts.sh" ]; then
+      DESTDIR="$DESTDIR" PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-fonts.sh" --system --prefix "$PREFIX" --uninstall
+    fi
     log_info_t msg.uninstall_done "$BINDIR"
     ;;
   all)
     _remove_user_scope
     BINDIR="${DESTDIR}${PREFIX}/bin"
     _remove_links "$BINDIR"
+    if [ -d "${DESTDIR}${PREFIX}/share/fonts/pnix" ] && [ -f "${REPO_DIR}/scripts/install-fonts.sh" ]; then
+      DESTDIR="$DESTDIR" PNIX_ROOT="$REPO_DIR" bash "${REPO_DIR}/scripts/install-fonts.sh" --system --prefix "$PREFIX" --uninstall
+    fi
     log_info_t msg.uninstall_done "$BINDIR"
     ;;
 esac
