@@ -93,7 +93,7 @@ while [[ $# -gt 0 ]]; do
       NO_CLEANUP=true
       shift
       ;;
-    --force)
+    -f | --force)
       FORCE_SNAPSHOT=true
       shift
       ;;
@@ -121,7 +121,7 @@ pnix_remove_choose_profiles() {
   installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null | awk 'NR > 2 { print $1 }')"
   [ -n "$installed" ] || return 1
   rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
-    | awk -F'\t' '$1 == "enabled" || $1 == "cached" { print $2 }')"
+    | awk -F'\t' '$1 == "enabled" || $1 == "local" || $1 == "cached" { print $2 }')"
   [ -n "$rows" ] || return 1
   names=""
   while IFS= read -r name; do
@@ -278,15 +278,17 @@ move_to_cached() {
 }
 
 # ------------------------------------------------------------------------------
-# 7. RESOLVE PROFILE
+# 7. REMOVE ONE PROFILE
 # ------------------------------------------------------------------------------
-TARGET_ARG="${POSITIONAL[0]}"
-TARGET_NAME="$(basename "${TARGET_ARG%.conf}")"
-EXPLICIT_CONF=false
-[ -f "$TARGET_ARG" ] && EXPLICIT_CONF=true
-SNAPSHOT_DIR="$(pnix_snapshot_installed_dir "$TARGET_NAME" 2> /dev/null || true)"
-FROM_SNAPSHOT=false
-TMP_REMOVE_DIR=""
+TMP_REMOVE_DIRS=()
+# shellcheck disable=SC2329 # invoked indirectly via EXIT trap
+cleanup_tmp_remove_dirs() {
+  local d
+  for d in "${TMP_REMOVE_DIRS[@]}"; do
+    [ -n "$d" ] && rm -rf "$d"
+  done
+}
+trap cleanup_tmp_remove_dirs EXIT
 
 # Return 0 when the metapackage for <name> is installed.
 package_installed() {
@@ -309,165 +311,192 @@ find_entry_by_name() {
   return 1
 }
 
-if [ "$NO_CLEANUP" != true ] && [ -d "$SNAPSHOT_DIR" ]; then
-  if pnix_snapshot_validate "$SNAPSHOT_DIR"; then
-    FROM_SNAPSHOT=true
-  elif [ "$FORCE_SNAPSHOT" = true ] \
-    && pnix_snapshot_validate_structure "$SNAPSHOT_DIR"; then
-    FROM_SNAPSHOT=true
-  else
-    log_err_t msg.snapshot_invalid_recover "$TARGET_NAME" "$TARGET_NAME"
-    exit 1
-  fi
-fi
+REMOVED_ANY=0
 
-if [ "$FROM_SNAPSHOT" = true ]; then
-  CONF_FILE="${SNAPSHOT_DIR}/${TARGET_NAME}.conf"
-  PROFILE_STEM="$TARGET_NAME"
-  PROFILE_ENTRY="$(find_entry_by_name "$TARGET_NAME" || true)"
-elif [ "$NO_CLEANUP" = true ]; then
-  package_installed "$TARGET_NAME" || {
-    log_warn_t msg.metapackage_is_not_installed_skipping_removal "$TARGET_NAME"
-    exit 0
-  }
-  TMP_REMOVE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-remove-XXXXXX")"
-  trap 'rm -rf "${TMP_REMOVE_DIR:-}"' EXIT
-  mkdir -p "${TMP_REMOVE_DIR}/${TARGET_NAME}"
-  CONF_FILE="${TMP_REMOVE_DIR}/${TARGET_NAME}/${TARGET_NAME}.conf"
-  cat > "$CONF_FILE" << EOF
-NAME="$TARGET_NAME"
+remove_one() {
+  local target_arg="$1"
+  local target_name explicit_conf=false snapshot_dir from_snapshot=false
+  local tmp_remove_dir="" conf_file profile_stem profile_entry hooks_file profile_unit
+
+  target_name="$(basename "${target_arg%.conf}")"
+  [ -f "$target_arg" ] && explicit_conf=true
+  snapshot_dir="$(pnix_snapshot_installed_dir "$target_name" 2> /dev/null || true)"
+
+  if [ "$NO_CLEANUP" != true ] && [ -d "$snapshot_dir" ]; then
+    if pnix_snapshot_validate "$snapshot_dir"; then
+      from_snapshot=true
+    elif [ "$FORCE_SNAPSHOT" = true ] \
+      && pnix_snapshot_validate_structure "$snapshot_dir"; then
+      from_snapshot=true
+    else
+      log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
+      return 1
+    fi
+  fi
+
+  if [ "$from_snapshot" = true ]; then
+    conf_file="${snapshot_dir}/${target_name}.conf"
+    profile_stem="$target_name"
+    profile_entry="$(find_entry_by_name "$target_name" || true)"
+  elif [ "$NO_CLEANUP" = true ]; then
+    package_installed "$target_name" || {
+      log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
+      return 0
+    }
+    tmp_remove_dir="$(mktemp -d "${TMPDIR:-/tmp}/pnix-remove-XXXXXX")"
+    TMP_REMOVE_DIRS+=("$tmp_remove_dir")
+    mkdir -p "${tmp_remove_dir}/${target_name}"
+    conf_file="${tmp_remove_dir}/${target_name}/${target_name}.conf"
+    cat > "$conf_file" << EOF
+NAME="$target_name"
 VERSION="0"
 DESC="package-only removal"
 DEPS=""
 HOOKS=false
 EOF
-  PROFILE_STEM="$TARGET_NAME"
-  PROFILE_ENTRY="$(find_entry_by_name "$TARGET_NAME" || true)"
-  log_warn_t msg.remove_package_only "$TARGET_NAME"
-else
-  CONF_FILE="$(resolve_conf "$TARGET_ARG")" || {
-    log_err_t msg.profile_not_found "$TARGET_ARG"
-    exit 1
-  }
-  PROFILE_STEM="$(pnix_conf_stem "$CONF_FILE")"
-  PROFILE_ENTRY="$(find_profile_entry "$CONF_FILE" || true)"
-  if [ "$EXPLICIT_CONF" != true ] && package_installed "$PROFILE_STEM"; then
-    if [ "$PICKED_PROFILE" = true ] \
-      || pnix_ui_confirm --default no \
-        --prompt "$(pnix_msg msg.ui_recover_before_remove "$PROFILE_STEM")"; then
-      if ! PNIX_STATE_LOCK_HELD=1 \
-        "$PNIX_ROOT/bin/pnix-recover.sh" "$PROFILE_STEM" --yes; then
-        log_err_t msg.snapshot_missing_package_installed "$PROFILE_STEM" "$PROFILE_STEM"
-        exit 1
-      fi
-      SNAPSHOT_DIR="$(pnix_snapshot_installed_dir "$PROFILE_STEM" 2> /dev/null || true)"
-      if [ -d "$SNAPSHOT_DIR" ] && pnix_snapshot_validate "$SNAPSHOT_DIR"; then
-        FROM_SNAPSHOT=true
-        CONF_FILE="${SNAPSHOT_DIR}/${PROFILE_STEM}.conf"
+    profile_stem="$target_name"
+    profile_entry="$(find_entry_by_name "$target_name" || true)"
+    log_warn_t msg.remove_package_only "$target_name"
+  else
+    conf_file="$(resolve_conf "$target_arg")" || {
+      log_err_t msg.profile_not_found "$target_arg"
+      return 1
+    }
+    profile_stem="$(pnix_conf_stem "$conf_file")"
+    profile_entry="$(find_profile_entry "$conf_file" || true)"
+    if [ "$explicit_conf" != true ] && package_installed "$profile_stem"; then
+      if [ "$PICKED_PROFILE" = true ] \
+        || pnix_ui_confirm --default no \
+          --prompt "$(pnix_msg msg.ui_recover_before_remove "$profile_stem")"; then
+        if ! PNIX_STATE_LOCK_HELD=1 \
+          "$PNIX_ROOT/bin/pnix-recover.sh" "$profile_stem" --yes; then
+          log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
+          return 1
+        fi
+        snapshot_dir="$(pnix_snapshot_installed_dir "$profile_stem" 2> /dev/null || true)"
+        if [ -d "$snapshot_dir" ] && pnix_snapshot_validate "$snapshot_dir"; then
+          from_snapshot=true
+          conf_file="${snapshot_dir}/${profile_stem}.conf"
+        else
+          log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
+          return 1
+        fi
       else
-        log_err_t msg.snapshot_missing_package_installed "$PROFILE_STEM" "$PROFILE_STEM"
-        exit 1
+        log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
+        return 1
       fi
-    else
-      log_err_t msg.snapshot_missing_package_installed "$PROFILE_STEM" "$PROFILE_STEM"
-      exit 1
     fi
   fi
-fi
+
+  # Hooks disabled by --no-hooks or HOOKS=false: skip validation; the driver
+  # warns when the profile defines hooks and does not run them.
+  if pnix_hooks_enabled "$(pnix_conf_field "$conf_file" HOOKS || true)"; then
+    hooks_file="$(pnix_conf_hooks "$conf_file")"
+    if [ -f "$hooks_file" ] && ! pnix_bash_syntax_ok "$hooks_file"; then
+      log_err_t msg.hooks_file_has_a_syntax_error "$hooks_file"
+      [ -n "$tmp_remove_dir" ] && rm -rf "$tmp_remove_dir"
+      return 1
+    fi
+  fi
+
+  export PNIX_OWNED_CLEANUP=1
+  log_info_t msg.removing_profile "${profile_stem}"
+  if ! "$DRIVER" "$conf_file" "${BACKEND_FLAGS[@]}"; then
+    log_err_t msg.backend_failed_for_profile_state_left "${profile_stem}"
+    [ -n "$tmp_remove_dir" ] && rm -rf "$tmp_remove_dir"
+    return 1
+  fi
+
+  REMOVED_ANY=1
+
+  if [ "$NO_CLEANUP" != true ]; then
+    pnix_prompt_remove_config "$conf_file" "$profile_stem"
+    pnix_remove_owned_paths "$conf_file" "$profile_stem"
+  fi
+
+  if [ "$from_snapshot" = true ]; then
+    if [ "${PNIX_NO_HOOKS:-0}" = "1" ]; then
+      if pnix_ui_confirm --default no \
+        --prompt "$(pnix_msg msg.ui_delete_snapshot "$profile_stem")"; then
+        pnix_snapshot_rm "$snapshot_dir" && log_info_t msg.snapshot_deleted "$snapshot_dir"
+      else
+        log_info_t msg.snapshot_kept "$snapshot_dir"
+      fi
+    else
+      pnix_snapshot_rm "$snapshot_dir" && log_info_t msg.snapshot_deleted "$snapshot_dir"
+    fi
+  fi
+
+  # ----------------------------------------------------------------------------
+  # UPDATE PROFILE STATE (only after backend success)
+  # ----------------------------------------------------------------------------
+  if [ -n "$profile_entry" ]; then
+    if [ -L "$profile_entry" ]; then
+      rm -f "$profile_entry"
+      log_info_t msg.removed_symlink "$profile_entry"
+    elif [ -e "$profile_entry" ]; then
+      # profiles/ must only hold symlinks: park the real entry in cached_profiles/.
+      # It is archived into unused/ only when -u is given (handled below).
+      if move_to_cached "$profile_entry"; then
+        log_info_t msg.moved_into_cached_profiles "$MOVED_TO_CACHED"
+        conf_file="$MOVED_TO_CACHED"
+      fi
+    fi
+  else
+    log_warn_t msg.no_entry_found_in_for_this "${PROFILES_DIR}"
+  fi
+
+  # The profile unit is the local directory (or single-file .conf) that backs the
+  # conf. An explicit external file is archived too, but upstream definitions are
+  # read-only and must never be archived.
+  profile_unit=""
+  if [ -d "${CACHED_DIR}/${profile_stem}" ]; then
+    profile_unit="${CACHED_DIR}/${profile_stem}"
+  elif [ -f "${CACHED_DIR}/${profile_stem}.conf" ]; then
+    profile_unit="${CACHED_DIR}/${profile_stem}.conf"
+  elif [ -f "$conf_file" ] && [ ! -L "$conf_file" ]; then
+    case "$conf_file" in
+      "${UPSTREAM_CACHED_DIR}"/*) ;;
+      *) profile_unit="$conf_file" ;;
+    esac
+  fi
+
+  if [ "$DO_UNUSED" = true ]; then
+    if [ -n "$profile_unit" ]; then
+      archive_to_unused "$profile_unit"
+    elif pnix_profile_is_upstream "$conf_file"; then
+      log_info_t msg.upstream_profile_not_archived "$profile_stem"
+    fi
+  fi
+
+  # Drop a dangling single-file symlink left in cached_profiles/.
+  if [ -L "${CACHED_DIR}/${profile_stem}.conf" ]; then
+    rm -f "${CACHED_DIR}/${profile_stem}.conf"
+    log_info_t msg.removed_cached_symlink_conf "${CACHED_DIR}" "${profile_stem}"
+  fi
+
+  [ -n "$tmp_remove_dir" ] && rm -rf "$tmp_remove_dir"
+  log_info_t msg.profile_removed "${profile_stem}"
+  return 0
+}
 
 # ------------------------------------------------------------------------------
-# 8. HAND OFF TO BACKEND DRIVER
+# 8. DISPATCH
 # ------------------------------------------------------------------------------
 if [ ! -x "$DRIVER" ]; then
   log_err_t msg.backend_driver_not_found_or_not "$DRIVER"
   exit 1
 fi
 
-# Hooks disabled by --no-hooks or HOOKS=false: skip validation; the driver
-# warns when the profile defines hooks and does not run them.
-if pnix_hooks_enabled "$(pnix_conf_field "$CONF_FILE" HOOKS || true)"; then
-  HOOKS_FILE="$(pnix_conf_hooks "$CONF_FILE")"
-  if [ -f "$HOOKS_FILE" ] && ! pnix_bash_syntax_ok "$HOOKS_FILE"; then
-    log_err_t msg.hooks_file_has_a_syntax_error "$HOOKS_FILE"
-    exit 1
+EXIT_CODE=0
+for TARGET_ARG in "${POSITIONAL[@]}"; do
+  if ! remove_one "$TARGET_ARG"; then
+    EXIT_CODE=1
   fi
-fi
-
-export PNIX_OWNED_CLEANUP=1
-log_info_t msg.removing_profile "${PROFILE_STEM}"
-if ! "$DRIVER" "$CONF_FILE" "${BACKEND_FLAGS[@]}"; then
-  log_err_t msg.backend_failed_for_profile_state_left "${PROFILE_STEM}"
-  exit 1
-fi
-
-if [ "$NO_CLEANUP" != true ]; then
-  pnix_prompt_remove_config "$CONF_FILE" "$PROFILE_STEM"
-  pnix_remove_owned_paths "$CONF_FILE" "$PROFILE_STEM"
-fi
-
-if [ "$FROM_SNAPSHOT" = true ]; then
-  if [ "${PNIX_NO_HOOKS:-0}" = "1" ]; then
-    if pnix_ui_confirm --default no \
-      --prompt "$(pnix_msg msg.ui_delete_snapshot "$PROFILE_STEM")"; then
-      pnix_snapshot_rm "$SNAPSHOT_DIR" && log_info_t msg.snapshot_deleted "$SNAPSHOT_DIR"
-    else
-      log_info_t msg.snapshot_kept "$SNAPSHOT_DIR"
-    fi
-  else
-    pnix_snapshot_rm "$SNAPSHOT_DIR" && log_info_t msg.snapshot_deleted "$SNAPSHOT_DIR"
-  fi
-fi
+done
 
 # ------------------------------------------------------------------------------
-# 9. UPDATE PROFILE STATE (only after backend success)
-# ------------------------------------------------------------------------------
-if [ -n "$PROFILE_ENTRY" ]; then
-  if [ -L "$PROFILE_ENTRY" ]; then
-    rm -f "$PROFILE_ENTRY"
-    log_info_t msg.removed_symlink "$PROFILE_ENTRY"
-  elif [ -e "$PROFILE_ENTRY" ]; then
-    # profiles/ must only hold symlinks: park the real entry in cached_profiles/.
-    # It is archived into unused/ only when -u is given (handled below).
-    if move_to_cached "$PROFILE_ENTRY"; then
-      log_info_t msg.moved_into_cached_profiles "$MOVED_TO_CACHED"
-      CONF_FILE="$MOVED_TO_CACHED"
-    fi
-  fi
-else
-  log_warn_t msg.no_entry_found_in_for_this "${PROFILES_DIR}"
-fi
-
-# The profile unit is the local directory (or single-file .conf) that backs the
-# conf. An explicit external file is archived too, but upstream definitions are
-# read-only and must never be archived.
-PROFILE_UNIT=""
-if [ -d "${CACHED_DIR}/${PROFILE_STEM}" ]; then
-  PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}"
-elif [ -f "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
-  PROFILE_UNIT="${CACHED_DIR}/${PROFILE_STEM}.conf"
-elif [ -f "$CONF_FILE" ] && [ ! -L "$CONF_FILE" ]; then
-  case "$CONF_FILE" in
-    "${UPSTREAM_CACHED_DIR}"/*) ;;
-    *) PROFILE_UNIT="$CONF_FILE" ;;
-  esac
-fi
-
-if [ "$DO_UNUSED" = true ]; then
-  if [ -n "$PROFILE_UNIT" ]; then
-    archive_to_unused "$PROFILE_UNIT"
-  elif pnix_profile_is_upstream "$CONF_FILE"; then
-    log_info_t msg.upstream_profile_not_archived "$PROFILE_STEM"
-  fi
-fi
-
-# Drop a dangling single-file symlink left in cached_profiles/.
-if [ -L "${CACHED_DIR}/${PROFILE_STEM}.conf" ]; then
-  rm -f "${CACHED_DIR}/${PROFILE_STEM}.conf"
-  log_info_t msg.removed_cached_symlink_conf "${CACHED_DIR}" "${PROFILE_STEM}"
-fi
-
-# ------------------------------------------------------------------------------
-# 10. GC FOLLOW-UP
+# 9. GC FOLLOW-UP (once after all removals)
 # ------------------------------------------------------------------------------
 GC_BIN=""
 if [ -n "${PNIX_GC_BIN:-}" ] && [ -x "${PNIX_GC_BIN}" ]; then
@@ -490,20 +519,22 @@ run_gc() {
   fi
 }
 
-if [ "${PNIX_SKIP_GC:-0}" = "1" ]; then
-  log_info_t msg.skipped_pnix_gc
-elif [ "$DO_GC" = true ]; then
-  run_gc
-elif [ "${ASSUME_NO:-false}" = "true" ]; then
-  log_info_t msg.skipped_pnix_gc
-elif [ "${ASSUME_YES:-false}" = "true" ]; then
-  run_gc
-elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-  log_info_t msg.skipped_pnix_gc_non_interactive
-elif pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_run_gc_now)"; then
-  run_gc
-else
-  log_info_t msg.skipped_pnix_gc
+if [ "$REMOVED_ANY" -eq 1 ]; then
+  if [ "${PNIX_SKIP_GC:-0}" = "1" ]; then
+    log_info_t msg.skipped_pnix_gc
+  elif [ "$DO_GC" = true ]; then
+    run_gc
+  elif [ "${ASSUME_NO:-false}" = "true" ]; then
+    log_info_t msg.skipped_pnix_gc
+  elif [ "${ASSUME_YES:-false}" = "true" ]; then
+    run_gc
+  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    log_info_t msg.skipped_pnix_gc_non_interactive
+  elif pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_run_gc_now)"; then
+    run_gc
+  else
+    log_info_t msg.skipped_pnix_gc
+  fi
 fi
 
-log_info_t msg.profile_removed "${PROFILE_STEM}"
+exit "$EXIT_CODE"

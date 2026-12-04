@@ -28,5 +28,5 @@ msg.ui_pick_multi_title|Chọn các gói muốn cài:
 msg.ui_pick_multi_hint|(Tab: chọn • Ctrl+A: chọn hết • Enter: xác nhận • Esc: huỷ)
 msg.ui_pick_preview_scroll|Shift+↑↓: cuộn preview
 msg.header_title|PNIX — A Poor Man's Nix
-msg.header_tagline|Your distro, weaponized with ready-to-use installers.
-msg.header_plain|Plain text. Transparent. Never a black box.
+msg.header_tagline|Trang bị cho distro của bạn bộ cài đặt khai báo sẵn sàng sử dụng.
+msg.header_plain|Văn bản thuần. Minh bạch. Không bao giờ là hộp đen.

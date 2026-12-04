@@ -16,6 +16,8 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 # shellcheck source=notify.sh
 . "${_pnix_common_dir}/notify.sh"
 . "${_pnix_common_dir}/snapshot.sh"
+# shellcheck source=update-release.sh
+. "${_pnix_common_dir}/update-release.sh"
 # shellcheck source=update.sh
 . "${_pnix_common_dir}/update.sh"
 unset _pnix_common_dir
@@ -937,9 +939,27 @@ pnix_profile_validate() {
   return 0
 }
 
-# Read and validate .pnix-origin. Prints "commit=<hash>" and "path=<path>".
+# Deterministic SHA-256 digest over every file in a profile directory,
+# excluding .pnix-origin metadata. Used for git-free 3-way profile sync.
+pnix_profile_tree_digest() {
+  local dir="${1:-}" file rel
+  [ -d "$dir" ] || return 1
+  {
+    while IFS= read -r -d '' file; do
+      rel="${file#"$dir"/}"
+      case "$rel" in
+        .pnix-origin) continue ;;
+      esac
+      printf 'file %s\n' "$rel"
+      cat -- "$file" || return 1
+    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
+  } | _pnix_sha256_stdin
+}
+
+# Read and validate .pnix-origin. Prints commit= (optional), path=, digest= (optional).
+# At least one of commit or digest is required.
 pnix_profile_origin_read() {
-  local dir="${1:-}" file line key value commit="" path=""
+  local dir="${1:-}" file line key value commit="" path="" digest=""
   [ -n "$dir" ] || return 1
   file="${dir}/.pnix-origin"
   [ -f "$file" ] || return 1
@@ -959,10 +979,17 @@ pnix_profile_origin_read() {
     case "$key" in
       commit) commit="$value" ;;
       path) path="$value" ;;
+      digest) digest="$value" ;;
     esac
   done < "$file"
-  # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
-  [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  [ -n "$commit" ] || [ -n "$digest" ] || return 1
+  if [ -n "$commit" ]; then
+    # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
+    [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  fi
+  if [ -n "$digest" ]; then
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+  fi
   case "$path" in
     cached_profiles/*) ;;
     *) return 1 ;;
@@ -970,22 +997,44 @@ pnix_profile_origin_read() {
   case "/${path}/" in
     */../*) return 1 ;;
   esac
-  printf 'commit=%s\npath=%s\n' "$commit" "$path"
+  if [ -n "$commit" ]; then
+    printf 'commit=%s\n' "$commit"
+  fi
+  printf 'path=%s\n' "$path"
+  if [ -n "$digest" ]; then
+    printf 'digest=%s\n' "$digest"
+  fi
+  return 0
 }
 
 # Write .pnix-origin atomically.
+# Usage: pnix_profile_origin_write <dir> <commit_or_empty> <path> [digest]
 pnix_profile_origin_write() {
-  local dir="${1:-}" commit="${2:-}" path="${3:-}" tmp
-  [ -n "$dir" ] && [ -n "$commit" ] && [ -n "$path" ] || return 1
-  # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
-  [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  local dir="${1:-}" commit="${2:-}" path="${3:-}" digest="${4:-}" tmp
+  [ -n "$dir" ] && [ -n "$path" ] || return 1
+  [ -n "$commit" ] || [ -n "$digest" ] || return 1
+  if [ -n "$commit" ]; then
+    # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
+    [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  fi
+  if [ -n "$digest" ]; then
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+  fi
   case "$path" in
     cached_profiles/*) ;;
     *) return 1 ;;
   esac
   mkdir -p "$dir" || return 1
   tmp="${dir}/.pnix-origin.$$"
-  printf 'commit=%s\npath=%s\n' "$commit" "$path" > "$tmp" || return 1
+  {
+    if [ -n "$commit" ]; then
+      printf 'commit=%s\n' "$commit"
+    fi
+    printf 'path=%s\n' "$path"
+    if [ -n "$digest" ]; then
+      printf 'digest=%s\n' "$digest"
+    fi
+  } > "$tmp" || return 1
   mv -f "$tmp" "${dir}/.pnix-origin"
 }
 
@@ -1186,7 +1235,7 @@ pnix_config_get() {
 # `.pnix.local.config` exists first.
 # Usage: pnix_config_set <KEY> <value> [file]
 pnix_config_set() {
-  local key="${1:-}" value="${2:-}" file="${3:-}" tmp line replaced=0 default_file
+  local key="${1:-}" value="${2:-}" file="${3:-}" tmp line replaced=0 has_active=0 default_file
   [ -n "$key" ] || return 1
   [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
   default_file="$(pnix_config_file)"
@@ -1196,19 +1245,25 @@ pnix_config_set() {
   fi
   mkdir -p "$(dirname "$file")" || return 1
   [ -f "$file" ] || : > "$file"
+  if grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "$file"; then
+    has_active=1
+  fi
   tmp="${file}.$$"
   : > "$tmp" || return 1
   while IFS= read -r line || [ -n "$line" ]; do
-    if [ "$replaced" -eq 0 ] && [[ "$line" =~ ^[[:space:]]*${key}[[:space:]]*= ]]; then
-      if [ -n "$value" ]; then
-        printf '%s=%s\n' "$key" "$value" >> "$tmp"
-      else
-        printf '# %s=\n' "$key" >> "$tmp"
+    if [[ "$line" =~ ^[[:space:]]*${key}[[:space:]]*= ]]; then
+      if [ "$replaced" -eq 0 ]; then
+        if [ -n "$value" ]; then
+          printf '%s=%s\n' "$key" "$value" >> "$tmp"
+        else
+          printf '# %s=\n' "$key" >> "$tmp"
+        fi
+        replaced=1
       fi
-      replaced=1
       continue
     fi
-    if [ "$replaced" -eq 0 ] && [[ "$line" =~ ^[[:space:]]*#[[:space:]]*${key}[[:space:]]*= ]]; then
+    if [ "$has_active" -eq 0 ] && [ "$replaced" -eq 0 ] \
+      && [[ "$line" =~ ^[[:space:]]*#[[:space:]]*${key}[[:space:]]*= ]]; then
       if [ -n "$value" ]; then
         printf '%s=%s\n' "$key" "$value" >> "$tmp"
         replaced=1
@@ -1312,10 +1367,17 @@ _pnix_help_lang() {
 # Prints the file path and returns 0, or returns 1 when no file exists.
 _pnix_help_file() {
   local name="$1" dir="$2" lang candidate
+  local -a candidates=()
   name="${name%.sh}"
   lang="$(_pnix_help_lang)"
 
-  for candidate in "${dir}/${name}.${lang}.help" "${dir}/${name}.en.help"; do
+  candidates+=("${dir}/${name}.${lang}.help")
+  if [ "$lang" != "en" ] && [ -n "${PNIX_ROOT:-}" ]; then
+    candidates+=("${PNIX_ROOT}/lang/${lang}/help/${name}.help")
+  fi
+  candidates+=("${dir}/${name}.en.help")
+
+  for candidate in "${candidates[@]}"; do
     if [ -f "$candidate" ]; then
       printf '%s\n' "$candidate"
       return 0

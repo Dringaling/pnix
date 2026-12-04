@@ -45,20 +45,24 @@ TAGS="pnix"
 EOF
 }
 
-@test "list available: shows enabled, cached and templates but not unused" {
+@test "list available: shows enabled and cached profiles, excluding templates and unused" {
 	run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vscode"* ]]
 	[[ "$output" == *"brave-src"* ]]
-	[[ "$output" == *"nix-brave"* ]]
+	[[ "$output" != *"nix-brave"* ]]
 	[[ "$output" != *"old"* ]]
+
+	run "$PNIX_ROOT/bin/pnix-list.sh" --source template
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"nix-brave"* ]]
 }
 
 @test "list available: search is case-insensitive" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" BRAVE
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"brave-src"* ]]
-	[[ "$output" == *"nix-brave"* ]]
+	[[ "$output" != *"nix-brave"* ]]
 	[[ "$output" != *"vscode"* ]]
 }
 
@@ -128,11 +132,13 @@ HOOKS
 }
 
 @test "list details: ambiguous query lists matches and exits non-zero" {
+	mkdir -p "$PNIX_ROOT/cached_profiles/void/brave-bin"
+	make_conf "$PNIX_ROOT/cached_profiles/void/brave-bin/brave-bin.conf" brave-bin "curl"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details brave
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"Multiple entries"* ]]
 	[[ "$output" == *"brave-src"* ]]
-	[[ "$output" == *"nix-brave"* ]]
+	[[ "$output" == *"brave-bin"* ]]
 }
 
 @test "list details: template prints a creation hint" {

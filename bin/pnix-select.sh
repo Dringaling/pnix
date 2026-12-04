@@ -57,7 +57,7 @@ while [ "$#" -gt 0 ]; do
       NO_INSTALL=1
       shift
       ;;
-    --yes)
+    -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=1
       shift
       ;;

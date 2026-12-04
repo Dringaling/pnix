@@ -16,3 +16,39 @@ msg.list_hooks_disable|HOOKS_DISABLE=%s
 msg.list_hook_enabled|enabled
 msg.list_hook_disabled_by_list|disabled by HOOKS_DISABLE
 msg.list_hook_not_defined|not defined
+msg.list_pick_instruction|Select profiles to install (Tab: toggle, Ctrl+A: all, Enter: confirm, Esc: cancel)
+msg.list_pick_header|#  [source]  name  version  deps  desc
+msg.list_pick_unused_hint|'%s' is archived in unused/; restore it before installing.
+msg.list_empty|No profiles or templates found.
+msg.list_bad_action|Invalid action: %s (expected install, remove, or remove-unused).
+msg.list_action_header|Choose an action for %s selected profile(s):
+msg.list_action_install|Install
+msg.list_action_remove|Remove
+msg.list_action_remove_unused|Remove & archive local to unused
+msg.list_action_cancel|Cancel
+msg.list_remove_skip_not_enabled|Skipping '%s': not enabled or installed.
+msg.list_remove_nothing|No enabled or installed profiles to remove.
+msg.list_remove_confirm|Remove %s profile(s)?
+msg.list_remove_summary|%s profile(s) removed, %s failed.
+msg.list_remove_failed|Failed to remove profile: %s
+msg.list_archive_only_local_notice|Only local profiles will be moved to local/unused/ (upstream profiles stay intact). Archived profiles in unused/ can be deleted permanently by pnix-gc:
+msg.list_archive_upstream_kept|Upstream profiles kept intact (not moved to unused/): %s
+msg.list_remove_unused_confirm|Proceed with removing and archiving %s local profile(s) to unused/?
+msg.list_no_local_to_archive|No local profiles in selection to archive to unused/.
+msg.list_archived_local|Archived local profile to unused/: %s
+msg.list_gc_after_unused_hint|Tip: archived profiles in unused/ can be permanently removed by pnix-gc.
+msg.list_run_gc_confirm|Run pnix-gc now?
+msg.list_detail_profile|Profile: %s
+msg.list_detail_source|Source : %s
+msg.list_detail_path|Path   : %s
+msg.list_detail_version|Version: %s
+msg.list_detail_desc|Desc   : %s
+msg.list_detail_install|Install: pnix-install %s
+msg.list_detail_remove|Remove : pnix-remove %s
+msg.list_detail_warning|Warning:
+msg.list_detail_repos|Repos:
+msg.list_detail_deps|Dependencies:
+msg.list_detail_config_paths|Configuration files:
+msg.list_detail_notes|Notes:
+msg.list_detail_hooks|Hooks:
+msg.list_detail_hooks_disabled|  Disabled: hooks will not run.

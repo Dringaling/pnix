@@ -116,10 +116,10 @@ pnix_list_entries() {
   unused="${local_root}/unused/${distro}"
 
   add_row() {
-    local src="$1" entry_path="$2" conf_path="$3" row_name="$4"
+    local src="$1" entry_path="$2" conf_path="$3" row_name="$4" rank=9
     if [ "$source_filter" = "available" ]; then
       case "$src" in
-        unused) return 0 ;;
+        unused | template) return 0 ;;
       esac
     elif [ "$source_filter" != "all" ] && [ "$source_filter" != "$src" ]; then
       return 0
@@ -130,8 +130,15 @@ pnix_list_entries() {
     if ! pnix_list_matches "$row_name" "$entry_path" "$conf_path" "$query"; then
       return 0
     fi
+    case "$src" in
+      local) rank=1 ;;
+      cached) rank=2 ;;
+      enabled) rank=3 ;;
+      template) rank=4 ;;
+      unused) rank=5 ;;
+    esac
     seen["$row_name"]=1
-    rows+=("${src}"$'\t'"${row_name}"$'\t'"${entry_path}"$'\t'"${conf_path}")
+    rows+=("${rank}"$'\t'"${src}"$'\t'"${row_name}"$'\t'"${entry_path}"$'\t'"${conf_path}")
   }
 
   shopt -s nullglob
@@ -168,8 +175,62 @@ pnix_list_entries() {
   shopt -u nullglob
 
   if [ ${#rows[@]} -gt 0 ]; then
-    printf '%s\n' "${rows[@]}" | sort -t $'\t' -k2,2
+    printf '%s\n' "${rows[@]}" | sort -t $'\t' -k1,1n -k3,3 | cut -f2-
   fi
+}
+
+# Print the local profile directory (or flat .conf) in local/cached_profiles/
+# when the profile has a writable local definition. Returns 1 for upstream-only.
+pnix_list_local_unit() {
+  local name="${1:-}" cached_dir
+  [ -n "$name" ] || return 1
+  cached_dir="$(pnix_local_cached_dir)"
+  if [ -d "${cached_dir}/${name}" ] && [ ! -L "${cached_dir}/${name}" ]; then
+    printf '%s\n' "${cached_dir}/${name}"
+    return 0
+  fi
+  if [ -f "${cached_dir}/${name}.conf" ] && [ ! -L "${cached_dir}/${name}.conf" ]; then
+    printf '%s\n' "${cached_dir}/${name}.conf"
+    return 0
+  fi
+  return 1
+}
+
+# Safely move a local profile directory or .conf into local/unused/<distro>/,
+# refusing anything outside local/ and appending a unique suffix on collision.
+pnix_list_archive_local() {
+  local src="${1:-}" local_root unused_dir base stem ext dest suffix
+  [ -n "$src" ] && [ -e "$src" ] || return 1
+  local_root="$(pnix_local_profiles_root)"
+  case "$src" in
+    "${local_root}"/*) ;;
+    *)
+      log_err_t msg.refusing_to_archive_upstream "$src"
+      return 1
+      ;;
+  esac
+  unused_dir="$(pnix_local_unused_dir)"
+  mkdir -p "$unused_dir"
+  base="$(basename "$src")"
+  stem="$base"
+  ext=""
+  case "$base" in
+    *.conf)
+      stem="${base%.conf}"
+      ext=".conf"
+      ;;
+  esac
+  dest="${unused_dir}/${base}"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    suffix="$(date +%s)-$$"
+    dest="${unused_dir}/${stem}.${suffix}${ext}"
+    while [ -e "$dest" ] || [ -L "$dest" ]; do
+      suffix="${suffix}-x"
+      dest="${unused_dir}/${stem}.${suffix}${ext}"
+    done
+  fi
+  mv "$src" "$dest"
+  log_info_t msg.list_archived_local "$dest"
 }
 
 # Print rows for one dependency field: source<TAB>package<TAB>reason.
@@ -235,6 +296,16 @@ pnix_list_details() {
     fi
   done < <(pnix_list_entries "$distro" "$source_filter" "$include_all" "$target")
 
+  if [ ${#rows[@]} -eq 0 ] && [ "$source_filter" = "available" ]; then
+    while IFS=$'\t' read -r source name path conf; do
+      [ -n "$name" ] || continue
+      rows+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
+      if [ "$name" = "$target" ]; then
+        exact+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
+      fi
+    done < <(pnix_list_entries "$distro" template "$include_all" "$target")
+  fi
+
   if [ ${#exact[@]} -eq 1 ]; then
     rows=("${exact[0]}")
   elif [ ${#exact[@]} -gt 1 ]; then
@@ -252,11 +323,11 @@ pnix_list_details() {
   version="$(pnix_list_field "$conf" VERSION || true)"
   desc="$(pnix_list_field "$conf" DESC || true)"
 
-  printf 'Profile: %s\n' "$name"
-  printf 'Source : %s\n' "$source"
-  printf 'Path   : %s\n' "$(readlink -f "$conf" 2> /dev/null || printf '%s' "$conf")"
-  [ -n "$version" ] && printf 'Version: %s\n' "$version"
-  [ -n "$desc" ] && printf 'Desc   : %s\n' "$desc"
+  pnix_msg msg.list_detail_profile "$name"
+  pnix_msg msg.list_detail_source "$source"
+  pnix_msg msg.list_detail_path "$(readlink -f "$conf" 2> /dev/null || printf '%s' "$conf")"
+  [ -n "$version" ] && pnix_msg msg.list_detail_version "$version"
+  [ -n "$desc" ] && pnix_msg msg.list_detail_desc "$desc"
 
   if [ "$source" = "template" ]; then
     printf '\n'
@@ -264,12 +335,12 @@ pnix_list_details() {
     return 0
   fi
 
-  printf 'Install: pnix-install %s\n' "$name"
-  printf 'Remove : pnix-remove %s\n' "$name"
+  pnix_msg msg.list_detail_install "$name"
+  pnix_msg msg.list_detail_remove "$name"
 
   warning="$(pnix_list_block "$conf" WARNING || true)"
   if [ -n "${warning//[[:space:]]/}" ]; then
-    printf '\nWarning:\n'
+    printf '\n%s\n' "$(pnix_msg msg.list_detail_warning)"
     while IFS= read -r line; do
       [ -n "$line" ] && printf '  %s\n' "$line"
     done <<< "$warning"
@@ -278,13 +349,13 @@ pnix_list_details() {
   local repos
   repos="$(pnix_list_block "$conf" REPOS || true)"
   if [ -n "${repos//[[:space:]]/}" ]; then
-    printf '\nRepos:\n'
+    printf '\n%s\n' "$(pnix_msg msg.list_detail_repos)"
     while IFS= read -r line; do
       [ -n "$line" ] && printf '  %s\n' "$line"
     done <<< "$repos"
   fi
 
-  printf '\nDependencies:\n'
+  printf '\n%s\n' "$(pnix_msg msg.list_detail_deps)"
   printf '  %-12s %-24s %s\n' "SOURCE" "PACKAGE" "REASON"
   {
     pnix_list_dep_rows "$conf" DEPS "DEPS"
@@ -299,11 +370,11 @@ pnix_list_details() {
   config_paths="$(pnix_config_paths "$conf")"
   notes="$(pnix_profile_notes "$conf")"
   if [ -n "$config_paths" ]; then
-    printf '\nConfiguration files:\n'
+    printf '\n%s\n' "$(pnix_msg msg.list_detail_config_paths)"
     printf '%s\n' "$config_paths" | sed 's/^/  /'
   fi
   if [ -n "$notes" ]; then
-    printf '\nNotes:\n'
+    printf '\n%s\n' "$(pnix_msg msg.list_detail_notes)"
     printf '%s\n' "$notes" | sed 's/^/  /'
   fi
 
@@ -311,11 +382,11 @@ pnix_list_details() {
   hooks="$(pnix_conf_hooks "$conf")"
   hooks_setting="$(pnix_list_field "$conf" HOOKS || true)"
   hooks_disable="$(pnix_list_field "$conf" HOOKS_DISABLE || true)"
-  printf '\nHooks:\n'
+  printf '\n%s\n' "$(pnix_msg msg.list_detail_hooks)"
   printf '  HOOKS=%s\n' "${hooks_setting:-true (default)}"
   printf '  %s\n' "$(pnix_msg msg.list_hooks_disable "${hooks_disable:-(none)}")"
   if ! pnix_hooks_enabled "$hooks_setting"; then
-    printf '  Disabled: hooks will not run.\n'
+    pnix_msg msg.list_detail_hooks_disabled
   fi
   for hook in pre_install post_install pre_remove post_remove pre_upgrade post_upgrade final_cleanup; do
     if pnix_list_hook_defined "$hooks" "$hook" || pnix_list_hook_defined "$conf" "$hook"; then

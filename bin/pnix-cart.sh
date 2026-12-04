@@ -44,7 +44,7 @@ while [ "$#" -gt 0 ]; do
       TSV=1
       shift
       ;;
-    --yes)
+    -y | --yes | --assume-yes | --no-confirm)
       YES=1
       shift
       ;;

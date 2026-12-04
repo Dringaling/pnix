@@ -16,3 +16,39 @@ msg.list_hooks_disable|HOOKS_DISABLE=%s
 msg.list_hook_enabled|bật
 msg.list_hook_disabled_by_list|tắt bởi HOOKS_DISABLE
 msg.list_hook_not_defined|chưa định nghĩa
+msg.list_pick_instruction|Chọn profile muốn cài (Tab: chọn, Ctrl+A: chọn hết, Enter: xác nhận, Esc: huỷ)
+msg.list_pick_header|#  [nguồn]  tên  phiên bản  gói  mô tả
+msg.list_pick_unused_hint|'%s' đang lưu trong unused/; hãy khôi phục trước khi cài.
+msg.list_empty|Không tìm thấy profile hoặc template nào.
+msg.list_bad_action|Hành động không hợp lệ: %s (chỉ nhận install, remove hoặc remove-unused).
+msg.list_action_header|Chọn hành động cho %s profile đã chọn:
+msg.list_action_install|Cài đặt (Install)
+msg.list_action_remove|Gỡ bỏ (Remove)
+msg.list_action_remove_unused|Gỡ & chuyển profile local vào unused
+msg.list_action_cancel|Huỷ
+msg.list_remove_skip_not_enabled|Bỏ qua '%s': chưa bật hoặc chưa cài.
+msg.list_remove_nothing|Không có profile nào đang bật hoặc đã cài để gỡ.
+msg.list_remove_confirm|Gỡ %s profile?
+msg.list_remove_summary|Đã gỡ %s profile, %s thất bại.
+msg.list_remove_failed|Gỡ profile thất bại: %s
+msg.list_archive_only_local_notice|Chỉ các profile local sau sẽ bị chuyển vào local/unused/ (profile upstream được giữ nguyên). Thư mục trong unused/ có thể bị xoá hẳn khi chạy pnix-gc:
+msg.list_archive_upstream_kept|Các profile upstream được giữ nguyên (không chuyển vào unused/): %s
+msg.list_remove_unused_confirm|Xác nhận gỡ và chuyển %s profile local vào unused/?
+msg.list_no_local_to_archive|Không có profile local nào trong lựa chọn để chuyển vào unused/.
+msg.list_archived_local|Đã chuyển profile local vào unused/: %s
+msg.list_gc_after_unused_hint|Lưu ý: các profile đã chuyển vào unused/ có thể bị xoá hẳn khi chạy pnix-gc.
+msg.list_run_gc_confirm|Chạy pnix-gc ngay bây giờ?
+msg.list_detail_profile|Profile  : %s
+msg.list_detail_source|Nguồn    : %s
+msg.list_detail_path|Đường dẫn: %s
+msg.list_detail_version|Phiên bản: %s
+msg.list_detail_desc|Mô tả    : %s
+msg.list_detail_install|Cài đặt  : pnix-install %s
+msg.list_detail_remove|Gỡ bỏ    : pnix-remove %s
+msg.list_detail_warning|Cảnh báo:
+msg.list_detail_repos|Kho bổ sung:
+msg.list_detail_deps|Phụ thuộc:
+msg.list_detail_config_paths|Tệp cấu hình:
+msg.list_detail_notes|Ghi chú:
+msg.list_detail_hooks|Hooks:
+msg.list_detail_hooks_disabled|  Đã tắt: hooks sẽ không chạy.

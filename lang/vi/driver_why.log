@@ -1,3 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
 msg.tracing_package|==> Đang truy vết gói '%s'...
+msg.why_status_active|Đang hoạt động
+msg.why_status_unregistered|Chưa đăng ký
+msg.why_profile|  * Profile : %s
+msg.why_package|    Gói     : %s
+msg.why_stage|    Giai đoạn: %s
+msg.why_source|    Nguồn   : %s
+msg.why_version|    Phiên bản: %s
+msg.why_status|    Trạng thái: %s
+msg.why_purpose|    Mô tả   : %s
+msg.why_no_desc|không có mô tả
+msg.why_path|    Đường dẫn: %s
+msg.why_not_found|  -> Không có profile nào khai báo gói '%s'.
+msg.why_not_found_hint|     (Gói có thể được cài trực tiếp hoặc là phụ thuộc gián tiếp.)

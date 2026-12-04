@@ -625,7 +625,7 @@ install_one() {
   fi
   pnix_print_install_summary "$REGISTERED_CONF" "$summary_pkg" "${summary_rec#* }"
 
-  if [ "$DO_ALL" != true ] && pnix_ui_enabled; then
+  if [ "$DO_ALL" != true ] && [ "${#POSITIONAL[@]}" -eq 1 ] && pnix_ui_enabled; then
     log_info_t msg.recommend_hint "$stem"
   fi
 
@@ -671,13 +671,16 @@ if [ "$DO_ALL" = true ]; then
     fi
   done
 else
-  CONF_FILE="$(resolve_conf "${POSITIONAL[0]}")" || {
-    log_err_t msg.profile_not_found "${POSITIONAL[0]}"
-    exit 1
-  }
-  if ! install_one "$CONF_FILE"; then
-    EXIT_CODE=1
-  fi
+  for target_arg in "${POSITIONAL[@]}"; do
+    if ! CONF_FILE="$(resolve_conf "$target_arg")"; then
+      log_err_t msg.profile_not_found "$target_arg"
+      EXIT_CODE=1
+      continue
+    fi
+    if ! install_one "$CONF_FILE"; then
+      EXIT_CODE=1
+    fi
+  done
 fi
 
 exit "$EXIT_CODE"

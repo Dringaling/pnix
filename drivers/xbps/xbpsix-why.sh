@@ -102,27 +102,27 @@ while IFS= read -r conf; do
     found=1
     pkg_name="$(pnix_pkg_name "${NAME:-}" 2> /dev/null || true)"
     if [ -n "$pkg_name" ] && [[ -v INSTALLED["$pkg_name"] ]]; then
-      status="Active"
+      status="$(pnix_msg msg.why_status_active)"
     else
-      status="Unregistered"
+      status="$(pnix_msg msg.why_status_unregistered)"
     fi
-    echo "  * Profile : ${NAME:-$(basename "$conf")}"
-    echo "    Package : ${pkg_name:-?}"
+    pnix_msg msg.why_profile "${NAME:-$(basename "$conf")}"
+    pnix_msg msg.why_package "${pkg_name:-?}"
     if [ -n "$stage_match" ]; then
-      echo "    Stage   : $stage_match"
+      pnix_msg msg.why_stage "$stage_match"
     fi
     if [ -n "$src_match" ]; then
-      echo "    Source  : xbps-src ($(pnix_src_record_get "$TARGET" 2> /dev/null | awk '{print $1}' || true))"
+      pnix_msg msg.why_source "xbps-src ($(pnix_src_record_get "$TARGET" 2> /dev/null | awk '{print $1}' || true))"
     fi
-    echo "    Version : ${VERSION:-1.0}"
-    echo "    Status  : $status"
-    echo "    Purpose : ${DESC:-no description}"
-    echo "    Path    : $(readlink -f "$conf")"
+    pnix_msg msg.why_version "${VERSION:-1.0}"
+    pnix_msg msg.why_status "$status"
+    pnix_msg msg.why_purpose "${DESC:-$(pnix_msg msg.why_no_desc)}"
+    pnix_msg msg.why_path "$(readlink -f "$conf")"
     echo "    --------------------------------------------------"
   fi
 done < <(pnix_profile_confs "$PROFILES_DIR")
 
 if [ "$found" -eq 0 ]; then
-  echo "  -> No profile declares package '$TARGET'."
-  echo "     (It may be installed directly or be an indirect dependency.)"
+  pnix_msg msg.why_not_found "$TARGET"
+  pnix_msg msg.why_not_found_hint
 fi
