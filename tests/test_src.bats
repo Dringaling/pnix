@@ -13,6 +13,11 @@ setup() {
 	pnix_test_setup
 	SRC="$PNIX_SRC_DIR"
 	ARGS="$BATS_TEST_TMPDIR/src-args"
+	# Provide the upstream xbps-src-tools profile in the sandbox.
+	if [ -d "$PROFILES_ROOT/cached_profiles/void/xbps-src-tools" ]; then
+		cp -a "$PROFILES_ROOT/cached_profiles/void/xbps-src-tools" \
+			"$PNIX_ROOT/local/cached_profiles/void/xbps-src-tools"
+	fi
 }
 
 teardown() {
@@ -118,14 +123,30 @@ make_src_repo() {
 	grep -q 'xbps-pkgdb -m auto brave-bin' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "src: tooling profile is provisioned and linked" {
+@test "src: tooling profile is provisioned from upstream cached_profiles without template" {
+	local profiles_repo="$BATS_TEST_TMPDIR/profiles-repo"
+	mkdir -p "$profiles_repo/cached_profiles/void/xbps-src-tools" "$profiles_repo/templates/void"
+	cp -a "$PROFILES_ROOT/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf" \
+		"$profiles_repo/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf"
+	rm -rf "$PNIX_ROOT/local/cached_profiles/void/xbps-src-tools" \
+		"$PNIX_ROOT/templates/void/xbps-src-tools.conf.template"
+	export PNIX_PROFILES_ROOT="$profiles_repo"
 	make_checkout "$SRC"
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[ -f "$PNIX_ROOT/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf" ]
-	[ -L "$PNIX_ROOT/profiles/void/xbps-src-tools" ]
-	grep -q 'git' "$PNIX_ROOT/cached_profiles/void/xbps-src-tools/xbps-src-tools.conf"
+	[ -L "$profiles_repo/local/profiles/void/xbps-src-tools" ]
+	[ ! -e "$profiles_repo/local/cached_profiles/void/xbps-src-tools" ]
+	grep -q 'pnix-deadbeef00-xbps-src-tools' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "src: missing xbps-src-tools profile fails clearly without template fallback" {
+	rm -rf "$PNIX_ROOT/local/cached_profiles/void/xbps-src-tools"
+	make_checkout "$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Missing build tooling profile"* ]]
 }
 
 @test "src: an existing checkout is reused (no clone)" {

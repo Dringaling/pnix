@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/install) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.equivs_build_did_not_produce_a|equivs-build did not produce a .deb file for '%s'.
+msg.installing_via_apt_get|Installing via apt-get: %s
+msg.equivs_build_not_found_installing_equivs|equivs-build not found; installing 'equivs'...

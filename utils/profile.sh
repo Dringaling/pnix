@@ -103,13 +103,25 @@ _pnix_profile_set_field() {
 }
 
 pnix_profile_template() {
-  local distro="${1:-${PNIX_DISTRO:-}}" dir file
+  local distro="${1:-${PNIX_DISTRO:-}}" variant="${2:-full}" dir file
   dir="${PNIX_PROFILES_ROOT}/templates/${distro}"
   [ -d "$dir" ] || return 1
+  if [ "$variant" = "minimal" ] && [ -f "${dir}/pnix-profile-min.conf.template" ]; then
+    printf '%s\n' "${dir}/pnix-profile-min.conf.template"
+    return 0
+  fi
   if [ -f "${dir}/pnix-profile.conf.template" ]; then
     printf '%s\n' "${dir}/pnix-profile.conf.template"
     return 0
   fi
+  for file in "${dir}"/*.conf.template; do
+    [ -f "$file" ] || continue
+    case "$file" in
+      *-min.conf.template) continue ;;
+    esac
+    printf '%s\n' "$file"
+    return 0
+  done
   for file in "${dir}"/*.conf.template; do
     [ -f "$file" ] || continue
     printf '%s\n' "$file"
@@ -118,11 +130,120 @@ pnix_profile_template() {
   return 1
 }
 
+pnix_profile_hooks_template() {
+  local distro="${1:-${PNIX_DISTRO:-}}" conf_tmpl="${2:-}" variant="${3:-full}" dir base
+  dir="${PNIX_PROFILES_ROOT}/templates/${distro}"
+  [ -d "$dir" ] || return 1
+  if [ -n "$conf_tmpl" ]; then
+    base="${conf_tmpl%.conf.template}"
+    if [ "$base" != "$conf_tmpl" ] && [ -f "${base}-hooks.sh.template" ]; then
+      printf '%s\n' "${base}-hooks.sh.template"
+      return 0
+    fi
+  fi
+  if [ "$variant" = "minimal" ] && [ -f "${dir}/pnix-profile-min-hooks.sh.template" ]; then
+    printf '%s\n' "${dir}/pnix-profile-min-hooks.sh.template"
+    return 0
+  fi
+  if [ -f "${dir}/pnix-profile-hooks.sh.template" ]; then
+    printf '%s\n' "${dir}/pnix-profile-hooks.sh.template"
+    return 0
+  fi
+  if [ -f "${dir}/pnix-hooks.sh.template" ]; then
+    printf '%s\n' "${dir}/pnix-hooks.sh.template"
+    return 0
+  fi
+  return 1
+}
+
+# Ask interactively whether to use the full or minimal template.
+# Prints "full" or "minimal". Non-interactive runs always return "full".
+pnix_profile_prompt_template_variant() {
+  local full_label min_label choice
+  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    printf 'full\n'
+    return 0
+  fi
+  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+    printf 'full\n'
+    return 0
+  fi
+  full_label="$(pnix_msg msg.init_template_full)"
+  min_label="$(pnix_msg msg.init_template_minimal)"
+  if ! choice="$(pnix_ui_menu --header "$(pnix_msg msg.init_template_prompt)" -- "$full_label" "$min_label")"; then
+    printf 'full\n'
+    return 0
+  fi
+  if [ "$choice" = "$min_label" ]; then
+    printf 'minimal\n'
+  else
+    printf 'full\n'
+  fi
+}
+
+# Inject localized comments from templates/lang/<lang>/{common,<distro>}.log
+# immediately below the English comment of each matching field or hook.
+# Usage: pnix_profile_localize_template <file> <conf|hooks> [distro]
+pnix_profile_localize_template() {
+  local file="${1:-}" kind="${2:-conf}" distro="${3:-${PNIX_DISTRO:-}}"
+  local lang lang_dir common_log distro_log tmp
+  local -a catalogs=()
+  [ -f "$file" ] || return 0
+  lang="$(_pnix_help_lang)"
+  [ "$lang" = "en" ] && return 0
+  lang_dir="${PNIX_PROFILES_ROOT}/templates/lang/${lang}"
+  common_log="${lang_dir}/common.log"
+  distro_log="${lang_dir}/${distro}.log"
+  [ -s "$common_log" ] && catalogs+=("$common_log")
+  [ -n "$distro" ] && [ -s "$distro_log" ] && catalogs+=("$distro_log")
+  [ "${#catalogs[@]}" -gt 0 ] || return 0
+
+  tmp="$(mktemp "${file}.loc.XXXXXX")"
+  awk -v kind="$kind" -v ncat="${#catalogs[@]}" '
+    BEGIN { cat_idx = 0 }
+    FNR == 1 { cat_idx++ }
+    cat_idx <= ncat {
+      if ($0 == "" || $0 ~ /^[[:space:]]*#/) next
+      pos = index($0, "|")
+      if (pos <= 1) next
+      k = substr($0, 1, pos - 1)
+      v = substr($0, pos + 1)
+      trans[k] = v
+      next
+    }
+    {
+      key = ""
+      if (kind == "conf") {
+        if (match($0, /^(# )?[A-Z][A-Z0-9_]*=/)) {
+          line = substr($0, RSTART, RLENGTH - 1)
+          sub(/^# /, "", line)
+          key = "conf." line
+        }
+      } else if (kind == "hooks") {
+        if (match($0, /^(# )?[a-z][a-z0-9_]*\(\)/)) {
+          line = substr($0, RSTART, RLENGTH - 2)
+          sub(/^# /, "", line)
+          key = "hooks." line
+        }
+      }
+      if (key != "" && (key in trans) && !(key in injected)) {
+        injected[key] = 1
+        text = trans[key]
+        n = split(text, parts, /\\n/)
+        for (i = 1; i <= n; i++) {
+          print "# " parts[i]
+        }
+      }
+      print
+    }
+  ' "${catalogs[@]}" "$file" > "$tmp" && mv "$tmp" "$file"
+}
+
 pnix_profile_create() {
   local name="${1:-}"
   shift || true
-  local desc="" tags="" requested_tags="" template="" hooks_template="" no_enable=0 local_link=""
-  local dir conf hooks profiles_dir templates_dir
+  local desc="" tags="" requested_tags="" template="" hooks_template="" variant="full" no_enable=0 local_link=""
+  local dir conf hooks profiles_dir is_minimal=0
   local fallback_conf fallback_hooks
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -140,6 +261,10 @@ pnix_profile_create() {
         ;;
       --hooks-template)
         hooks_template="${2:-}"
+        shift 2
+        ;;
+      --variant)
+        variant="${2:-full}"
         shift 2
         ;;
       --no-enable)
@@ -177,12 +302,11 @@ pnix_profile_create() {
   conf="$(pnix_profile_conf "$name")"
   hooks="$(pnix_profile_hooks "$name")"
   profiles_dir="$(pnix_local_profiles_dir)"
-  templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
   mkdir -p "$dir"
 
   if [ -n "$template" ] && [ -f "$template" ]; then
     cp "$template" "$conf"
-  elif template="$(pnix_profile_template "${PNIX_DISTRO}")"; then
+  elif template="$(pnix_profile_template "${PNIX_DISTRO}" "$variant")"; then
     cp "$template" "$conf"
   else
     fallback_conf='NAME="__NAME__"
@@ -190,7 +314,7 @@ VERSION="1.0_1"
 DESC="Metapackage dependencies for __NAME__"
 DEPS="
 "
-TAGS="pnix metapackage"
+TAGS="pnix"
 MAINTAINER="pnix <pnix@localhost>"
 HOMEPAGE="https://github.com/Dringaling/pnix"
 LICENSE="CC0-1.0"
@@ -202,20 +326,31 @@ FORCE="true"
     printf '%s' "${fallback_conf//__NAME__/$name}" > "$conf"
   fi
 
+  if [ "$variant" = "minimal" ]; then
+    is_minimal=1
+  elif [ -n "$template" ]; then
+    case "$(basename "$template")" in
+      *-min.conf.template) is_minimal=1 ;;
+    esac
+  fi
+
   if [ -n "$requested_tags" ]; then
-    tags="${requested_tags} pnix metapackage"
+    tags="${requested_tags} pnix"
   else
     tags="$(pnix_list_field "$conf" TAGS || true)"
-    [ -n "$tags" ] || tags="pnix metapackage"
+    [ -n "$tags" ] || tags="pnix"
   fi
   _pnix_profile_set_field "$conf" NAME "$name"
   _pnix_profile_set_field "$conf" DESC "$desc"
   _pnix_profile_set_field "$conf" TAGS "$tags"
+  if [ "$is_minimal" -eq 0 ]; then
+    pnix_profile_localize_template "$conf" conf "${PNIX_DISTRO}"
+  fi
 
   if [ -n "$hooks_template" ] && [ -f "$hooks_template" ]; then
     cp "$hooks_template" "$hooks"
-  elif [ -f "${templates_dir}/pnix-profile-hooks.sh.template" ]; then
-    cp "${templates_dir}/pnix-profile-hooks.sh.template" "$hooks"
+  elif hooks_template="$(pnix_profile_hooks_template "${PNIX_DISTRO}" "$template" "$variant")"; then
+    cp "$hooks_template" "$hooks"
   else
     fallback_hooks='# Hooks for the __NAME__ profile.
 #
@@ -230,6 +365,12 @@ FORCE="true"
     printf '%s' "${fallback_hooks//__NAME__/$name}" > "$hooks"
   fi
   sed -i "s|__NAME__|${name}|g" "$hooks"
+  if [ "$is_minimal" -eq 0 ]; then
+    case "$(basename "${hooks_template:-}")" in
+      *-min-hooks.sh.template) ;;
+      *) pnix_profile_localize_template "$hooks" hooks "${PNIX_DISTRO}" ;;
+    esac
+  fi
 
   if [ "$no_enable" -eq 0 ]; then
     mkdir -p "$profiles_dir"

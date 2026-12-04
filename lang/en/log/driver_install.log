@@ -16,25 +16,10 @@ msg.update_installed_packages_for|Profile '%s' is up to date. Update installed p
 msg.updating_installed_packages|Updating installed packages...
 msg.installed_packages_updated|Installed packages updated.
 msg.building_metapackage|Building metapackage: %s-%s
-msg.equivs_build_did_not_produce_a|equivs-build did not produce a .deb file for '%s'.
-msg.installing_via_apt_get|Installing via apt-get: %s
-msg.equivs_build_not_found_installing_equivs|equivs-build not found; installing 'equivs'...
 msg.pre_requisite_stage_failed_for|Pre-requisite stage %s failed for '%s'.
 msg.running_post_install_for|Running post_install() for %s...
 msg.cannot_record_the_build_digest_in|Cannot record the build digest in %s.
 msg.profile_installed_successfully|Profile '%s' installed successfully.
 msg.invalid_spdx_license_identifier_falling_back|Invalid SPDX license identifier '%s'; falling back to CC0-1.0.
-msg.makepkg_not_found_installing_base_devel|makepkg not found; installing 'base-devel'...
-msg.makepkg_did_not_produce_a_package|makepkg did not produce a package file for '%s'.
-msg.installing_via_pacman|Installing via pacman: %s
 msg.simulated_backend_failure_mock_backend_fail|Simulated backend failure (MOCK_BACKEND_FAIL=1).
-msg.indexing_local_repository|Indexing local repository...
-msg.installing_via_xbps_install|Installing via xbps-install: %s
-msg.missing_build_tooling_template|Missing build tooling template: %s
-msg.created_build_tooling_profile|Created build tooling profile: %s
-msg.installing_build_tooling_profile_pnix_token|Installing build tooling profile: pnix-<token>-xbps-src-tools
-msg.cannot_install_the_xbps_src_build|Cannot install the xbps-src build tooling profile.
-msg.building_source_package_s|Building source package(s): %s
-msg.source_build_failed_for|Source build failed for '%s'.
-msg.marking_source_packages_as_dependencies|Marking source-built packages as dependencies: %s
-msg.cannot_mark_source_packages_as_dependencies|Cannot mark source-built packages as dependencies: %s
+msg.source_builds_src_deps_are_only|Source builds (SRC_DEPS) are only supported by the xbps backend (Void).

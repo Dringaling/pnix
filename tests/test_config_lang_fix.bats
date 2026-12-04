@@ -79,18 +79,18 @@ EOF
 	[[ "$output" == *"Hành động không hợp lệ"* ]]
 }
 
-@test "config-lang: _pnix_help_file resolves lang/<lang>/help/<name>.help before .en.help" {
-	mkdir -p "$PNIX_ROOT/lang/vi/help" "$BATS_TEST_TMPDIR/help"
-	printf '# EN SAMPLE\n' >"$BATS_TEST_TMPDIR/help/pnix-sample.en.help"
+@test "config-lang: _pnix_help_file resolves lang/<lang>/help/<name>.help with en fallback" {
+	mkdir -p "$PNIX_ROOT/lang/en/help" "$PNIX_ROOT/lang/vi/help"
+	printf '# EN SAMPLE\n' >"$PNIX_ROOT/lang/en/help/pnix-sample.help"
 	printf '# VI SAMPLE\n' >"$PNIX_ROOT/lang/vi/help/pnix-sample.help"
 
-	run bash -c 'source "$1/utils/common.sh"; PNIX_LANG=vi _pnix_help_file pnix-sample "$2"' _ "$PNIX_ROOT" "$BATS_TEST_TMPDIR/help"
+	run bash -c 'source "$1/utils/common.sh"; PNIX_LANG=vi _pnix_help_file pnix-sample ""' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "$output" = "$PNIX_ROOT/lang/vi/help/pnix-sample.help" ]
 
-	run bash -c 'source "$1/utils/common.sh"; PNIX_LANG=en _pnix_help_file pnix-sample "$2"' _ "$PNIX_ROOT" "$BATS_TEST_TMPDIR/help"
+	run bash -c 'source "$1/utils/common.sh"; PNIX_LANG=en _pnix_help_file pnix-sample ""' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	[ "$output" = "$BATS_TEST_TMPDIR/help/pnix-sample.en.help" ]
+	[ "$output" = "$PNIX_ROOT/lang/en/help/pnix-sample.help" ]
 }
 
 @test "config-lang: pnix-why prints localized Vietnamese output when PNIX_LANG=vi" {
@@ -136,7 +136,7 @@ EOF
 	[[ "$output" != *"Configuration files:"* ]]
 }
 
-@test "config-lang: pnix_header_show renders Vietnamese tagline and plain line when PNIX_LANG=vi" {
+@test "config-lang: pnix_header_show keeps English brand header even when PNIX_LANG=vi" {
 	run bash -c '
 		source "$1/utils/common.sh"
 		export PNIX_LANG=vi PNIX_HEADER=always PNIX_UI=plain
@@ -145,7 +145,8 @@ EOF
 	' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"PNIX — A Poor Man's Nix"* ]]
-	[[ "$output" == *"Văn bản thuần. Minh bạch. Không bao giờ là hộp đen."* ]]
+	[[ "$output" == *"Your distro, weaponized with ready-to-use installers."* ]]
+	[[ "$output" == *"Plain text. Transparent. Never a black box."* ]]
 }
 
 @test "config-lang: uninstall.sh SCRIPTS list matches install.sh" {

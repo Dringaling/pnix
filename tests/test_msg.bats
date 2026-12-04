@@ -52,7 +52,7 @@ import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 def read(lang):
     data = {}
-    for p in (root / lang).glob('*.log'):
+    for p in sorted((root / lang / 'log').rglob('*.log')):
         for line in p.read_text().splitlines():
             if not line or line.startswith('#'):
                 continue
@@ -60,6 +60,8 @@ def read(lang):
             if key in data:
                 raise SystemExit(f'duplicate key {key} in {lang}')
             data[key] = text
+    if not data:
+        raise SystemExit(f'no log catalogs found for {lang}')
     return data
 en = read('en')
 vi = read('vi')

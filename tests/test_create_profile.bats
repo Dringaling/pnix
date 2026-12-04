@@ -62,7 +62,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	conf="$PNIX_ROOT/cached_profiles/void/myprofile/myprofile.conf"
 	[[ "$(cat "$conf")" == *'DESC="My tools"'* ]]
-	[[ "$(cat "$conf")" == *'TAGS="tools,dev pnix metapackage"'* ]]
+	[[ "$(cat "$conf")" == *'TAGS="tools,dev pnix"'* ]]
 }
 
 @test "create: --no-enable skips the profiles symlink" {

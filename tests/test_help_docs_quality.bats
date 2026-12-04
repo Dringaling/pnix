@@ -29,10 +29,10 @@ teardown() {
 	done
 }
 
-@test "help-docs: every bin/pnix-*.en.help has title, Scope, Usage, Options, and Examples" {
+@test "help-docs: every lang/en/help/pnix-*.help has title, Scope, Usage, Options, and Examples" {
 	local file stem
-	for file in "$PNIX_ROOT"/bin/pnix-*.en.help; do
-		stem="$(basename "$file" .en.help)"
+	for file in "$PNIX_ROOT"/lang/en/help/pnix-*.help; do
+		stem="$(basename "$file" .help)"
 		grep -q "^# ${stem}\$" "$file"
 		grep -q '^- \*\*Scope:\*\*' "$file"
 		grep -q '^## Usage$' "$file"
@@ -59,8 +59,8 @@ teardown() {
 	[[ "$output" == *"<name|path.conf>..."* ]]
 	[[ "$output" == *"Passing xbps-remove flags (after \`--\`)"* ]]
 	[[ "$output" == *"**Blocked flags:**"* ]]
-	# -R must NOT appear inside the allowed options table of xbpsix-remove.en.help
-	! grep -E '^\| `?-R\b' "$PNIX_ROOT/drivers/xbps/xbpsix-remove.en.help"
+	# -R must NOT appear inside the allowed options table of xbpsix-remove.help
+	! grep -E '^\| `?-R\b' "$PNIX_ROOT/lang/en/help/drivers/xbps/xbpsix-remove.help"
 }
 
 @test "help-docs: pnix-install -h documents multi-profile, -a, and backend flags after --" {
@@ -80,26 +80,26 @@ teardown() {
 	[[ "$output" == *"--plain"* ]]
 }
 
-@test "help-docs: all Module 107 short flag aliases are documented in matching .en.help files" {
-	grep -q -- '-f, --force' "$PNIX_ROOT/bin/pnix-remove.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-cart.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-create-profile.en.help"
-	grep -q -- '-n, --dry-run' "$PNIX_ROOT/bin/pnix-create-profile.en.help"
-	grep -q -- '-q, --quiet' "$PNIX_ROOT/bin/pnix-create-profile.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-update-profile.en.help"
-	grep -q -- '-n, --dry-run' "$PNIX_ROOT/bin/pnix-update-profile.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-add-profile.en.help"
-	grep -q -- '-n, --dry-run' "$PNIX_ROOT/bin/pnix-add-profile.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-search.en.help"
-	grep -q -- '-a, --all' "$PNIX_ROOT/bin/pnix-search.en.help"
-	grep -q -- '-y, --yes' "$PNIX_ROOT/bin/pnix-select.en.help"
-	grep -q -- '-a, --all' "$PNIX_ROOT/bin/pnix-contribute.en.help"
-	grep -q -- '-a, --all' "$PNIX_ROOT/bin/pnix-profile-sync.en.help"
+@test "help-docs: all Module 107 short flag aliases are documented in matching lang/en/help files" {
+	grep -q -- '-f, --force' "$PNIX_ROOT/lang/en/help/pnix-remove.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-cart.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-create-profile.help"
+	grep -q -- '-n, --dry-run' "$PNIX_ROOT/lang/en/help/pnix-create-profile.help"
+	grep -q -- '-q, --quiet' "$PNIX_ROOT/lang/en/help/pnix-create-profile.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-update-profile.help"
+	grep -q -- '-n, --dry-run' "$PNIX_ROOT/lang/en/help/pnix-update-profile.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-add-profile.help"
+	grep -q -- '-n, --dry-run' "$PNIX_ROOT/lang/en/help/pnix-add-profile.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-search.help"
+	grep -q -- '-a, --all' "$PNIX_ROOT/lang/en/help/pnix-search.help"
+	grep -q -- '-y, --yes' "$PNIX_ROOT/lang/en/help/pnix-select.help"
+	grep -q -- '-a, --all' "$PNIX_ROOT/lang/en/help/pnix-contribute.help"
+	grep -q -- '-a, --all' "$PNIX_ROOT/lang/en/help/pnix-profile-sync.help"
 }
 
-@test "help-docs: all 8 xbpsix-*.en.help files separate Direct driver invocation for dev/debug" {
+@test "help-docs: all 8 xbpsix-*.help files separate Direct driver invocation for dev/debug" {
 	local file count=0
-	for file in "$PNIX_ROOT"/drivers/xbps/xbpsix-*.en.help; do
+	for file in "$PNIX_ROOT"/lang/en/help/drivers/xbps/xbpsix-*.help; do
 		count=$((count + 1))
 		grep -q '^### Direct driver invocation (dev/debug)$' "$file"
 		! grep -q '^## Usage$' "$file"

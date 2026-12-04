@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/install) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.equivs_build_did_not_produce_a|equivs-build không tạo file .deb cho '%s'.
+msg.installing_via_apt_get|Đang cài bằng apt-get: %s
+msg.equivs_build_not_found_installing_equivs|Không tìm thấy equivs-build; đang cài 'equivs'...

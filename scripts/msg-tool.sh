@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: MPL-2.0
 # scripts/msg-tool.sh - Developer helper to add/update pnix message catalogues.
 #
-# This is not a runtime command. It edits lang/<lang>/*.log, validates keys and
-# message text, and keeps a key present in every language (placeholder when a
-# translation is missing). Runtime code only reads the catalogues.
+# This is not a runtime command. It edits lang/<lang>/log/*.log (including
+# drivers/<backend>/*.log), validates keys and message text, and keeps a key
+# present in every language (placeholder when a translation is missing).
+# Runtime code only reads the catalogues.
 set -Eeuo pipefail
 
 if [ -z "${PNIX_ROOT:-}" ]; then
@@ -39,7 +40,8 @@ Commands:
   list <module> [--lang CODE]
       Print key|message lines for a module.
   check
-      Validate keys, duplicates and %s placeholder counts in every language.
+      Validate keys, duplicates, %s placeholder counts and help file layout in
+      every language.
   -h, --help
       Show this help.
 
@@ -68,7 +70,7 @@ trim() {
   printf '%s' "$value"
 }
 
-valid_module() { [[ "${1:-}" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; }
+valid_module() { [[ "${1:-}" =~ ^(drivers/[a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$ ]]; }
 valid_key() { [[ "${1:-}" =~ ^msg\.[a-z0-9][a-z0-9_.-]*$ ]]; }
 valid_lang() { [[ "${1:-}" =~ ^[a-z]{2,3}([_-][A-Za-z0-9]+)?$ ]]; }
 
@@ -99,12 +101,19 @@ active_lang() {
 }
 
 catalog_file() {
-  printf '%s\n' "$(catalog_root)/$1/$2.log"
+  printf '%s\n' "$(catalog_root)/$1/log/$2.log"
+}
+
+lang_log_files() {
+  local log_dir="$1/log"
+  [ -d "$log_dir" ] || return 0
+  find "$log_dir" -type f -name '*.log' | sort
 }
 
 ensure_file() {
   local file="$1" module="$2" lang="$3" tmp
   [ -f "$file" ] && return 0
+  mkdir -p "$(dirname "$file")"
   tmp="${file}.tmp.$$"
   {
     printf '# SPDX-FileCopyrightText: 2026 Dringaling\n'
@@ -132,10 +141,10 @@ append_entry() {
 key_exists_anywhere() {
   local key="$1" dir file
   while IFS= read -r dir; do
-    for file in "$dir"/*.log; do
+    while IFS= read -r file; do
       [ -f "$file" ] || continue
       awk -v k="$key" 'index($0, k "|") == 1 { found=1 } END { exit !found }' "$file" && return 0
-    done
+    done < <(lang_log_files "$dir")
   done < <(language_dirs)
   return 1
 }
@@ -144,12 +153,12 @@ find_key_file() {
   local lang="$1" key="$2" dir file matches=()
   dir="$(catalog_root)/${lang}"
   [ -d "$dir" ] || die msg.tool.missing_lang "$lang"
-  for file in "$dir"/*.log; do
+  while IFS= read -r file; do
     [ -f "$file" ] || continue
     if awk -v k="$key" 'index($0, k "|") == 1 { found=1 } END { exit !found }' "$file"; then
       matches+=("$file")
     fi
-  done
+  done < <(lang_log_files "$dir")
   case "${#matches[@]}" in
     0) return 1 ;;
     1) printf '%s\n' "${matches[0]}" ;;
@@ -254,8 +263,9 @@ case "$cmd" in
       if [ -n "$text" ] && [ "$lang" != "$target_lang" ]; then
         entry="placeholder for $key"
       fi
-      append_entry "${dir}/${module}.log" "$key" "$entry" "$module" "$lang"
-      printf '%s\n' "${dir}/${module}.log"
+      target_file="$(catalog_file "$lang" "$module")"
+      append_entry "$target_file" "$key" "$entry" "$module" "$lang"
+      printf '%s\n' "$target_file"
     done < <(language_dirs)
     ;;
   update)
@@ -298,7 +308,7 @@ case "$cmd" in
     total_keys=0
     for dir in "${langs[@]}"; do
       lang="$(basename "$dir")"
-      for file in "$dir"/*.log; do
+      while IFS= read -r file; do
         [ -f "$file" ] || continue
         line_no=0
         # shellcheck disable=SC2094
@@ -326,7 +336,7 @@ case "$cmd" in
           done
           placeholder["$lang|$key"]="$count"
         done < "$file"
-      done
+      done < <(lang_log_files "$dir")
     done
     reference="en"
     [ -d "$(catalog_root)/en" ] || reference="$(basename "${langs[0]}")"
@@ -349,6 +359,26 @@ case "$cmd" in
       key="${entry#*|}"
       [ "$lang" = "$reference" ] && continue
       [ -n "${seen["$reference|$key"]:-}" ] || die msg.tool.check_extra "$key" "$lang"
+    done
+    # Reject stray *.help files left under bin/ or drivers/.
+    for stray_root in "${PNIX_ROOT}/bin" "${PNIX_ROOT}/drivers"; do
+      [ -d "$stray_root" ] || continue
+      while IFS= read -r stray; do
+        [ -n "$stray" ] || continue
+        die msg.tool.check_stray_help "$stray"
+      done < <(find "$stray_root" -type f -name '*.help' | sort)
+    done
+    # Reject orphan *.help files in non-reference languages.
+    for dir in "${langs[@]}"; do
+      other="$(basename "$dir")"
+      [ "$other" = "$reference" ] && continue
+      [ -d "$dir/help" ] || continue
+      while IFS= read -r hfile; do
+        [ -f "$hfile" ] || continue
+        rel="${hfile#"$dir/help/"}"
+        [ -f "$(catalog_root)/${reference}/help/${rel}" ] \
+          || die msg.tool.check_orphan_help "$rel" "$other"
+      done < <(find "$dir/help" -type f -name '*.help' | sort)
     done
     log_info_t msg.tool.check_ok "$total_keys" "${#langs[@]}"
     ;;

@@ -19,11 +19,11 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "vi-help: every .en.help (19 bin + 8 xbps) has a matching lang/vi/help/*.help" {
-	local file stem count=0
-	for file in "$PNIX_ROOT"/bin/pnix-*.en.help "$PNIX_ROOT"/drivers/xbps/xbpsix-*.en.help; do
-		stem="$(basename "$file" .en.help)"
-		[ -f "$PNIX_ROOT/lang/vi/help/${stem}.help" ]
+@test "vi-help: every en help (19 bin + 8 xbps) has a matching lang/vi/help counterpart" {
+	local file rel count=0
+	for file in "$PNIX_ROOT"/lang/en/help/pnix-*.help "$PNIX_ROOT"/lang/en/help/drivers/xbps/xbpsix-*.help; do
+		rel="${file#"$PNIX_ROOT"/lang/en/help/}"
+		[ -f "$PNIX_ROOT/lang/vi/help/${rel}" ]
 		count=$((count + 1))
 	done
 	[ "$count" -eq 27 ]

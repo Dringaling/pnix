@@ -13,8 +13,8 @@ setup_file() {
 setup() {
 	pnix_test_setup
 	TOOL="$PNIX_ROOT/scripts/msg-tool.sh"
-	EN="$PNIX_ROOT/lang/en"
-	VI="$PNIX_ROOT/lang/vi"
+	EN="$PNIX_ROOT/lang/en/log"
+	VI="$PNIX_ROOT/lang/vi/log"
 }
 
 teardown() {

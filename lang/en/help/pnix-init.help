@@ -19,6 +19,8 @@ Positional arguments map in order to `-o`, `-t`, and `-v`.
 | --- | --- |
 | `-o, --output <name>` | Profile name (default: current directory name). Stored at `local/cached_profiles/<distro>/<name>/<name>.conf`. |
 | `-t, --template <name>` | Template to base the profile on (defaults to `DEFAULT_TEMPLATE_NAME`, then first available template). |
+| `--full` | Use the full template with all supported fields and comments (skips the interactive template prompt). |
+| `--min, --minimal` | Use the minimal template (core fields only, no comments) and minimal hooks stub. |
 | `-d, --duplicate <name>` | Clone an existing cached profile directory (conf + hooks) under a new name, rewriting `NAME` and `DESC`. |
 | `-v, --venv <path>` | Scan a Python virtual environment for missing shared libraries and suggest packages for `DEPS`. |
 | `-h, --help` | Show this help (followed by active backend help). |

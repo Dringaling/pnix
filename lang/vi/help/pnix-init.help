@@ -19,6 +19,8 @@ Các tham số vị trí lần lượt tương ứng với `-o`, `-t`, và `-v`.
 | --- | --- |
 | `-o, --output <name>` | Tên profile (mặc định theo tên thư mục hiện tại). Lưu tại `local/cached_profiles/<distro>/<name>/<name>.conf`. |
 | `-t, --template <name>` | Chọn template làm mẫu (mặc định theo `DEFAULT_TEMPLATE_NAME`, rồi mẫu đầu tiên tìm thấy). |
+| `--full` | Dùng template đầy đủ mọi field hỗ trợ kèm chú thích (bỏ qua menu hỏi chọn mẫu). |
+| `--min, --minimal` | Dùng template tối giản (chỉ các field cốt lõi, không chú thích) kèm file hooks tối giản. |
 | `-d, --duplicate <name>` | Nhân bản thư mục profile có sẵn (conf + hooks) sang tên mới, tự cập nhật `NAME` và `DESC`. |
 | `-v, --venv <path>` | Quét môi trường ảo Python tìm thư viện chia sẻ bị thiếu và gợi ý gói vào `DEPS`. |
 | `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |

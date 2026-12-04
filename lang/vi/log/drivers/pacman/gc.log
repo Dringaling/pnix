@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/pacman/gc) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.dry_run_orphan_packages_that_pacman|  [DRY-RUN] Gói mồ côi mà 'pacman -Rns' sẽ gỡ:
+msg.dry_run_would_clean_the_pacman|  [DRY-RUN] Sẽ dọn cache pacman (tương đương 'pacman -Sc').

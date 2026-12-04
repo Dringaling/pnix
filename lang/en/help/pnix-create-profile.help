@@ -16,11 +16,13 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | Flag | Description |
 | --- | --- |
 | `--desc <text>` | Short description (default: `Metapackage dependencies for <name>`). |
-| `--tags <list>` | Extra tags; `pnix metapackage` is always included. |
+| `--tags <list>` | Extra tags; `pnix` is always included. |
 | `--packages <list>` | Comma- or newline-separated package names (merged with positional packages). |
 | `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
 | `--template <file>` | Custom `.conf` template file. |
 | `--hooks-template <file>` | Custom hooks template file. |
+| `--full` | Use the full template (default). |
+| `--min, --minimal` | Use the minimal template and minimal hooks stub without comments. |
 | `--no-enable` | Create in `local/cached_profiles/` only without creating an enabled symlink. |
 | `--local-link <dir>` | Also create a symlink to the profile directory inside `<dir>`. |
 | `--allow-empty` | Allow creating a profile with an empty `DEPS` block. |

@@ -46,6 +46,7 @@ fi
 # 4. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
 ARG_TEMPLATE=""
+ARG_VARIANT=""
 ARG_VENV=""
 ARG_OUTPUT=""
 ARG_DUPLICATE=""
@@ -60,6 +61,14 @@ while [[ $# -gt 0 ]]; do
     -t | --template)
       ARG_TEMPLATE="${2:-}"
       shift 2
+      ;;
+    --full)
+      ARG_VARIANT="full"
+      shift
+      ;;
+    --min | --minimal)
+      ARG_VARIANT="minimal"
+      shift
       ;;
     -d | --duplicate)
       ARG_DUPLICATE="${2:-}"
@@ -298,20 +307,14 @@ if [ -n "$ARG_TEMPLATE" ] && [ "$ARG_TEMPLATE" != "default" ]; then
     log_err_t msg.template_not_found_in "$ARG_TEMPLATE" "${TEMPLATES_DIR}"
     exit 1
   fi
-elif [ -f "${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}" ]; then
-  SELECTED_TEMPLATE="${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}"
 else
-  shopt -s nullglob
-  first_file=()
-  for cand in "${TEMPLATES_DIR}"/*; do
-    case "$cand" in
-      *-hooks.sh.template) continue ;;
-    esac
-    first_file+=("$cand")
-  done
-  shopt -u nullglob
-  if [ ${#first_file[@]} -gt 0 ]; then
-    SELECTED_TEMPLATE="${first_file[0]}"
+  if [ -z "$ARG_VARIANT" ]; then
+    ARG_VARIANT="$(pnix_profile_prompt_template_variant)"
+  fi
+  if SELECTED_TEMPLATE="$(pnix_profile_template "${PNIX_DISTRO}" "${ARG_VARIANT}")"; then
+    :
+  elif [ -f "${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}" ]; then
+    SELECTED_TEMPLATE="${TEMPLATES_DIR}/${DEFAULT_TEMPLATE_NAME}"
   fi
 fi
 
@@ -374,19 +377,12 @@ else
   log_info_t msg.no_template_found_using_built_in
 fi
 
-SELECTED_HOOKS_TEMPLATE=""
-for cand in \
-  "${TEMPLATES_DIR}/pnix-profile-hooks.sh.template" \
-  "${TEMPLATES_DIR}/pnix-hooks.sh.template"; do
-  if [ -f "$cand" ]; then
-    SELECTED_HOOKS_TEMPLATE="$cand"
-    break
-  fi
-done
+SELECTED_HOOKS_TEMPLATE="$(pnix_profile_hooks_template "${PNIX_DISTRO}" "$SELECTED_TEMPLATE" "${ARG_VARIANT:-full}" || true)"
 
 CREATE_ARGS=("$BASE_NAME" --no-enable --local-link "$PWD" --allow-empty --quiet --no-install --yes)
 [ -n "$SELECTED_TEMPLATE" ] && CREATE_ARGS+=(--template "$SELECTED_TEMPLATE")
 [ -n "$SELECTED_HOOKS_TEMPLATE" ] && CREATE_ARGS+=(--hooks-template "$SELECTED_HOOKS_TEMPLATE")
+[ "${ARG_VARIANT:-}" = "minimal" ] && CREATE_ARGS+=(--min)
 "${PNIX_CREATE_PROFILE_BIN:-${PNIX_ROOT}/bin/pnix-create-profile.sh}" "${CREATE_ARGS[@]}"
 
 # Inject venv suggestions right after the DEPS=" opening line

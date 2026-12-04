@@ -32,9 +32,10 @@ pnix_header_show() {
 
   export PNIX_HEADER_SHOWN=1
 
-  line1="$(pnix_msg msg.header_title)"
-  line2="$(pnix_msg msg.header_tagline)"
-  line3="$(pnix_msg msg.header_plain)"
+  # Brand header always stays in English regardless of PNIX_LANG.
+  line1="$(PNIX_LANG=en pnix_msg msg.header_title)"
+  line2="$(PNIX_LANG=en pnix_msg msg.header_tagline)"
+  line3="$(PNIX_LANG=en pnix_msg msg.header_plain)"
 
   if [ "$(pnix_ui_mode)" != "plain" ] && gum="$(pnix_ui_tool gum)"; then
     if "$gum" style --border rounded --padding '0 2' --margin '1 1' \

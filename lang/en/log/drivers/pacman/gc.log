@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/pacman/gc) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.dry_run_orphan_packages_that_pacman|  [DRY-RUN] Orphan packages that 'pacman -Rns' would remove:
+msg.dry_run_would_clean_the_pacman|  [DRY-RUN] Would clean the pacman cache (equivalent to 'pacman -Sc').

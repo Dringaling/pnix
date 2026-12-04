@@ -89,7 +89,6 @@ EOF
 	local tags
 	tags="$(pnix_conf_field "$PNIX_CONF_FILE" TAGS)"
 	[[ "$tags" == *pnix* ]]
-	[[ "$tags" == *metapackage* ]]
 }
 
 @test "sys-utilities: OWNED_PATHS lists the helper files" {

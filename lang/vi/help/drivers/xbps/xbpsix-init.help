@@ -10,7 +10,7 @@ Tạo thư mục profile cho Void Linux (`<name>.conf` và `<name>-hooks.sh`) t�
 
 ### Lưu ý riêng của xbps
 
-- File `.conf` sinh ra có sẵn ví dụ chú thích cho `REPOS` và `SRC_DEPS` (build nguồn `xbps-src`, xem `drivers/xbps/xbpsix-src.en.help`).
+- File `.conf` sinh ra có sẵn ví dụ chú thích cho `REPOS` và `SRC_DEPS` (build nguồn `xbps-src`, xem `lang/vi/help/drivers/xbps/xbpsix-src.help`).
 - Thứ tự tìm mẫu: `-t` / tham số vị trí -> `DEFAULT_TEMPLATE_NAME` -> mẫu đầu tiên trong `templates/void/` -> mẫu mặc định dựng sẵn.
 - File thật nằm tại `local/cached_profiles/void/<name>/` và gắn symlink `./<name>`; `pnix-init` không tự bật profile trong `local/profiles/void/` (chạy `pnix-install <name>` khi sẵn sàng).
 

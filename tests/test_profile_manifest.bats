@@ -23,6 +23,7 @@ setup() {
 }
 
 teardown() {
+	PROFILES_ROOT="$REAL_PROFILES_ROOT"
 	pnix_test_assert_clean_repo
 }
 

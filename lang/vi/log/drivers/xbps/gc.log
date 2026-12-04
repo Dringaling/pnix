@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/xbps/gc) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.xbps_src_purge_failed|xbps-src purge gặp lỗi.
+msg.xbps_src_clean_failed|xbps-src clean thất bại.
+msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Danh sách orphan packages hiện tại sẽ bị xóa bởi 'xbps-remove -o':
+msg.dry_run_would_clean_the_download|  [DRY-RUN] Sẽ dọn sạch cache tải về trong /var/cache/xbps (tương đương xbps-remove -O).
+msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)
+msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Hỏi (mặc định Không): dọn build directory bằng 'xbps-src clean' + 'clean-repocache'.
+msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Hỏi (mặc định Không): xoá masterdir/distfiles cũ/binpkgs bằng 'zap' + 'purge-distfiles'.
+msg.skipping_xbps_src_workspace_cleanup|--> Bỏ qua dọn workspace xbps-src.
+msg.no_xbps_src_at_skipping_workspace|--> Không có xbps-src tại %s; bỏ qua dọn workspace.

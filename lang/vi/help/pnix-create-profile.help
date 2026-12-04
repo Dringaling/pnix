@@ -16,11 +16,13 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | Cờ | Mô tả |
 | --- | --- |
 | `--desc <text>` | Mô tả ngắn (mặc định: `Metapackage dependencies for <name>`). |
-| `--tags <list>` | Tag bổ sung; luôn tự thêm `pnix metapackage`. |
+| `--tags <list>` | Tag bổ sung; luôn tự thêm `pnix`. |
 | `--packages <list>` | Danh sách tên gói phân tách bằng dấu phẩy hoặc xuống dòng (gộp với tham số vị trí). |
 | `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
 | `--template <file>` | File template `.conf` tuỳ chọn. |
 | `--hooks-template <file>` | File template hooks tuỳ chọn. |
+| `--full` | Dùng template đầy đủ (mặc định). |
+| `--min, --minimal` | Dùng template tối giản và file hooks tối giản không chú thích. |
 | `--no-enable` | Chỉ tạo trong `local/cached_profiles/`, không tạo symlink bật. |
 | `--local-link <dir>` | Tạo thêm symlink thư mục profile vào `<dir>`. |
 | `--allow-empty` | Cho phép tạo profile với khối `DEPS` rỗng. |

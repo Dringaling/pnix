@@ -10,7 +10,7 @@ Creates a Void Linux profile directory (`<name>.conf` and `<name>-hooks.sh`) fro
 
 ### xbps-specific notes
 
-- Generated `.conf` files include commented examples for `REPOS` and `SRC_DEPS` (`xbps-src` builds; see `drivers/xbps/xbpsix-src.en.help`).
+- Generated `.conf` files include commented examples for `REPOS` and `SRC_DEPS` (`xbps-src` builds; see `lang/en/help/drivers/xbps/xbpsix-src.help`).
 - Template fallback order: `-t` / positional template -> `DEFAULT_TEMPLATE_NAME` -> first template in `templates/void/` -> built-in fallback.
 - Real files are stored in `local/cached_profiles/void/<name>/` and linked into `./<name>`; `pnix-init` never enables the profile in `local/profiles/void/` (run `pnix-install <name>` when ready).
 

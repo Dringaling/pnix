@@ -32,6 +32,7 @@ PACKAGES=""
 FROM_FILE=""
 TEMPLATE=""
 HOOKS_TEMPLATE=""
+VARIANT="full"
 NO_ENABLE=0
 LOCAL_LINK=""
 ALLOW_EMPTY=0
@@ -71,6 +72,14 @@ while [ "$#" -gt 0 ]; do
     --hooks-template)
       HOOKS_TEMPLATE="${2:-}"
       shift 2
+      ;;
+    --full)
+      VARIANT="full"
+      shift
+      ;;
+    --min | --minimal)
+      VARIANT="minimal"
+      shift
       ;;
     --no-enable)
       NO_ENABLE=1
@@ -179,6 +188,7 @@ CREATE_ARGS=("$NAME")
 [ -n "$TAGS" ] && CREATE_ARGS+=(--tags "$TAGS")
 [ -n "$TEMPLATE" ] && CREATE_ARGS+=(--template "$TEMPLATE")
 [ -n "$HOOKS_TEMPLATE" ] && CREATE_ARGS+=(--hooks-template "$HOOKS_TEMPLATE")
+[ "$VARIANT" != "full" ] && CREATE_ARGS+=(--variant "$VARIANT")
 [ "$NO_ENABLE" -eq 1 ] && CREATE_ARGS+=(--no-enable)
 [ -n "$LOCAL_LINK" ] && CREATE_ARGS+=(--local-link "$LOCAL_LINK")
 

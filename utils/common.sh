@@ -1361,21 +1361,55 @@ _pnix_help_lang() {
   printf '%s\n' "$lang"
 }
 
+# Map a command or driver script name to its relative path under lang/<lang>/help/.
+# Frontend commands (pnix-*) live at the top level; backend drivers (<backend>ix-*)
+# live under drivers/<backend>/.
+_pnix_help_rel() {
+  local name="$1" backend
+  name="${name%.sh}"
+  case "$name" in
+    pnix-*)
+      printf '%s.help\n' "$name"
+      ;;
+    ?*ix-*)
+      backend="${name%%ix-*}"
+      printf 'drivers/%s/%s.help\n' "$backend" "$name"
+      ;;
+    *)
+      printf '%s.help\n' "$name"
+      ;;
+  esac
+}
+
 # Resolve the help file for a command, honoring language fallback.
 # A trailing ".sh" is stripped, so callers may pass "$(basename "$0")" directly.
-# Usage: _pnix_help_file <script_name> <search_dir>
+# Usage: _pnix_help_file <script_name> [search_dir]
+# When search_dir is empty, looks under ${PNIX_ROOT}/lang/<lang>/help/ with an
+# English fallback. When search_dir is given (used by test fixtures), looks
+# inside that directory for <name>.<lang>.help then <name>.en.help.
 # Prints the file path and returns 0, or returns 1 when no file exists.
 _pnix_help_file() {
-  local name="$1" dir="$2" lang candidate
+  local name="$1" dir="${2:-}" lang rel root candidate
   local -a candidates=()
   name="${name%.sh}"
   lang="$(_pnix_help_lang)"
 
-  candidates+=("${dir}/${name}.${lang}.help")
-  if [ "$lang" != "en" ] && [ -n "${PNIX_ROOT:-}" ]; then
-    candidates+=("${PNIX_ROOT}/lang/${lang}/help/${name}.help")
+  if [ -n "$dir" ]; then
+    candidates+=("${dir}/${name}.${lang}.help")
+    if [ "$lang" != "en" ]; then
+      candidates+=("${dir}/${name}.en.help")
+    fi
+  else
+    root="${PNIX_ROOT:-}"
+    if [ -z "$root" ]; then
+      root="$(_pnix_msg_root)"
+    fi
+    rel="$(_pnix_help_rel "$name")"
+    if [ "$lang" != "en" ]; then
+      candidates+=("${root}/lang/${lang}/help/${rel}")
+    fi
+    candidates+=("${root}/lang/en/help/${rel}")
   fi
-  candidates+=("${dir}/${name}.en.help")
 
   for candidate in "${candidates[@]}"; do
     if [ -f "$candidate" ]; then
@@ -1398,40 +1432,21 @@ pnix_mark_backend_called() {
 # Show help for a pnix command, concatenating pnix and backend help files.
 # Usage: show_help <script_name> [search_dir] [backend_script_name]
 #   script_name         e.g. "pnix-install"
-#   search_dir          directory holding <script_name>.<lang>.help
-#                       (default: ${PNIX_ROOT}/bin)
+#   search_dir          optional fixture directory holding <name>.<lang>.help
+#                       (empty uses ${PNIX_ROOT}/lang/<lang>/help/)
 #   backend_script_name e.g. "xbpsix-install" (optional)
 # Returns 0 on success, 1 if no help file could be found.
 show_help() {
   local name="$1" search_dir="${2:-}" backend_name="${3:-}"
-  local bin_dir backend_dir="" self_dir candidate
+  local candidate
   local -a help_files=()
 
-  if [ -n "$search_dir" ]; then
-    bin_dir="$search_dir"
-  else
-    bin_dir="${PNIX_ROOT:-}/bin"
-  fi
-
-  if [ -n "$search_dir" ]; then
-    # Explicit search dir: backend help lives alongside pnix help.
-    backend_dir="$search_dir"
-  elif [ -n "${PNIX_BACKEND:-}" ] && [ -n "${PNIX_ROOT:-}" ]; then
-    backend_dir="${PNIX_ROOT}/drivers/${PNIX_BACKEND}"
-  fi
-
-  # A driver invoked directly keeps its help next to itself, not in bin/.
-  self_dir="$(dirname "$0")"
-
-  if candidate="$(_pnix_help_file "$name" "$bin_dir")"; then
-    help_files+=("$candidate")
-  elif [ "$self_dir" != "$bin_dir" ] \
-    && candidate="$(_pnix_help_file "$name" "$self_dir")"; then
+  if candidate="$(_pnix_help_file "$name" "$search_dir")"; then
     help_files+=("$candidate")
   fi
 
-  if [ -n "$backend_name" ] && [ -n "$backend_dir" ]; then
-    if candidate="$(_pnix_help_file "$backend_name" "$backend_dir")"; then
+  if [ -n "$backend_name" ]; then
+    if candidate="$(_pnix_help_file "$backend_name" "$search_dir")"; then
       help_files+=("$candidate")
     fi
   fi

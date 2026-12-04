@@ -5,3 +5,6 @@
 msg.cannot_create_the_ownership_token_in|Không tạo được token sở hữu trong %s
 msg.backend_driver_not_found_or_not|Không tìm thấy driver backend hoặc driver không chạy được: %s
 msg.init_list_moved|pnix-init không còn liệt kê profile; hãy dùng 'pnix-list'.
+msg.init_template_prompt|Chọn mẫu template profile:
+msg.init_template_full|Đầy đủ (mọi field hỗ trợ kèm chú thích)
+msg.init_template_minimal|Tối giản (chỉ các field cốt lõi, không chú thích)

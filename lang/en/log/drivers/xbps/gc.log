@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/xbps/gc) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.xbps_src_purge_failed|xbps-src purge failed.
+msg.xbps_src_clean_failed|xbps-src clean failed.
+msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Current orphan packages that 'xbps-remove -o' would remove:
+msg.dry_run_would_clean_the_download|  [DRY-RUN] Would clean the download cache in /var/cache/xbps (equivalent to xbps-remove -O).
+msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)
+msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Prompt (default No): clean the build directory with 'xbps-src clean' + 'clean-repocache'.
+msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Prompt (default No): remove masterdir/old distfiles/binpkgs with 'zap' + 'purge-distfiles'.
+msg.skipping_xbps_src_workspace_cleanup|--> Skipping xbps-src workspace cleanup.
+msg.no_xbps_src_at_skipping_workspace|--> No xbps-src at %s; skipping workspace cleanup.

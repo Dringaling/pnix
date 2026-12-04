@@ -96,7 +96,7 @@ ARCH="noarch"
 DESC=""
 DEPS=""
 REPOS=""
-TAGS="pnix metapackage"
+TAGS="pnix"
 LONG_DESC=""
 MAINTAINER=""
 HOMEPAGE=""
@@ -364,23 +364,22 @@ build_and_install() {
 # Ensure the build-tooling profile exists and is installed. The profile is a
 # normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
 ensure_src_tooling() {
-  local templates_dir cached_dir profiles_dir dir conf tmpl
-  templates_dir="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}"
-  cached_dir="$(pnix_local_cached_dir)"
+  local local_dir upstream_dir profiles_dir dir conf
+  local_dir="$(pnix_local_cached_dir)/xbps-src-tools"
+  upstream_dir="$(pnix_upstream_cached_dir)/xbps-src-tools"
   profiles_dir="$(pnix_local_profiles_dir)"
-  dir="${cached_dir}/xbps-src-tools"
-  conf="${dir}/xbps-src-tools.conf"
-  tmpl="${templates_dir}/xbps-src-tools.conf.template"
 
-  if [ ! -f "$conf" ]; then
-    if [ ! -f "$tmpl" ]; then
-      log_err_t msg.missing_build_tooling_template "$tmpl"
-      return 1
-    fi
-    mkdir -p "$dir"
-    cp "$tmpl" "$conf"
-    log_info_t msg.created_build_tooling_profile "$conf"
+  if [ -f "${local_dir}/xbps-src-tools.conf" ]; then
+    dir="$local_dir"
+    conf="${local_dir}/xbps-src-tools.conf"
+  elif [ -f "${upstream_dir}/xbps-src-tools.conf" ]; then
+    dir="$upstream_dir"
+    conf="${upstream_dir}/xbps-src-tools.conf"
+  else
+    log_err_t msg.missing_build_tooling_profile "${upstream_dir}/xbps-src-tools.conf"
+    return 1
   fi
+
   mkdir -p "$profiles_dir"
   pnix_profile_link "xbps-src-tools" "$dir"
 

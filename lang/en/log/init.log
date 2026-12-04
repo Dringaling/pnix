@@ -5,3 +5,6 @@
 msg.cannot_create_the_ownership_token_in|Cannot create the ownership token in %s
 msg.backend_driver_not_found_or_not|Backend driver not found or not executable: %s
 msg.init_list_moved|pnix-init no longer lists profiles; use 'pnix-list' instead.
+msg.init_template_prompt|Select profile template:
+msg.init_template_full|Full (all supported fields with comments)
+msg.init_template_minimal|Minimal (essential fields only, no comments)

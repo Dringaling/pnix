@@ -5,33 +5,20 @@
 msg.skipping_pnix_like_name_with_a|Skipping '%s': pnix-like name with a different ownership token.
 msg.cannot_drop_the_build_record_for|Cannot drop the build record for %s.
 msg.y_yes_assume_yes_no_confirm_2|-y/--yes/--assume-yes/--no-confirm and --assume-no were both given; --assume-no wins (no cleanup questions).
-msg.xbps_src_purge_failed|xbps-src purge failed.
-msg.xbps_src_clean_failed|xbps-src clean failed.
 msg.1_2_comparing_pnix_metapackages_against|==> [1/2] Comparing pnix metapackages against active profiles...
 msg.dry_run_would_remove_stale_metapackage|  [DRY-RUN] Would remove %s stale metapackage(s):
 msg.removing_unmanaged_metapackage_s|--> Removing %s unmanaged metapackage(s)...
 msg.system_is_in_sync_no_stale|--> System is in sync; no stale metapackages.
 msg.2_2_checking_orphaned_packages_and|==> [2/2] Checking orphaned packages and cache...
-msg.dry_run_orphan_packages_that_apt|  [DRY-RUN] Orphan packages that 'apt-get autoremove' would remove:
 msg.dry_run_no_orphaned_packages_currently|  [DRY-RUN] No orphaned packages currently.
 msg.dry_run_note_after_removing_metapackage|  [DRY-RUN] Note: after removing %s metapackage(s) in step [1/2],
-msg.dry_run_would_clean_the_apt|  [DRY-RUN] Would clean the apt cache (equivalent to 'apt-get clean').
 msg.removing_orphaned_packages_and_cleaning_cache|--> Removing orphaned packages and cleaning cache...
 msg.backend_ix_gc_simulation_complete|==> Backend %six-gc: simulation complete.
 msg.backend_ix_gc_complete|==> Backend %six-gc: complete.
-msg.dry_run_orphan_packages_that_pacman|  [DRY-RUN] Orphan packages that 'pacman -Rns' would remove:
-msg.dry_run_would_clean_the_pacman|  [DRY-RUN] Would clean the pacman cache (equivalent to 'pacman -Sc').
 msg.1_2_comparing_metapackages_pnix_with|==> [1/2] Comparing metapackages 'pnix-%s-*' with the active profile list...
 msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Would remove %s stale metapackage(s) from the system:
 msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Checking orphaned packages and the package cache...
-msg.dry_run_current_orphan_packages_that|  [DRY-RUN] Current orphan packages that 'xbps-remove -o' would remove:
 msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Note: after the %s metapackage(s) from step [1/2] are actually removed,
 msg.dry_run_orphan_dependencies_note|            their exclusive dependencies will also appear in this orphan list.
-msg.dry_run_would_clean_the_download|  [DRY-RUN] Would clean the download cache in /var/cache/xbps (equivalent to xbps-remove -O).
 msg.cleaning_orphaned_packages_and_the_package|--> Cleaning orphaned packages and the package cache...
-msg.3_3_workspace_xbps_src|==> [3/3] Workspace xbps-src: %s (%s)
-msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Prompt (default No): clean the build directory with 'xbps-src clean' + 'clean-repocache'.
-msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Prompt (default No): remove masterdir/old distfiles/binpkgs with 'zap' + 'purge-distfiles'.
-msg.skipping_xbps_src_workspace_cleanup|--> Skipping xbps-src workspace cleanup.
-msg.no_xbps_src_at_skipping_workspace|--> No xbps-src at %s; skipping workspace cleanup.
 msg.dry_run_backend_simulation| [DRY-RUN] Backend %six-gc: simulation only

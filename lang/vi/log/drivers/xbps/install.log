@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/xbps/install) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.indexing_local_repository|Đang đánh index repository cục bộ...
+msg.installing_via_xbps_install|Đang cài bằng xbps-install: %s
+msg.missing_build_tooling_profile|Thiếu profile tooling build: %s
+msg.installing_build_tooling_profile_pnix_token|Đang cài profile tooling build: pnix-<token>-xbps-src-tools
+msg.cannot_install_the_xbps_src_build|Không cài được profile tooling xbps-src.
+msg.building_source_package_s|Đang build gói source: %s
+msg.source_build_failed_for|Build source lỗi cho '%s'.
+msg.marking_source_packages_as_dependencies|Đang đánh dấu gói build từ source là dependency: %s
+msg.cannot_mark_source_packages_as_dependencies|Không đánh dấu được gói build từ source là dependency: %s

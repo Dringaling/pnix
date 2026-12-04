@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/gc) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.dry_run_orphan_packages_that_apt|  [DRY-RUN] Gói mồ côi mà 'apt-get autoremove' sẽ gỡ:
+msg.dry_run_would_clean_the_apt|  [DRY-RUN] Sẽ dọn cache apt (tương đương 'apt-get clean').

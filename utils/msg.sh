@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/msg.sh - Message catalog loader and localized logging helpers.
 #
-# Messages live in lang/<lang>/*.log as `key|printf-template` lines. The loader
-# reads every file for the current PNIX_LANG (resolved like help: env >
-# .pnix.local.config > template > en) and falls back to English per key. Catalogs are trusted
-# project data, not shell code.
+# Messages live in lang/<lang>/log/*.log (and lang/<lang>/log/drivers/<backend>/*.log)
+# as `key|printf-template` lines. The loader reads every file for the current
+# PNIX_LANG (resolved like help: env > .pnix.local.config > template > en) and
+# falls back to English per key. Catalogs are trusted project data, not shell code.
 #
 #   log_info_t msg.installing_profile "$stem"
 #   src_warn_t msg.source_lock_busy "$SRC_DIR"
@@ -17,6 +17,7 @@
 declare -gA PNIX_MSG_CUR=()
 declare -gA PNIX_MSG_EN=()
 PNIX_MSG_LANG=""
+PNIX_MSG_BACKEND="__unset__"
 PNIX_MSG_EN_LOADED=0
 
 # Directory holding the language catalogs (works even when PNIX_ROOT is unset).
@@ -30,34 +31,57 @@ _pnix_msg_root() {
   cd "$(dirname "$self")/.." && pwd
 }
 
-# Load one catalog directory into an associative array.
-# Usage: _pnix_msg_load_into <array_name> <lang>
-_pnix_msg_load_into() {
-  local arr_name="$1" lang="$2" dir file line key text
+# Load one catalog file into an associative array.
+# Usage: _pnix_msg_load_file <array_name> <file>
+_pnix_msg_load_file() {
+  local arr_name="$1" file="$2" line key text
   local -n target="$arr_name"
-  dir="$(_pnix_msg_root)/lang/${lang}"
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    case "$line" in
+      *'|'*) ;;
+      *) continue ;;
+    esac
+    # Split on the first '|': keys never contain it, text may.
+    key="${line%%|*}"
+    text="${line#*|}"
+    [ -n "$key" ] || continue
+    case "$key" in
+      *[!A-Za-z0-9_.-]*) continue ;;
+    esac
+    # shellcheck disable=SC2034 # assigned through the nameref
+    target["$key"]="$text"
+  done < "$file"
+}
+
+# Load one language's message catalogs into an associative array.
+# Loads shared lang/<lang>/log/*.log plus lang/<lang>/log/drivers/<backend>/*.log
+# when a backend is active (or all driver catalogs when backend is empty).
+# Usage: _pnix_msg_load_into <array_name> <lang> [backend]
+_pnix_msg_load_into() {
+  local arr_name="$1" lang="$2" backend="${3:-}" dir file
+  dir="$(_pnix_msg_root)/lang/${lang}/log"
   [ -d "$dir" ] || return 1
   for file in "$dir"/*.log; do
     [ -f "$file" ] || continue
-    while IFS= read -r line || [ -n "$line" ]; do
-      case "$line" in
-        '' | '#'*) continue ;;
-      esac
-      case "$line" in
-        *'|'*) ;;
-        *) continue ;;
-      esac
-      # Split on the first '|': keys never contain it, text may.
-      key="${line%%|*}"
-      text="${line#*|}"
-      [ -n "$key" ] || continue
-      case "$key" in
-        *[!A-Za-z0-9_.-]*) continue ;;
-      esac
-      # shellcheck disable=SC2034 # assigned through the nameref
-      target["$key"]="$text"
-    done < "$file"
+    _pnix_msg_load_file "$arr_name" "$file"
   done
+  if [ -n "$backend" ]; then
+    if [ -d "$dir/drivers/${backend}" ]; then
+      for file in "$dir/drivers/${backend}"/*.log; do
+        [ -f "$file" ] || continue
+        _pnix_msg_load_file "$arr_name" "$file"
+      done
+    fi
+  elif [ -d "$dir/drivers" ]; then
+    for file in "$dir/drivers"/*/*.log; do
+      [ -f "$file" ] || continue
+      _pnix_msg_load_file "$arr_name" "$file"
+    done
+  fi
   return 0
 }
 
@@ -67,28 +91,31 @@ pnix_msg_reload() {
   PNIX_MSG_CUR=()
   PNIX_MSG_EN=()
   PNIX_MSG_LANG=""
+  PNIX_MSG_BACKEND="__unset__"
   PNIX_MSG_EN_LOADED=0
 }
 
 _pnix_msg_ensure() {
-  local lang
+  local lang backend="${PNIX_BACKEND:-}"
   lang="$(_pnix_help_lang)"
-  if [ "${PNIX_MSG_LANG:-}" = "$lang" ] && [ "$PNIX_MSG_EN_LOADED" -eq 1 ]; then
+  if [ "${PNIX_MSG_LANG:-}" = "$lang" ] \
+    && [ "${PNIX_MSG_BACKEND:-__unset__}" = "$backend" ] \
+    && [ "$PNIX_MSG_EN_LOADED" -eq 1 ]; then
     return 0
   fi
-  PNIX_MSG_CUR=()
-  if [ "$PNIX_MSG_EN_LOADED" -ne 1 ]; then
+  if [ "$PNIX_MSG_EN_LOADED" -ne 1 ] || [ "${PNIX_MSG_BACKEND:-__unset__}" != "$backend" ]; then
     PNIX_MSG_EN=()
-    _pnix_msg_load_into PNIX_MSG_EN en || true
+    _pnix_msg_load_into PNIX_MSG_EN en "$backend" || true
     PNIX_MSG_EN_LOADED=1
   fi
+  PNIX_MSG_CUR=()
   if [ "$lang" = "en" ]; then
-    PNIX_MSG_CUR=()
-    _pnix_msg_load_into PNIX_MSG_CUR en || true
+    _pnix_msg_load_into PNIX_MSG_CUR en "$backend" || true
   else
-    _pnix_msg_load_into PNIX_MSG_CUR "$lang" || true
+    _pnix_msg_load_into PNIX_MSG_CUR "$lang" "$backend" || true
   fi
   PNIX_MSG_LANG="$lang"
+  PNIX_MSG_BACKEND="$backend"
 }
 
 # Print a catalogued message, formatted with printf-style arguments.

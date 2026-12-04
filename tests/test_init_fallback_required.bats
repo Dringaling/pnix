@@ -120,7 +120,7 @@ EOF
 
 @test "init help: no longer advertises a built-in fallback template" {
 	run grep -n 'FALLBACK_TEMPLATE' \
-		"$PNIX_ROOT/drivers/apt/aptix-init.en.help" \
-		"$PNIX_ROOT/drivers/pacman/pacmanix-init.en.help"
+		"$PNIX_ROOT/lang/en/help/drivers/apt/aptix-init.help" \
+		"$PNIX_ROOT/lang/en/help/drivers/pacman/pacmanix-init.help"
 	[ "$status" -eq 1 ]
 }

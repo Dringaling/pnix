@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/gc) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.dry_run_orphan_packages_that_apt|  [DRY-RUN] Orphan packages that 'apt-get autoremove' would remove:
+msg.dry_run_would_clean_the_apt|  [DRY-RUN] Would clean the apt cache (equivalent to 'apt-get clean').
