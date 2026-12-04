@@ -47,7 +47,7 @@ while [ "$#" -gt 0 ]; do
     --check) CHECK=1 ;;
     --diff) DIFF=1 ;;
     --take-upstream) TAKE=1 ;;
-    --all) ALL=1 ;;
+    -a | --all) ALL=1 ;;
     -y | --yes | --assume-yes | --no-confirm) ASSUME_YES=1 ;;
     --assume-no) ASSUME_NO=1 ;;
     --keep-local) ;;

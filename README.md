@@ -35,9 +35,9 @@ Install `pnix` and `pnix-profiles` in user-space (`~/.local/share/pnix` and
 curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Re-run the same command to upgrade a tarball installation while preserving
-`pnix-profiles/local/`, `.pnix.local.config` and `~/.local/pnix/`. (`pnix-update`
-is for git checkouts.) See [`pnix-installer`](https://github.com/Dringaling/pnix-installer)
+Run `pnix-update` (or re-run `pnix-install.sh`) to upgrade a tarball
+installation while preserving `pnix-profiles/local/`, `.pnix.local.config` and
+`~/.local/pnix/`. See [`pnix-installer`](https://github.com/Dringaling/pnix-installer)
 for `--version`, `--system`, `--lang` and `--no-prompt`.
 
 ## Install from source and test

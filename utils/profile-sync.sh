@@ -36,18 +36,7 @@ pnix_sync_rel_files() {
 }
 
 pnix_sync_tree_digest() {
-  local dir="${1:-}" file rel
-  [ -d "$dir" ] || return 1
-  {
-    while IFS= read -r -d '' file; do
-      rel="${file#"$dir"/}"
-      case "$rel" in
-        .pnix-origin) continue ;;
-      esac
-      printf 'file %s\n' "$rel"
-      cat -- "$file" || return 1
-    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
-  } | _pnix_sha256_stdin
+  pnix_profile_tree_digest "${1:-}"
 }
 
 pnix_sync_base_digest() {
@@ -68,20 +57,22 @@ pnix_sync_base_digest() {
 }
 
 pnix_sync_origin_fields() {
-  local dir="${1:-}" origin commit path
+  local dir="${1:-}" origin commit path digest
   origin="$(pnix_profile_origin_read "$dir" 2> /dev/null || true)"
   [ -n "$origin" ] || return 1
   commit="$(printf '%s\n' "$origin" | sed -n 's/^commit=//p')"
   path="$(printf '%s\n' "$origin" | sed -n 's/^path=//p')"
-  [ -n "$commit" ] && [ -n "$path" ] || return 1
-  printf '%s\n%s\n' "$commit" "$path"
+  digest="$(printf '%s\n' "$origin" | sed -n 's/^digest=//p')"
+  [ -n "$path" ] || return 1
+  [ -n "$commit" ] || [ -n "$digest" ] || return 1
+  printf '%s\n%s\n%s\n' "$commit" "$path" "$digest"
 }
 
 # Print one of: up-to-date, local-changed, upstream-changed, both-changed,
 # removed, unknown, local-only.
 pnix_sync_classify() {
-  local name="${1:-}" local_dir upstream_dir commit path
-  local base_digest local_digest upstream_digest
+  local name="${1:-}" local_dir upstream_dir commit path origin_digest
+  local base_digest="" local_digest upstream_digest
   [ -n "$name" ] || return 1
   local_dir="$(pnix_sync_local_dir "$name")"
   upstream_dir="$(pnix_sync_upstream_dir "$name")"
@@ -98,14 +89,20 @@ pnix_sync_classify() {
     return 0
   fi
   {
-    read -r commit
-    read -r path
+    read -r commit || true
+    read -r path || true
+    read -r origin_digest || true
   } < <(pnix_sync_origin_fields "$local_dir" || true)
-  if [ -z "${commit:-}" ] || [ -z "${path:-}" ]; then
+  if [ -z "${path:-}" ] || { [ -z "${commit:-}" ] && [ -z "${origin_digest:-}" ]; }; then
     printf 'unknown\n'
     return 0
   fi
-  base_digest="$(pnix_sync_base_digest "$commit" "$path" 2> /dev/null || true)"
+  if [ -n "${commit:-}" ]; then
+    base_digest="$(pnix_sync_base_digest "$commit" "$path" 2> /dev/null || true)"
+  fi
+  if [ -z "$base_digest" ] && [ -n "${origin_digest:-}" ]; then
+    base_digest="$origin_digest"
+  fi
   if [ -z "$base_digest" ]; then
     printf 'unknown\n'
     return 0
@@ -159,7 +156,7 @@ pnix_sync_backup() {
 }
 
 pnix_sync_take_upstream() {
-  local name="${1:-}" local_dir upstream_dir backup commit path
+  local name="${1:-}" local_dir upstream_dir backup commit digest path
   [ -n "$name" ] || return 1
   local_dir="$(pnix_sync_local_dir "$name")"
   upstream_dir="$(pnix_sync_upstream_dir "$name")"
@@ -178,7 +175,10 @@ pnix_sync_take_upstream() {
     return 1
   fi
   commit="$(git -C "$PNIX_PROFILES_ROOT" rev-parse HEAD 2> /dev/null || true)"
+  digest="$(pnix_profile_tree_digest "$local_dir" 2> /dev/null || true)"
   path="cached_profiles/${PNIX_DISTRO}/${name}"
-  [ -z "$commit" ] || pnix_profile_origin_write "$local_dir" "$commit" "$path" || true
+  if [ -n "$commit" ] || [ -n "$digest" ]; then
+    pnix_profile_origin_write "$local_dir" "$commit" "$path" "$digest" || true
+  fi
   log_info_t msg.sync_taken "$name"
 }

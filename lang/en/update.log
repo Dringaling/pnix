@@ -24,3 +24,11 @@ msg.self_update_reexec_failed|pnix was updated; re-run the command to use the ne
 msg.self_update_autocheck_notice|Updates available for pnix (cores: %s, profiles: %s).
 msg.self_update_autocheck_confirm|Update pnix now?
 msg.self_update_autocheck_done|pnix updated; re-running the command...
+msg.self_update_release_check_failed|Could not query the latest pnix release.
+msg.self_update_release_available|%s update available: %s -> %s.
+msg.self_update_release_download_failed|Could not download %s.
+msg.self_update_release_checksum_failed|SHA-256 verification failed for %s.
+msg.self_update_release_archive_invalid|Invalid or unsafe release archive: %s.
+msg.self_update_release_no_write|No write permission for %s (re-run with sudo for system-wide install).
+msg.self_update_release_updated|Updated %s to %s.
+msg.self_update_autocheck_release_notice|New pnix release available: %s -> %s (run pnix-update).

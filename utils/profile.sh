@@ -51,7 +51,7 @@ _pnix_profile_copy_unit() {
 # the upstream repository is available. Updates the enabled symlink only when
 # the profile was already enabled.
 pnix_profile_fork() {
-  local name="${1:-}" local_dir upstream_dir commit path conf
+  local name="${1:-}" local_dir upstream_dir commit digest path conf
   [ -n "$name" ] || return 1
   local_dir="$(pnix_local_cached_dir)/${name}"
   conf="${local_dir}/${name}.conf"
@@ -73,8 +73,10 @@ pnix_profile_fork() {
   fi
   [ -f "$conf" ] || return 1
   path="cached_profiles/${PNIX_DISTRO}/${name}"
-  if commit="$(git -C "$PNIX_PROFILES_ROOT" rev-parse HEAD 2> /dev/null)"; then
-    pnix_profile_origin_write "$local_dir" "$commit" "$path" || true
+  commit="$(git -C "$PNIX_PROFILES_ROOT" rev-parse HEAD 2> /dev/null || true)"
+  digest="$(pnix_profile_tree_digest "$local_dir" 2> /dev/null || true)"
+  if [ -n "$commit" ] || [ -n "$digest" ]; then
+    pnix_profile_origin_write "$local_dir" "$commit" "$path" "$digest" || true
   fi
   if pnix_profile_is_enabled "$name"; then
     pnix_profile_link "$name" "$local_dir" || return 1

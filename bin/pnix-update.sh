@@ -79,22 +79,92 @@ if [ "$DO_CORES" -eq 0 ] && [ "$DO_PROFILES" -eq 0 ]; then
   log_err_t msg.self_update_no_repos
   exit 1
 fi
-if ! command -v "$(pnix_self_update_git)" > /dev/null 2>&1; then
-  log_err_t msg.self_update_git_missing
-  exit 1
-fi
 
 # ------------------------------------------------------------------------------
-# 4. UPDATE ONE REPOSITORY
+# 4. UPDATE ONE REPOSITORY (git checkout or release tarball)
 # ------------------------------------------------------------------------------
 ERRORS=0
 UPDATES=0
 PROFILES_CHANGED=0
+RELEASE_TAG_CACHED=""
+RELEASE_TAG_FETCHED=0
+
+fetch_release_tag_once() {
+  if [ "$RELEASE_TAG_FETCHED" -eq 1 ]; then
+    [ -n "$RELEASE_TAG_CACHED" ]
+    return
+  fi
+  RELEASE_TAG_FETCHED=1
+  RELEASE_TAG_CACHED="$(pnix_release_latest_tag || true)"
+  [ -n "$RELEASE_TAG_CACHED" ]
+}
+
+process_release_repo() {
+  local key="$1" dir="$2" label="$3" cur_ver latest_ver rc=0
+  cur_ver="$(pnix_release_manifest_get "$dir" version 2> /dev/null || true)"
+  if ! fetch_release_tag_once; then
+    log_err_t msg.self_update_release_check_failed
+    ERRORS=1
+    return 0
+  fi
+  latest_ver="${RELEASE_TAG_CACHED#v}"
+  pnix_release_version_cmp "$cur_ver" "$latest_ver" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    [ "$QUIET" -eq 1 ] || log_info_t msg.self_update_up_to_date "$label"
+    return 0
+  fi
+  UPDATES=1
+  if [ "$CHECK" -eq 1 ]; then
+    log_info_t msg.self_update_release_available "$label" "$cur_ver" "$latest_ver"
+    return 0
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log_info_t msg.self_update_release_available "$label" "$cur_ver" "$latest_ver"
+    return 0
+  fi
+  if [ "$ASSUME_NO" -eq 1 ]; then
+    log_info_t msg.self_update_skipped "$label"
+    return 0
+  fi
+  if [ "$ASSUME_YES" -ne 1 ]; then
+    log_info_t msg.self_update_release_available "$label" "$cur_ver" "$latest_ver"
+    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.self_update_confirm_repo "$label")" || {
+      log_info_t msg.self_update_skipped "$label"
+      return 0
+    }
+  fi
+  log_info_t msg.self_update_pulling "$label"
+  if [ "$key" = "cores" ]; then
+    if ! pnix_release_apply_cores "$RELEASE_TAG_CACHED"; then
+      log_err_t msg.self_update_pull_failed "$label"
+      ERRORS=1
+      return 0
+    fi
+  else
+    if ! pnix_release_apply_profiles "$RELEASE_TAG_CACHED"; then
+      log_err_t msg.self_update_pull_failed "$label"
+      ERRORS=1
+      return 0
+    fi
+    PROFILES_CHANGED=1
+  fi
+  log_info_t msg.self_update_release_updated "$label" "$latest_ver"
+  return 0
+}
 
 process_repo() {
   local key="$1" dir label remote branch counts ahead behind old new
   dir="$(pnix_self_update_repo_path "$key")"
   label="$(pnix_self_update_repo_label "$key")"
+  if [ ! -e "${dir}/.git" ] && pnix_release_is_tarball "$dir"; then
+    process_release_repo "$key" "$dir" "$label"
+    return 0
+  fi
+  if ! command -v "$(pnix_self_update_git)" > /dev/null 2>&1; then
+    log_err_t msg.self_update_git_missing
+    ERRORS=1
+    return 0
+  fi
   if ! pnix_self_update_is_git_repo "$dir"; then
     log_warn_t msg.self_update_not_git "$dir"
     ERRORS=1

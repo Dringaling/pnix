@@ -98,7 +98,7 @@ while [ "$#" -gt 0 ]; do
       shift 2
       continue
       ;;
-    --all) ALL=1 ;;
+    -a | --all) ALL=1 ;;
     --all-distro) ALL_DISTRO=1 ;;
     -n | --dry-run) DRY_RUN=1 ;;
     --no-gh) NO_GH=1 ;;
@@ -217,6 +217,12 @@ else
   fi
   if [ -z "$upstream" ]; then
     upstream="$(pnix_contribute_remote_url "$PNIX_PROFILES_ROOT" origin || true)"
+  fi
+  if [ -z "$upstream" ] && [ ! -e "${PNIX_PROFILES_ROOT}/.git" ]; then
+    upstream="$(pnix_release_manifest_get "$PNIX_PROFILES_ROOT" upstream 2> /dev/null || true)"
+    if [ -z "$upstream" ]; then
+      upstream="${PNIX_CONTRIBUTE_DEFAULT_UPSTREAM:-https://github.com/Dringaling/pnix-profiles.git}"
+    fi
   fi
 fi
 if [ -z "$upstream" ]; then

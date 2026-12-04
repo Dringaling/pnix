@@ -24,3 +24,11 @@ msg.self_update_reexec_failed|Đã cập nhật pnix; chạy lại lệnh để 
 msg.self_update_autocheck_notice|Có bản cập nhật pnix (cores: %s, profiles: %s).
 msg.self_update_autocheck_confirm|Cập nhật pnix ngay?
 msg.self_update_autocheck_done|Đã cập nhật pnix; đang chạy lại lệnh...
+msg.self_update_release_check_failed|Không kiểm tra được bản release mới nhất của pnix.
+msg.self_update_release_available|%s có bản mới: %s -> %s.
+msg.self_update_release_download_failed|Không tải được %s.
+msg.self_update_release_checksum_failed|Kiểm tra SHA-256 thất bại cho %s.
+msg.self_update_release_archive_invalid|Archive release không hợp lệ hoặc không an toàn: %s.
+msg.self_update_release_no_write|Không có quyền ghi vào %s (chạy lại với sudo nếu cài toàn hệ thống).
+msg.self_update_release_updated|Đã cập nhật %s lên %s.
+msg.self_update_autocheck_release_notice|Có bản release pnix mới: %s -> %s (chạy pnix-update).

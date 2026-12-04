@@ -153,11 +153,13 @@ pnix_self_update_autocheck() {
   local arg assume_no=0 assume_yes=0 interval now last
   local cores profiles cores_counts profiles_counts
   local cores_behind=0 profiles_behind=0 changed_cores=0
+  local cores_is_git=0 profiles_is_git=0 cores_is_rel=0 profiles_is_rel=0
+  local has_git=0 latest_tag="" latest_ver="" cur_cores_ver="" cur_prof_ver=""
+  local cores_rel_new=0 profiles_rel_new=0 cur_display="" rc=0
 
   [ "${PNIX_SELF_UPDATE_REEXEC:-0}" = "1" ] && return 0
   [ "${PNIX_NO_SELF_UPDATE_CHECK:-0}" = "1" ] && return 0
   [ "$(pnix_setting PNIX_SELF_UPDATE_CHECK 1)" = "0" ] && return 0
-  command -v "$(pnix_self_update_git)" > /dev/null 2>&1 || return 0
 
   for arg in "$@"; do
     case "$arg" in
@@ -180,19 +182,69 @@ pnix_self_update_autocheck() {
 
   cores="$(pnix_self_update_repo_path cores)"
   profiles="$(pnix_self_update_repo_path profiles)"
-  cores_counts="$(pnix_self_update_status "$cores" 2> /dev/null || true)"
-  profiles_counts="$(pnix_self_update_status "$profiles" 2> /dev/null || true)"
+  if command -v "$(pnix_self_update_git)" > /dev/null 2>&1; then
+    has_git=1
+  fi
+  if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "$cores"; then
+    cores_is_git=1
+  elif [ ! -e "${cores}/.git" ] && pnix_release_is_tarball "$cores"; then
+    cores_is_rel=1
+  fi
+  if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "$profiles"; then
+    profiles_is_git=1
+  elif [ ! -e "${profiles}/.git" ] && pnix_release_is_tarball "$profiles"; then
+    profiles_is_rel=1
+  fi
+
+  if [ "$cores_is_git" -eq 0 ] && [ "$profiles_is_git" -eq 0 ] \
+    && [ "$cores_is_rel" -eq 0 ] && [ "$profiles_is_rel" -eq 0 ]; then
+    return 0
+  fi
+
+  if [ "$cores_is_git" -eq 1 ]; then
+    cores_counts="$(pnix_self_update_status "$cores" 2> /dev/null || true)"
+  fi
+  if [ "$profiles_is_git" -eq 1 ]; then
+    profiles_counts="$(pnix_self_update_status "$profiles" 2> /dev/null || true)"
+  fi
+  if [ "$cores_is_rel" -eq 1 ] || [ "$profiles_is_rel" -eq 1 ]; then
+    latest_tag="$(pnix_release_latest_tag 2> /dev/null || true)"
+    latest_ver="${latest_tag#v}"
+  fi
   pnix_self_update_mark_checked || true
 
-  if [ -n "$cores_counts" ]; then
+  if [ -n "${cores_counts:-}" ]; then
     read -r _ cores_behind <<< "$cores_counts"
   fi
-  if [ -n "$profiles_counts" ]; then
+  if [ -n "${profiles_counts:-}" ]; then
     read -r _ profiles_behind <<< "$profiles_counts"
   fi
-  [ "${cores_behind:-0}" -eq 0 ] && [ "${profiles_behind:-0}" -eq 0 ] && return 0
+  if [ -n "$latest_ver" ]; then
+    if [ "$cores_is_rel" -eq 1 ]; then
+      cur_cores_ver="$(pnix_release_manifest_get "$cores" version 2> /dev/null || true)"
+      rc=0
+      pnix_release_version_cmp "$cur_cores_ver" "$latest_ver" || rc=$?
+      [ "$rc" -eq 0 ] && cores_rel_new=1
+    fi
+    if [ "$profiles_is_rel" -eq 1 ]; then
+      cur_prof_ver="$(pnix_release_manifest_get "$profiles" version 2> /dev/null || true)"
+      rc=0
+      pnix_release_version_cmp "$cur_prof_ver" "$latest_ver" || rc=$?
+      [ "$rc" -eq 0 ] && profiles_rel_new=1
+    fi
+  fi
 
-  log_info_t msg.self_update_autocheck_notice "${cores_behind:-0}" "${profiles_behind:-0}"
+  [ "${cores_behind:-0}" -eq 0 ] && [ "${profiles_behind:-0}" -eq 0 ] \
+    && [ "$cores_rel_new" -eq 0 ] && [ "$profiles_rel_new" -eq 0 ] && return 0
+
+  if [ "${cores_behind:-0}" -gt 0 ] || [ "${profiles_behind:-0}" -gt 0 ]; then
+    log_info_t msg.self_update_autocheck_notice "${cores_behind:-0}" "${profiles_behind:-0}"
+  fi
+  if [ "$cores_rel_new" -eq 1 ] || [ "$profiles_rel_new" -eq 1 ]; then
+    cur_display="${cur_cores_ver:-$cur_prof_ver}"
+    log_info_t msg.self_update_autocheck_release_notice "$cur_display" "$latest_ver"
+  fi
+
   if [ "$(pnix_setting PNIX_SELF_UPDATE_PROMPT 1)" = "0" ] \
     || [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
     || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
@@ -205,9 +257,18 @@ pnix_self_update_autocheck() {
   if [ "${profiles_behind:-0}" -gt 0 ]; then
     pnix_self_update_pull "$profiles" \
       || log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label profiles)"
+  elif [ "$profiles_rel_new" -eq 1 ]; then
+    pnix_release_apply_profiles "$latest_tag" \
+      || log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label profiles)"
   fi
   if [ "${cores_behind:-0}" -gt 0 ]; then
     if pnix_self_update_pull "$cores"; then
+      changed_cores=1
+    else
+      log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label cores)"
+    fi
+  elif [ "$cores_rel_new" -eq 1 ]; then
+    if pnix_release_apply_cores "$latest_tag"; then
       changed_cores=1
     else
       log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label cores)"

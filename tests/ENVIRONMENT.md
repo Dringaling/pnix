@@ -69,6 +69,10 @@ These override the `.pnix.local.config` defaults for one command. Profile fields
 | `PNIX_SELF_UPDATE_INTERVAL` | `PNIX_SELF_UPDATE_INTERVAL=24` | Hours between checks. |
 | `PNIX_SELF_UPDATE_PROMPT` | `PNIX_SELF_UPDATE_PROMPT=0` | Notice only; never prompt to pull. |
 | `PNIX_SELF_UPDATE_REMOTE` | `PNIX_SELF_UPDATE_REMOTE=origin` | Remote used for fetch/pull. |
+| `PNIX_SELF_UPDATE_RELEASE_REPO` | `PNIX_SELF_UPDATE_RELEASE_REPO=Dringaling/pnix` | GitHub `owner/repo` queried by release-mode self-update. |
+| `PNIX_RELEASE_API_URL` | `PNIX_RELEASE_API_URL=file:///tmp/latest.json` | Override the GitHub latest-release API URL in tests. |
+| `PNIX_RELEASE_BASE_URL` | `PNIX_RELEASE_BASE_URL=file:///tmp/releases` | Override the release download base URL in tests. |
+| `PNIX_SELF_UPDATE_CURL_BIN` | `PNIX_SELF_UPDATE_CURL_BIN=/tmp/mock-curl` | Replace the curl binary used by release-mode self-update. |
 | `PNIX_SELF_UPDATE_REEXEC` | `PNIX_SELF_UPDATE_REEXEC=1` | Test hook: suppress the check after a re-exec. |
 | `PNIX_GIT_BIN` | `PNIX_GIT_BIN=/nonexistent` | Replace the git binary in update tests. |
 
