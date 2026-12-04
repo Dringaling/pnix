@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# GitHub auto-generated release notes configuration for community PRs.
+
+changelog:
+  exclude:
+    labels:
+      - chore
+      - ci
+      - skip-changelog
+      - dependencies
+    authors:
+      - dependabot
+  categories:
+    - title: Features
+      labels:
+        - feat
+        - enhancement
+        - add
+    - title: Bug Fixes
+      labels:
+        - fix
+        - bug
+    - title: Documentation
+      labels:
+        - docs
+        - i18n
+    - title: Other Changes
+      labels:
+        - "*"

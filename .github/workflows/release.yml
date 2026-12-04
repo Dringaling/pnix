@@ -36,3 +36,4 @@ jobs:
       tag: ${{ inputs.tag || github.ref_name }}
       profiles_tag: ${{ inputs.profiles_tag || '' }}
       arch: ${{ inputs.arch || 'x86_64' }}
+    secrets: inherit
