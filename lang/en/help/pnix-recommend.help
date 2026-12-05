@@ -3,12 +3,12 @@
 Suggest related profiles and packages for one or more given profiles using curated rules (`catalog/recommend.tsv`) with tag/keyword similarity fallback.
 
 - **Scope:** One or more input profiles (`<profile>...`); read-only (never installs packages directly).
-- **Interactive:** Prints a plain table by default; pass `--select` on a TTY to pick recommendations in `fzf` and emit raw TSV rows.
+- **Interactive:** When no profile name is given on a TTY (without `--plain`, `--names`, or `--tsv`), opens a profile picker first (`Esc` exits 0). Pass `--select` on a TTY to pick recommendations in `fzf` and emit raw TSV rows.
 
 ## Usage
 
 ```bash
-pnix-recommend [OPTIONS] <profile>...
+pnix-recommend [OPTIONS] [profile...]
 ```
 
 ## Options

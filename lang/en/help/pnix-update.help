@@ -21,7 +21,7 @@ pnix-update [OPTIONS]
 | `--assume-no` | Decline applying updates (wins over `-y`). |
 | `--no-cores` | Skip updating `pnix-cores`. |
 | `--no-profiles` | Skip updating `pnix-profiles`. |
-| `--no-sync` | Do not offer `pnix-profile-sync --check` after updating profiles. |
+| `--no-sync` | Do not check or offer interactive `pnix-profile-sync` after updating profiles. |
 | `-q, --quiet` | Reduce output. |
 | `-h, --help` | Show this help. |
 
@@ -29,7 +29,7 @@ pnix-update [OPTIONS]
 
 - **Git checkout mode** (`.git` present): fetches the configured remote, refuses dirty tracked files or diverged history, and pulls with `git merge --ff-only`. Never runs `reset`, `stash`, `clean`, or `sudo`.
 - **Release tarball mode** (`MANIFEST` present without `.git`): queries the latest GitHub Release of `PNIX_SELF_UPDATE_RELEASE_REPO`, verifies `.sha256` checksums and tar paths, atomically swaps directories while preserving `.pnix.local.config` and `pnix-profiles/local/`, and rolls back on failure.
-- Other pnix commands perform a throttled background check at most once every `PNIX_SELF_UPDATE_INTERVAL` hours (default `24`; set `PNIX_SELF_UPDATE_CHECK=0` to disable or `PNIX_SELF_UPDATE_PROMPT=0` for notice-only).
+- After pulling new `pnix-profiles` on a TTY, checks local forks via `pnix-profile-sync --check`; if upstream changes affect any local fork, offers to launch interactive `pnix-profile-sync` (`[y/N]`, default no).
 
 ## Examples
 

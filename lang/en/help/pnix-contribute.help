@@ -3,12 +3,12 @@
 Validate local profiles and submit them to the upstream profiles repository as a clean git branch and pull request.
 
 - **Scope:** One or more local profiles (`<name>...`), all local profiles for one distro (`-a`), or every local distro (`--all-distro`).
-- **Interactive:** Shows the diff and asks `[y/N]` before committing, pushing, or opening a PR (use `-n` to preview safely).
+- **Interactive:** On a TTY, runs a guided 5-step wizard (pick local profiles when omitted, review diff summary with optional full diff, auto-detect or set up a fork and optionally save `PNIX_CONTRIBUTE_FORK`, edit commit/PR metadata, and review a summary before final `[y/N]` confirmation). Pass `--no-wizard`, `-y`, or `PNIX_NO_PROMPT=1` for fully scripted CLI runs (use `-n` to preview safely).
 
 ## Usage
 
 ```bash
-pnix-contribute [OPTIONS] <name>...
+pnix-contribute [OPTIONS] [name...]
 pnix-contribute -a [OPTIONS]
 pnix-contribute --all-distro [OPTIONS]
 ```
@@ -31,6 +31,7 @@ pnix-contribute --all-distro [OPTIONS]
 | `--message <text>` | Git commit message. |
 | `--no-gh` | Use plain `git` only and print a web compare URL instead of calling `gh`. |
 | `--no-pr` | Push the branch to the fork without opening a PR. |
+| `--no-wizard` | Disable the interactive TTY wizard and require explicit CLI flags/arguments. |
 | `--keep` | Keep the temporary workspace under `~/.cache/pnix/contribute-*` on exit. |
 | `-y, --yes, --assume-yes, --no-confirm` | Skip commit, push, and PR confirmation prompts. |
 | `--assume-no` | Decline prompts (wins over `-y`). |

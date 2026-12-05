@@ -3,7 +3,7 @@
 Browse available profiles and templates, inspect a profile in detail, or batch install/remove selected profiles interactively.
 
 - **Scope:** Available profiles (`local`, `cached`, `enabled` by default; pass `--source template|unused|all` for templates/archives, or `-i` for installed metapackages).
-- **Interactive:** On a TTY (without `--plain`, `--names`, `--details`, `--installed`, or `--source template`), opens an `fzf` multi-select picker with live preview and a 4-item action menu (`Install`, `Remove`, `Remove & archive local to unused`, `Cancel`). Non-TTY runs print a static table.
+- **Interactive:** On a TTY (without `--plain`, `--names`, `--details`, `--installed`, or `--source template`), opens an `fzf` multi-select picker with live preview and an action menu (`Install`, `Edit`, `Remove`, `Remove & archive local to unused`, `Cancel`). Non-TTY runs print a static table.
 
 ## Usage
 
@@ -26,7 +26,7 @@ pnix-list --installed
 | `--plain` | Print the static table even on an interactive terminal. |
 | `--long` | Include the real `.conf` file path column in static table output. |
 | `--names` | Print profile names only (one per line; disables interactive picker). |
-| `--action <act>` | Skip the post-selection action menu and run `install`, `remove`, or `remove-unused` directly. |
+| `--action <act>` | Skip the post-selection action menu and run `install`, `edit`, `remove`, or `remove-unused` directly. |
 | `--no-install` | In interactive mode, print selected profile names to stdout instead of running an action. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-confirm `[y/N]` prompts inside the chosen action (does not skip the action menu unless `--action` is also given). |
 | `--assume-no` | Skip executing any install/remove action after picking (wins over `-y`). |
@@ -38,6 +38,7 @@ pnix-list --installed
 - Templates are excluded from default `pnix-list` output and from the interactive `fzf` picker because they are starter blueprints for `pnix-init -t <name>` (use `--source template` to list templates statically, or `--details <template>` to inspect one).
 - After selecting profiles in `fzf`, choose from:
   - **Install**: installs all selected profiles via `pnix-install`.
+  - **Edit**: opens each selected profile in `pnix-edit` (without running `pnix-gc`).
   - **Remove**: removes selected enabled profiles (skips unenabled ones with a warning) and runs `pnix-gc` once at the end.
   - **Remove & archive local to unused** *(shown only when at least one selected profile is local)*: lists the exact local profiles to be moved into `local/unused/` (upstream profiles stay intact), warns that `pnix-gc` can permanently delete `unused/`, asks for final confirmation, removes enabled ones, moves unenabled local ones to `unused/`, and runs `pnix-gc` once.
   - **Cancel**: exits cleanly with no changes.

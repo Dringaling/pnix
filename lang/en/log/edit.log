@@ -16,3 +16,4 @@ msg.syntax_error_in_bash_n_failed|Syntax error in %s (bash -n failed).
 msg.run_pnix_edit_again_to_fix|Run 'pnix-edit %s' again to fix it.
 msg.tip_hooks_are_loaded_on_the|Tip: hooks are loaded on the next pnix-install/pnix-remove for '%s'.
 msg.tip_run_pnix_install_to_apply|Tip: run 'pnix-install %s' to apply the changes.
+msg.ui_pick_edit_profile|Select a profile to edit (Enter: confirm, Esc: cancel)

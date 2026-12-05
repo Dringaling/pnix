@@ -6,27 +6,67 @@
 # pnix — A Poor Man's Nix
 
 **Your distro, weaponized with ready-to-use installers.**
-*Plain text. Transparent. Never a black box.*
+*Plain text. Transparent. Never hidden in a black box.*
 
-`pnix` is a pure-Bash CLI that turns declarative `.conf` profiles into native package-manager metapackages (dependency bundles) with safe lifecycle hooks, sealed state snapshots, and clean garbage collection. There is no daemon, no build step, and no hidden state — every profile is readable plain text and every installed bundle is tracked by your distro's own package manager.
+How many times have you wondered: *Why does installing a single piece of software on Linux take so much effort?*
+
+You run a dozen commands, pull in a pile of packages and tweaks, and a year later you look at your system with no idea why half of them are there — what you still need, and what is just leftover clutter. It gets even more awkward when you convince friends or family to try Linux instead of Windows because *"Linux is awesome!"* Suddenly you have only two options: sit down and **redo that entire ritual** on their machine yourself, or somehow **"gaslight"** them into believing that not having a simple *Next → Next* installer is actually a feature — that *"the joy is in the tinkering"*, blah blah...
+
+So you go looking for answers. **Nix** and **GNU Guix** are as elegant as philosophy — and just as hard to learn. **Flatpak** and **Snap** are convenient, yet they bring a whole new set of headaches around size, compatibility, integration, and fragmentation.
+
+Wait a second — **why not just use the native package manager your Linux distro already has?** And more importantly: **you should only have to make it work once.**
+
+**Make it work once, share it with everyone.** Once you have already figured out the exact packages, extra repos, and post-install quirks to make a setup run smoothly on your machine, why should your friends, your family — or anyone else on the same distro — have to go through the exact same pain? Chances are you already have dozens of great setups scattered across personal notes and shell scripts — you just lacked a clean way to package and share them.
+
+**That is why `pnix` exists.**
+
+`pnix` (*A Poor Man's Nix*) does not ask you to learn a new language, does not replace your package manager, and is not another container layer. It is simply a **pure-Bash CLI wrapper** sitting right on top of your distro's native package manager (`xbps`, `apt`, `pacman`).
+
+Write down what you want in a plain-text `.conf` profile. From that moment on, it becomes a ready-to-use installer — one command to run on your own machine, one command to set up a friend's laptop, or a clean pull request for the whole community. Everything is installed natively by your distro, and when you no longer need it, you can wipe the whole setup cleanly in seconds without leaving clutter behind.
+
+> **Current status:** `pnix` is currently tested and stable on **Void Linux (`xbps`)**; support for **`apt`** and then **`pacman`** will be completed shortly.
+
+- **Make it once, everyone benefits:** Turn hard-won setup notes into readable, shareable, reusable plain-text profiles.
+- **Pure Bash, native tools:** No background daemon, no build step — 100% backed by your distro's own package manager.
+- **Completely transparent:** Everything is readable plain text. You always know exactly what gets installed and removed — never a black box.
 
 ---
 
-## Why pnix?
+## What does a profile look like?
 
-- **Declarative, plain-text profiles:** Define packages, optional unofficial repos, staged prerequisites (`PRE_DEPS`), source builds (`SRC_DEPS`), and post-install setup in simple UTF-8 `.conf` + `-hooks.sh` directories.
-- **Native package manager ownership:** Every profile builds a real metapackage (`pnix-<token>-<NAME>`). Removing a profile never removes dependencies recursively; orphan cleanup happens explicitly via `pnix-gc`.
-- **Safe by default:** Confirmations default to **no** (`[y/N]`), installed state is sealed in verifiable snapshots (`pnix-recover` repairs missing/damaged ones), and upstream profiles stay read-only while local edits live in `local/`.
+Just a plain-text `.conf` file (with an optional `-hooks.sh` script when you want post-install setup):
+
+```bash
+# my-tools/my-tools.conf
+NAME="my-tools"
+VERSION="1.0_1"
+DESC="Everyday terminal utilities"
+DEPS="
+  ripgrep
+  fd
+  jq
+  tmux
+"
+TAGS="cli utils pnix"
+```
+
+Run `pnix-install my-tools` — `pnix` builds a real native metapackage and installs the bundle; when you are done with it, run `pnix-remove my-tools` and `pnix-gc`.
+
+## How it works & highlights
+
+- **Plain-text profiles, easy to read and share:** Keep packages, optional unofficial repos (`REPOS`), prerequisite packages (`PRE_DEPS`), source builds (`SRC_DEPS`), and post-install scripts neatly inside a single directory containing `<name>.conf` and `<name>-hooks.sh`.
+- **Native package manager ownership:** Every profile builds a real metapackage (`pnix-<token>-<NAME>`). Removing a profile with `pnix-remove` never removes dependencies recursively; cleanup of *unused orphan packages* happens explicitly via `pnix-gc`.
+- **Safe by default:** Confirmations default to **no** (`[y/N]`), installed state is backed up as a hash-verified snapshot (`pnix-recover` repairs missing/damaged ones), and upstream profiles stay read-only while local edits live in `local/`.
 - **Interactive yet scriptable:** Uses bundled `fzf` (search & preview) and `gum` (menus, prompts, markdown help) on a TTY, while falling back cleanly to plain CLI/non-interactive mode (`PNIX_NO_PROMPT=1`, `-y`, `--plain`).
-- **Multilingual ready:** Centralized `lang/<lang>/{log,help}` catalogs (English and Vietnamese included), localized template comments, and optional bundled Noto fonts for CJK/Unicode terminals.
+- **Multilingual ready:** Centralized `lang/<lang>/{log,help}` catalogs (English and Vietnamese included), localized template comments, and optional bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono & CJK) for clean Vietnamese/CJK/Unicode rendering.
 
 ## Supported distributions
 
 | Distribution (`PNIX_DISTRO`) | Backend (`PNIX_BACKEND`) | Status |
 | --- | --- | --- |
 | **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | Primary — tested end-to-end |
-| Debian, Ubuntu, Mint, antiX | `apt` (`equivs-build`) | Mirrored driver (mock-tested) |
-| Arch Linux, Artix | `pacman` (`makepkg`) | Mirrored driver (mock-tested) |
+| Debian, Ubuntu, Mint, antiX | `apt` (`equivs-build`) | Feature-parity driver implemented (mock-tested) |
+| Arch Linux, Artix | `pacman` (`makepkg`) | Feature-parity driver implemented (mock-tested) |
 
 ---
 
@@ -40,7 +80,8 @@ curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix
 
 Upgrade anytime with `pnix-update` (preserves `pnix-profiles/local/`, `.pnix.local.config`, and `~/.local/pnix/`). See [`pnix-installer`](https://github.com/Dringaling/pnix-installer) for `--version`, `--system`, `--lang`, and `--no-prompt`.
 
-## Manual install (download from Releases — no `curl` or `git` required)
+<details>
+<summary><strong>Manual install (download from Releases — no <code>curl</code> or <code>git</code> required)</strong></summary>
 
 Download the archive(s) and `.sha256` file(s) from the [GitHub Releases](https://github.com/Dringaling/pnix/releases) page (replace `0.1.0` and `x86_64` with your version and architecture).
 
@@ -58,7 +99,7 @@ sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
 mkdir -p ~/.local/share/pnix
 tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
 
-# 3. Run the installer (choose user or system scope, language, editor, and optional Noto fonts)
+# 3. Run the installer (choose user or system scope, language, editor, and optional bundled fonts)
 chmod +x ~/.local/share/pnix/install.sh
 ~/.local/share/pnix/install.sh
 ```
@@ -84,7 +125,10 @@ chmod +x ~/.local/share/pnix/cores/install.sh
 
 > **Note:** Both options produce the exact same `~/.local/share/pnix/{cores,pnix-profiles}` layout, so `pnix-update` works automatically afterward. If you unpack `pnix-profiles` somewhere else, `install.sh` will prompt for its path and symlink it into `cores/pnix-profiles` (or you can export `PNIX_PROFILES_ROOT`).
 
-## Install from source
+</details>
+
+<details>
+<summary><strong>Install from source (git clone)</strong></summary>
 
 Clone `pnix` (cores) and [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) side by side, then run from `pnix`:
 
@@ -94,24 +138,29 @@ make configure          # choose display language (en/vi) and default editor
 make uninstall          # remove symlinks, PATH block, and installed pnix fonts
 ```
 
-Non-interactive scope flags: `./install.sh --user` or `./install.sh --system` (`PREFIX` and `DESTDIR` are overridable). During install, `pnix` verifies `vendor/SHA256SUMS`, unpacks vendor docs, and optionally installs bundled Noto fonts (OFL-1.1) into user or system font directories.
+Non-interactive scope flags: `./install.sh --user` or `./install.sh --system` (`PREFIX` and `DESTDIR` are overridable). During install, `pnix` verifies `vendor/SHA256SUMS`, unpacks vendor docs, and optionally installs bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) into user or system font directories.
+
+</details>
 
 ---
 
 ## Quick start
 
 ```sh
-# 1. Browse profiles interactively (fzf + preview -> Install / Remove / Archive)
-pnix-list
+# 0. View this guide anytime in your terminal (matches your configured PNIX_LANG)
+pnix
 
-# 2. Or start a guided discovery session (search -> draft -> build profile -> install)
+# 1. Start a guided discovery session (search -> draft -> build profile -> install)
 pnix-flow
 
-# 3. Create your own profile (prompts Full vs Minimal on TTY; or pass --full / --min)
+# 2. Or browse profiles interactively (fzf + preview -> Install / Edit / Remove / Archive)
+pnix-list
+
+# 3. Create and edit your own profile (prompts Full vs Minimal on TTY; or --full / --min)
 pnix-init my-tools
 pnix-edit my-tools
 
-# 4. Install one or multiple profiles
+# 4. Install one or multiple profiles directly
 pnix-install my-tools archive
 
 # 5. Remove profiles safely (never recursive) and clean orphans explicitly
@@ -123,36 +172,96 @@ pnix-gc
 
 ## Command reference
 
-### Profile lifecycle
+You only need the **Main commands** below for everyday use. Run `<command> -h` for full options.
+
+### Main commands (start here)
 | Command | Description |
 | --- | --- |
-| `pnix-list` | Browse profiles (`local` → `cached` → `enabled`) with `fzf` preview & batch actions (`--plain`, `--installed`, `--details <name>`). |
+| `pnix` | Render this README in your configured language (`PNIX_LANG`, fallback to `README.md`; supports `--lang`, `--plain`). |
+| `pnix-flow` | Guided interactive session: search repeatedly, collect draft packages, create/update profiles, and install in one batch. |
+| `pnix-list` | Browse profiles (`local` → `cached` → `enabled`) with `fzf` preview & batch actions (`Install`, `Edit`, `Remove`, `Archive`). |
+| `pnix-search <query>` | Search profiles, curated catalogs, and backend repositories with `fzf` preview (`--repo`, `--refresh-index`). |
 | `pnix-install <name...>` | Validate, build, and install one or more profiles (`-a/--all`, `-u/--update`, `--overwrite`, `--no-hooks`). |
 | `pnix-remove <name...>` | Remove one or more profile metapackages without recursive dependency removal (`-f/--force`, `-u` archive local, `--gc`). |
 | `pnix-gc` | Clean broken symlinks, orphaned metapackages, stale snapshots (`--prune`), `local/unused/`, and backend package orphans. |
-| `pnix-init [name]` | Initialize workspace and create a profile from a template (`--full`, `--min`, `-t`, `-d`, `-v` Python venv scan). |
-| `pnix-edit <name>` | Fork (if upstream) and edit `<name>.conf` / `<name>-hooks.sh` with syntax validation (`bash -n`). |
-| `pnix-why <pkg>` | Trace which enabled profiles declare a package and whether it is installed. |
 | `pnix-recover <name>` | Rebuild missing or corrupted installed snapshots (`--all`, `--dry-run`, `--yes`). |
+
+<details>
+<summary><strong>Supporting &amp; standalone commands (9 commands)</strong> — create, edit, inspect, or script individual profiles (see also <a href="docs/user-guide.en.md">user-guide.en.md</a>)</summary>
+
+### Supporting & standalone commands
+| Command | Description |
+| --- | --- |
+| `pnix-init [name]` | Initialize workspace and create a profile from a template (`--full`, `--min`, `-t`, `-d`, `-v` Python venv scan). |
+| `pnix-edit [name]` | Pick (on TTY), fork (if upstream), and edit `<name>.conf` / `<name>-hooks.sh` with syntax validation (`bash -n`) and post-edit install prompt. |
+| `pnix-add-profile` | Append packages to an existing profile (`pnix-update-profile` merge shorthand). |
+| `pnix-why <pkg>` | Trace which enabled profiles declare a package and whether it is installed. |
 | `pnix-create-profile` | Create a profile directly from package names or a file (`--full`, `--min`, `--packages`, `--from-file`). |
 | `pnix-update-profile` | Merge or `--replace` packages in a profile's `DEPS` (keeps a `.bak` backup). |
-| `pnix-add-profile` | Append packages to an existing profile (`pnix-update-profile` merge shorthand). |
-
-### Discovery & interactive flow
-| Command | Description |
-| --- | --- |
-| `pnix-flow` | Guided interactive session: search repeatedly, draft packages, create/update profiles, and install in one batch. |
-| `pnix-search <query>` | Search profiles, curated catalogs, and backend repositories with `fzf` preview (`--repo`, `--refresh-index`). |
 | `pnix-select` | Browse catalog, profile, or installed packages and turn selections into a profile. |
-| `pnix-recommend <name>` | Suggest related profiles and packages from `catalog/recommend.tsv` and tag similarity. |
+| `pnix-recommend [name]` | Suggest related profiles and packages from `catalog/recommend.tsv` and tag similarity (opens picker on TTY when omitted). |
 | `pnix-cart` | Inspect, prune, remove, or clear the saved `pnix-flow` profile cart. |
 
-### Update, sync & contribution
+</details>
+
+### Update, sync & contribute
 | Command | Description |
 | --- | --- |
-| `pnix-update` | Update `pnix-cores` and `pnix-profiles` (supports both Git fast-forward and release tarball swap/rollback). |
-| `pnix-profile-sync` | 3-way compare local profile forks against upstream (`--check`, `--diff`, `--take-upstream` with automatic backup). |
-| `pnix-contribute` | Validate and submit local profile additions/edits upstream via a Pull Request. |
+| `pnix-update` | Update `pnix-cores` and `pnix-profiles` (Git fast-forward or release tarball swap/rollback) and launch `pnix-profile-sync` on upstream fork changes. |
+| `pnix-profile-sync` | 3-way compare local profile forks against upstream interactively or via `--check`, `--diff`, `--take-upstream` (with automatic backup). |
+| `pnix-contribute` | Validate and submit local profile additions/edits upstream via an interactive 5-step wizard or scripted CLI Pull Request flow. |
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+<details>
+<summary><strong>1. Why is pnix terminal-only instead of building a graphical UI (GUI)?</strong></summary>
+
+On Linux, *"all roads lead to Rome"* — sooner or later you will open a terminal to install something, fix an issue, or paste a couple of commands. Running a few clean commands is always the fastest, most reliable, and least fragile path.
+
+Instead of hiding the terminal behind a heavy GUI layer (easy to break across GTK/Qt/Wayland and dragging in extra toolkits), `pnix` focuses on making **the terminal itself effortless**:
+- Built-in interactive menus (`fzf`, `gum`) let you search, preview, and pick with arrow keys — close to a *Next → Next* installer, without the bloat.
+- Works identically everywhere: full desktops, low-spec machines, or helping set up a friend's laptop remotely over SSH.
+- Lightweight to write, easy to extend, fast to test, and simple to ship.
+
+</details>
+
+<details>
+<summary><strong>2. Why does the first release (v0.1.0) support Void Linux first instead of Ubuntu or Arch?</strong></summary>
+
+Because Void Linux (`xbps`) is the author's daily driver. Every install, remove, snapshot, and recovery path needs real-world testing on live hardware before being declared production-ready.
+
+`pnix` cleanly separates its frontend core from backend drivers; feature-parity drivers for `apt` (Debian/Ubuntu/Mint/antiX) and `pacman` (Arch/Artix) are already implemented and awaiting real-machine testing before full release.
+
+</details>
+
+<details>
+<summary><strong>3. Why pure Bash instead of Python, Go, or Rust?</strong></summary>
+
+- **Already installed:** Bash ships out of the box on virtually every Linux machine — no runtime to install, no per-distro compilation step.
+- **Total transparency:** Anyone who can read basic shell scripts can open a file and see the exact system commands `pnix` runs — nothing hidden inside an opaque binary.
+- **Easy to maintain:** The right tool for a thin CLI wrapper orchestrating existing command-line tools.
+
+</details>
+
+<details>
+<summary><strong>4. Does pnix replace my native package manager or lock me into its ecosystem?</strong></summary>
+
+**No.** `pnix` does not run a custom repository, a background daemon, or containers. Every package is installed and tracked by your native `xbps` / `apt` / `pacman` via a real metapackage.
+
+If you ever decide to stop using `pnix` and uninstall it, every application you installed keeps working normally.
+
+</details>
+
+<details>
+<summary><strong>5. Can removing a profile accidentally delete packages still needed by the system or another profile?</strong></summary>
+
+**No.** `pnix-remove` removes only the metapackage representing that profile and **never** removes dependencies recursively.
+
+When you explicitly run `pnix-gc`, your distro's native package manager calculates orphans and only removes packages that are truly no longer required by any other profile or installed software.
+
+</details>
 
 ---
 
@@ -192,4 +301,4 @@ tests/cleanup.sh --dry-run       # confirm zero test leftovers
 
 - Scripts, tests, Makefiles, and installers: **MPL-2.0** (see [LICENSE](LICENSE))
 - Profile data in `pnix-profiles`: **CC0-1.0**
-- Optional vendored Noto fonts: **OFL-1.1**
+- Optional vendored fonts (JetBrainsMonoNL Nerd Font Mono & Noto Sans): **OFL-1.1**

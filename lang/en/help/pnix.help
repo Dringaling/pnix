@@ -1,0 +1,33 @@
+# pnix
+
+Display the `pnix` README in your terminal, automatically matching your configured interface language (`PNIX_LANG` / `.pnix.local.config`) and falling back to `README.md` when a localized README is not available.
+
+- **Scope:** Read-only documentation viewer (never modifies files or packages).
+- **Interactive:** On a TTY with `gum`, renders formatted Markdown and opens a soft-wrapped pager automatically when longer than the terminal height (`PNIX_UI_MARKDOWN=auto|pager|plain`). Falls back to plain `cat` when non-interactive or when `--plain` is passed.
+
+## Usage
+
+```bash
+pnix [OPTIONS]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--lang <code>` | Render `README.<code>.md` for this run (falls back to `README.md` if unavailable). |
+| `--plain` | Print raw Markdown without `gum` formatting, pager, or brand header. |
+| `-h, --help` | Show this help. |
+
+## Examples
+
+```bash
+# Open the README in your configured PNIX_LANG
+pnix
+
+# View the Vietnamese README explicitly
+pnix --lang vi
+
+# Print raw Markdown for piping or searching
+pnix --plain | grep -i install
+```

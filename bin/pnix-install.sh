@@ -24,6 +24,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -114,28 +116,11 @@ done
 pnix_state_prepare || exit 1
 pnix_state_lock || exit 1
 
-pnix_install_choose_profiles() {
-  local rows selected
-  rows="$(pnix_list_entries "$PNIX_DISTRO" enabled 0 "" \
-    | awk -F'\t' '{ print $2 "\t" $1 }')"
-  [ -n "$rows" ] || return 1
-  if selected="$(printf '%s\n' "$rows" \
-    | pnix_ui_pick --multi \
-      --prompt "$(pnix_msg msg.ui_pick_profile)" \
-      --header "$(pnix_msg msg.ui_profile_search)" \
-      --delimiter $'\t' --with-nth '1,2' \
-      --preview "\"$PNIX_ROOT/bin/pnix-list.sh\" --details {1}")"; then
-    :
-  else
-    return 2
-  fi
-  [ -n "$selected" ] || return 2
-  printf '%s\n' "$selected" | cut -f1
-}
-
 if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
   if pnix_ui_enabled; then
-    if PICKED="$(pnix_install_choose_profiles)"; then
+    if PICKED="$(pnix_pick_profiles --source enabled --multi \
+      --prompt "$(pnix_msg msg.ui_pick_profile)" \
+      --header "$(pnix_msg msg.ui_profile_search)")"; then
       PICK_RC=0
     else
       PICK_RC=$?
@@ -164,15 +149,13 @@ if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
   fi
 fi
 
-if [ "$ASSUME_YES" = true ] && [ "$ASSUME_NO" = true ]; then
-  log_warn_t msg.y_yes_assume_yes_no_confirm
-fi
-
 PNIX_ASSUME_YES=0
 PNIX_ASSUME_NO=0
 [ "$ASSUME_YES" = true ] && PNIX_ASSUME_YES=1
 [ "$ASSUME_NO" = true ] && PNIX_ASSUME_NO=1
 export PNIX_ASSUME_YES PNIX_ASSUME_NO
+
+pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ "$ASSUME_NO" = true ]; then
   export PNIX_UPDATE=0
@@ -228,10 +211,7 @@ pnix_import_overwrite_ok() {
   if [ "$DO_OVERWRITE" = true ]; then
     return 0
   fi
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    return 1
-  fi
-  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+  if ! pnix_is_interactive; then
     return 1
   fi
   pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_overwrite_cached "$dir")"
@@ -496,8 +476,7 @@ pnix_confirm_profile_warning() {
   if [ "$ASSUME_YES" = true ]; then
     return 0
   fi
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
-    || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+  if ! pnix_is_interactive; then
     log_err_t msg.profile_declares_a_warning_not_installing "${stem}"
     log_err_t msg.review_it_and_re_run_with
     return 1

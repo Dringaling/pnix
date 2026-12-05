@@ -16,3 +16,4 @@ msg.syntax_error_in_bash_n_failed|Lỗi cú pháp trong %s (bash -n thất bại
 msg.run_pnix_edit_again_to_fix|Chạy 'pnix-edit %s' lại để sửa.
 msg.tip_hooks_are_loaded_on_the|Gợi ý: hooks sẽ được nạp ở lần pnix-install/pnix-remove tiếp theo cho '%s'.
 msg.tip_run_pnix_install_to_apply|Gợi ý: chạy 'pnix-install %s' để áp dụng thay đổi.
+msg.ui_pick_edit_profile|Chọn một profile để sửa (Enter: xác nhận, Esc: huỷ)

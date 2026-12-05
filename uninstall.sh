@@ -75,7 +75,8 @@ _target_home() {
 }
 
 _link_exists() {
-  [ -L "${1}/pnix-list" ] || [ -e "${1}/pnix-list" ]
+  [ -L "${1}/pnix-list" ] || [ -e "${1}/pnix-list" ] \
+    || [ -L "${1}/pnix" ] || [ -e "${1}/pnix" ]
 }
 
 _detect_scope() {
@@ -122,17 +123,21 @@ _prompt_scope() {
 
 _remove_links() {
   local bindir="${1%/}" s target resolved removed=0
+  local -a targets=()
   if [ ! -d "$bindir" ]; then
     log_info_t msg.uninstall_nothing_at "$bindir"
     return 0
   fi
   log_info_t msg.uninstall_bindir "$bindir"
+  targets=("${bindir}/pnix")
   for s in "${SCRIPTS[@]}"; do
-    target="${bindir}/pnix-${s}"
+    targets+=("${bindir}/pnix-${s}")
+  done
+  for target in "${targets[@]}"; do
     if [ -L "$target" ]; then
       resolved="$(readlink -f "$target" 2> /dev/null || true)"
       case "$resolved" in
-        "$REPO_DIR"/bin/pnix-*.sh)
+        "$REPO_DIR"/bin/pnix-*.sh | "$REPO_DIR"/bin/pnix.sh)
           rm -f "$target"
           log_info_t msg.uninstall_removed "$target"
           removed=1

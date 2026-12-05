@@ -156,15 +156,55 @@ pnix_profile_hooks_template() {
   return 1
 }
 
+# Create a hooks file from the distro hooks template (or safe fallback),
+# substituting __NAME__ and injecting localized comments for non-English runs.
+# Usage: pnix_profile_create_hooks <name> <hooks_path> [conf_template] [hooks_template] [variant]
+pnix_profile_create_hooks() {
+  local name="${1:-}" hooks="${2:-}" conf_tmpl="${3:-}" hooks_template="${4:-}" variant="${5:-full}"
+  local is_minimal=0 fallback_hooks
+  [ -n "$name" ] && [ -n "$hooks" ] || return 1
+  mkdir -p "$(dirname "$hooks")" || return 1
+  if [ -n "$hooks_template" ] && [ -f "$hooks_template" ]; then
+    cp "$hooks_template" "$hooks"
+  elif hooks_template="$(pnix_profile_hooks_template "${PNIX_DISTRO}" "$conf_tmpl" "$variant")"; then
+    cp "$hooks_template" "$hooks"
+  else
+    fallback_hooks='# Hooks for the __NAME__ profile (sourced by the backend drivers).
+#
+# [settings]
+# Hooks run as the invoking user after the backend finished. They see NAME,
+# PKG_NAME and PKG_VERSION. A non-zero exit aborts the run.
+#
+# [hooks]
+
+# post_install() {
+#   echo "--> POST_INSTALL ${PKG_NAME}"
+# }
+
+# post_remove() {
+#   echo "--> POST_REMOVE ${PKG_NAME}"
+# }
+'
+    printf '%s' "${fallback_hooks//__NAME__/$name}" > "$hooks"
+  fi
+  sed -i "s|__NAME__|${name}|g" "$hooks"
+  if [ "$variant" = "minimal" ]; then
+    is_minimal=1
+  elif [ -n "$hooks_template" ]; then
+    case "$(basename "$hooks_template")" in
+      *-min-hooks.sh.template) is_minimal=1 ;;
+    esac
+  fi
+  if [ "$is_minimal" -eq 0 ]; then
+    pnix_profile_localize_template "$hooks" hooks "${PNIX_DISTRO}"
+  fi
+}
+
 # Ask interactively whether to use the full or minimal template.
 # Prints "full" or "minimal". Non-interactive runs always return "full".
 pnix_profile_prompt_template_variant() {
   local full_label min_label choice
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    printf 'full\n'
-    return 0
-  fi
-  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
+  if ! pnix_is_interactive; then
     printf 'full\n'
     return 0
   fi
@@ -244,7 +284,7 @@ pnix_profile_create() {
   shift || true
   local desc="" tags="" requested_tags="" template="" hooks_template="" variant="full" no_enable=0 local_link=""
   local dir conf hooks profiles_dir is_minimal=0
-  local fallback_conf fallback_hooks
+  local fallback_conf
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --desc)
@@ -347,30 +387,7 @@ FORCE="true"
     pnix_profile_localize_template "$conf" conf "${PNIX_DISTRO}"
   fi
 
-  if [ -n "$hooks_template" ] && [ -f "$hooks_template" ]; then
-    cp "$hooks_template" "$hooks"
-  elif hooks_template="$(pnix_profile_hooks_template "${PNIX_DISTRO}" "$template" "$variant")"; then
-    cp "$hooks_template" "$hooks"
-  else
-    fallback_hooks='# Hooks for the __NAME__ profile.
-#
-# post_install() {
-#   echo "--> POST_INSTALL for ${PKG_NAME}"
-# }
-#
-# post_remove() {
-#   echo "--> POST_REMOVE for ${PKG_NAME}"
-# }
-'
-    printf '%s' "${fallback_hooks//__NAME__/$name}" > "$hooks"
-  fi
-  sed -i "s|__NAME__|${name}|g" "$hooks"
-  if [ "$is_minimal" -eq 0 ]; then
-    case "$(basename "${hooks_template:-}")" in
-      *-min-hooks.sh.template) ;;
-      *) pnix_profile_localize_template "$hooks" hooks "${PNIX_DISTRO}" ;;
-    esac
-  fi
+  pnix_profile_create_hooks "$name" "$hooks" "$template" "$hooks_template" "$variant" || return 1
 
   if [ "$no_enable" -eq 0 ]; then
     mkdir -p "$profiles_dir"
@@ -385,22 +402,19 @@ FORCE="true"
   return 0
 }
 
-# Prompt to install a newly created profile.
-# Input: profile name. Output: 0 when skipped or installed, 1 when install fails.
+# Prompt to install a profile after creation or editing.
+# Usage: pnix_profile_prompt_install <name> [skip_msg_key=msg.init_not_enabled]
+# Returns 0 when skipped or installed, 1 when install fails.
 pnix_profile_prompt_install() {
-  local name="${1:-}" install_bin
+  local name="${1:-}" skip_msg="${2:-msg.init_not_enabled}" install_bin
   [ -n "$name" ] || return 0
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    log_info_t msg.init_not_enabled "$name"
-    return 0
-  fi
-  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
-    log_info_t msg.init_not_enabled "$name"
+  if ! pnix_is_interactive; then
+    log_info_t "$skip_msg" "$name"
     return 0
   fi
   if ! pnix_ui_confirm --default no \
     --prompt "$(pnix_msg msg.profile_install_now "$name")"; then
-    log_info_t msg.init_not_enabled "$name"
+    log_info_t "$skip_msg" "$name"
     return 0
   fi
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"

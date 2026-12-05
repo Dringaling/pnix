@@ -3,12 +3,12 @@
 Mở file `.conf` hoặc `-hooks.sh` của một profile trong trình soạn thảo terminal; tự động fork profile upstream sang `local/cached_profiles/` để giữ nguyên dữ liệu upstream chỉ-đọc.
 
 - **Phạm vi:** Một profile (`.conf` hoặc `-hooks.sh`).
-- **Tương tác:** Hiện bảng phím tắt trước khi mở editor (bỏ qua bằng `-n` hoặc `PNIX_EDIT_HELP=0`); sau khi sửa `.conf` sẽ hỏi có muốn sửa luôn file hooks không.
+- **Tương tác:** Khi chạy không truyền tên trên TTY sẽ mở picker chọn profile. Hiện bảng phím tắt trước khi mở editor (bỏ qua bằng `-n` hoặc `PNIX_EDIT_HELP=0`), hỏi có muốn sửa luôn file hooks sau khi sửa `.conf`, và hỏi cài đặt ngay (`[y/N]`, mặc định không) sau khi lưu hợp lệ (bỏ qua bằng `--no-install`).
 
 ## Cách dùng
 
 ```bash
-pnix-edit [OPTIONS] <name|name.conf|name-hooks>
+pnix-edit [OPTIONS] [name|name.conf|name-hooks]
 ```
 
 - `<name>` hoặc `<name>.conf`: mở `<name>.conf`.
@@ -19,6 +19,7 @@ pnix-edit [OPTIONS] <name|name.conf|name-hooks>
 | Cờ | Mô tả |
 | --- | --- |
 | `-n, --no-help` | Bỏ qua màn hình hướng dẫn phím tắt và mở editor ngay. |
+| `--no-install` | Bỏ qua câu hỏi cài đặt (`Install <name> now? [y/N]`) sau khi lưu xong. |
 | `-h, --help` | Hiển thị hướng dẫn này. |
 
 ## Cách hoạt động

@@ -21,7 +21,7 @@ pnix-update [OPTIONS]
 | `--assume-no` | Từ chối áp dụng cập nhật (thắng `-y`). |
 | `--no-cores` | Bỏ qua cập nhật `pnix-cores`. |
 | `--no-profiles` | Bỏ qua cập nhật `pnix-profiles`. |
-| `--no-sync` | Không đề nghị chạy `pnix-profile-sync --check` sau khi cập nhật profiles. |
+| `--no-sync` | Không kiểm tra hay đề nghị mở `pnix-profile-sync` sau khi cập nhật profiles. |
 | `-q, --quiet` | Giảm lượng log in ra. |
 | `-h, --help` | Hiển thị hướng dẫn này. |
 
@@ -29,7 +29,7 @@ pnix-update [OPTIONS]
 
 - **Chế độ git checkout** (khi có `.git`): fetch remote cấu hình, từ chối nếu có file theo dõi bị bẩn hoặc lịch sử rẽ nhánh, và cập nhật bằng `git merge --ff-only`. Không bao giờ chạy `reset`, `stash`, `clean` hay `sudo`.
 - **Chế độ release tarball** (khi có `MANIFEST`, không có `.git`): tra bản GitHub Release mới nhất của `PNIX_SELF_UPDATE_RELEASE_REPO`, xác thực `.sha256` và đường dẫn tar, hoán đổi atomic giữ nguyên `.pnix.local.config` và `pnix-profiles/local/`, tự rollback nếu lỗi.
-- Các lệnh pnix khác tự kiểm tra nền tối đa mỗi `PNIX_SELF_UPDATE_INTERVAL` giờ (mặc định `24`; đặt `PNIX_SELF_UPDATE_CHECK=0` để tắt hoặc `PNIX_SELF_UPDATE_PROMPT=0` để chỉ nhắc).
+- Sau khi cập nhật `pnix-profiles` trên TTY, tự kiểm tra bản fork local bằng `pnix-profile-sync --check`; nếu có thay đổi từ upstream ảnh hưởng đến fork local, hỏi mở thẳng `pnix-profile-sync` tương tác (`[y/N]`, mặc định không).
 
 ## Ví dụ
 

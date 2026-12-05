@@ -70,3 +70,4 @@ msg.manifest_path_overlap|%s: %s nằm trong cả OWNED_PATHS và CONFIG_PATHS
 msg.manifest_shared_path|%s: %s là file dùng chung; hãy quản lý bằng hook
 msg.manifest_no_cleanup|%s: hook tạo file nhưng không có post_remove/prune hay đường dẫn khai báo
 msg.check_profiles_warnings|%s profile hợp lệ, %s cảnh báo manifest
+msg.readme_missing|Không tìm thấy README.md trong %s

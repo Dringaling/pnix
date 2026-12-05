@@ -120,18 +120,23 @@ teardown() {
 	grep -q -- "-f $FAKE_HOME/.local/share/fonts" "$FC_CACHE_LOG"
 }
 
-@test "vendor-fonts: real downloaded Noto fonts match vendor/SHA256SUMS and vendor-lock.tsv" {
+@test "vendor-fonts: real downloaded fonts match vendor/SHA256SUMS and vendor-lock.tsv" {
 	local mono="$REAL_ROOT/vendor/fonts/NotoSansMono-Regular.ttf"
 	local cjk="$REAL_ROOT/vendor/fonts/NotoSansCJKsc-Regular.otf"
+	local jb="$REAL_ROOT/vendor/fonts/JetBrainsMonoNLNerdFontMono-Regular.ttf"
 	[ -f "$mono" ]
 	[ -f "$cjk" ]
+	[ -f "$jb" ]
 
-	local mono_sha cjk_sha
+	local mono_sha cjk_sha jb_sha
 	mono_sha="$(sha256sum "$mono" | awk '{print $1}')"
 	cjk_sha="$(sha256sum "$cjk" | awk '{print $1}')"
+	jb_sha="$(sha256sum "$jb" | awk '{print $1}')"
 
 	grep -qx "${mono_sha}  vendor/fonts/NotoSansMono-Regular.ttf" "$REAL_ROOT/vendor/SHA256SUMS"
 	grep -qx "${cjk_sha}  vendor/fonts/NotoSansCJKsc-Regular.otf" "$REAL_ROOT/vendor/SHA256SUMS"
+	grep -qx "${jb_sha}  vendor/fonts/JetBrainsMonoNLNerdFontMono-Regular.ttf" "$REAL_ROOT/vendor/SHA256SUMS"
 	grep -q "${mono_sha}" "$REAL_ROOT/../pnix-installer/vendor-lock.tsv"
 	grep -q "${cjk_sha}" "$REAL_ROOT/../pnix-installer/vendor-lock.tsv"
+	grep -q "${jb_sha}" "$REAL_ROOT/../pnix-installer/vendor-lock.tsv"
 }

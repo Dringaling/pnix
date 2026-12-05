@@ -3,12 +3,12 @@
 Open a profile's `.conf` or `-hooks.sh` in a terminal editor, automatically forking upstream profiles into `local/cached_profiles/` so upstream files stay read-only.
 
 - **Scope:** One profile (`.conf` or `-hooks.sh`).
-- **Interactive:** Shows a quick keymap screen before opening (skip with `-n` or `PNIX_EDIT_HELP=0`), and after editing a `.conf` offers to edit its hooks file too.
+- **Interactive:** When no profile name is given on a TTY, opens an interactive profile picker. Shows a quick keymap screen before opening (skip with `-n` or `PNIX_EDIT_HELP=0`), offers to edit its hooks file after editing `.conf`, and offers to install the profile (`[y/N]`, default no) once saved cleanly (skip with `--no-install`).
 
 ## Usage
 
 ```bash
-pnix-edit [OPTIONS] <name|name.conf|name-hooks>
+pnix-edit [OPTIONS] [name|name.conf|name-hooks]
 ```
 
 - `<name>` or `<name>.conf` opens `<name>.conf`.
@@ -19,6 +19,7 @@ pnix-edit [OPTIONS] <name|name.conf|name-hooks>
 | Flag | Description |
 | --- | --- |
 | `-n, --no-help` | Skip the keymap help screen and open the editor immediately. |
+| `--no-install` | Skip the post-edit `Install <name> now? [y/N]` prompt. |
 | `-h, --help` | Show this help. |
 
 ## How it works

@@ -1,0 +1,33 @@
+# pnix
+
+Hiển thị tài liệu `README` của `pnix` ngay trên terminal theo đúng ngôn ngữ giao diện đã cấu hình (`PNIX_LANG` / `.pnix.local.config`), tự động rơi về `README.md` nếu chưa có bản dịch tương ứng.
+
+- **Phạm vi:** Trình xem tài liệu chỉ đọc (không bao giờ sửa file hay đụng gói phần mềm).
+- **Tương tác:** Trên TTY có `gum`, tự động định dạng Markdown theo giao diện pnix và mở pager cuộn mềm khi nội dung dài hơn màn hình (`PNIX_UI_MARKDOWN=auto|pager|plain`). Tự hạ về `cat` khi không có TTY hoặc khi truyền `--plain`.
+
+## Cách dùng
+
+```bash
+pnix [OPTIONS]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `--lang <mã>` | Hiển thị `README.<mã>.md` cho lần chạy này (tự rơi về `README.md` nếu không có). |
+| `--plain` | In Markdown thô không qua `gum`, không mở pager và không in header. |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Ví dụ
+
+```bash
+# Mở README theo đúng ngôn ngữ PNIX_LANG đã cài
+pnix
+
+# Xem trực tiếp bản README tiếng Anh
+pnix --lang en
+
+# In Markdown thô để tìm kiếm nhanh qua grep
+pnix --plain | grep -i install
+```

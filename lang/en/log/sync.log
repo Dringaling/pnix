@@ -19,3 +19,12 @@ msg.sync_diff_removed|Only local: %s
 msg.sync_invalid_name|Unknown local profile: %s
 msg.sync_requires_selection|Select profile names or pass --all.
 msg.sync_no_profiles|No local cached profiles found.
+msg.sync_nothing_actionable|No local profiles have upstream updates to apply.
+msg.sync_pick_prompt|Select local profile(s) to sync (Tab: toggle, Enter: confirm, Esc: cancel)
+msg.sync_pick_take_prompt|Select local profile(s) to update from upstream (Tab: toggle, Enter: confirm, Esc: cancel)
+msg.sync_action_header|Choose a sync action for %s selected profile(s):
+msg.sync_action_diff|View diff
+msg.sync_action_take|Take upstream (backup local)
+msg.sync_action_edit|Edit local
+msg.sync_action_cancel|Cancel
+msg.sync_reinstall_confirm|Re-install updated enabled profile(s) (%s) now?

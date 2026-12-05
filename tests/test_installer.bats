@@ -38,6 +38,8 @@ teardown() {
 @test "installer: --user symlinks every command into ~/.local/bin" {
 	run "$INSTALL" --user --no-configure
 	[ "$status" -eq 0 ]
+	[ -L "$HOME/.local/bin/pnix" ]
+	[ "$(readlink -f "$HOME/.local/bin/pnix")" = "$(readlink -f "$PNIX_ROOT/bin/pnix.sh")" ]
 	for s in "${SCRIPTS[@]}"; do
 		[ -L "$HOME/.local/bin/pnix-$s" ]
 		[ "$(readlink -f "$HOME/.local/bin/pnix-$s")" = "$(readlink -f "$PNIX_ROOT/bin/pnix-$s.sh")" ]
@@ -153,6 +155,7 @@ teardown() {
 	printf '#!/bin/sh\n' >"$HOME/.local/bin/other-tool"
 	run "$UNINSTALL" --user
 	[ "$status" -eq 0 ]
+	[ ! -L "$HOME/.local/bin/pnix" ]
 	for s in "${SCRIPTS[@]}"; do
 		[ ! -L "$HOME/.local/bin/pnix-$s" ]
 	done

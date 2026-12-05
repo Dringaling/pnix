@@ -40,3 +40,20 @@ msg.contribute_pr_skipped|Branch pushed; no PR was created.
 msg.contribute_pr_created|PR created: %s
 msg.contribute_pr_failed|Could not create the PR.
 msg.contribute_secret_warning|Possible secret in %s; review the diff before pushing.
+msg.contribute_pick_prompt|Select local profile(s) to contribute (Tab: toggle, Enter: confirm, Esc: cancel)
+msg.contribute_fork_detected|Detected existing GitHub fork: %s
+msg.contribute_fork_menu_header|No fork repository configured. How would you like to continue?
+msg.contribute_fork_menu_create|Create fork on GitHub now (gh repo fork)
+msg.contribute_fork_menu_enter|Enter an existing fork URL or remote name
+msg.contribute_fork_menu_cancel|Cancel
+msg.contribute_fork_no_gh_hint|GitHub CLI (gh) is not authenticated. Enter your fork URL or remote name (leave empty to cancel).
+msg.contribute_fork_url_prompt|Fork URL or git remote name
+msg.contribute_save_fork_confirm|Save '%s' as PNIX_CONTRIBUTE_FORK in .pnix.local.config?
+msg.contribute_fork_saved|Saved PNIX_CONTRIBUTE_FORK=%s to .pnix.local.config.
+msg.contribute_review_diff_confirm|Review full diff before committing?
+msg.contribute_prompt_message|Commit message
+msg.contribute_prompt_title|Pull Request title
+msg.contribute_edit_body_confirm|Edit Pull Request description in your editor?
+msg.contribute_summary_header|Contribution plan:
+msg.contribute_summary_target|Target: %s (%s) <- %s (%s)
+msg.contribute_summary_profiles|Profiles: %s

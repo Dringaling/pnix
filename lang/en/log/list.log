@@ -20,9 +20,10 @@ msg.list_pick_instruction|Select profiles to install (Tab: toggle, Ctrl+A: all, 
 msg.list_pick_header|#  [source]  name  version  deps  desc
 msg.list_pick_unused_hint|'%s' is archived in unused/; restore it before installing.
 msg.list_empty|No profiles or templates found.
-msg.list_bad_action|Invalid action: %s (expected install, remove, or remove-unused).
+msg.list_bad_action|Invalid action: %s (expected install, edit, remove, or remove-unused).
 msg.list_action_header|Choose an action for %s selected profile(s):
 msg.list_action_install|Install
+msg.list_action_edit|Edit
 msg.list_action_remove|Remove
 msg.list_action_remove_unused|Remove & archive local to unused
 msg.list_action_cancel|Cancel

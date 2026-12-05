@@ -45,7 +45,7 @@ Options:
   --prefix DIR       System prefix (default /usr/local).
   --no-rc            Do not touch .bashrc, .zshrc or .profile.
   --no-configure     Skip the display language / editor questions.
-  --install-fonts    Install bundled Noto Sans fonts without asking.
+  --install-fonts    Install bundled terminal fonts without asking.
   --no-fonts         Skip bundled font installation without asking.
   --lang CODE        Forward --lang to the configuration step.
   --editor CMD       Forward --editor to the configuration step.
@@ -243,18 +243,22 @@ if [ "$SCOPE" = "user" ]; then
   _give_back "$BINDIR"
 fi
 
-for s in "${SCRIPTS[@]}"; do
-  src="${REPO_DIR}/bin/pnix-${s}.sh"
-  target="${BINDIR}/pnix-${s}"
+_install_link() {
+  local src="$1" target="$2"
   if [ ! -f "$src" ]; then
     log_warn_t msg.install_missing_script "$src"
-    continue
+    return 0
   fi
   ln -sf "$src" "$target"
   if [ "$SCOPE" = "user" ]; then
     _give_back "$target"
   fi
   log_info_t msg.install_symlink "$src" "$target"
+}
+
+_install_link "${REPO_DIR}/bin/pnix.sh" "${BINDIR}/pnix"
+for s in "${SCRIPTS[@]}"; do
+  _install_link "${REPO_DIR}/bin/pnix-${s}.sh" "${BINDIR}/pnix-${s}"
 done
 
 if [ "$SCOPE" = "user" ] && [ "$NO_RC" -eq 0 ]; then

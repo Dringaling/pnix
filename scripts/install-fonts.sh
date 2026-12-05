@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# scripts/install-fonts.sh - Verify and install/uninstall bundled Noto Sans fonts.
+# scripts/install-fonts.sh - Verify and install/uninstall bundled terminal fonts.
 set -Eeuo pipefail
 
 if [ -z "${PNIX_ROOT:-}" ]; then
@@ -29,7 +29,7 @@ usage() {
   cat << 'EOF'
 Usage: install-fonts.sh [OPTIONS]
 
-Verify bundled Noto Sans fonts against vendor/SHA256SUMS and install (or remove)
+Verify bundled terminal fonts against vendor/SHA256SUMS and install (or remove)
 them under the user or system fonts directory.
 
 Options:

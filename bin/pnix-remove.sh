@@ -24,6 +24,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -116,38 +118,13 @@ done
 pnix_state_prepare || exit 1
 pnix_state_lock || exit 1
 
-pnix_remove_choose_profiles() {
-  local installed rows names name pkg selected
-  installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null | awk 'NR > 2 { print $1 }')"
-  [ -n "$installed" ] || return 1
-  rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
-    | awk -F'\t' '$1 == "enabled" || $1 == "local" || $1 == "cached" { print $2 }')"
-  [ -n "$rows" ] || return 1
-  names=""
-  while IFS= read -r name; do
-    [ -n "$name" ] || continue
-    pkg="$(pnix_pkg_name "$name" 2> /dev/null)" || continue
-    if printf '%s\n' "$installed" | grep -Fxq "$pkg"; then
-      names+="${name}"$'\n'
-    fi
-  done <<< "$rows"
-  [ -n "$names" ] || return 1
-  if selected="$(printf '%s' "$names" \
-    | pnix_ui_pick --multi \
-      --prompt "$(pnix_msg msg.ui_pick_installed)" \
-      --header "$(pnix_msg msg.ui_profile_search)" \
-      --preview "\"$PNIX_ROOT/bin/pnix-list.sh\" --details {1}")"; then
-    :
-  else
-    return 2
-  fi
-  [ -n "$selected" ] || return 2
-  printf '%s\n' "$selected"
-}
+pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ ${#POSITIONAL[@]} -eq 0 ]; then
   if pnix_ui_enabled; then
-    if PICKED="$(pnix_remove_choose_profiles)"; then
+    if PICKED="$(pnix_pick_profiles --source installed --multi \
+      --prompt "$(pnix_msg msg.ui_pick_installed)" \
+      --header "$(pnix_msg msg.ui_profile_search)")"; then
       PICK_RC=0
     else
       PICK_RC=$?

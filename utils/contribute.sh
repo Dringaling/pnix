@@ -55,6 +55,84 @@ pnix_contribute_github_slug() {
   esac
 }
 
+# Convert a GitHub remote URL to an OWNER/REPO slug for gh --repo; fall back to
+# the raw argument for non-GitHub hosts or local test repositories.
+pnix_contribute_gh_repo_arg() {
+  local upstream="${1:-}" slug
+  [ -n "$upstream" ] || return 1
+  if slug="$(pnix_contribute_github_slug "$upstream" 2> /dev/null)" && [ -n "$slug" ]; then
+    printf '%s\n' "$slug"
+  else
+    printf '%s\n' "$upstream"
+  fi
+}
+
+# Detect an existing GitHub fork owned by <gh_user> for <upstream>.
+pnix_contribute_detect_gh_fork() {
+  local upstream="${1:-}" gh_user="${2:-}" slug repo_name gh url
+  [ -n "$upstream" ] && [ -n "$gh_user" ] || return 1
+  slug="$(pnix_contribute_github_slug "$upstream" 2> /dev/null || true)"
+  [ -n "$slug" ] || return 1
+  repo_name="${slug#*/}"
+  gh="$(pnix_contribute_gh)"
+  url="$("$gh" repo view "${gh_user}/${repo_name}" --json url --jq .url 2> /dev/null || true)"
+  [ -n "$url" ] || return 1
+  case "$url" in
+    *.git) printf '%s\n' "$url" ;;
+    *) printf '%s.git\n' "${url%/}" ;;
+  esac
+}
+
+_pnix_contribute_summarize_names() {
+  local strip_prefix="${1:-}" csv="${2:-}" item out="" count=0 extra=0
+  local -a parts=()
+  [ -n "$csv" ] || return 0
+  while IFS= read -r item; do
+    item="${item#"${item%%[![:space:]]*}"}"
+    item="${item%"${item##*[![:space:]]}"}"
+    [ -n "$item" ] || continue
+    if [ -n "$strip_prefix" ]; then
+      item="${item#"$strip_prefix"}"
+    fi
+    parts+=("$item")
+  done < <(printf '%s\n' "$csv" | tr ',' '\n')
+  count="${#parts[@]}"
+  [ "$count" -gt 0 ] || return 0
+  local limit="$count" i=0
+  [ "$limit" -gt 3 ] && limit=3
+  while [ "$i" -lt "$limit" ]; do
+    out="${out:+$out, }${parts[$i]}"
+    i=$((i + 1))
+  done
+  if [ "$count" -gt 3 ]; then
+    extra=$((count - 3))
+    out="${out} (+${extra} more)"
+  fi
+  printf '%s\n' "$out"
+}
+
+# Build a clean default commit/PR message for one or more contributed profiles.
+# Usage: pnix_contribute_default_message <single_distro_or_empty> <new_csv> <updated_csv>
+pnix_contribute_default_message() {
+  local single_distro="${1:-}" new_csv="${2:-}" updated_csv="${3:-}"
+  local prefix="" strip="" new_sum="" upd_sum=""
+  if [ -n "$single_distro" ]; then
+    prefix="profile(${single_distro})"
+    strip="${single_distro}/"
+  else
+    prefix="profiles"
+  fi
+  new_sum="$(_pnix_contribute_summarize_names "$strip" "$new_csv")"
+  upd_sum="$(_pnix_contribute_summarize_names "$strip" "$updated_csv")"
+  if [ -n "$new_sum" ] && [ -z "$upd_sum" ]; then
+    printf '%s: add %s\n' "$prefix" "$new_sum"
+  elif [ -z "$new_sum" ]; then
+    printf '%s: update %s\n' "$prefix" "$upd_sum"
+  else
+    printf '%s: add %s; update %s\n' "$prefix" "$new_sum" "$upd_sum"
+  fi
+}
+
 pnix_contribute_default_base() {
   local upstream="${1:-}" base
   [ -n "$upstream" ] || return 1
@@ -82,11 +160,12 @@ pnix_contribute_branch_sha() {
 }
 
 pnix_contribute_pr_info() {
-  local upstream="${1:-}" head="${2:-}" base="${3:-}" gh
+  local upstream="${1:-}" head="${2:-}" base="${3:-}" gh repo_arg
   [ -n "$upstream" ] && [ -n "$head" ] && [ -n "$base" ] || return 1
   pnix_contribute_gh_ready || return 1
   gh="$(pnix_contribute_gh)"
-  "$gh" pr list --repo "$upstream" --head "$head" --base "$base" --state open \
+  repo_arg="$(pnix_contribute_gh_repo_arg "$upstream")"
+  "$gh" pr list --repo "$repo_arg" --head "$head" --base "$base" --state open \
     --json number,url,author \
     --jq '.[0] | "\(.number)\t\(.url)\t\(.author.login)"' 2> /dev/null
 }

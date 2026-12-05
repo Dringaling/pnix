@@ -40,3 +40,20 @@ msg.contribute_pr_skipped|Đã push nhánh; chưa tạo PR.
 msg.contribute_pr_created|Đã tạo PR: %s
 msg.contribute_pr_failed|Không tạo được PR.
 msg.contribute_secret_warning|Có thể có secret trong %s; xem diff trước khi push.
+msg.contribute_pick_prompt|Chọn profile local muốn đóng góp (Tab: chọn, Enter: xác nhận, Esc: huỷ)
+msg.contribute_fork_detected|Đã tự dò thấy fork có sẵn trên GitHub: %s
+msg.contribute_fork_menu_header|Chưa cấu hình kho fork. Bạn muốn tiếp tục thế nào?
+msg.contribute_fork_menu_create|Tạo fork trên GitHub ngay (gh repo fork)
+msg.contribute_fork_menu_enter|Nhập URL kho fork có sẵn hoặc tên git remote
+msg.contribute_fork_menu_cancel|Huỷ
+msg.contribute_fork_no_gh_hint|Chưa đăng nhập GitHub CLI (gh). Nhập URL kho fork hoặc tên remote (để trống để huỷ).
+msg.contribute_fork_url_prompt|URL kho fork hoặc tên git remote
+msg.contribute_save_fork_confirm|Lưu '%s' vào PNIX_CONTRIBUTE_FORK trong .pnix.local.config?
+msg.contribute_fork_saved|Đã lưu PNIX_CONTRIBUTE_FORK=%s vào .pnix.local.config.
+msg.contribute_review_diff_confirm|Xem toàn bộ diff chi tiết trước khi commit?
+msg.contribute_prompt_message|Thông điệp commit
+msg.contribute_prompt_title|Tiêu đề Pull Request
+msg.contribute_edit_body_confirm|Mở editor để chỉnh sửa nội dung mô tả Pull Request?
+msg.contribute_summary_header|Kế hoạch đóng góp:
+msg.contribute_summary_target|Đích: %s (%s) <- %s (%s)
+msg.contribute_summary_profiles|Profiles: %s

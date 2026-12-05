@@ -19,7 +19,8 @@ msg.self_update_pull_failed|Could not update %s.
 msg.self_update_check_behind|%s is %s commit(s) behind.
 msg.self_update_no_repos|Nothing to update; both repositories are disabled.
 msg.self_update_sync_hint|Local profiles may need review; run pnix-profile-sync.
-msg.self_update_sync_confirm|Compare local profiles with upstream now?
+msg.self_update_sync_confirm|Sync local profiles with upstream now?
+msg.self_update_sync_up_to_date|Local profiles are up to date with upstream.
 msg.self_update_reexec_failed|pnix was updated; re-run the command to use the new code.
 msg.self_update_autocheck_notice|Updates available for pnix (cores: %s, profiles: %s).
 msg.self_update_autocheck_confirm|Update pnix now?

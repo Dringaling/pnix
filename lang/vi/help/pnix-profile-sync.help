@@ -3,7 +3,7 @@
 So sánh các profile local đã fork trong `local/cached_profiles/<distro>/` với bản upstream và tuỳ chọn cập nhật từ upstream kèm sao lưu tự động.
 
 - **Phạm vi:** Một hoặc nhiều profile local (`<name>...`), hoặc toàn bộ profile local cached (`-a`).
-- **Tương tác:** Chế độ mặc định chỉ đọc; `--take-upstream` hỏi `[y/N]` trước khi ghi đè file local trừ khi có `-y`.
+- **Tương tác:** Chạy `pnix-profile-sync` không kèm cờ chế độ trên TTY (không có `--check`, `--diff`, `--take-upstream`, `--plain`) sẽ mở picker chọn profile local và menu 4 hành động (`Xem khác biệt`, `Lấy bản upstream`, `Sửa bản local`, `Huỷ`). `--take-upstream` không truyền tên trên TTY mở picker lọc các profile có cập nhật upstream, hỏi `[y/N]` trước khi ghi đè (trừ khi có `-y`), và hỏi cài lại một lần cho các profile đang bật vừa cập nhật (bỏ qua bằng `--no-install`).
 
 ## Cách dùng
 
@@ -18,6 +18,8 @@ pnix-profile-sync [OPTIONS] [name...]
 | `--check` | Liệt kê trạng thái đồng bộ của từng profile; trả mã `1` nếu có bản cập nhật mới từ upstream. |
 | `--diff` | Hiển thị unified diff cho các profile có thay đổi. |
 | `--take-upstream` | Sao lưu bản local vào `local/backup/<distro>/<name>.<epoch>/` rồi thay bằng bản upstream. |
+| `--plain` | In trạng thái tĩnh trên TTY mà không mở picker/menu tương tác. |
+| `--no-install` | Bỏ qua câu hỏi cài lại sau khi cập nhật từ upstream cho các profile đang bật. |
 | `--keep-local` | Giữ nguyên file local (mặc định). |
 | `-a, --all` | Áp dụng cho toàn bộ profile local cached của distro hiện tại. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý ghi đè (bắt buộc khi chạy `--take-upstream` không tương tác). |

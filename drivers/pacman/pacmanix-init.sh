@@ -149,7 +149,7 @@ prompt_open_editor() {
   case "$answer" in
     n | N | no | NO) return 0 ;;
   esac
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn_t msg.editor_exited_with_an_error
+  "${PNIX_ROOT}/bin/pnix-edit.sh" --no-install "$stem" || log_warn_t msg.editor_exited_with_an_error
 }
 
 # ------------------------------------------------------------------------------

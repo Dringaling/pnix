@@ -183,20 +183,20 @@ EOF
 }
 
 @test "init: prompts to open the new profile in the editor" {
-	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf 'y\n\n' | '$PNIX_ROOT/bin/pnix-init.sh'"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf 'y\n\n' | '$PNIX_ROOT/bin/pnix-init.sh' --full"
 	[ "$status" -eq 0 ]
 	[ -s "$EDITOR_ARGS" ]
 	grep -q 'work.conf' "$EDITOR_ARGS"
 }
 
 @test "init: answering n skips the editor" {
-	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf 'n\n' | '$PNIX_ROOT/bin/pnix-init.sh'"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf 'n\n' | '$PNIX_ROOT/bin/pnix-init.sh' --full"
 	[ "$status" -eq 0 ]
 	[ ! -e "$EDITOR_ARGS" ]
 }
 
 @test "init: PNIX_EDIT_AFTER_INIT=0 disables the prompt" {
-	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; export PNIX_EDIT_AFTER_INIT=0; printf '' | '$PNIX_ROOT/bin/pnix-init.sh'"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; export PNIX_EDIT_AFTER_INIT=0; printf '' | '$PNIX_ROOT/bin/pnix-init.sh' --full"
 	[ "$status" -eq 0 ]
 	[ ! -e "$EDITOR_ARGS" ]
 }
@@ -212,7 +212,7 @@ EOF
 
 @test "init: config file can disable the editor prompt" {
 	printf 'PNIX_EDIT_AFTER_INIT=0\n' >"$PNIX_ROOT/.pnix.config"
-	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf '' | '$PNIX_ROOT/bin/pnix-init.sh'"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; printf '' | '$PNIX_ROOT/bin/pnix-init.sh' --full"
 	[ "$status" -eq 0 ]
 	[ ! -e "$EDITOR_ARGS" ]
 }

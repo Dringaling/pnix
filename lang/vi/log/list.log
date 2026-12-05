@@ -20,9 +20,10 @@ msg.list_pick_instruction|Chọn profile muốn cài (Tab: chọn, Ctrl+A: chọ
 msg.list_pick_header|#  [nguồn]  tên  phiên bản  gói  mô tả
 msg.list_pick_unused_hint|'%s' đang lưu trong unused/; hãy khôi phục trước khi cài.
 msg.list_empty|Không tìm thấy profile hoặc template nào.
-msg.list_bad_action|Hành động không hợp lệ: %s (chỉ nhận install, remove hoặc remove-unused).
+msg.list_bad_action|Hành động không hợp lệ: %s (chỉ nhận install, edit, remove hoặc remove-unused).
 msg.list_action_header|Chọn hành động cho %s profile đã chọn:
 msg.list_action_install|Cài đặt (Install)
+msg.list_action_edit|Sửa (Edit)
 msg.list_action_remove|Gỡ bỏ (Remove)
 msg.list_action_remove_unused|Gỡ & chuyển profile local vào unused
 msg.list_action_cancel|Huỷ

@@ -34,3 +34,4 @@ msg.recommend_reason_fonts|Vietnamese fonts
 msg.recommend_reason_clipboard|copy image to clipboard
 msg.recommend_reason_office_lang|office language pack
 msg.recommend_reason_editor|editor
+msg.ui_pick_recommend_profile|Select a profile to get recommendations for (Enter: confirm, Esc: cancel)

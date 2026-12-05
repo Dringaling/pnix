@@ -19,7 +19,8 @@ msg.self_update_pull_failed|Không cập nhật được %s.
 msg.self_update_check_behind|%s đang chậm %s commit.
 msg.self_update_no_repos|Không có gì để cập nhật; cả hai repo đều bị tắt.
 msg.self_update_sync_hint|Profile local có thể cần xem lại; chạy pnix-profile-sync.
-msg.self_update_sync_confirm|So sánh profile local với upstream ngay?
+msg.self_update_sync_confirm|Mở pnix-profile-sync để đồng bộ các profile local ngay?
+msg.self_update_sync_up_to_date|Các profile local đều đã đồng bộ với upstream.
 msg.self_update_reexec_failed|Đã cập nhật pnix; chạy lại lệnh để dùng code mới.
 msg.self_update_autocheck_notice|Có bản cập nhật pnix (cores: %s, profiles: %s).
 msg.self_update_autocheck_confirm|Cập nhật pnix ngay?

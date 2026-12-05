@@ -70,3 +70,4 @@ msg.manifest_path_overlap|%s: %s is in both OWNED_PATHS and CONFIG_PATHS
 msg.manifest_shared_path|%s: %s is a shared file; manage it from a hook
 msg.manifest_no_cleanup|%s: hooks create files but neither post_remove/prune nor a declared path exists
 msg.check_profiles_warnings|%s profile(s) valid, %s manifest warning(s)
+msg.readme_missing|README.md not found in %s

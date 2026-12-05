@@ -355,3 +355,55 @@ pnix_search_choose_picker() {
     *) printf 'fzf\n' ;;
   esac
 }
+
+# Initialize temporary cache files and installed-package cache for a search or
+# select session. Call pnix_search_session_cleanup in an EXIT trap.
+# Usage: pnix_search_session_init [prefix]
+pnix_search_session_init() {
+  local prefix="${1:-search}"
+  PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-installed.XXXXXX")"
+  PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-rows.XXXXXX")"
+  if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then
+    PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-deps.XXXXXX")"
+  fi
+  export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_DEPS_CACHE
+  if pnix_search_installed_cache "$PNIX_SEARCH_CACHE"; then
+    export PNIX_SEARCH_INSTALLED_KNOWN=1
+  else
+    export PNIX_SEARCH_INSTALLED_KNOWN=0
+  fi
+}
+
+# Remove temporary files created by pnix_search_session_init.
+pnix_search_session_cleanup() {
+  rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}" "${PNIX_SEARCH_DEPS_CACHE:-}"
+}
+
+# Launch the interactive search/select picker over merged TSV rows and store
+# the selected raw TSV rows in the named output variable (so the banner prints
+# directly to stdout without subshell capture).
+# Usage: pnix_search_pick_interactive <out_var> <title> <query> <merged_tsv> [show_banner=1]
+# Returns 0 on selection, 2 on cancel/empty selection.
+pnix_search_pick_interactive() {
+  local out_var="${1:-}" title="${2:-pnix-search}" query="${3:-*}" merged="${4:-}" show_banner="${5:-1}"
+  local count sources picker display selected selected_tsv
+  [ -n "$out_var" ] && [ -n "$merged" ] || return 2
+  printf -v "$out_var" '%s' ""
+  printf '%s\n' "$merged" > "$PNIX_SEARCH_ROWS_FILE"
+  if [ "$show_banner" -eq 1 ]; then
+    count="$(printf '%s\n' "$merged" | wc -l | tr -d ' ')"
+    sources="$(printf '%s\n' "$merged" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
+    pnix_ui_flow_begin "$title" \
+      "$(pnix_msg msg.ui_banner_subtitle "$query" "$count" "$sources")"
+  fi
+  picker="$(pnix_search_choose_picker)" || return 2
+  [ -n "$picker" ] || return 2
+  display="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
+  selected="$(printf '%s\n' "$display" | pnix_ui_flow_select --multi --tool "$picker" \
+    --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
+    --header "$(pnix_msg msg.search_header)" \
+    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || return 2
+  selected_tsv="$(printf '%s\n' "$selected" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
+  [ -n "$selected_tsv" ] || return 2
+  printf -v "$out_var" '%s' "$selected_tsv"
+}

@@ -3,12 +3,12 @@
 Gợi ý các profile và gói liên quan cho một hoặc nhiều profile dựa trên luật `catalog/recommend.tsv`, có dự phòng theo độ tương đồng tag/từ khoá.
 
 - **Phạm vi:** Một hoặc nhiều profile đầu vào (`<profile>...`); chỉ đọc (không bao giờ tự cài gói).
-- **Tương tác:** Mặc định in bảng tĩnh; truyền `--select` trên TTY để chọn gợi ý trong `fzf` và xuất dòng TSV thô.
+- **Tương tác:** Khi chạy không truyền tên trên TTY (không kèm `--plain`, `--names`, `--tsv`), tự mở picker chọn profile nguồn (`Esc` thoát 0). Truyền `--select` trên TTY để chọn gợi ý trong `fzf` và xuất dòng TSV thô.
 
 ## Cách dùng
 
 ```bash
-pnix-recommend [OPTIONS] <profile>...
+pnix-recommend [OPTIONS] [profile...]
 ```
 
 ## Tùy chọn

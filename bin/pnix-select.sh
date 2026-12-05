@@ -84,16 +84,8 @@ case "$SRC_FILTER" in
     ;;
 esac
 
-PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-installed.XXXXXX")"
-PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-rows.XXXXXX")"
-PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-deps.XXXXXX")"
-export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_DEPS_CACHE
-trap 'rm -f "$PNIX_SEARCH_CACHE" "$PNIX_SEARCH_ROWS_FILE" "$PNIX_SEARCH_DEPS_CACHE"' EXIT
-if pnix_search_installed_cache "$PNIX_SEARCH_CACHE"; then
-  export PNIX_SEARCH_INSTALLED_KNOWN=1
-else
-  export PNIX_SEARCH_INSTALLED_KNOWN=0
-fi
+pnix_search_session_init select
+trap 'pnix_search_session_cleanup' EXIT
 
 ROWS=""
 if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
@@ -131,20 +123,8 @@ if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
   exit 0
 fi
 
-printf '%s\n' "$MERGED" > "$PNIX_SEARCH_ROWS_FILE"
-RESULT_COUNT="$(printf '%s\n' "$MERGED" | wc -l | tr -d ' ')"
-RESULT_SOURCES="$(printf '%s\n' "$MERGED" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
-pnix_ui_flow_begin "pnix-select" \
-  "$(pnix_msg msg.ui_banner_subtitle "*" "$RESULT_COUNT" "$RESULT_SOURCES")"
-PICKER="$(pnix_search_choose_picker)" || exit 0
-[ -n "$PICKER" ] || exit 0
-DISPLAY="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
-SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_flow_select --multi --tool "$PICKER" \
-  --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
-  --header "$(pnix_msg msg.search_header)" \
-  --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || exit 0
-SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
-[ -n "$SELECTED_TSV" ] || exit 0
+SELECTED_TSV=""
+pnix_search_pick_interactive SELECTED_TSV "pnix-select" "*" "$MERGED" 1 || exit 0
 
 mapfile -t ROWS_SELECTED <<< "$SELECTED_TSV"
 pnix_actions_menu "$ASSUME_YES" "$NO_INSTALL" "${ROWS_SELECTED[@]}"

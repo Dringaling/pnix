@@ -3,7 +3,7 @@
 Duyệt danh sách profile khả dụng, xem chi tiết một profile, hoặc chọn hàng loạt để cài đặt/gỡ bỏ tương tác.
 
 - **Phạm vi:** Các profile khả dụng (`local`, `cached`, `enabled` theo mặc định; dùng `--source template|unused|all` để xem mẫu/lưu trữ, hoặc `-i` để xem metapackage đã cài).
-- **Tương tác:** Trên TTY (khi không có `--plain`, `--names`, `--details`, `--installed`, hay `--source template`), mở picker `fzf` chọn nhiều kèm khung xem trước và menu 4 hành động (`Install`, `Remove`, `Remove & archive local to unused`, `Cancel`). Không có TTY sẽ in bảng tĩnh.
+- **Tương tác:** Trên TTY (khi không có `--plain`, `--names`, `--details`, `--installed`, hay `--source template`), mở picker `fzf` chọn nhiều kèm khung xem trước và menu hành động (`Install`, `Edit`, `Remove`, `Remove & archive local to unused`, `Cancel`). Không có TTY sẽ in bảng tĩnh.
 
 ## Cách dùng
 
@@ -26,7 +26,7 @@ pnix-list --installed
 | `--plain` | Ép in bảng tĩnh kể cả trên terminal tương tác. |
 | `--long` | Thêm cột đường dẫn file `.conf` thật trong bảng tĩnh. |
 | `--names` | Chỉ in tên profile (mỗi dòng một tên; tắt picker tương tác). |
-| `--action <act>` | Bỏ qua menu hành động sau khi chọn và chạy thẳng `install`, `remove`, hoặc `remove-unused`. |
+| `--action <act>` | Bỏ qua menu hành động sau khi chọn và chạy thẳng `install`, `edit`, `remove`, hoặc `remove-unused`. |
 | `--no-install` | Ở chế độ tương tác, chỉ in danh sách tên profile đã chọn ra stdout. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý các prompt `[y/N]` bên trong hành động đã chọn (không bỏ qua menu hành động trừ khi kèm `--action`). |
 | `--assume-no` | Bỏ qua thực thi cài/gỡ sau khi chọn (thắng `-y`). |
@@ -38,6 +38,7 @@ pnix-list --installed
 - Template bị loại khỏi kết quả mặc định và khỏi picker `fzf` vì chỉ là mẫu khởi tạo cho `pnix-init -t <name>` (dùng `--source template` để liệt kê bảng tĩnh hoặc `--details <template>` để xem chi tiết).
 - Sau khi chọn profile trong `fzf`, menu gồm:
   - **Install**: cài toàn bộ profile đã chọn qua `pnix-install`.
+  - **Edit**: mở sửa từng profile đã chọn qua `pnix-edit` (không chạy `pnix-gc`).
   - **Remove**: gỡ các profile đang bật (bỏ qua profile chưa bật kèm cảnh báo) và chạy `pnix-gc` 1 lần cuối lô.
   - **Remove & archive local to unused** *(chỉ hiện khi có ít nhất 1 profile local)*: liệt kê rõ tên từng profile local sẽ chuyển vào `local/unused/` (profile upstream giữ nguyên), cảnh báo `unused/` có thể bị `pnix-gc` xoá hẳn, hỏi xác nhận cuối, gỡ các profile bật, chuyển profile local chưa bật vào `unused/`, và chạy `pnix-gc` 1 lần.
   - **Cancel**: thoát sạch không thay đổi gì.

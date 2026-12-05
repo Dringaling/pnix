@@ -22,6 +22,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -90,7 +92,8 @@ LOCAL_CACHED="$(pnix_local_cached_dir)"
 UPSTREAM_CACHED="$(pnix_upstream_cached_dir)"
 
 INSTALLED_LIST="$(mktemp "${TMPDIR:-/tmp}/pnix-recover-XXXXXX")"
-trap 'rm -f "$INSTALLED_LIST"' EXIT
+CAND_FILE=""
+trap 'rm -f "$INSTALLED_LIST" "${CAND_FILE:-}"' EXIT
 
 # Print the profile names of installed pnix metapackages.
 installed_profile_names() {
@@ -140,10 +143,16 @@ else
       done < <(cat "$INSTALLED_LIST")
     fi
     if [ ${#CANDIDATES[@]} -gt 0 ]; then
-      mapfile -t CANDIDATES < <(
-        printf '%s\n' "${CANDIDATES[@]}" \
-          | pnix_ui_pick --multi --prompt "$(pnix_msg msg.ui_recover_pick)"
-      )
+      CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-recover-cands.XXXXXX")"
+      printf '%s\n' "${CANDIDATES[@]}" > "$CAND_FILE"
+      if PICKED="$(pnix_pick_profiles --candidates-file "$CAND_FILE" --multi \
+        --prompt "$(pnix_msg msg.ui_recover_pick)")"; then
+        mapfile -t CANDIDATES <<< "$PICKED"
+      else
+        CANDIDATES=()
+      fi
+      rm -f "$CAND_FILE"
+      CAND_FILE=""
     fi
   fi
 fi
@@ -154,7 +163,7 @@ if [ ${#CANDIDATES[@]} -eq 0 ]; then
 fi
 
 if [ "$DRY_RUN" != true ] && [ "$ASSUME_YES" != true ]; then
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ] || [ ! -t 0 ]; then
+  if ! pnix_is_interactive; then
     log_err_t msg.recover_needs_yes
     exit 1
   fi

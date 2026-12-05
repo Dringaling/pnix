@@ -31,7 +31,7 @@ msg.uninstall_invalid_scope_using_user|Invalid choice '%s'; using user scope.
 msg.uninstall_needs_root|Removing system-wide links requires root. Re-run with sudo, or use --user.
 msg.uninstall_prefix_needs_value|--prefix needs a value.
 msg.uninstall_unknown_option|Unknown option '%s'.
-msg.install_fonts_prompt|Install bundled Noto Sans fonts (Mono + CJK) into %s so Vietnamese, Chinese, and Japanese render cleanly?
+msg.install_fonts_prompt|Install bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono/CJK) into %s so Vietnamese, Chinese, and Japanese render cleanly?
 msg.install_fonts_done|Installed %s font(s) into %s
 msg.install_fonts_none|No bundled fonts found under %s; skipping font install.
 msg.install_fonts_sha_mismatch|SHA-256 mismatch for font: %s

@@ -20,6 +20,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 # shellcheck source=../utils/contribute.sh
 . "${PNIX_ROOT}/utils/contribute.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -43,11 +45,15 @@ BRANCH_ARG=""
 TITLE=""
 BODY=""
 MESSAGE=""
+TITLE_GIVEN=0
+BODY_GIVEN=0
+MESSAGE_GIVEN=0
 ALL=0
 ALL_DISTRO=0
 DRY_RUN=0
 NO_GH=0
 NO_PR=0
+NO_WIZARD=0
 KEEP=0
 ASSUME_YES=0
 ASSUME_NO=0
@@ -85,16 +91,19 @@ while [ "$#" -gt 0 ]; do
       ;;
     --title)
       TITLE="${2:-}"
+      TITLE_GIVEN=1
       shift 2
       continue
       ;;
     --body)
       BODY="${2:-}"
+      BODY_GIVEN=1
       shift 2
       continue
       ;;
     --message)
       MESSAGE="${2:-}"
+      MESSAGE_GIVEN=1
       shift 2
       continue
       ;;
@@ -103,6 +112,7 @@ while [ "$#" -gt 0 ]; do
     -n | --dry-run) DRY_RUN=1 ;;
     --no-gh) NO_GH=1 ;;
     --no-pr) NO_PR=1 ;;
+    --no-wizard) NO_WIZARD=1 ;;
     --keep) KEEP=1 ;;
     -y | --yes | --assume-yes | --no-confirm) ASSUME_YES=1 ;;
     --assume-no) ASSUME_NO=1 ;;
@@ -120,25 +130,15 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-if [ "$ASSUME_YES" -eq 1 ] && [ "$ASSUME_NO" -eq 1 ]; then
-  log_warn_t msg.y_yes_assume_yes_no_confirm
-fi
-if [ "$ASSUME_NO" -eq 1 ]; then
-  ASSUME_YES=0
-fi
+pnix_cli_resolve_yes_no ASSUME_YES "$ASSUME_NO"
 if [ "$KEEP" -eq 1 ]; then
   PNIX_CONTRIBUTE_KEEP=1
 fi
 export PNIX_CONTRIBUTE_KEEP
 
-if [ "$ALL_DISTRO" -eq 1 ]; then
-  if [ -n "$DISTRO_ARG" ] || [ "$ALL" -eq 1 ] || [ ${#NAMES[@]} -gt 0 ]; then
-    log_err_t msg.contribute_all_distro_conflict
-    exit 1
-  fi
-elif [ "$ALL" -eq 0 ] && [ ${#NAMES[@]} -eq 0 ]; then
-  log_err_t msg.contribute_requires_selection
-  exit 1
+WIZARD=0
+if [ "$NO_WIZARD" -eq 0 ] && pnix_is_interactive && pnix_ui_enabled; then
+  WIZARD=1
 fi
 
 DISTRO="${DISTRO_ARG:-${PNIX_DISTRO:-}}"
@@ -146,6 +146,33 @@ DISTRO="${DISTRO_ARG:-${PNIX_DISTRO:-}}"
   log_err_t msg.contribute_distro_missing
   exit 1
 }
+
+# Wizard Step 1: pick local profiles interactively when none were passed.
+if [ "$ALL_DISTRO" -eq 1 ]; then
+  if [ -n "$DISTRO_ARG" ] || [ "$ALL" -eq 1 ] || [ ${#NAMES[@]} -gt 0 ]; then
+    log_err_t msg.contribute_all_distro_conflict
+    exit 1
+  fi
+elif [ "$ALL" -eq 0 ] && [ ${#NAMES[@]} -eq 0 ]; then
+  if [ "$WIZARD" -eq 1 ]; then
+    if PICKED="$(pnix_pick_profiles --source local --multi \
+      --prompt "$(pnix_msg msg.contribute_pick_prompt)" \
+      --header "$(pnix_msg msg.list_pick_header)")"; then
+      mapfile -t NAMES <<< "$PICKED"
+    else
+      PICK_RC=$?
+      if [ "$PICK_RC" -eq 2 ]; then
+        log_info_t msg.contribute_cancelled
+        exit 0
+      fi
+      log_info_t msg.contribute_no_profiles
+      exit 0
+    fi
+  else
+    log_err_t msg.contribute_requires_selection
+    exit 1
+  fi
+fi
 
 # ------------------------------------------------------------------------------
 # 4. SELECT AND VALIDATE LOCAL PROFILES
@@ -250,30 +277,104 @@ if [ "$GH_OK" -eq 1 ]; then
   GH_USER="$("$(pnix_contribute_gh)" api user --jq .login 2> /dev/null || true)"
 fi
 
-if [ -z "$fork" ] && [ "$CREATE_FORK" -eq 1 ]; then
-  if [ "$GH_OK" -eq 0 ]; then
-    log_err_t msg.contribute_create_fork_needs_gh
-    exit 1
+# Auto-detect an existing GitHub fork owned by the authenticated user.
+if [ -z "$fork" ] && [ "$GH_OK" -eq 1 ] && [ -n "$GH_USER" ]; then
+  if detected_fork="$(pnix_contribute_detect_gh_fork "$upstream" "$GH_USER" 2> /dev/null)"; then
+    fork="$detected_fork"
+    log_info_t msg.contribute_fork_detected "$fork"
   fi
+fi
+
+create_fork_via_gh() {
+  local repo_arg slug
+  repo_arg="$(pnix_contribute_gh_repo_arg "$upstream")"
   if [ "$DRY_RUN" -eq 0 ]; then
-    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.contribute_create_fork_confirm "$upstream")" || {
+    if [ "$ASSUME_NO" -eq 1 ]; then
       log_err_t msg.contribute_fork_missing
-      exit 1
-    }
-    if ! "$(pnix_contribute_gh)" repo fork "$upstream" --clone=false > /dev/null 2>&1; then
+      return 1
+    fi
+    if [ "$ASSUME_YES" -ne 1 ]; then
+      pnix_ui_confirm --default no --prompt "$(pnix_msg msg.contribute_create_fork_confirm "$upstream")" || {
+        log_err_t msg.contribute_fork_missing
+        return 1
+      }
+    fi
+    if ! "$(pnix_contribute_gh)" repo fork "$repo_arg" --clone=false > /dev/null 2>&1; then
       log_err_t msg.contribute_create_fork_failed "$upstream"
-      exit 1
+      return 1
     fi
   fi
   slug="$(pnix_contribute_github_slug "$upstream" 2> /dev/null || true)"
   if [ -n "$slug" ] && [ -n "$GH_USER" ]; then
     fork="https://github.com/${GH_USER}/${slug#*/}.git"
   fi
+  return 0
+}
+
+FORK_FROM_WIZARD=0
+if [ -z "$fork" ] && [ "$CREATE_FORK" -eq 1 ]; then
+  if [ "$GH_OK" -eq 0 ]; then
+    log_err_t msg.contribute_create_fork_needs_gh
+    exit 1
+  fi
+  create_fork_via_gh || exit 1
 fi
+
+# Wizard Step 3: resolve missing fork interactively and optionally save it.
+if [ -z "$fork" ] && [ "$WIZARD" -eq 1 ] && [ "$DRY_RUN" -eq 0 ] && [ "$ASSUME_NO" -eq 0 ]; then
+  if [ "$GH_OK" -eq 1 ]; then
+    opt_create="$(pnix_msg msg.contribute_fork_menu_create)"
+    opt_enter="$(pnix_msg msg.contribute_fork_menu_enter)"
+    opt_cancel="$(pnix_msg msg.contribute_fork_menu_cancel)"
+    fork_choice="$(pnix_ui_menu \
+      --header "$(pnix_msg msg.contribute_fork_menu_header)" \
+      -- "$opt_create" "$opt_enter" "$opt_cancel")" || {
+      log_info_t msg.contribute_cancelled
+      exit 0
+    }
+    case "$fork_choice" in
+      "$opt_create")
+        create_fork_via_gh || exit 1
+        [ -n "$fork" ] && FORK_FROM_WIZARD=1
+        ;;
+      "$opt_enter")
+        raw_fork="$(pnix_ui_ask --prompt "$(pnix_msg msg.contribute_fork_url_prompt)" || true)"
+        if [ -z "$raw_fork" ]; then
+          log_info_t msg.contribute_cancelled
+          exit 0
+        fi
+        fork="$(pnix_contribute_resolve_remote "$raw_fork" "$PNIX_PROFILES_ROOT" || true)"
+        [ -n "$fork" ] && FORK_FROM_WIZARD=1
+        ;;
+      *)
+        log_info_t msg.contribute_cancelled
+        exit 0
+        ;;
+    esac
+  else
+    log_info_t msg.contribute_fork_no_gh_hint
+    raw_fork="$(pnix_ui_ask --prompt "$(pnix_msg msg.contribute_fork_url_prompt)" || true)"
+    if [ -z "$raw_fork" ]; then
+      log_info_t msg.contribute_cancelled
+      exit 0
+    fi
+    fork="$(pnix_contribute_resolve_remote "$raw_fork" "$PNIX_PROFILES_ROOT" || true)"
+    [ -n "$fork" ] && FORK_FROM_WIZARD=1
+  fi
+fi
+
 if [ -z "$fork" ]; then
   log_err_t msg.contribute_fork_missing
   log_info_t msg.contribute_fork_hint
   exit 1
+fi
+
+if [ "$FORK_FROM_WIZARD" -eq 1 ] && [ "$DRY_RUN" -eq 0 ] && [ "$ASSUME_NO" -eq 0 ]; then
+  if pnix_ui_confirm --default no \
+    --prompt "$(pnix_msg msg.contribute_save_fork_confirm "$fork")"; then
+    pnix_config_set PNIX_CONTRIBUTE_FORK "$fork"
+    log_info_t msg.contribute_fork_saved "$fork"
+  fi
 fi
 
 base="$(pnix_contribute_default_base "$upstream" || true)"
@@ -389,34 +490,44 @@ if [ -z "$("$git" -C "$WORK" status --porcelain 2> /dev/null)" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 8. DIFF AND CONFIRM
+# 8. DIFF, METADATA AND CONFIRM
 # ------------------------------------------------------------------------------
 log_info_t msg.contribute_workspace "$WORK"
 "$git" -C "$WORK" status --short >&2 || true
 "$git" -C "$WORK" diff --stat >&2 || true
-"$git" -C "$WORK" diff >&2 || true
+if [ "$WIZARD" -eq 1 ] && [ "$DRY_RUN" -eq 0 ] && [ "$ASSUME_YES" -eq 0 ] && [ "$ASSUME_NO" -eq 0 ]; then
+  if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.contribute_review_diff_confirm)"; then
+    if [ -n "${PAGER:-}" ]; then
+      read -r -a pager_argv <<< "$PAGER"
+      "$git" -C "$WORK" diff | "${pager_argv[@]}" || "$git" -C "$WORK" diff >&2 || true
+    else
+      "$git" -C "$WORK" diff >&2 || true
+    fi
+  fi
+else
+  "$git" -C "$WORK" diff >&2 || true
+fi
 
 new_names=""
 updated_names=""
+all_profile_labels=""
+single_distro="${PROFILE_DISTROS[0]}"
 i=0
 while [ "$i" -lt ${#PROFILE_NAMES[@]} ]; do
   key="${PROFILE_DISTROS[$i]}/${PROFILE_NAMES[$i]}"
+  [ "${PROFILE_DISTROS[$i]}" = "$single_distro" ] || single_distro=""
   if [ "${PROFILE_NEW[$i]}" -eq 1 ]; then
     new_names="${new_names:+$new_names, }$key"
+    all_profile_labels="${all_profile_labels:+$all_profile_labels, }${key} (new)"
   else
     updated_names="${updated_names:+$updated_names, }$key"
+    all_profile_labels="${all_profile_labels:+$all_profile_labels, }${key} (update)"
   fi
   i=$((i + 1))
 done
 
 if [ -z "$MESSAGE" ]; then
-  if [ -n "$new_names" ] && [ -z "$updated_names" ]; then
-    MESSAGE="profile(${PROFILE_DISTROS[0]}): add ${new_names##*/}"
-  elif [ -z "$new_names" ]; then
-    MESSAGE="profile(${PROFILE_DISTROS[0]}): update ${updated_names##*/}"
-  else
-    MESSAGE="profiles: add ${new_names}; update ${updated_names}"
-  fi
+  MESSAGE="$(pnix_contribute_default_message "$single_distro" "$new_names" "$updated_names")"
 fi
 if [ -z "$TITLE" ]; then
   TITLE="$MESSAGE"
@@ -437,6 +548,51 @@ if [ "$DRY_RUN" -eq 1 ]; then
   log_info_t msg.contribute_commit_message "$MESSAGE"
   log_info_t msg.contribute_title "$TITLE"
   exit 0
+fi
+
+if [ "$ASSUME_NO" -eq 1 ]; then
+  log_info_t msg.contribute_cancelled
+  exit 0
+fi
+
+# Wizard Step 4: allow editing commit message, PR title, and PR body on TTY.
+WILL_CREATE_PR=0
+if [ "$NO_PR" -eq 0 ] && [ "$GH_OK" -eq 1 ] && [ "$case_b" -eq 0 ]; then
+  WILL_CREATE_PR=1
+fi
+
+if [ "$WIZARD" -eq 1 ] && [ "$ASSUME_YES" -eq 0 ]; then
+  if [ "$MESSAGE_GIVEN" -eq 0 ]; then
+    edited_msg="$(pnix_ui_ask --prompt "$(pnix_msg msg.contribute_prompt_message)" --default "$MESSAGE" || true)"
+    if [ -n "$edited_msg" ]; then
+      MESSAGE="$edited_msg"
+      [ "$TITLE_GIVEN" -eq 0 ] && TITLE="$MESSAGE"
+    fi
+  fi
+  if [ "$WILL_CREATE_PR" -eq 1 ] && [ "$TITLE_GIVEN" -eq 0 ]; then
+    edited_title="$(pnix_ui_ask --prompt "$(pnix_msg msg.contribute_prompt_title)" --default "$TITLE" || true)"
+    [ -n "$edited_title" ] && TITLE="$edited_title"
+  fi
+  if [ "$WILL_CREATE_PR" -eq 1 ] && [ "$BODY_GIVEN" -eq 0 ]; then
+    if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.contribute_edit_body_confirm)"; then
+      body_tmp="$(mktemp "${TMPDIR:-/tmp}/pnix-pr-body.XXXXXX")"
+      printf '%s\n' "$BODY" > "$body_tmp"
+      editor_cmd="${PNIX_EDITOR:-${VISUAL:-${EDITOR:-vi}}}"
+      read -r -a editor_argv <<< "$editor_cmd"
+      if "${editor_argv[@]}" "$body_tmp"; then
+        new_body="$(cat "$body_tmp" 2> /dev/null || true)"
+        [ -n "$new_body" ] && BODY="$new_body"
+      fi
+      rm -f "$body_tmp"
+    fi
+  fi
+
+  # Wizard Step 5: print clear plan summary before final confirmation.
+  log_info_t msg.contribute_summary_header
+  log_info_t msg.contribute_summary_profiles "$all_profile_labels"
+  log_info_t msg.contribute_summary_target "$upstream" "$base" "$fork" "$branch"
+  log_info_t msg.contribute_commit_message "$MESSAGE"
+  [ "$WILL_CREATE_PR" -eq 1 ] && log_info_t msg.contribute_title "$TITLE"
 fi
 
 if [ "$ASSUME_YES" -ne 1 ]; then
@@ -487,11 +643,17 @@ elif [ "$NO_PR" -eq 1 ] || [ "$GH_OK" -eq 0 ]; then
   fi
 else
   gh="$(pnix_contribute_gh)"
-  if pr_url="$("$gh" pr create --repo "$upstream" --base "$base" --head "$head" \
-    --title "$TITLE" --body "$BODY" 2> /dev/null)"; then
+  repo_arg="$(pnix_contribute_gh_repo_arg "$upstream")"
+  pr_err_file="$(mktemp "${TMPDIR:-/tmp}/pnix-pr-err.XXXXXX")"
+  if pr_url="$("$gh" pr create --repo "$repo_arg" --base "$base" --head "$head" \
+    --title "$TITLE" --body "$BODY" 2> "$pr_err_file")"; then
+    rm -f "$pr_err_file"
     log_info_t msg.contribute_pr_created "$pr_url"
   else
+    pr_err="$(cat "$pr_err_file" 2> /dev/null || true)"
+    rm -f "$pr_err_file"
     log_err_t msg.contribute_pr_failed
+    [ -n "$pr_err" ] && printf '%s\n' "$pr_err" >&2
     compare_url="$(pnix_contribute_compare_url "$upstream" "$base" "$head" 2> /dev/null || true)"
     [ -z "$compare_url" ] || log_info_t msg.contribute_compare_url "$compare_url"
     exit 1

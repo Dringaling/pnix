@@ -3,12 +3,12 @@
 Kiểm tra hợp lệ các profile local và gửi đóng góp lên kho profiles upstream thông qua nhánh git sạch và pull request.
 
 - **Phạm vi:** Một hoặc nhiều profile local (`<name>...`), toàn bộ profile local của 1 distro (`-a`), hoặc mọi distro local (`--all-distro`).
-- **Tương tác:** Hiển thị diff và hỏi `[y/N]` trước khi commit, push hoặc mở PR (nên dùng `-n` xem trước).
+- **Tương tác:** Trên TTY tự chạy trình hướng dẫn 5 bước (chọn profile local nếu bỏ trống tên, xem tóm tắt diff + tuỳ chọn xem full diff, tự dò hoặc tạo/nhập kho fork và tuỳ chọn lưu `PNIX_CONTRIBUTE_FORK`, chỉnh thông điệp commit/tiêu đề/mô tả PR, và xem bảng kế hoạch trước khi xác nhận `[y/N]`). Truyền `--no-wizard`, `-y`, hoặc `PNIX_NO_PROMPT=1` để chạy thuần CLI (nên dùng `-n` xem trước).
 
 ## Cách dùng
 
 ```bash
-pnix-contribute [OPTIONS] <name>...
+pnix-contribute [OPTIONS] [name...]
 pnix-contribute -a [OPTIONS]
 pnix-contribute --all-distro [OPTIONS]
 ```
@@ -31,6 +31,7 @@ pnix-contribute --all-distro [OPTIONS]
 | `--message <text>` | Thông điệp git commit. |
 | `--no-gh` | Chỉ dùng `git` thuần và in URL so sánh thay vì gọi `gh`. |
 | `--no-pr` | Chỉ push nhánh lên fork, không mở PR. |
+| `--no-wizard` | Tắt trình hướng dẫn tương tác trên TTY và bắt buộc truyền đủ tham số CLI. |
 | `--keep` | Giữ lại workspace tạm tại `~/.cache/pnix/contribute-*` khi thoát. |
 | `-y, --yes, --assume-yes, --no-confirm` | Bỏ qua xác nhận commit, push và mở PR. |
 | `--assume-no` | Từ chối xác nhận (thắng `-y`). |

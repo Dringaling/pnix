@@ -67,6 +67,9 @@ pnix_test_setup() {
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$PNIX_ROOT" "$TMPDIR"
   cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
+  for _readme in "$REAL_ROOT"/README*.md; do
+    [ -f "$_readme" ] && cp -a "$_readme" "$PNIX_ROOT/"
+  done
   if [ -d "$REAL_ROOT/scripts" ]; then
     cp -a "$REAL_ROOT/scripts" "$PNIX_ROOT/"
   fi

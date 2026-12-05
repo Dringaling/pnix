@@ -3,7 +3,7 @@
 Compare forked local profiles in `local/cached_profiles/<distro>/` against upstream definitions and optionally adopt upstream updates with automatic backup.
 
 - **Scope:** One or more local profiles (`<name>...`), or every local cached profile (`-a`).
-- **Interactive:** Default mode is read-only; `--take-upstream` asks `[y/N]` before replacing local files unless `-y` is given.
+- **Interactive:** Running bare `pnix-profile-sync` on a TTY (without `--check`, `--diff`, `--take-upstream`, or `--plain`) opens a local profile picker and a 4-action menu (`View diff`, `Take upstream (backup local)`, `Edit local`, `Cancel`). `--take-upstream` without names opens a picker of profiles with upstream changes on a TTY, asks `[y/N]` before replacing local files unless `-y` is given, and offers to re-install updated enabled profiles once (`[y/N]`, skip with `--no-install`).
 
 ## Usage
 
@@ -18,6 +18,8 @@ pnix-profile-sync [OPTIONS] [name...]
 | `--check` | Print sync status per profile; exit `1` when upstream updates are available. |
 | `--diff` | Show a unified diff for changed profiles. |
 | `--take-upstream` | Back up the local profile under `local/backup/<distro>/<name>.<epoch>/` and replace it from upstream. |
+| `--plain` | Print static status lines on a TTY without opening the interactive picker/menu. |
+| `--no-install` | Skip the post-sync re-install prompt for updated enabled profiles. |
 | `--keep-local` | Keep local files unchanged (default). |
 | `-a, --all` | Apply to every local cached profile for the active distro. |
 | `-y, --yes, --assume-yes, --no-confirm` | Accept overwrite prompts automatically (required for non-interactive `--take-upstream`). |

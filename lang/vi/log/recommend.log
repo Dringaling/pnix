@@ -34,3 +34,4 @@ msg.recommend_reason_fonts|font tiếng Việt
 msg.recommend_reason_clipboard|chép ảnh vào clipboard
 msg.recommend_reason_office_lang|gói tiếng Việt cho office
 msg.recommend_reason_editor|trình soạn thảo
+msg.ui_pick_recommend_profile|Chọn một profile để xem gợi ý liên quan (Enter: xác nhận, Esc: huỷ)

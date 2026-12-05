@@ -147,26 +147,7 @@ conf_name_is_valid "$NAME" || {
 }
 
 PACKAGE_LIST=()
-if [ ${#POSITIONAL[@]} -gt 1 ]; then
-  PACKAGE_LIST+=("${POSITIONAL[@]:1}")
-fi
-if [ -n "$PACKAGES" ]; then
-  while IFS= read -r package || [ -n "$package" ]; do
-    [ -n "$package" ] && PACKAGE_LIST+=("$package")
-  done < <(printf '%s\n' "$PACKAGES" | tr ',' '\n')
-fi
-if [ -n "$FROM_FILE" ]; then
-  [ -f "$FROM_FILE" ] || {
-    log_err_t msg.profile_bad_file "$FROM_FILE"
-    exit 1
-  }
-  while IFS= read -r package || [ -n "$package" ]; do
-    package="${package%%#*}"
-    package="${package#"${package%%[![:space:]]*}"}"
-    package="${package%"${package##*[![:space:]]}"}"
-    [ -n "$package" ] && PACKAGE_LIST+=("$package")
-  done < "$FROM_FILE"
-fi
+pnix_cli_collect_packages PACKAGE_LIST "$PACKAGES" "$FROM_FILE" "${POSITIONAL[@]:1}" || exit 1
 
 if [ ${#PACKAGE_LIST[@]} -eq 0 ] && [ "$ALLOW_EMPTY" -eq 0 ]; then
   log_err_t msg.profile_no_packages
@@ -205,7 +186,7 @@ if [ "$QUIET" -eq 0 ]; then
 fi
 
 if [ "$EDIT" -eq 1 ]; then
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$NAME" || log_warn_t msg.editor_exited_with_an_error
+  "${PNIX_ROOT}/bin/pnix-edit.sh" --no-install "$NAME" || log_warn_t msg.editor_exited_with_an_error
 fi
 
 if [ "$NO_INSTALL" -eq 0 ]; then

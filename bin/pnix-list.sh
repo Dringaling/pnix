@@ -28,6 +28,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/search.sh
 . "${PNIX_ROOT}/utils/search.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -135,7 +137,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ "$ASSUME_NO" -eq 1 ] && ASSUME_YES=0
+pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ -n "$PREVIEW_PICK" ]; then
   idx="${PREVIEW_PICK%% *}"
@@ -170,7 +172,7 @@ esac
 
 if [ -n "$ACTION" ]; then
   case "$ACTION" in
-    install | remove | remove-unused) ;;
+    install | edit | remove | remove-unused) ;;
     *)
       log_err_t msg.list_bad_action "$ACTION"
       exit 1
@@ -204,30 +206,19 @@ if [ -n "$DETAILS" ]; then
 fi
 
 if [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] && [ "$SOURCE_FILTER" != "template" ] && pnix_ui_enabled; then
-  PNIX_LIST_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-rows.XXXXXX")"
-  export PNIX_LIST_ROWS_FILE
-  trap 'rm -f "$PNIX_LIST_ROWS_FILE"' EXIT
-
-  DISPLAY_ROWS=()
-  ROW_COUNT=0
-  # shellcheck disable=SC2034
-  while IFS=$'\t' read -r src name path conf; do
-    [ -n "$name" ] || continue
-    [ "$src" = "template" ] && continue
-    ROW_COUNT=$((ROW_COUNT + 1))
-    IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-    tags="$(pnix_list_field "$conf" TAGS || true)"
-    deps="$(pnix_list_dep_count "$conf")"
-    version="${version//$'\t'/ }"
-    desc="${desc//$'\t'/ }"
-    tags="${tags//$'\t'/ }"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$src" "$name" "${desc:--}" "${tags:--}" "${version:--}" "$conf" \
-      >> "$PNIX_LIST_ROWS_FILE"
-    DISPLAY_ROWS+=("[${src}]"$'\t'"${name}"$'\t'"${version:--}"$'\t'"${deps:-0}"$'\t'"${desc:--}")
-  done < <(pnix_list_entries "$PNIX_DISTRO" "$SOURCE_FILTER" "$ALL" "$QUERY")
-
-  if [ "$ROW_COUNT" -eq 0 ]; then
+  if SELECTED_TSV="$(pnix_pick_profiles \
+    --source "$SOURCE_FILTER" \
+    --all-distros "$ALL" \
+    --query "$QUERY" \
+    --multi \
+    --output tsv \
+    --prompt "$(pnix_msg msg.list_pick_instruction)" \
+    --header "$(pnix_msg msg.list_pick_header)")"; then
+    PICK_RC=0
+  else
+    PICK_RC=$?
+  fi
+  if [ "$PICK_RC" -eq 1 ]; then
     if [ -n "$QUERY" ]; then
       log_err_t msg.list_no_results "$QUERY"
       exit 1
@@ -235,15 +226,7 @@ if [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] && [ "$SOURCE_FILTER" != "template" 
     log_info_t msg.list_empty
     exit 0
   fi
-
-  PICKER="$(pnix_search_choose_picker)" || exit 0
-  [ -n "$PICKER" ] || exit 0
-  DISPLAY="$(printf '%s\n' "${DISPLAY_ROWS[@]}" | pnix_search_pick_rows)"
-  SELECTED="$(printf '%s\n' "$DISPLAY" | pnix_ui_flow_select --multi --tool "$PICKER" \
-    --instruction "$(pnix_msg msg.list_pick_instruction)" \
-    --header "$(pnix_msg msg.list_pick_header)" \
-    --preview "${PNIX_ROOT}/bin/pnix-list.sh --preview-pick {}")" || exit 0
-  SELECTED_TSV="$(printf '%s\n' "$SELECTED" | pnix_search_map_selected "$PNIX_LIST_ROWS_FILE")"
+  [ "$PICK_RC" -eq 0 ] || exit 0
   [ -n "$SELECTED_TSV" ] || exit 0
 
   TARGET_NAMES=()
@@ -287,10 +270,11 @@ if [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] && [ "$SOURCE_FILTER" != "template" 
   CHOSEN_ACTION="$ACTION"
   if [ -z "$CHOSEN_ACTION" ]; then
     act_install="$(pnix_msg msg.list_action_install)"
+    act_edit="$(pnix_msg msg.list_action_edit)"
     act_remove="$(pnix_msg msg.list_action_remove)"
     act_remove_unused="$(pnix_msg msg.list_action_remove_unused)"
     act_cancel="$(pnix_msg msg.list_action_cancel)"
-    menu_items=("$act_install" "$act_remove")
+    menu_items=("$act_install" "$act_edit" "$act_remove")
     if [ ${#LOCAL_ARCHIVE_NAMES[@]} -gt 0 ]; then
       menu_items+=("$act_remove_unused")
     fi
@@ -300,6 +284,7 @@ if [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] && [ "$SOURCE_FILTER" != "template" 
       -- "${menu_items[@]}")" || exit 0
     case "$choice" in
       "$act_install") CHOSEN_ACTION="install" ;;
+      "$act_edit") CHOSEN_ACTION="edit" ;;
       "$act_remove") CHOSEN_ACTION="remove" ;;
       "$act_remove_unused") CHOSEN_ACTION="remove-unused" ;;
       *) exit 0 ;;
@@ -309,6 +294,26 @@ if [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] && [ "$SOURCE_FILTER" != "template" 
   if [ "$CHOSEN_ACTION" = "install" ]; then
     rc=0
     pnix_search_install_profiles "$ASSUME_YES" "${TARGET_NAMES[@]}" || rc=$?
+    exit "$rc"
+  fi
+
+  if [ "$CHOSEN_ACTION" = "edit" ]; then
+    edit_bin="${PNIX_EDIT_BIN:-${PNIX_ROOT}/bin/pnix-edit.sh}"
+    rc=0
+    if [ "${#TARGET_NAMES[@]}" -eq 1 ]; then
+      "$edit_bin" "${TARGET_NAMES[0]}" || rc=$?
+    else
+      for name in "${TARGET_NAMES[@]}"; do
+        "$edit_bin" --no-install "$name" || rc=1
+      done
+      if [ "$rc" -eq 0 ] && pnix_is_interactive; then
+        if [ "$ASSUME_YES" -eq 1 ] \
+          || pnix_ui_flow_confirm --default no \
+            --prompt "$(pnix_msg msg.search_install_profiles "${#TARGET_NAMES[@]}")"; then
+          pnix_search_install_profiles 1 "${TARGET_NAMES[@]}" || rc=$?
+        fi
+      fi
+    fi
     exit "$rc"
   fi
 

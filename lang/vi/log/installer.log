@@ -31,7 +31,7 @@ msg.uninstall_invalid_scope_using_user|Lựa chọn '%s' không hợp lệ; dùn
 msg.uninstall_needs_root|Gỡ liên kết toàn hệ thống cần quyền root. Chạy lại bằng sudo, hoặc dùng --user.
 msg.uninstall_prefix_needs_value|--prefix cần một giá trị.
 msg.uninstall_unknown_option|Tùy chọn không hợp lệ '%s'.
-msg.install_fonts_prompt|Cài 2 font Noto Sans đi kèm (Mono + CJK) vào %s để hiển thị chuẩn tiếng Việt, Trung (中文) và Nhật (日本語)?
+msg.install_fonts_prompt|Cài 3 font terminal đi kèm (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono/CJK) vào %s để hiển thị rõ tiếng Việt, Trung (中文) và Nhật (日本語)?
 msg.install_fonts_done|Đã cài %s font vào %s
 msg.install_fonts_none|Không tìm thấy font đi kèm trong %s; bỏ qua bước cài font.
 msg.install_fonts_sha_mismatch|SHA-256 của font không khớp: %s

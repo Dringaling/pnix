@@ -9,6 +9,8 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/msg.sh"
 # shellcheck source=ui.sh
 . "${_pnix_common_dir}/ui.sh"
+# shellcheck source=cli.sh
+. "${_pnix_common_dir}/cli.sh"
 # shellcheck source=header.sh
 . "${_pnix_common_dir}/header.sh"
 # shellcheck source=hook.sh

@@ -69,12 +69,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-if [ "$ASSUME_YES" -eq 1 ] && [ "$ASSUME_NO" -eq 1 ]; then
-  log_warn_t msg.y_yes_assume_yes_no_confirm
-fi
-if [ "$ASSUME_NO" -eq 1 ]; then
-  ASSUME_YES=0
-fi
+pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 if [ "$DO_CORES" -eq 0 ] && [ "$DO_PROFILES" -eq 0 ]; then
   log_err_t msg.self_update_no_repos
   exit 1
@@ -248,15 +243,21 @@ if [ "$PROFILES_CHANGED" -eq 1 ] && [ "$DO_SYNC" -eq 1 ]; then
   local_cached="$(pnix_local_cached_dir)"
   if [ -d "$local_cached" ] \
     && [ -n "$(find "$local_cached" -mindepth 1 -maxdepth 1 -print -quit 2> /dev/null || true)" ]; then
-    if [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
-      || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+    sync_bin="${PNIX_SYNC_BIN:-${PNIX_ROOT}/bin/pnix-profile-sync.sh}"
+    if ! pnix_is_interactive || [ "$ASSUME_NO" -eq 1 ] || [ ! -x "$sync_bin" ]; then
       log_info_t msg.self_update_sync_hint
-    elif pnix_ui_confirm --default no --prompt "$(pnix_msg msg.self_update_sync_confirm)"; then
-      sync_bin="${PNIX_ROOT}/bin/pnix-profile-sync.sh"
-      if [ -x "$sync_bin" ]; then
-        "$sync_bin" --check || true
+    else
+      sync_check_rc=0
+      sync_check_out="$("$sync_bin" --check 2>&1)" || sync_check_rc=$?
+      if [ "$sync_check_rc" -eq 0 ]; then
+        [ "$QUIET" -eq 1 ] || log_info_t msg.self_update_sync_up_to_date
       else
-        log_info_t msg.self_update_sync_hint
+        [ -n "$sync_check_out" ] && printf '%s\n' "$sync_check_out"
+        if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.self_update_sync_confirm)"; then
+          "$sync_bin" || true
+        else
+          log_info_t msg.self_update_sync_hint
+        fi
       fi
     fi
   fi

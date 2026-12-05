@@ -24,6 +24,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/keyword.sh"
 # shellcheck source=../utils/recommend.sh
 . "${PNIX_ROOT}/utils/recommend.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -148,8 +150,24 @@ if [ "$TSV" -eq 1 ] && [ "$NAMES" -eq 1 ]; then
   exit 1
 fi
 if [ ${#PROFILES[@]} -eq 0 ]; then
-  show_help "$(basename "$0")"
-  exit 1
+  if [ "$TSV" -eq 0 ] && [ "$NAMES" -eq 0 ] && [ "$PLAIN" -eq 0 ] \
+    && pnix_is_interactive && pnix_ui_enabled; then
+    if PICKED="$(pnix_pick_profiles --source available --single \
+      --prompt "$(pnix_msg msg.ui_pick_recommend_profile)" \
+      --header "$(pnix_msg msg.list_pick_header)")"; then
+      PROFILES=("$PICKED")
+    else
+      PICK_RC=$?
+      if [ "$PICK_RC" -eq 2 ]; then
+        exit 0
+      fi
+      show_help "$(basename "$0")"
+      exit 1
+    fi
+  else
+    show_help "$(basename "$0")"
+    exit 1
+  fi
 fi
 if [ "$SELECT" -eq 1 ] && ! pnix_ui_capture_enabled; then
   log_err_t msg.recommend_select_needs_ui

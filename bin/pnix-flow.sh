@@ -234,7 +234,7 @@ pnix_flow_update_from_draft() {
 pnix_flow_edit() {
   local name
   name="$(pnix_flow_pick_profile)" || return 1
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$name" || return 1
+  "${PNIX_ROOT}/bin/pnix-edit.sh" --no-install "$name" || return 1
   pnix_cart_add "$name" update || true
   pnix_flow_persist
 }

@@ -138,7 +138,7 @@ prompt_open_editor() {
     return 0
   fi
   pnix_ui_confirm --default yes --prompt "$(pnix_msg msg.ui_open_editor)" || return 0
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$stem" || log_warn_t msg.editor_exited_with_an_error
+  "${PNIX_ROOT}/bin/pnix-edit.sh" --no-install "$stem" || log_warn_t msg.editor_exited_with_an_error
 }
 
 # ------------------------------------------------------------------------------

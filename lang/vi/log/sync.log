@@ -19,3 +19,12 @@ msg.sync_diff_removed|Chỉ có ở local: %s
 msg.sync_invalid_name|Không có profile local: %s
 msg.sync_requires_selection|Chọn tên profile hoặc dùng --all.
 msg.sync_no_profiles|Không có profile local nào.
+msg.sync_nothing_actionable|Không có profile local nào có bản cập nhật mới từ upstream.
+msg.sync_pick_prompt|Chọn profile local để đối chiếu/đồng bộ (Tab: chọn, Enter: xác nhận, Esc: huỷ)
+msg.sync_pick_take_prompt|Chọn profile local muốn cập nhật từ upstream (Tab: chọn, Enter: xác nhận, Esc: huỷ)
+msg.sync_action_header|Chọn hành động đồng bộ cho %s profile đã chọn:
+msg.sync_action_diff|Xem khác biệt (View diff)
+msg.sync_action_take|Lấy bản upstream (kèm backup local)
+msg.sync_action_edit|Sửa bản local (Edit local)
+msg.sync_action_cancel|Huỷ
+msg.sync_reinstall_confirm|Cài lại các profile đang bật vừa cập nhật (%s) ngay bây giờ?

@@ -24,6 +24,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 # shellcheck source=../utils/profile.sh
 . "${PNIX_ROOT}/utils/profile.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -39,12 +41,16 @@ UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 # 3. HELP & ARGUMENTS
 # ------------------------------------------------------------------------------
 SHOW_KEYMAP=true
+NO_INSTALL=0
 TARGET_ARG=""
 
 for arg in "$@"; do
   case "$arg" in
     -n | --no-help)
       SHOW_KEYMAP=false
+      ;;
+    --no-install)
+      NO_INSTALL=1
       ;;
     -h | --help)
       show_help "$(basename "$0")"
@@ -66,9 +72,30 @@ for arg in "$@"; do
   esac
 done
 
+INTERACTIVE=0
+if pnix_is_interactive; then
+  INTERACTIVE=1
+fi
+
 if [ -z "$TARGET_ARG" ]; then
-  show_help "$(basename "$0")"
-  exit 1
+  if [ "$INTERACTIVE" = "1" ] && pnix_ui_enabled; then
+    if PICKED="$(pnix_pick_profiles --source available --single \
+      --prompt "$(pnix_msg msg.ui_pick_edit_profile)" \
+      --header "$(pnix_msg msg.list_pick_header)")"; then
+      TARGET_ARG="$PICKED"
+    else
+      PICK_RC=$?
+      if [ "$PICK_RC" -eq 2 ]; then
+        log_info_t msg.ui_cancelled
+        exit 0
+      fi
+      show_help "$(basename "$0")"
+      exit 1
+    fi
+  else
+    show_help "$(basename "$0")"
+    exit 1
+  fi
 fi
 
 # Read a setting from the environment, then .pnix.local.config, then the default.
@@ -76,49 +103,9 @@ pnix_edit_cfg() {
   pnix_setting "${1:-}" "${2:-}"
 }
 
-INTERACTIVE=0
-if [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
-  if [ "${PNIX_ASSUME_TTY:-0}" = "1" ] || [ -t 0 ]; then
-    INTERACTIVE=1
-  fi
-fi
-
 KEYMAP_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HELP 1)"
 HOOKS_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HOOKS 1)"
 [ "$SHOW_KEYMAP" = true ] || KEYMAP_ENABLED=0
-
-# ------------------------------------------------------------------------------
-# 4. HOOKS HELPER
-# ------------------------------------------------------------------------------
-create_hooks_file() {
-  local conf="$1" hooks="$2" stem template
-  stem="$(pnix_conf_stem "$conf")"
-  template="${PNIX_PROFILES_ROOT}/templates/${PNIX_DISTRO}/pnix-profile-hooks.sh.template"
-  mkdir -p "$(dirname "$hooks")"
-  if [ -f "$template" ]; then
-    cp "$template" "$hooks"
-    sed -i "s|__NAME__|${stem}|g" "$hooks"
-  else
-    cat > "$hooks" << EOF
-# Hooks for the ${stem} profile (sourced by the backend drivers).
-#
-# [settings]
-# Hooks run as the invoking user after the backend finished. They see NAME,
-# PKG_NAME and PKG_VERSION. A non-zero exit aborts the run.
-#
-# [hooks]
-
-# post_install() {
-#   echo "--> POST_INSTALL \${PKG_NAME}"
-# }
-
-# post_remove() {
-#   echo "--> POST_REMOVE \${PKG_NAME}"
-# }
-EOF
-  fi
-  log_info_t msg.created_hooks_file "$hooks"
-}
 
 # ------------------------------------------------------------------------------
 # 5. TARGET RESOLUTION
@@ -161,7 +148,8 @@ else
       TARGET="$(pnix_conf_hooks "$conf")"
       MODE="hooks"
       if [ ! -f "$TARGET" ]; then
-        create_hooks_file "$conf" "$TARGET"
+        pnix_profile_create_hooks "$(pnix_conf_stem "$conf")" "$TARGET"
+        log_info_t msg.created_hooks_file "$TARGET"
       fi
       ;;
     *)
@@ -284,12 +272,17 @@ if [ "$MODE" = "conf" ] && [ "$HOOKS_ENABLED" = "1" ] && [ "$INTERACTIVE" = "1" 
     PROMPT="$(pnix_msg msg.ui_create_hooks)"
   fi
   if pnix_ui_confirm --default no --prompt "$PROMPT"; then
-    exec "${PNIX_ROOT}/bin/pnix-edit.sh" "${STEM}-hooks"
+    HOOKS_ARGS=()
+    [ "$SHOW_KEYMAP" = false ] && HOOKS_ARGS+=(-n)
+    [ "$NO_INSTALL" -eq 1 ] && HOOKS_ARGS+=(--no-install)
+    exec "${PNIX_ROOT}/bin/pnix-edit.sh" "${HOOKS_ARGS[@]}" "${STEM}-hooks"
   fi
 fi
 
-if [ "$MODE" = "hooks" ]; then
-  log_info_t msg.tip_hooks_are_loaded_on_the "$STEM"
+TIP_KEY="msg.tip_run_pnix_install_to_apply"
+[ "$MODE" = "hooks" ] && TIP_KEY="msg.tip_hooks_are_loaded_on_the"
+if [ "$NO_INSTALL" -eq 0 ] && [ "$INTERACTIVE" = "1" ]; then
+  pnix_profile_prompt_install "$STEM" "$TIP_KEY"
 else
-  log_info_t msg.tip_run_pnix_install_to_apply "${STEM}"
+  log_info_t "$TIP_KEY" "$STEM"
 fi
