@@ -12,6 +12,8 @@ set -Eeuo pipefail
 REPO_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PNIX_ROOT="$REPO_DIR"
 export PNIX_ROOT
+PNIX_WORKSPACE_READONLY=1
+export PNIX_WORKSPACE_READONLY
 # shellcheck source=utils/detect.sh
 . "${REPO_DIR}/utils/detect.sh"
 # shellcheck source=utils/common.sh

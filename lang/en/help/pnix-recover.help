@@ -16,18 +16,19 @@ pnix-recover -a [OPTIONS]
 
 | Flag | Description |
 | --- | --- |
-| `-a, --all` | Recover every installed pnix package that lacks a valid snapshot. |
-| `-n, --dry-run` | Print planned snapshot recoveries without modifying disk. |
+| `-a, --all` | Recover every installed pnix package (current, old, or legacy token of your user) that lacks a valid snapshot. |
+| `-n, --dry-run` | Print planned snapshot recoveries (package, token, and `.conf` path) without modifying disk. |
+| `--token <HEX>` | Target one specific 10-hex ownership token (use when multiple old tokens share the same profile name). |
 | `-y, --yes, --assume-yes, --no-confirm` | Recover without prompting per profile (required for non-interactive writes). |
 | `-h, --help` | Show this help. |
 
 ## How it works
 
 - Must run as your normal user.
-- Looks up each profile definition in `local/cached_profiles/<distro>/` first, then upstream `cached_profiles/<distro>/`.
+- Looks up each profile definition in `local/profiles/<distro>/`, `local/cached_profiles/<distro>/`, and upstream `cached_profiles/<distro>/`. On success, prints the package, token, and `.conf` source path used; when missing, lists every checked path and warns if a file sits outside `<distro>/` or in `local/unused/<distro>/`.
 - Moves any corrupted snapshot directory to `broken/<name>.<epoch>/` before writing a fresh sealed (`0500`/`0400`) snapshot marked `ADOPTED=1` with the current profile digest.
 - Never runs hooks and never installs or removes packages.
-- Supports current-token packages (Cases A & F) by default, and old/legacy-token packages owned by you or without `.meta` (Cases B & E) when invoked with `PNIX_TOKEN=<HEX>` (or via `pnix-list`'s `Recover snapshot` action). Never touches packages owned by another user.
+- Automatically covers current-token packages (Cases A & F) and old/legacy-token packages owned by you or without `.meta` (Cases B & E), preferring the current token on name collisions and prompting `--token <HEX>` when multiple old tokens collide on the same profile name. Never touches packages owned by another user (Cases C & D).
 
 ## Examples
 

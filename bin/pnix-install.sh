@@ -118,7 +118,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-pnix_state_prepare || exit 1
+pnix_workspace_ensure || exit 1
 pnix_state_lock || exit 1
 
 if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then

@@ -130,6 +130,12 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+if [ "$DRY_RUN" -eq 1 ]; then
+  pnix_workspace_ensure --best-effort --no-token
+else
+  pnix_workspace_ensure || exit 1
+fi
+
 pnix_cli_resolve_yes_no ASSUME_YES "$ASSUME_NO"
 if [ "$KEEP" -eq 1 ]; then
   PNIX_CONTRIBUTE_KEEP=1

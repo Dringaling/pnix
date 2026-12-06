@@ -72,6 +72,8 @@ for arg in "$@"; do
   esac
 done
 
+pnix_workspace_ensure || exit 1
+
 INTERACTIVE=0
 if pnix_is_interactive; then
   INTERACTIVE=1

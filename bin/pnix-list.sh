@@ -155,6 +155,8 @@ if [ -n "$PREVIEW_ROW" ]; then
   exit $?
 fi
 
+pnix_workspace_ensure --best-effort
+
 case "$SOURCE_FILTER" in
   available | all | enabled | local | cached | template | unused) ;;
   *)
@@ -191,10 +193,6 @@ LIST_MODE="available"
 [ "$ALL_TOKENS" -eq 1 ] && LIST_MODE="all-tokens"
 
 CUR_TOKEN="$(pnix_token 2> /dev/null || true)"
-if [ "$LIST_MODE" = "installed" ] && [ -z "$CUR_TOKEN" ]; then
-  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
-  exit 1
-fi
 if [ "$INSTALLED" -eq 1 ] && [ ! -x "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-list.sh" ]; then
   log_err_t msg.backend_driver_not_found_or_not "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-list.sh"
   exit 1
@@ -232,8 +230,13 @@ if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
     && [ "${PNIX_LIST_FOREIGN_COUNT:-0}" -gt 0 ]; then
     pnix_msg msg.list_other_tokens_note "$PNIX_LIST_FOREIGN_COUNT" >&2
   fi
+  if [ "$NAMES" -eq 0 ] && [ "$PKG_NAMES" -eq 0 ]; then
+    pnix_workspace_warn_flat_dirs
+  fi
   exit 0
 fi
+
+pnix_workspace_warn_flat_dirs
 
 # ------------------------------------------------------------------------------
 # 7. INTERACTIVE PICKER

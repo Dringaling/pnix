@@ -11,6 +11,8 @@ set -Eeuo pipefail
 REPO_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PNIX_ROOT="$REPO_DIR"
 export PNIX_ROOT
+# shellcheck source=utils/detect.sh
+. "${REPO_DIR}/utils/detect.sh"
 # shellcheck source=utils/common.sh
 . "${REPO_DIR}/utils/common.sh"
 pnix_trap_errors
@@ -412,6 +414,13 @@ _setup_local_dir() {
 
 _setup_local_dir
 
+pnix_detect_env > /dev/null 2>&1 || true
+if [ -n "${PNIX_DISTRO:-}" ]; then
+  pnix_workspace_ensure || exit 1
+else
+  pnix_workspace_ensure --best-effort
+fi
+
 if [ "$NO_CONFIGURE" -eq 0 ]; then
   if [ "${#CONFIGURE_ARGS[@]}" -gt 0 ]; then
     PNIX_ROOT="$ACTIVE_CORES" bash "${ACTIVE_CORES}/scripts/install-configure.sh" "${CONFIGURE_ARGS[@]}"
@@ -472,6 +481,9 @@ pnix_msg msg.install_summary_line "Bin:" "$BINDIR"
 pnix_msg msg.install_summary_line "Config:" "$(pnix_config_file 2> /dev/null || printf '%s/pnix/config' "${CONFIG_HOME%/}")"
 pnix_msg msg.install_summary_line "Local:" "$(pnix_local_profiles_root)"
 pnix_msg msg.install_summary_line "State:" "$(pnix_state_dir 2> /dev/null || printf '%s/pnix' "${STATE_HOME%/}")"
+if INSTALLED_TOKEN="$(pnix_token 2> /dev/null || true)" && [ -n "$INSTALLED_TOKEN" ]; then
+  pnix_msg msg.install_summary_line "Token:" "$INSTALLED_TOKEN"
+fi
 pnix_msg msg.install_summary_line "Cache:" "${CACHE_HOME%/}/pnix"
 
 log_info_t msg.install_done "$BINDIR"

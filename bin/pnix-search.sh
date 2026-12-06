@@ -179,6 +179,8 @@ if [ -n "$PREVIEW_ROW" ]; then
   exit 0
 fi
 
+pnix_workspace_ensure --best-effort
+
 if [ -z "$QUERY" ] && [ "$PLAIN" -eq 0 ] && [ "$NAMES" -eq 0 ]; then
   show_help "$(basename "$0")"
   exit 1

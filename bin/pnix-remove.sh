@@ -50,8 +50,6 @@ UNUSED_DIR="$(pnix_local_unused_dir)"
 UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-remove.sh"
 
-mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
-
 # ------------------------------------------------------------------------------
 # 5. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
@@ -115,7 +113,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-pnix_state_prepare || exit 1
+pnix_workspace_ensure --no-token || exit 1
 pnix_state_lock || exit 1
 
 pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
@@ -292,7 +290,7 @@ REMOVED_ANY=0
 
 remove_one() {
   local target_arg="$1"
-  local target_name explicit_conf=false snapshot_dir from_snapshot=false
+  local target_name explicit_conf=false snapshot_dir from_snapshot=false snap_token=""
   local tmp_remove_dir="" conf_file profile_stem profile_entry hooks_file profile_unit
 
   target_name="$(basename "${target_arg%.conf}")"
@@ -315,6 +313,7 @@ remove_one() {
     conf_file="${snapshot_dir}/${target_name}.conf"
     profile_stem="$target_name"
     profile_entry="$(find_entry_by_name "$target_name" || true)"
+    snap_token="$(pnix_snapshot_meta "$snapshot_dir" TOKEN 2> /dev/null || true)"
   elif [ "$NO_CLEANUP" = true ]; then
     package_installed "$target_name" || {
       log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
@@ -378,7 +377,13 @@ EOF
 
   export PNIX_OWNED_CLEANUP=1
   log_info_t msg.removing_profile "${profile_stem}"
-  if ! "$DRIVER" "$conf_file" "${BACKEND_FLAGS[@]}"; then
+  local driver_rc=0
+  if [ "$from_snapshot" = true ] && pnix_token_is_valid "$snap_token"; then
+    PNIX_TOKEN="$snap_token" "$DRIVER" "$conf_file" "${BACKEND_FLAGS[@]}" || driver_rc=$?
+  else
+    "$DRIVER" "$conf_file" "${BACKEND_FLAGS[@]}" || driver_rc=$?
+  fi
+  if [ "$driver_rc" -ne 0 ]; then
     log_err_t msg.backend_failed_for_profile_state_left "${profile_stem}"
     [ -n "$tmp_remove_dir" ] && rm -rf "$tmp_remove_dir"
     return 1

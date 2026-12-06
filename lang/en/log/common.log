@@ -26,12 +26,20 @@ msg.snapshot_backend_mismatch|Snapshot %s belongs to backend %s, not %s
 msg.snapshot_failed|Could not write the profile snapshot for %s
 msg.recover_skip_valid|%s already has a valid snapshot
 msg.recover_not_installed|%s is not installed
+msg.recover_not_installed_token|%s is not installed for token %s
 msg.recover_no_definition|No profile definition found for %s
+msg.recover_searched_header|Searched locations for '%s':
+msg.recover_searched_path|  - %s (not found)
+msg.recover_hint_flat_path|Hint: found profile missing a distro subdirectory at %s; move it to %s
+msg.recover_hint_unused|Hint: found archived profile in unused/: %s (restore it to %s first to recover)
+msg.recover_multi_token|Multiple tokens found for installed profile '%s' (%s); pass --token <HEX> to pick one
+msg.recover_bad_token|Invalid ownership token '%s' (expected 10 lowercase hex characters).
+msg.recover_token_needs_value|--token requires a 10-hex ownership token.
 msg.recover_invalid_definition|The definition for %s is invalid
 msg.recover_owned_conflict|%s declares paths owned by another snapshot
-msg.recover_would|Would rebuild the snapshot for %s from %s
+msg.recover_would|Would rebuild snapshot for %s (package %s, token %s) from %s
 msg.recover_quarantined|Moved the broken snapshot of %s to %s
-msg.recover_done|Rebuilt the snapshot for %s
+msg.recover_done|Rebuilt snapshot for %s (package %s, token %s) from %s
 msg.recover_skipped|Skipped %s
 msg.recover_needs_yes|Pass --yes to recover without prompting
 msg.recover_no_candidates|Nothing to recover
@@ -67,3 +75,4 @@ msg.manifest_shared_path|%s: %s is a shared file; manage it from a hook
 msg.manifest_no_cleanup|%s: hooks create files but neither post_remove/prune nor a declared path exists
 msg.check_profiles_warnings|%s profile(s) valid, %s manifest warning(s)
 msg.readme_missing|README.md not found in %s
+msg.workspace_flat_entry|Found profile entry '%s' directly under %s without a distro directory; move it to %s

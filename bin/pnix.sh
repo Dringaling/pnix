@@ -20,6 +20,8 @@ export PNIX_ROOT
 # ------------------------------------------------------------------------------
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
+# shellcheck source=../utils/detect.sh
+. "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
 
@@ -97,6 +99,8 @@ resolve_readme_file() {
 }
 
 LANG_CODE="$(resolve_readme_lang)"
+pnix_detect_env > /dev/null 2>&1 || true
+pnix_workspace_ensure --best-effort
 README_FILE="$(resolve_readme_file "$LANG_CODE")" || {
   log_err_t msg.readme_missing "$PNIX_ROOT"
   exit 1

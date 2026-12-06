@@ -51,18 +51,9 @@ for arg in "$@"; do
 done
 
 # ------------------------------------------------------------------------------
-# 5. ENSURE WORKSPACE DIRECTORIES EXIST
+# 5. ENSURE WORKSPACE DIRECTORIES AND OWNERSHIP TOKEN EXIST
 # ------------------------------------------------------------------------------
-mkdir -p \
-  "$(pnix_local_cached_dir)" \
-  "$(pnix_local_profiles_dir)" \
-  "$(pnix_local_unused_dir)"
-
-# Create the ownership token once; every package name derives from it.
-if ! pnix_token_ensure > /dev/null; then
-  log_err_t msg.cannot_create_the_ownership_token_in "$(pnix_state_file)"
-  exit 1
-fi
+pnix_workspace_ensure || exit 1
 
 # ------------------------------------------------------------------------------
 # 6. HAND OFF TO BACKEND DRIVER

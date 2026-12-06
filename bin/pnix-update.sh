@@ -75,6 +75,12 @@ if [ "$DO_CORES" -eq 0 ] && [ "$DO_PROFILES" -eq 0 ]; then
   exit 1
 fi
 
+if [ "$CHECK" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
+  pnix_workspace_ensure --best-effort --no-token
+else
+  pnix_workspace_ensure || exit 1
+fi
+
 # ------------------------------------------------------------------------------
 # 4. UPDATE ONE REPOSITORY (git checkout or release tarball)
 # ------------------------------------------------------------------------------

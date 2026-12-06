@@ -25,8 +25,9 @@ pnix_mark_backend_called "$(basename "$0" .sh)"
 PROFILES_DIR="$(pnix_local_profiles_dir)"
 
 # ------------------------------------------------------------------------------
-# 2. HELP
+# 2. HELP & OPTIONS
 # ------------------------------------------------------------------------------
+ALL_TOKENS=0
 TSV=0
 for arg in "$@"; do
   case "$arg" in
@@ -34,42 +35,51 @@ for arg in "$@"; do
       show_help "$(basename "$0")"
       exit 0
       ;;
-    --tsv) TSV=1 ;;
-    --all-tokens) ;;
+    --all-tokens) ALL_TOKENS=1 ;;
+    --tsv)
+      TSV=1
+      ALL_TOKENS=1
+      ;;
   esac
 done
 
-# ------------------------------------------------------------------------------
-# 3. TABLE HEADER
-# ------------------------------------------------------------------------------
-[ "$TSV" -eq 1 ] || printf "%-20s %-14s %-10s %-6s %-40s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
-[ "$TSV" -eq 1 ] || printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
+CUR_TOKEN=""
+if [ "$ALL_TOKENS" -eq 1 ]; then
+  CUR_TOKEN="$(pnix_token 2> /dev/null || true)"
+else
+  CUR_TOKEN="$(pnix_token)" || {
+    log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
+    exit 1
+  }
+fi
 
 # ------------------------------------------------------------------------------
-# 4. INDEX PROFILES ONCE, THEN MATCH AGAINST THE INSTALLED DATABASE
+# 3. INDEX PROFILES ONCE, THEN MATCH AGAINST THE INSTALLED DATABASE
 # ------------------------------------------------------------------------------
 declare -A PROFILE_VERSION=() PROFILE_DESC=() PROFILE_DEPS=()
-while IFS= read -r conf; do
-  [ -n "$conf" ] || continue
-  [ -e "$conf" ] || continue
-  NAME=""
-  VERSION=""
-  DESC=""
-  DEPS=""
-  . "$conf" 2> /dev/null || true
-  [ -n "${NAME:-}" ] || continue
-  pkg_name="$(pnix_pkg_name "$NAME" 2> /dev/null || true)"
-  [ -n "$pkg_name" ] || continue
-  PROFILE_VERSION["$pkg_name"]="${VERSION:-1.0}"
-  PROFILE_DESC["$pkg_name"]="${DESC:-}"
-  if [ -n "${DEPS:-}" ]; then
-    PROFILE_DEPS["$pkg_name"]="$(printf '%s\n' "$DEPS" \
-      | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
-      | wc -w)"
-  else
-    PROFILE_DEPS["$pkg_name"]=0
-  fi
-done < <(pnix_profile_confs "$PROFILES_DIR")
+if [ -n "$CUR_TOKEN" ]; then
+  while IFS= read -r conf; do
+    [ -n "$conf" ] || continue
+    [ -e "$conf" ] || continue
+    NAME=""
+    VERSION=""
+    DESC=""
+    DEPS=""
+    . "$conf" 2> /dev/null || true
+    [ -n "${NAME:-}" ] || continue
+    pkg_name="$(pnix_pkg_name "$NAME" "$CUR_TOKEN" 2> /dev/null || true)"
+    [ -n "$pkg_name" ] || continue
+    PROFILE_VERSION["$pkg_name"]="${VERSION:-1.0}"
+    PROFILE_DESC["$pkg_name"]="${DESC:-}"
+    if [ -n "${DEPS:-}" ]; then
+      PROFILE_DEPS["$pkg_name"]="$(printf '%s\n' "$DEPS" \
+        | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
+        | wc -w)"
+    else
+      PROFILE_DEPS["$pkg_name"]=0
+    fi
+  done < <(pnix_profile_confs "$PROFILES_DIR")
+fi
 
 declare -A INSTALLED=()
 while IFS=$'\t' read -r name state; do
@@ -77,25 +87,94 @@ while IFS=$'\t' read -r name state; do
   [ "$state" = "ii" ] && [ -n "$name" ] && INSTALLED["$name"]=1
 done < <(dpkg-query -W -f='${Package}\t${db:Status-Abbrev}\n' 2> /dev/null || true)
 
+OTHER_TOKEN_COUNT=0
+ROW_NAMES=() ROW_PROFILES=() ROW_OWNER_UIDS=() ROW_OWNER_USERS=() ROW_OWNERS=()
+ROW_TOKENS=() ROW_STATUS=() ROW_VER=() ROW_DEPS=() ROW_DESC=()
+MAX_NAME_W=20
+[ "$ALL_TOKENS" -eq 1 ] && MAX_NAME_W=24
+MAX_OWNER_W=12
+
 while IFS= read -r pkg_name; do
   [ -n "$pkg_name" ] || continue
-  pnix_pkg_name_matches "$pkg_name" || continue
   pnix_stage_parent "$pkg_name" > /dev/null && continue
 
-  if [[ -v INSTALLED["$pkg_name"] ]]; then
-    status="Active"
-  else
-    status="Unregistered"
+  if [ "$ALL_TOKENS" -eq 1 ]; then
+    pnix_pkg_name_matches "$pkg_name" any || continue
+    tok="$(pnix_pkg_token_from_name "$pkg_name" 2> /dev/null || printf '?')"
+    owner_uid="$(pnix_pkg_meta_get "$pkg_name" OWNER_UID 2> /dev/null || true)"
+    owner_user="$(pnix_pkg_meta_get "$pkg_name" OWNER_USER 2> /dev/null || true)"
+    if [ -n "$owner_uid" ]; then
+      owner_label="${owner_user:-?}(${owner_uid})"
+    else
+      owner_label="?"
+    fi
+    if [[ -v INSTALLED["$pkg_name"] ]]; then
+      status="Active"
+    else
+      status="Unregistered"
+    fi
+    ROW_NAMES+=("$pkg_name")
+    ROW_PROFILES+=("$(pnix_pkg_meta_get "$pkg_name" PROFILE 2> /dev/null || pnix_pkg_profile_from_name "$pkg_name" 2> /dev/null || true)")
+    ROW_OWNER_UIDS+=("$owner_uid")
+    ROW_OWNER_USERS+=("$owner_user")
+    ROW_OWNERS+=("$owner_label")
+    ROW_TOKENS+=("$tok")
+    ROW_STATUS+=("$status")
+    ROW_VER+=("${PROFILE_VERSION[$pkg_name]:-?}")
+    ROW_DEPS+=("${PROFILE_DEPS[$pkg_name]:--}")
+    ROW_DESC+=("${PROFILE_DESC[$pkg_name]:-}")
+    [ "${#pkg_name}" -gt "$MAX_NAME_W" ] && MAX_NAME_W="${#pkg_name}"
+    [ "${#owner_label}" -gt "$MAX_OWNER_W" ] && MAX_OWNER_W="${#owner_label}"
+  elif pnix_pkg_name_matches "$pkg_name"; then
+    if [[ -v INSTALLED["$pkg_name"] ]]; then
+      status="Active"
+    else
+      status="Unregistered"
+    fi
+    ROW_NAMES+=("$pkg_name")
+    ROW_STATUS+=("$status")
+    ROW_VER+=("${PROFILE_VERSION[$pkg_name]:-?}")
+    ROW_DEPS+=("${PROFILE_DEPS[$pkg_name]:-0}")
+    ROW_DESC+=("${PROFILE_DESC[$pkg_name]:-}")
+    [ "${#pkg_name}" -gt "$MAX_NAME_W" ] && MAX_NAME_W="${#pkg_name}"
+  elif pnix_pkg_name_matches "$pkg_name" any; then
+    OTHER_TOKEN_COUNT=$((OTHER_TOKEN_COUNT + 1))
   fi
-  if [ "$TSV" -eq 1 ]; then
-    tsv_status="installed"
-    [ "$status" = "Active" ] || tsv_status="unregistered"
-    tsv_prof="$(pnix_pkg_profile_from_name "$pkg_name" 2> /dev/null || true)"
-    tsv_tok="$(pnix_pkg_token_from_name "$pkg_name" 2> /dev/null || true)"
-    printf '%s\t%s\t%s\t-\t-\t%s\n' "$pkg_name" "${tsv_prof:--}" "${tsv_tok:--}" "$tsv_status"
-    continue
-  fi
-  printf "%-20s %-14s %-10s %-6s %-40s\n" \
-    "$pkg_name" "$status" "${PROFILE_VERSION[$pkg_name]:-?}" \
-    "${PROFILE_DEPS[$pkg_name]:-0}" "${PROFILE_DESC[$pkg_name]:-}"
 done < <(apt-mark showmanual 2> /dev/null || true)
+
+if [ "$TSV" -eq 1 ]; then
+  for i in "${!ROW_NAMES[@]}"; do
+    if [ "${ROW_STATUS[$i]}" = "Active" ]; then
+      tsv_status="installed"
+    else
+      tsv_status="unregistered"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "${ROW_NAMES[$i]}" "${ROW_PROFILES[$i]:--}" "${ROW_TOKENS[$i]:--}" \
+      "${ROW_OWNER_UIDS[$i]:--}" "${ROW_OWNER_USERS[$i]:--}" "$tsv_status"
+  done
+  exit 0
+fi
+
+if [ "$ALL_TOKENS" -eq 1 ]; then
+  printf "%-${MAX_NAME_W}s  %-${MAX_OWNER_W}s  %-10s  %-12s  %-10s  %-4s  %s\n" \
+    "NAME" "OWNER" "TOKEN" "STATUS" "VERSION" "DEPS" "DESC"
+  printf "%-${MAX_NAME_W}s  %-${MAX_OWNER_W}s  %-10s  %-12s  %-10s  %-4s  %s\n" \
+    "----" "-----" "-----" "------" "-------" "----" "----"
+  for i in "${!ROW_NAMES[@]}"; do
+    printf "%-${MAX_NAME_W}s  %-${MAX_OWNER_W}s  %-10s  %-12s  %-10s  %-4s  %s\n" \
+      "${ROW_NAMES[$i]}" "${ROW_OWNERS[$i]}" "${ROW_TOKENS[$i]}" \
+      "${ROW_STATUS[$i]}" "${ROW_VER[$i]}" "${ROW_DEPS[$i]}" "${ROW_DESC[$i]}"
+  done
+else
+  printf "%-${MAX_NAME_W}s  %-14s  %-10s  %-6s  %s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
+  printf "%-${MAX_NAME_W}s  %-14s  %-10s  %-6s  %s\n" "----" "------" "-------" "----" "----"
+  for i in "${!ROW_NAMES[@]}"; do
+    printf "%-${MAX_NAME_W}s  %-14s  %-10s  %-6s  %s\n" \
+      "${ROW_NAMES[$i]}" "${ROW_STATUS[$i]}" "${ROW_VER[$i]}" "${ROW_DEPS[$i]}" "${ROW_DESC[$i]}"
+  done
+fi
+
+if [ "$ALL_TOKENS" -eq 0 ] && [ "$OTHER_TOKEN_COUNT" -gt 0 ]; then
+  pnix_msg msg.list_other_tokens_note "$OTHER_TOKEN_COUNT" >&2
+fi

@@ -34,8 +34,6 @@ CACHED_DIR="$(pnix_local_cached_dir)"
 UNUSED_DIR="$(pnix_local_unused_dir)"
 UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 
-mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
-
 # ------------------------------------------------------------------------------
 # 3. PARSE ARGUMENTS
 # ------------------------------------------------------------------------------
@@ -117,7 +115,12 @@ if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
 fi
 
-pnix_state_prepare || exit 1
+if [ "$DRY_RUN" = true ]; then
+  pnix_workspace_ensure --best-effort --no-token
+  pnix_state_prepare || exit 1
+else
+  pnix_workspace_ensure --no-token || exit 1
+fi
 pnix_state_lock || exit 1
 
 # The ownership token determines every profile package name. Without a

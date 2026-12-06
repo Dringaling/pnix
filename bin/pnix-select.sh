@@ -76,6 +76,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+pnix_workspace_ensure --best-effort
+
 case "$SRC_FILTER" in
   all | catalog | profiles | installed) ;;
   *)

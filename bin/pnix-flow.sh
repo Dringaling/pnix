@@ -73,6 +73,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+pnix_workspace_ensure --best-effort
+
 case "$LIMIT" in
   '' | *[!0-9]* | 0)
     log_err_t msg.flow_bad_limit "$LIMIT"

@@ -16,18 +16,19 @@ pnix-recover -a [OPTIONS]
 
 | Cờ | Mô tả |
 | --- | --- |
-| `-a, --all` | Khôi phục toàn bộ gói pnix đã cài chưa có snapshot hợp lệ. |
-| `-n, --dry-run` | Chỉ in kế hoạch khôi phục, không ghi lên đĩa. |
+| `-a, --all` | Khôi phục toàn bộ gói pnix (cả token hiện tại lẫn `old-token`/`legacy-token` của bạn) chưa có snapshot hợp lệ. |
+| `-n, --dry-run` | Chỉ in kế hoạch khôi phục (gói, token và đường dẫn `.conf`), không ghi lên đĩa. |
+| `--token <HEX>` | Chỉ định đích danh một ownership token 10-hex (dùng khi nhiều token cũ trùng tên profile). |
 | `-y, --yes, --assume-yes, --no-confirm` | Khôi phục không hỏi từng profile (bắt buộc khi chạy tự động). |
 | `-h, --help` | Hiển thị hướng dẫn này. |
 
 ## Cách hoạt động
 
 - Phải chạy bằng người dùng thường.
-- Tìm định nghĩa profile ở `local/cached_profiles/<distro>/` trước, sau đó tới upstream `cached_profiles/<distro>/`.
+- Tìm định nghĩa profile theo thứ tự `local/profiles/<distro>/`, `local/cached_profiles/<distro>/`, rồi upstream `cached_profiles/<distro>/`. Khi thành công sẽ in rõ tên gói, token và đường dẫn `.conf` nguồn; khi thiếu định nghĩa sẽ liệt kê mọi đường dẫn đã tìm và gợi ý nếu file bị thiếu `<distro>/` hoặc nằm trong `local/unused/<distro>/`.
 - Di chuyển snapshot hỏng sang `broken/<name>.<epoch>/` trước khi ghi snapshot niêm phong mới (`0500`/`0400`) đánh dấu `ADOPTED=1` kèm digest hiện tại.
 - Không bao giờ chạy hook và không cài hay gỡ gói nào.
-- Mặc định hỗ trợ gói thuộc token hiện tại (nhóm A & F), và hỗ trợ khôi phục gói token cũ/legacy của bạn hoặc chưa có `.meta` (nhóm B & E) khi truyền `PNIX_TOKEN=<HEX>` (hoặc qua hành động `Khôi phục snapshot` trong `pnix-list`). Không tác động tới gói thuộc người dùng khác.
+- Tự động hỗ trợ cả gói token hiện tại (nhóm A & F) lẫn gói token cũ/legacy của bạn hoặc chưa có `.meta` (nhóm B & E), ưu tiên token hiện tại khi trùng tên và nhắc dùng `--token <HEX>` nếu nhiều token cũ trùng nhau. Không tác động tới gói thuộc người dùng khác (nhóm C & D).
 
 ## Ví dụ
 

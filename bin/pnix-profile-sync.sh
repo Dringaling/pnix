@@ -72,6 +72,12 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+if [ "$CHECK" -eq 1 ] || [ "$DIFF" -eq 1 ]; then
+  pnix_workspace_ensure --best-effort --no-token
+else
+  pnix_workspace_ensure || exit 1
+fi
+
 pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 sync_status_label() {

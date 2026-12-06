@@ -64,6 +64,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+pnix_workspace_ensure --best-effort
+
 case "$CMD" in
   list)
     file="$(pnix_cart_file 2> /dev/null || true)"

@@ -132,6 +132,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+if [ "$DRY_RUN" -eq 1 ]; then
+  pnix_workspace_ensure --best-effort --no-token
+else
+  pnix_workspace_ensure || exit 1
+fi
+
 NAME="${POSITIONAL[0]:-}"
 if [ -z "$NAME" ]; then
   if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then

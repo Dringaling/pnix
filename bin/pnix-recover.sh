@@ -22,6 +22,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/list.sh
+. "${PNIX_ROOT}/utils/list.sh"
 # shellcheck source=../utils/profile-picker.sh
 . "${PNIX_ROOT}/utils/profile-picker.sh"
 
@@ -42,6 +44,8 @@ fi
 # ------------------------------------------------------------------------------
 # 4. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
+ENV_TOKEN="${PNIX_TOKEN:-}"
+OPT_TOKEN=""
 DO_ALL=false
 DRY_RUN=false
 ASSUME_YES=false
@@ -65,8 +69,21 @@ while [[ $# -gt 0 ]]; do
       ASSUME_YES=true
       shift
       ;;
+    --token)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.recover_token_needs_value
+        exit 1
+      }
+      OPT_TOKEN="$2"
+      shift 2
+      ;;
+    --token=*)
+      OPT_TOKEN="${1#--token=}"
+      shift
+      ;;
     --)
       shift
+      POSITIONAL+=("$@")
       break
       ;;
     -*)
@@ -80,36 +97,82 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-pnix_state_prepare || exit 1
-pnix_state_lock || exit 1
-
-TOKEN="$(pnix_token)" || {
-  log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
+if [ -n "$OPT_TOKEN" ] && ! pnix_token_is_valid "$OPT_TOKEN"; then
+  log_err_t msg.recover_bad_token "$OPT_TOKEN"
   exit 1
-}
+fi
+EXPLICIT_TOKEN="${OPT_TOKEN:-${ENV_TOKEN:-}}"
 
+if [ "$DRY_RUN" = true ]; then
+  pnix_workspace_ensure --best-effort --no-token
+  if pnix_state_prepare > /dev/null 2>&1; then
+    pnix_state_lock || exit 1
+  fi
+else
+  pnix_workspace_ensure || exit 1
+  pnix_state_lock || exit 1
+fi
+
+pnix_workspace_warn_flat_dirs
+
+LOCAL_PROFILES="$(pnix_local_profiles_dir)"
 LOCAL_CACHED="$(pnix_local_cached_dir)"
+LOCAL_UNUSED="$(pnix_local_unused_dir)"
 UPSTREAM_CACHED="$(pnix_upstream_cached_dir)"
 
-INSTALLED_LIST="$(mktemp "${TMPDIR:-/tmp}/pnix-recover-XXXXXX")"
 CAND_FILE=""
-trap 'rm -f "$INSTALLED_LIST" "${CAND_FILE:-}"' EXIT
+trap 'rm -f "${CAND_FILE:-}"' EXIT
 
-# Print the profile names of installed pnix metapackages.
-installed_profile_names() {
-  local pkg prefix="pnix-${TOKEN}-"
-  "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null \
-    | while IFS= read -r pkg; do
+declare -A INSTALLED_TOK=() INSTALLED_MULTI=() INSTALLED_ALL=()
+
+# Collect installed own/legacy pnix packages (A, F, B, E; always excludes C/D).
+collect_installed_profiles() {
+  local cur_tok pkg name tok status
+  cur_tok="${EXPLICIT_TOKEN:-$(pnix_token 2> /dev/null || true)}"
+
+  if [ -n "$cur_tok" ]; then
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] || continue
       case "$pkg" in
-        "$prefix"*) printf '%s\n' "${pkg#"$prefix"}" ;;
+        "pnix-${cur_tok}-"*)
+          name="${pkg#"pnix-${cur_tok}-"}"
+          [ -n "$name" ] || continue
+          INSTALLED_TOK["$name"]="$cur_tok"
+          INSTALLED_ALL["$name"]=1
+          ;;
       esac
-    done
+    done < <(PNIX_TOKEN="$cur_tok" "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)
+  fi
+
+  [ -z "$EXPLICIT_TOKEN" ] || return 0
+
+  while IFS=$'\t' read -r _ status _ name tok _ _ _ _ _ _ _; do
+    [ -n "$name" ] || continue
+    case "$status" in
+      old-token | legacy-token) ;;
+      *) continue ;;
+    esac
+    [ -n "$tok" ] && [ "$tok" != "-" ] || continue
+    # Current-token packages (A/F) take priority over B/E sharing the same name.
+    if [ -n "${INSTALLED_TOK[$name]:-}" ] && [ "${INSTALLED_TOK[$name]}" = "$cur_tok" ]; then
+      continue
+    fi
+    if [ -z "${INSTALLED_TOK[$name]:-}" ]; then
+      INSTALLED_TOK["$name"]="$tok"
+      INSTALLED_ALL["$name"]=1
+    elif [ "${INSTALLED_TOK[$name]}" != "$tok" ]; then
+      case " ${INSTALLED_MULTI[$name]:-${INSTALLED_TOK[$name]}} " in
+        *" $tok "*) ;;
+        *) INSTALLED_MULTI["$name"]="${INSTALLED_MULTI[$name]:-${INSTALLED_TOK[$name]}} $tok" ;;
+      esac
+    fi
+  done < <(pnix_list_unified_rows "$PNIX_DISTRO" "available" "0" "" "installed" 2> /dev/null || true)
 }
 
 # Print installed snapshot names that fail validation.
 broken_snapshot_names() {
   local root dir
-  root="$(pnix_state_distro_dir)/installed"
+  root="$(pnix_state_distro_dir 2> /dev/null || true)/installed"
   [ -d "$root" ] || return 0
   for dir in "$root"/*; do
     [ -d "$dir" ] || continue
@@ -117,7 +180,19 @@ broken_snapshot_names() {
   done
 }
 
-installed_profile_names > "$INSTALLED_LIST"
+# Print installed profile names whose snapshot is missing or invalid.
+invalid_installed_names() {
+  local name installed
+  for name in "${!INSTALLED_ALL[@]}"; do
+    installed="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
+    if [ -z "$installed" ] || [ ! -d "$installed" ] \
+      || ! pnix_snapshot_validate "$installed" > /dev/null 2>&1; then
+      printf '%s\n' "$name"
+    fi
+  done
+}
+
+collect_installed_profiles
 
 CANDIDATES=()
 if [ ${#POSITIONAL[@]} -gt 0 ]; then
@@ -127,7 +202,9 @@ elif [ "$DO_ALL" = true ]; then
     [ -n "$name" ] && CANDIDATES+=("$name")
   done < <(
     {
-      cat "$INSTALLED_LIST"
+      for name in "${!INSTALLED_ALL[@]}"; do
+        printf '%s\n' "$name"
+      done
       broken_snapshot_names
     } | LC_ALL=C sort -u
   )
@@ -135,12 +212,12 @@ else
   if pnix_ui_enabled; then
     while IFS= read -r name; do
       [ -n "$name" ] && CANDIDATES+=("$name")
-    done < <(broken_snapshot_names)
-    if [ ${#CANDIDATES[@]} -eq 0 ]; then
-      while IFS= read -r name; do
-        [ -n "$name" ] && CANDIDATES+=("$name")
-      done < <(cat "$INSTALLED_LIST")
-    fi
+    done < <(
+      {
+        broken_snapshot_names
+        invalid_installed_names
+      } | LC_ALL=C sort -u
+    )
     if [ ${#CANDIDATES[@]} -gt 0 ]; then
       CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-recover-cands.XXXXXX")"
       printf '%s\n' "${CANDIDATES[@]}" > "$CAND_FILE"
@@ -168,21 +245,58 @@ if [ "$DRY_RUN" != true ] && [ "$ASSUME_YES" != true ]; then
   fi
 fi
 
+# Explain every directory/file checked when a profile definition cannot be found.
+report_missing_definition() {
+  local name="$1" local_root dir cand
+  local -A seen_dir=()
+  local_root="$(pnix_local_profiles_root)"
+  log_err_t msg.recover_no_definition "$name"
+  log_err_t msg.recover_searched_header "$name"
+  for dir in "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED"; do
+    [ -n "$dir" ] && [ -z "${seen_dir[$dir]:-}" ] || continue
+    seen_dir["$dir"]=1
+    log_err_t msg.recover_searched_path "${dir}/${name}/${name}.conf"
+    log_err_t msg.recover_searched_path "${dir}/${name}.conf"
+  done
+  for dir in "${local_root}/cached_profiles" "${local_root}/profiles"; do
+    if [ -d "${dir}/${name}" ]; then
+      log_warn_t msg.recover_hint_flat_path "${dir}/${name}" "${dir}/${PNIX_DISTRO}/${name}"
+    elif [ -f "${dir}/${name}.conf" ]; then
+      log_warn_t msg.recover_hint_flat_path "${dir}/${name}.conf" "${dir}/${PNIX_DISTRO}/${name}.conf"
+    fi
+  done
+  for cand in "${LOCAL_UNUSED}/${name}/${name}.conf" "${LOCAL_UNUSED}/${name}.conf"; do
+    if [ -f "$cand" ]; then
+      log_warn_t msg.recover_hint_unused "$cand" "$LOCAL_CACHED"
+      break
+    fi
+  done
+}
+
 # Rebuild one snapshot from the current profile definition.
 recover_one() {
-  local name="$1" conf installed broken_root pkg
+  local name="$1" conf installed broken_root pkg pkg_tok
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
   if [ -d "$installed" ] && pnix_snapshot_validate "$installed" > /dev/null 2>&1; then
     log_info_t msg.recover_skip_valid "$name"
     return 0
   fi
-  if ! grep -Fxq -- "$name" "$INSTALLED_LIST"; then
-    log_warn_t msg.recover_not_installed "$name"
+  if [ -n "${INSTALLED_MULTI[$name]:-}" ]; then
+    log_err_t msg.recover_multi_token "$name" "${INSTALLED_MULTI[$name]}"
+    return 1
+  fi
+  pkg_tok="${INSTALLED_TOK[$name]:-}"
+  if [ -z "$pkg_tok" ]; then
+    if [ -n "$EXPLICIT_TOKEN" ]; then
+      log_warn_t msg.recover_not_installed_token "$name" "$EXPLICIT_TOKEN"
+    else
+      log_warn_t msg.recover_not_installed "$name"
+    fi
     return 0
   fi
-  conf="$(pnix_resolve_conf "$name" "" "$LOCAL_CACHED" "$UPSTREAM_CACHED" || true)"
+  conf="$(pnix_resolve_conf "$name" "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED" || true)"
   if [ -z "$conf" ]; then
-    log_err_t msg.recover_no_definition "$name"
+    report_missing_definition "$name"
     return 1
   fi
   if ! pnix_conf_validate "$conf"; then
@@ -193,8 +307,9 @@ recover_one() {
     log_err_t msg.recover_owned_conflict "$name"
     return 1
   fi
+  pkg="$(pnix_pkg_name "$name" "$pkg_tok")" || return 1
   if [ "$DRY_RUN" = true ]; then
-    log_info_t msg.recover_would "$name" "$conf"
+    log_info_t msg.recover_would "$name" "$pkg" "$pkg_tok" "$conf"
     return 0
   fi
   if [ "$ASSUME_YES" != true ]; then
@@ -211,8 +326,7 @@ recover_one() {
     mv "$installed" "${broken_root}/${name}.$(date +%s)" || return 1
     log_info_t msg.recover_quarantined "$name" "$broken_root"
   fi
-  pkg="$(pnix_pkg_name "$name" "$TOKEN")" || return 1
-  pnix_snapshot_write "$conf" "$pkg" "$TOKEN" 1 || {
+  pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1 || {
     log_err_t msg.snapshot_failed "$name"
     return 1
   }
@@ -220,7 +334,7 @@ recover_one() {
     log_err_t msg.snapshot_failed "$name"
     return 1
   }
-  log_info_t msg.recover_done "$name"
+  log_info_t msg.recover_done "$name" "$pkg" "$pkg_tok" "$conf"
   return 0
 }
 

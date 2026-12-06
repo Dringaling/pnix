@@ -26,12 +26,20 @@ msg.snapshot_backend_mismatch|Bản chụp %s thuộc backend %s, không phải 
 msg.snapshot_failed|Không ghi được bản chụp profile cho %s
 msg.recover_skip_valid|%s đã có bản chụp hợp lệ
 msg.recover_not_installed|%s chưa được cài
+msg.recover_not_installed_token|%s chưa được cài với token %s
 msg.recover_no_definition|Không tìm thấy định nghĩa profile cho %s
+msg.recover_searched_header|Đã tìm định nghĩa cho '%s' tại các vị trí sau (đều không thấy):
+msg.recover_searched_path|  - %s (không có)
+msg.recover_hint_flat_path|Gợi ý: phát hiện profile nằm thiếu thư mục distro tại %s; hãy chuyển vào %s
+msg.recover_hint_unused|Gợi ý: phát hiện profile đang lưu trữ trong unused/: %s (khôi phục về %s trước nếu muốn dùng lại)
+msg.recover_multi_token|Tìm thấy nhiều token cho profile đã cài '%s' (%s); hãy truyền --token <HEX> để chọn một
+msg.recover_bad_token|Token sở hữu '%s' không hợp lệ (cần đúng 10 ký tự hex viết thường).
+msg.recover_token_needs_value|--token cần một token sở hữu gồm 10 ký tự hex.
 msg.recover_invalid_definition|Định nghĩa của %s không hợp lệ
 msg.recover_owned_conflict|%s khai báo đường dẫn thuộc bản chụp khác
-msg.recover_would|Sẽ dựng lại bản chụp cho %s từ %s
+msg.recover_would|Sẽ dựng lại bản chụp cho %s (gói %s, token %s) từ %s
 msg.recover_quarantined|Đã chuyển bản chụp hỏng của %s sang %s
-msg.recover_done|Đã dựng lại bản chụp cho %s
+msg.recover_done|Đã dựng lại bản chụp cho %s (gói %s, token %s) từ %s
 msg.recover_skipped|Đã bỏ qua %s
 msg.recover_needs_yes|Thêm --yes để khôi phục mà không hỏi
 msg.recover_no_candidates|Không có gì để khôi phục
@@ -67,3 +75,4 @@ msg.manifest_shared_path|%s: %s là file dùng chung; hãy quản lý bằng hoo
 msg.manifest_no_cleanup|%s: hook tạo file nhưng không có post_remove/prune hay đường dẫn khai báo
 msg.check_profiles_warnings|%s profile hợp lệ, %s cảnh báo manifest
 msg.readme_missing|Không tìm thấy README.md trong %s
+msg.workspace_flat_entry|Phát hiện mục profile '%s' nằm trực tiếp dưới %s thiếu thư mục distro; hãy chuyển vào %s
