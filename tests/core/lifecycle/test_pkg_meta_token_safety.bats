@@ -41,51 +41,6 @@ write_meta() {
 		"$pkg" "$prof" "$tok" "$uid" "$user" "$created" "2025-01-02T00:00:00Z" "void"
 }
 
-@test "pkg-meta: xbpsix-install packs isolated .meta files for main package and PRE_DEPS stages" {
-	unset PNIX_TOKEN
-	unset PNIX_STATE_FILE
-	local tok
-	tok="$(pnix_token_ensure)"
-	export PNIX_TOKEN="$tok"
-
-	mkdir -p "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/staged"
-	cat >"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/staged/staged.conf" <<'EOF'
-NAME="staged"
-VERSION="1.0_1"
-DESC="staged test"
-PRE_DEPS="
-  repo-a
-  ---
-  repo-b
-"
-DEPS="curl"
-EOF
-
-	export MOCK_CREATE_META_LOG="$BATS_TEST_TMPDIR/create-meta.log"
-	run "$PNIX_ROOT/drivers/xbps/xbpsix-install.sh" "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/staged/staged.conf"
-	[ "$status" -eq 0 ]
-
-	local main_pkg="pnix-${tok}-staged"
-	[ -f "$PNIX_PKG_META_DIR/${main_pkg}.meta" ]
-	[ -f "$PNIX_PKG_META_DIR/${main_pkg}-r1.meta" ]
-	[ -f "$PNIX_PKG_META_DIR/${main_pkg}-r2.meta" ]
-
-	# Each xbps-create destdir contained exactly 1 .meta file
-	[ "$(wc -l <"$MOCK_CREATE_META_LOG")" -eq 3 ]
-	! grep -v ':1$' "$MOCK_CREATE_META_LOG"
-
-	[ "$(pnix_pkg_meta_get "$main_pkg" SCHEMA)" = "1" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" PROFILE)" = "staged" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" TOKEN)" = "$tok" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" OWNER_UID)" = "1001" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" OWNER_USER)" = "userb" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" TOKEN_CREATED)" = "2023-11-14T22:13:20Z" ]
-	[ "$(pnix_pkg_meta_get "$main_pkg" DISTRO)" = "void" ]
-	[ "$(pnix_pkg_meta_get "${main_pkg}-r1" STAGE)" = "1" ]
-	[ "$(pnix_pkg_meta_get "${main_pkg}-r1" PARENT)" = "$main_pkg" ]
-	[ "$(pnix_pkg_meta_get "${main_pkg}-r2" STAGE)" = "2" ]
-}
-
 @test "pkg-meta: pnix_pkg_meta_get never sources or executes shell syntax in values" {
 	local marker="$BATS_TEST_TMPDIR/pwned"
 	mkdir -p "$PNIX_PKG_META_DIR"

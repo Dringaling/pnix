@@ -131,18 +131,22 @@ Tests may override them per case (e.g. `PNIX_EDITOR`, `PNIX_ASSUME_TTY`).
 ## Running split test suites
 
 `tests/` is split into `tests/core/<group>/` (`lib`, `lifecycle`, `discovery`,
-`overlay`, `hooks`, `ui`, `lang`) and `tests/profiles/<name>/`, routed by
-`scripts/test-runner.sh`:
+`overlay`, `hooks`, `ui`, `lang`), `tests/drivers/<backend>/` (`xbps`, `apt`,
+`pacman`), and `tests/profiles/<distro>/<name>/`, routed by
+`scripts/test-runner.sh` (`utils/detect.sh` auto-detects host distro/backend):
 
-- `make tests` — run core suite first, then profile static checks & profile suites.
+- `make tests` — run core suite, all 3 drivers (`xbps`, `apt`, `pacman`), and all distro static checks & profile suites.
+- `make test-host` — run core suite, detected host driver, and detected host distro profiles.
 - `make test-cores` — run all `tests/core/` suites.
 - `make test-core <group|suite>` — run a core group (e.g. `ui`) or single suite (e.g. `recover`, `test_ui`).
-- `make test-profiles` — run `check-profiles.sh`, `catalog-check.sh`, and all `tests/profiles/` suites.
-- `make test-profile <name>` — run `check-profiles.sh` and BATS tests for `<name>` (positional or `TARGET=<name>`).
+- `make test-drivers [backend|all]` — run detected host driver by default, `all` (`ALL=1`) for all 3, or named backend.
+- `make test-driver <backend>` — run a specific driver suite (`xbps`, `apt`, `pacman`, positional or `DRIVER=<name>`).
+- `make test-profiles [distro|all]` — run `check-profiles.sh --distro`, `catalog-check.sh --distro`, and BATS suites for detected host distro by default (`all` / `ALL=1` checks all distros).
+- `make test-profile [<distro>/]<name>` — run `check-profiles.sh --distro` and BATS tests for `<name>` in current or explicit distro.
 
 ## Test dependencies
 
-The suite needs `bats`. `tests/profiles/tmux/test_profile_tmux.bats` also requires `zsh`
+The suite needs `bats`. `tests/profiles/void/tmux/test_profile_tmux.bats` also requires `zsh`
 (5.9.2 tested) because it runs the generated rc menu in both Bash and Zsh; the
 test fails with a clear message when `zsh` is missing. One test creates a Unix
 socket with `python3`; it is skipped when `python3` is not installed.

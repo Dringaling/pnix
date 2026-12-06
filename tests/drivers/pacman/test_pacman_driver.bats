@@ -1,0 +1,286 @@
+#!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pacman backend driver tests: PKGBUILD, PRE_DEPS, query, update, force, and arch init.
+
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
+setup() {
+	pnix_test_setup
+	export HOME="$BATS_TEST_TMPDIR/home"
+	mkdir -p "$HOME"
+	export PNIX_LANG=en
+	export PNIX_UI=plain
+	export PNIX_NO_PROMPT=1
+	export PNIX_FORCE_DISTRO=arch
+	export PNIX_FORCE_BACKEND=pacman
+	export PNIX_NO_SELF_UPDATE_CHECK=1
+	# shellcheck source=../../utils/common.sh
+	source "$PNIX_ROOT/utils/common.sh"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
+}
+
+make_conf() {
+	local path="$1" name="${2:-app}" deps="${3:-}"
+	if [ -n "$deps" ]; then
+		cat >"$path" <<EOF
+NAME=$name
+VERSION="1.0"
+DESC="test profile"
+DEPS="$deps"
+TAGS="pnix"
+EOF
+	else
+		cat >"$path" <<EOF
+NAME=$name
+VERSION="1.0"
+DESC="demo desc"
+DEPS="
+  foo
+  bar>=2.0
+  # comment
+  baz
+"
+TAGS="pnix metapackage"
+LICENSE="MPL-2.0"
+EOF
+	fi
+}
+
+make_profile() {
+	local distro="$1" name="$2"
+	local dir="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/${distro}/${name}"
+	mkdir -p "$dir"
+	cat >"${dir}/${name}.conf" <<EOF
+NAME="${name}"
+VERSION="1.0_1"
+DESC="Test profile ${name}"
+DEPS="pkg-${name}"
+TAGS="test"
+EOF
+}
+
+make_arch_template() {
+	mkdir -p "$PNIX_ROOT/templates/arch"
+	cat >"$PNIX_ROOT/templates/arch/pnix-profile.conf.template" <<'EOF'
+NAME="__NAME__"
+VERSION="9.9"
+DESC="from template"
+DEPS="
+  foo
+"
+TAGS="pnix metapackage"
+ARCH="any"
+EOF
+}
+
+run_pacman() {
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$1"
+}
+
+@test "pacman: PKGBUILD normalizes DEPS and writes metadata" {
+	make_conf "$WORK/app.conf"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local pkgbuild="$BATS_TEST_TMPDIR/PKGBUILD.pnix-deadbeef00-app"
+	[ -f "$pkgbuild" ]
+	grep -q '^pkgname=pnix-deadbeef00-app$' "$pkgbuild"
+	grep -q '^pkgver=1.0.1700000000$' "$pkgbuild"
+	grep -q '^depends=(foo bar>=2.0 baz)$' "$pkgbuild"
+	grep -q "^license=('MPL-2.0')$" "$pkgbuild"
+	grep -q "^groups=('pnix-deadbeef00')$" "$pkgbuild"
+	grep -q 'pacman -U --noconfirm .*pnix-deadbeef00-app-1.0.1700000000-1-any.pkg.tar.zst' \
+		"$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "pacman: PRE_DEPS stages normalize and install first" {
+	cat >"$WORK/app.conf" <<'EOF'
+NAME=app
+VERSION="1.0"
+DESC="demo desc"
+DEPS="main-dep"
+PRE_DEPS="
+  repo-a
+  ---
+  repo-b>=2.0
+"
+TAGS="pnix"
+EOF
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local base="$BATS_TEST_TMPDIR" args="$BATS_TEST_TMPDIR/backend-args" r1 r2 main
+	grep -q '^depends=(repo-a)$' "$base/PKGBUILD.pnix-deadbeef00-app-r1"
+	grep -q '^depends=(repo-b>=2.0)$' "$base/PKGBUILD.pnix-deadbeef00-app-r2"
+	grep -q '^depends=(main-dep)$' "$base/PKGBUILD.pnix-deadbeef00-app"
+	r1=$(grep -n 'pacman -U --noconfirm .*pnix-deadbeef00-app-r1-1.0.1700000000-1-any.pkg.tar.zst' "$args" | cut -d: -f1)
+	r2=$(grep -n 'pacman -U --noconfirm .*pnix-deadbeef00-app-r2-1.0.1700000000-1-any.pkg.tar.zst' "$args" | cut -d: -f1)
+	main=$(grep -n 'pacman -U --noconfirm .*pnix-deadbeef00-app-1.0.1700000000-1-any.pkg.tar.zst' "$args" | cut -d: -f1)
+	[ -n "$r1" ] && [ -n "$r2" ] && [ -n "$main" ]
+	[ "$r1" -lt "$r2" ]
+	[ "$r2" -lt "$main" ]
+}
+
+@test "pacman: unchanged profile is skipped on the second run" {
+	make_conf "$WORK/app.conf"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local before
+	before="$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")"
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+	[ "$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+}
+
+@test "pacman: --no-hooks is consumed, not forwarded" {
+	make_conf "$WORK/app.conf"
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" --no-hooks "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "query pacman: --installed prints name and version" {
+	local stub="$BATS_TEST_TMPDIR/qbin"
+	mkdir -p "$stub"
+	cat >"$stub/pacman" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  -Q) printf 'foo 1.0-1\nbar 2.0-1\n' ;;
+  *) exit 1 ;;
+esac
+EOF
+	chmod +x "$stub/pacman"
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/pacman/pacmanix-query.sh" --installed
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = $'foo\t1.0-1' ]
+	[ "${lines[1]}" = $'bar\t2.0-1' ]
+}
+
+@test "query pacman: --manual uses pacman -Qeq" {
+	local stub="$BATS_TEST_TMPDIR/qbin"
+	mkdir -p "$stub"
+	cat >"$stub/pacman" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = "-Qeq" ] || exit 1
+printf 'foo\n'
+EOF
+	chmod +x "$stub/pacman"
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/pacman/pacmanix-query.sh" --manual
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "foo" ]
+}
+
+@test "query pacman: unknown mode exits non-zero" {
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-query.sh" --bad
+	[ "$status" -ne 0 ]
+}
+
+@test "update: pacman uses pacman -Syu" {
+	make_conf "$WORK/app.conf" app "dep-a dep-b"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	local before after
+	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
+	PNIX_UPDATE=1 run "$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	after="$BATS_TEST_TMPDIR/after"
+	tail -n +$((before + 1)) "$BATS_TEST_TMPDIR/backend-args" >"$after"
+	! grep -q 'makepkg' "$after"
+	grep -q 'pacman -Syu --noconfirm' "$after"
+}
+
+@test "force-reinstall: pacman bypasses up-to-date skip and runs pacman -U" {
+	make_profile arch archapp
+	run "$PNIX_ROOT/bin/pnix-install.sh" archapp
+	[ "$status" -eq 0 ]
+	local rec ver
+	rec="$(pnix_record_get "pnix-deadbeef00-archapp")"
+	ver="${rec#* }"
+
+	rm -f "$BATS_TEST_TMPDIR/backend-args"
+	export MOCK_INSTALLED="pnix-deadbeef00-archapp"
+	export MOCK_PKG_VERSION="${ver}"
+	run "$PNIX_ROOT/bin/pnix-install.sh" -f archapp
+	[ "$status" -eq 0 ]
+	grep -q -- 'pacman -U --noconfirm ' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "list backend: pacman indexes profiles once and uses the installed set" {
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	make_conf "$PNIX_ROOT/profiles/arch/foo.conf" foo "a b"
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	[ "$status" -eq 0 ]
+	[[ "$output" == *" foo "* ]]
+	[[ "$output" == *"installed"* ]]
+	[[ "$output" == *"2"* ]]
+}
+
+@test "why backend: pacman uses one installed query" {
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	make_conf "$PNIX_ROOT/profiles/arch/devtools.conf" devtools "gcc"
+	export MOCK_INSTALLED="pnix-deadbeef00-devtools"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Active"* ]]
+}
+
+@test "init arch: missing template fails without creating a profile" {
+	rm -rf "$PNIX_ROOT/templates/arch"
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-init.sh" -o myapp.conf
+	[ "$status" -ne 0 ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/arch/myapp" ]
+	[[ "$output" == *"pnix-profile.conf.template"* ]]
+	[[ "$output" == *"templates/arch"* ]]
+}
+
+@test "init arch: template is used and ARCH is any" {
+	make_arch_template
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-init.sh" -o myapp.conf
+	[ "$status" -eq 0 ]
+	local conf="$PNIX_ROOT/cached_profiles/arch/myapp/myapp.conf"
+	[ -f "$conf" ]
+	grep -q '^VERSION="9.9"' "$conf"
+	grep -q '^ARCH="any"' "$conf"
+}
+
+@test "pacman ownership: refuses Case D install and Case C/D remove with root pacman hint" {
+	export PNIX_FAKE_UID=1001
+	export PNIX_FAKE_USER=userb
+	cat >"$WORK/shared.conf" <<EOF
+NAME=shared
+VERSION="1.0"
+DESC="shared"
+DEPS="curl"
+pre_install() { touch "$BATS_TEST_TMPDIR/pac_inst_hook"; }
+pre_remove() { touch "$BATS_TEST_TMPDIR/pac_rm_hook"; }
+EOF
+	export MOCK_INSTALLED="pnix-deadbeef00-shared"
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-shared"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-shared.meta" \
+		pnix-deadbeef00-shared shared deadbeef00 1000 usera \
+		"2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$WORK/shared.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/pac_inst_hook" ]
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	[[ "$output" == *"pacman -Rn --noconfirm pnix-deadbeef00-shared"* ]]
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-remove.sh" "$WORK/shared.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/pac_rm_hook" ]
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	[[ "$output" == *"pacman -Rn --noconfirm pnix-deadbeef00-shared"* ]]
+}

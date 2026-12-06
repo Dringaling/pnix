@@ -29,18 +29,20 @@ pnix_trap_errors
 
 usage() {
   cat << 'HELP'
-Usage: catalog-check.sh [--strict]
+Usage: catalog-check.sh [--strict] [--distro <name>]
 
 Validate catalog/<distro>-catalog.tsv and catalog/keyword-map.tsv files under
 PNIX_PROFILES_ROOT.
 
 Options:
-  --strict   Fail when no catalog files are found.
-  -h, --help Show this help.
+  --strict         Fail when no catalog files are found.
+  --distro <name>  Validate only <name>-catalog.tsv plus shared keyword/recommend TSVs.
+  -h, --help       Show this help.
 HELP
 }
 
 STRICT=0
+DISTRO=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h | --help)
@@ -51,6 +53,18 @@ while [ "$#" -gt 0 ]; do
       STRICT=1
       shift
       ;;
+    --distro)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.list_missing_value "--distro"
+        exit 1
+      }
+      DISTRO="$2"
+      shift 2
+      ;;
+    --distro=*)
+      DISTRO="${1#*=}"
+      shift
+      ;;
     *)
       log_err_t msg.unknown_option "$1"
       exit 1
@@ -58,9 +72,23 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+if [ -n "$DISTRO" ]; then
+  case "$DISTRO" in
+    */* | *..*)
+      log_err_t msg.state_distro_invalid "$DISTRO"
+      exit 1
+      ;;
+  esac
+fi
+
 CATALOG_DIR="${PNIX_PROFILES_ROOT}/catalog"
 shopt -s nullglob
-FILES=("${CATALOG_DIR}"/*-catalog.tsv)
+if [ -n "$DISTRO" ]; then
+  FILES=("${CATALOG_DIR}/${DISTRO}-catalog.tsv")
+  [ -f "${FILES[0]}" ] || FILES=()
+else
+  FILES=("${CATALOG_DIR}"/*-catalog.tsv)
+fi
 shopt -u nullglob
 
 if [ ${#FILES[@]} -eq 0 ]; then
@@ -109,7 +137,7 @@ if [ -f "$RECOMMEND_FILE" ]; then
     rec_count="$(printf '%s\n' "$rec_rows" | wc -l)"
   fi
   log_info_t msg.recommend_checked "$RECOMMEND_FILE" "$rec_count"
-  if [ "$STRICT" -eq 1 ]; then
+  if [ "$STRICT" -eq 1 ] && [ -z "$DISTRO" ]; then
     while IFS=$'\t' read -r _ _ target_kind target _ _; do
       [ -n "$target" ] || continue
       case "$target_kind" in

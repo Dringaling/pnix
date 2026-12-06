@@ -5,27 +5,38 @@
 
 _TEST_CMD := $(firstword $(MAKECMDGOALS))
 
-ifneq ($(filter test-core test-profile,$(_TEST_CMD)),)
+ifneq ($(filter test-core test-drivers test-driver test-profiles test-profile,$(_TEST_CMD)),)
 _POS_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
-.PHONY: test-core test-profile $(_POS_ARGS)
+.PHONY: test-core test-drivers test-driver test-profiles test-profile $(_POS_ARGS)
 
 test-core:
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh core $(TARGET) $(_POS_ARGS)
 
+test-drivers:
+	@PNIX_ROOT=$(CURDIR) $(if $(ALL),ALL="$(ALL)") $(if $(DRIVER),DRIVER="$(DRIVER)") $(if $(TARGET),DRIVER="$(TARGET)") $(CURDIR)/scripts/test-runner.sh drivers $(_POS_ARGS)
+
+test-driver:
+	@PNIX_ROOT=$(CURDIR) $(if $(DRIVER),DRIVER="$(DRIVER)") $(if $(TARGET),DRIVER="$(TARGET)") $(CURDIR)/scripts/test-runner.sh driver $(_POS_ARGS)
+
+test-profiles:
+	@PNIX_ROOT=$(CURDIR) $(if $(ALL),ALL="$(ALL)") $(if $(DISTRO),DISTRO="$(DISTRO)") $(if $(TARGET),DISTRO="$(TARGET)") $(CURDIR)/scripts/test-runner.sh profiles $(_POS_ARGS)
+
 test-profile:
-	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh profile $(TARGET) $(_POS_ARGS)
+	@PNIX_ROOT=$(CURDIR) $(if $(DISTRO),DISTRO="$(DISTRO)") $(CURDIR)/scripts/test-runner.sh profile $(TARGET) $(_POS_ARGS)
 
 $(foreach arg,$(sort $(_POS_ARGS)),$(eval $(arg):;@:))
 else
-.PHONY: all install uninstall tests test-cores test-profiles lint configure check-profiles
+.PHONY: all install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
 
 all:
 	@echo "Dùng 'make install' để cài pnix cho người dùng hiện tại (chuẩn XDG)"
 	@echo "Dùng 'make uninstall' để gỡ bỏ"
 	@echo "Dùng 'make configure' để chọn lại ngôn ngữ và editor"
-	@echo "Dùng 'make tests' để chạy toàn bộ bộ test (core + profiles)"
+	@echo "Dùng 'make tests' để chạy toàn bộ bộ test (core + mọi driver + mọi distro profile)"
+	@echo "Dùng 'make test-host' để chạy nhanh bộ test cho đúng máy hiện tại (core + driver máy + profile distro máy)"
 	@echo "Dùng 'make test-cores' hoặc 'make test-core <nhóm|suite>' để chạy test core"
-	@echo "Dùng 'make test-profiles' hoặc 'make test-profile <tên>' để chạy test profile"
+	@echo "Dùng 'make test-drivers [backend|all]' hoặc 'make test-driver <backend>' để chạy test driver"
+	@echo "Dùng 'make test-profiles [distro|all]' hoặc 'make test-profile [<distro>/]<tên>' để chạy test profile"
 
 configure:
 	@PNIX_ROOT=$(CURDIR) bash $(CURDIR)/scripts/install-configure.sh
@@ -33,11 +44,17 @@ configure:
 tests:
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh all
 
+test-host:
+	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh host
+
 test-cores:
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh cores
 
+test-drivers:
+	@PNIX_ROOT=$(CURDIR) $(if $(ALL),ALL="$(ALL)") $(if $(DRIVER),DRIVER="$(DRIVER)") $(CURDIR)/scripts/test-runner.sh drivers
+
 test-profiles:
-	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh profiles
+	@PNIX_ROOT=$(CURDIR) $(if $(ALL),ALL="$(ALL)") $(if $(DISTRO),DISTRO="$(DISTRO)") $(CURDIR)/scripts/test-runner.sh profiles
 
 check-profiles:
 	@scripts/check-profiles.sh

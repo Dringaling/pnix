@@ -1,0 +1,302 @@
+#!/usr/bin/env bats
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# apt backend driver tests: equivs control, PRE_DEPS, query, update, force, and debian init.
+
+load helper
+
+setup_file() {
+	pnix_test_purge_leftovers
+	pnix_test_snapshot_repo
+}
+
+setup() {
+	pnix_test_setup
+	export HOME="$BATS_TEST_TMPDIR/home"
+	mkdir -p "$HOME"
+	export PNIX_LANG=en
+	export PNIX_UI=plain
+	export PNIX_NO_PROMPT=1
+	export PNIX_FORCE_DISTRO=debian
+	export PNIX_FORCE_BACKEND=apt
+	export PNIX_NO_SELF_UPDATE_CHECK=1
+	# shellcheck source=../../utils/common.sh
+	source "$PNIX_ROOT/utils/common.sh"
+}
+
+teardown() {
+	pnix_test_assert_clean_repo
+}
+
+make_conf() {
+	local path="$1" name="${2:-app}" deps="${3:-}"
+	if [ -n "$deps" ]; then
+		cat >"$path" <<EOF
+NAME=$name
+VERSION="1.0"
+DESC="test profile"
+DEPS="$deps"
+TAGS="pnix"
+EOF
+	else
+		cat >"$path" <<EOF
+NAME=$name
+VERSION="1.0"
+DESC="demo desc"
+DEPS="
+  foo
+  bar>=2.0
+  # comment
+  baz
+"
+TAGS="pnix metapackage"
+LICENSE="MPL-2.0"
+EOF
+	fi
+}
+
+make_profile() {
+	local distro="$1" name="$2"
+	local dir="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/${distro}/${name}"
+	mkdir -p "$dir"
+	cat >"${dir}/${name}.conf" <<EOF
+NAME="${name}"
+VERSION="1.0_1"
+DESC="Test profile ${name}"
+DEPS="pkg-${name}"
+TAGS="test"
+EOF
+}
+
+make_debian_template() {
+	mkdir -p "$PNIX_ROOT/templates/debian"
+	cat >"$PNIX_ROOT/templates/debian/pnix-profile.conf.template" <<'EOF'
+NAME="__NAME__"
+VERSION="9.9"
+DESC="from template"
+DEPS="
+  foo
+"
+TAGS="pnix metapackage"
+ARCH="all"
+EOF
+}
+
+run_apt() {
+	run "$PNIX_ROOT/drivers/apt/aptix-install.sh" "$1"
+}
+
+@test "apt: control normalizes DEPS to commas and has no License field" {
+	make_conf "$WORK/app.conf"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local control="$BATS_TEST_TMPDIR/apt-control.pnix-deadbeef00-app"
+	[ -f "$control" ]
+	grep -q '^Package: pnix-deadbeef00-app$' "$control"
+	grep -q '^Version: 1.0.1700000000$' "$control"
+	grep -q '^Depends: foo,bar>=2.0,baz$' "$control"
+	grep -q '^Section: pnix-deadbeef00$' "$control"
+	! grep -q '^License:' "$control"
+	grep -q 'apt-get install -y .*pnix-deadbeef00-app_1.0.1700000000_all.deb' \
+		"$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "apt: PRE_DEPS stages produce their own control files and install first" {
+	cat >"$WORK/app.conf" <<'EOF'
+NAME=app
+VERSION="1.0"
+DESC="demo desc"
+DEPS="main-dep"
+PRE_DEPS="
+  repo-a
+  ---
+  repo-b>=2.0
+"
+TAGS="pnix"
+EOF
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local base="$BATS_TEST_TMPDIR" args="$BATS_TEST_TMPDIR/backend-args" r1 r2 main
+	[ -f "$base/apt-control.pnix-deadbeef00-app-r1" ]
+	[ -f "$base/apt-control.pnix-deadbeef00-app-r2" ]
+	[ -f "$base/apt-control.pnix-deadbeef00-app" ]
+	grep -q '^Depends: repo-a$' "$base/apt-control.pnix-deadbeef00-app-r1"
+	grep -q '^Depends: repo-b>=2.0$' "$base/apt-control.pnix-deadbeef00-app-r2"
+	grep -q '^Depends: main-dep$' "$base/apt-control.pnix-deadbeef00-app"
+	r1=$(grep -n 'apt-get install -y .*pnix-deadbeef00-app-r1_1.0.1700000000_all.deb' "$args" | cut -d: -f1)
+	r2=$(grep -n 'apt-get install -y .*pnix-deadbeef00-app-r2_1.0.1700000000_all.deb' "$args" | cut -d: -f1)
+	main=$(grep -n 'apt-get install -y .*pnix-deadbeef00-app_1.0.1700000000_all.deb' "$args" | cut -d: -f1)
+	[ -n "$r1" ] && [ -n "$r2" ] && [ -n "$main" ]
+	[ "$r1" -lt "$r2" ]
+	[ "$r2" -lt "$main" ]
+}
+
+@test "apt: unchanged profile is skipped on the second run" {
+	make_conf "$WORK/app.conf"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local before
+	before="$(grep -c '^\(equivs-build\|apt-get install\)' "$BATS_TEST_TMPDIR/backend-args")"
+	export MOCK_PKG_VERSION="1.0.1700000000"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"up to date"* ]]
+	[ "$(grep -c '^\(equivs-build\|apt-get install\)' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+}
+
+@test "apt: --no-hooks is consumed, not forwarded" {
+	make_conf "$WORK/app.conf"
+	run "$PNIX_ROOT/drivers/apt/aptix-install.sh" --no-hooks "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q -- '--no-hooks' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "query apt: --installed keeps only installed packages" {
+	local stub="$BATS_TEST_TMPDIR/qbin"
+	mkdir -p "$stub"
+	cat >"$stub/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+printf 'foo\t1.0-1\tii \n'
+printf 'removed\t2.0-1\trc \n'
+EOF
+	chmod +x "$stub/dpkg-query"
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/apt/aptix-query.sh" --installed
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = $'foo\t1.0-1' ]
+	[ "${#lines[@]}" -eq 1 ]
+}
+
+@test "query apt: --manual uses apt-mark" {
+	local stub="$BATS_TEST_TMPDIR/qbin"
+	mkdir -p "$stub"
+	cat >"$stub/apt-mark" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = "showmanual" ] || exit 1
+printf 'foo\nbar\n'
+EOF
+	chmod +x "$stub/apt-mark"
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/apt/aptix-query.sh" --manual
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "foo" ]
+	[ "${lines[1]}" = "bar" ]
+}
+
+@test "query apt: unknown mode exits non-zero" {
+	run "$PNIX_ROOT/drivers/apt/aptix-query.sh" --bad
+	[ "$status" -ne 0 ]
+}
+
+@test "update: apt uses apt-get update and upgrade" {
+	make_conf "$WORK/app.conf" app "dep-a dep-b"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	local before after
+	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
+	PNIX_UPDATE=1 run "$PNIX_ROOT/drivers/apt/aptix-install.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	after="$BATS_TEST_TMPDIR/after"
+	tail -n +$((before + 1)) "$BATS_TEST_TMPDIR/backend-args" >"$after"
+	! grep -q 'equivs-build' "$after"
+	grep -q 'apt-get update -y' "$after"
+	grep -q 'apt-get upgrade -y' "$after"
+}
+
+@test "force-reinstall: apt passes --reinstall and bypasses up-to-date skip" {
+	make_profile debian debapp
+	run "$PNIX_ROOT/bin/pnix-install.sh" debapp
+	[ "$status" -eq 0 ]
+	local rec ver
+	rec="$(pnix_record_get "pnix-deadbeef00-debapp")"
+	ver="${rec#* }"
+
+	rm -f "$BATS_TEST_TMPDIR/backend-args"
+	export MOCK_INSTALLED="pnix-deadbeef00-debapp"
+	export MOCK_PKG_VERSION="${ver}"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --force debapp
+	[ "$status" -eq 0 ]
+	grep -q -- 'apt-get install -y --reinstall ' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "list backend: apt indexes profiles once and uses the installed set" {
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	make_conf "$PNIX_ROOT/profiles/debian/foo.conf" foo "a b"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	[ "$status" -eq 0 ]
+	[[ "$output" == *" foo "* ]]
+	[[ "$output" == *"installed"* ]]
+	[[ "$output" == *"test profile"* ]]
+	[[ "$output" == *"2"* ]]
+}
+
+@test "why backend: apt uses one installed query" {
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	make_conf "$PNIX_ROOT/profiles/debian/devtools.conf" devtools "gcc"
+	export MOCK_INSTALLED="pnix-deadbeef00-devtools"
+	run "$PNIX_ROOT/bin/pnix-why.sh" gcc
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Active"* ]]
+}
+
+@test "init debian: missing template fails without creating a profile" {
+	rm -rf "$PNIX_ROOT/templates/debian"
+	run "$PNIX_ROOT/drivers/apt/aptix-init.sh" -o myapp.conf
+	[ "$status" -ne 0 ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/debian/myapp" ]
+	[[ "$output" == *"pnix-profile.conf.template"* ]]
+	[[ "$output" == *"templates/debian"* ]]
+}
+
+@test "init debian: template is used and ARCH is all" {
+	make_debian_template
+	run "$PNIX_ROOT/drivers/apt/aptix-init.sh" -o myapp.conf
+	[ "$status" -eq 0 ]
+	local conf="$PNIX_ROOT/cached_profiles/debian/myapp/myapp.conf"
+	[ -f "$conf" ]
+	grep -q '^VERSION="9.9"' "$conf"
+	grep -q '^ARCH="all"' "$conf"
+}
+
+@test "init debian: generated profile builds with Architecture: all" {
+	make_debian_template
+	run "$PNIX_ROOT/drivers/apt/aptix-init.sh" -o myapp.conf
+	[ "$status" -eq 0 ]
+	local conf="$PNIX_ROOT/cached_profiles/debian/myapp/myapp.conf"
+	run "$PNIX_ROOT/drivers/apt/aptix-install.sh" "$conf"
+	[ "$status" -eq 0 ]
+	local control="$BATS_TEST_TMPDIR/apt-control.pnix-deadbeef00-myapp"
+	[ -f "$control" ]
+	grep -q '^Architecture: all$' "$control"
+}
+
+@test "apt ownership: refuses Case D install and Case C/D remove with root apt-get hint" {
+	export PNIX_FAKE_UID=1001
+	export PNIX_FAKE_USER=userb
+	cat >"$WORK/shared.conf" <<EOF
+NAME=shared
+VERSION="1.0"
+DESC="shared"
+DEPS="curl"
+pre_install() { touch "$BATS_TEST_TMPDIR/apt_inst_hook"; }
+pre_remove() { touch "$BATS_TEST_TMPDIR/apt_rm_hook"; }
+EOF
+	export MOCK_INSTALLED="pnix-deadbeef00-shared"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-shared"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-shared.meta" \
+		pnix-deadbeef00-shared shared deadbeef00 1000 usera \
+		"2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "debian"
+
+	run "$PNIX_ROOT/drivers/apt/aptix-install.sh" "$WORK/shared.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/apt_inst_hook" ]
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	[[ "$output" == *"apt-get purge -y pnix-deadbeef00-shared"* ]]
+
+	run "$PNIX_ROOT/drivers/apt/aptix-remove.sh" "$WORK/shared.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$BATS_TEST_TMPDIR/apt_rm_hook" ]
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	[[ "$output" == *"apt-get purge -y pnix-deadbeef00-shared"* ]]
+}

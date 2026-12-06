@@ -307,38 +307,3 @@ EOF
 	new_args "$before" >"$after"
 	grep -q 'xbps-install -Suy' "$after"
 }
-
-@test "update: apt uses apt-get update and upgrade" {
-	make_conf "$WORK/app.conf" app
-	run env PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		"$PNIX_ROOT/drivers/apt/aptix-install.sh" "$WORK/app.conf"
-	[ "$status" -eq 0 ]
-	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
-	local before after
-	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
-	run env PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt PNIX_UPDATE=1 \
-		"$PNIX_ROOT/drivers/apt/aptix-install.sh" "$WORK/app.conf"
-	[ "$status" -eq 0 ]
-	after="$BATS_TEST_TMPDIR/after"
-	new_args "$before" >"$after"
-	! grep -q 'equivs-build' "$after"
-	grep -q 'apt-get update -y' "$after"
-	grep -q 'apt-get upgrade -y' "$after"
-}
-
-@test "update: pacman uses pacman -Syu" {
-	make_conf "$WORK/app.conf" app
-	run env PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		"$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$WORK/app.conf"
-	[ "$status" -eq 0 ]
-	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
-	local before after
-	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
-	run env PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman PNIX_UPDATE=1 \
-		"$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$WORK/app.conf"
-	[ "$status" -eq 0 ]
-	after="$BATS_TEST_TMPDIR/after"
-	new_args "$before" >"$after"
-	! grep -q 'makepkg' "$after"
-	grep -q 'pacman -Syu --noconfirm' "$after"
-}

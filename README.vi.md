@@ -288,15 +288,18 @@ pnix được phát hành qua 3 repository công khai (đều dùng Git SHA-256)
 Chạy từ thư mục gốc repository:
 
 ```sh
-make tests                       # chạy toàn bộ bộ test (core + kiểm tra & test profiles)
-make test-cores                  # chỉ chạy bộ test core BATS
-make test-core <nhóm|suite>      # chạy 1 nhóm core (ui, hooks, ...) hoặc 1 suite (recover)
-make test-profiles               # kiểm tra profile/catalog + tất cả suite của profile
-make test-profile <tên>          # kiểm tra và chạy test riêng cho 1 profile (vd: tmux)
-make lint                        # shfmt -w ., shellcheck -x, kiểm tra trung lập frontend
-scripts/msg-tool.sh check        # kiểm tra đồng bộ key log EN/VI và cấu trúc thư mục help tập trung
-make check-profiles              # kiểm tra manifest profile và quy tắc văn bản thuần
-tests/cleanup.sh --dry-run       # xác nhận không còn file tạm sót lại
+make tests                         # chạy toàn bộ (core + mọi driver + mọi distro profile)
+make test-host                     # chạy nhanh cho đúng máy hiện tại (core + driver máy + distro máy)
+make test-cores                    # chỉ chạy bộ test core BATS
+make test-core <nhóm|suite>        # chạy 1 nhóm core (ui, hooks, ...) hoặc 1 suite (recover)
+make test-drivers [backend|all]    # chạy driver máy (mặc định), chỉ định (apt/pacman) hoặc all
+make test-driver <backend>         # chạy riêng 1 driver (xbps, apt, pacman)
+make test-profiles [distro|all]    # kiểm tra & test profile theo distro máy (mặc định) hoặc all
+make test-profile [<distro>/]<tên> # kiểm tra & test riêng 1 profile (vd: tmux hoặc void/tmux)
+make lint                          # shfmt -w ., shellcheck -x, kiểm tra trung lập frontend
+scripts/msg-tool.sh check          # kiểm tra đồng bộ key log EN/VI và cấu trúc thư mục help tập trung
+make check-profiles                # kiểm tra manifest profile và quy tắc văn bản thuần
+tests/cleanup.sh --dry-run         # xác nhận không còn file tạm sót lại
 ```
 
 ## Tài liệu & nhật ký thay đổi

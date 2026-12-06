@@ -16,7 +16,59 @@ export PNIX_ROOT
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
 
-target="${1:-${PNIX_PROFILES_ROOT:-}}"
+_usage() {
+  cat << 'HELP'
+Usage: check-profiles.sh [--distro <name>] [target]
+
+Validate cached_profiles/<distro>/<name>/ and local/cached_profiles/<distro>/<name>/.
+HELP
+}
+
+DISTRO=""
+target=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h | --help)
+      _usage
+      exit 0
+      ;;
+    --distro)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.list_missing_value "--distro"
+        exit 1
+      }
+      DISTRO="$2"
+      shift 2
+      ;;
+    --distro=*)
+      DISTRO="${1#*=}"
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      log_err_t msg.unknown_option "$1"
+      exit 1
+      ;;
+    *)
+      target="$1"
+      shift
+      ;;
+  esac
+done
+
+if [ -n "$DISTRO" ]; then
+  case "$DISTRO" in
+    */* | *..*)
+      log_err_t msg.state_distro_invalid "$DISTRO"
+      exit 1
+      ;;
+  esac
+fi
+
+target="${target:-${1:-${PNIX_PROFILES_ROOT:-}}}"
 [ -n "$target" ] || {
   log_err_t msg.check_profiles_root_missing "(empty)"
   exit 1
@@ -140,7 +192,13 @@ pnix_manifest_check() {
 count=0
 bad=0
 for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
-  [ -d "$base" ] || continue
+  scan_dir="$base"
+  depth=2
+  if [ -n "$DISTRO" ]; then
+    scan_dir="${base}/${DISTRO}"
+    depth=1
+  fi
+  [ -d "$scan_dir" ] || continue
   while IFS= read -r -d '' dir; do
     if pnix_profile_validate "$dir"; then
       count=$((count + 1))
@@ -149,7 +207,7 @@ for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
       log_err_t msg.check_profiles_invalid "$dir"
       bad=1
     fi
-  done < <(find "$base" -mindepth 2 -maxdepth 2 -type d -print0 | LC_ALL=C sort -z)
+  done < <(find "$scan_dir" -mindepth "$depth" -maxdepth "$depth" -type d -print0 | LC_ALL=C sort -z)
 done
 
 if [ "$bad" -ne 0 ]; then

@@ -111,31 +111,6 @@ tty_env() {
 	export PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_NO_SELF_UPDATE_CHECK=1
 }
 
-@test "force-reinstall: xbps -f/--force bypasses up-to-date skip, passes -f and preserves -- flags" {
-	make_profile void demo
-	run "$PNIX_ROOT/bin/pnix-install.sh" demo
-	[ "$status" -eq 0 ]
-	local rec ver
-	rec="$(pnix_record_get "pnix-deadbeef00-demo")"
-	ver="${rec#* }"
-
-	# Without --force, unchanged profile is skipped.
-	rm -f "$BATS_TEST_TMPDIR/backend-args"
-	export MOCK_INSTALLED="pnix-deadbeef00-demo"
-	export MOCK_PKG_VERSIONS="pnix-deadbeef00-demo=${ver}"
-	run "$PNIX_ROOT/bin/pnix-install.sh" demo
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"is up to date"* ]]
-	[ ! -f "$BATS_TEST_TMPDIR/backend-args" ]
-
-	# With -f and passthrough -- -D, driver rebuilds, passes -f and keeps -D.
-	run "$PNIX_ROOT/bin/pnix-install.sh" -f demo -- -D
-	[ "$status" -eq 0 ]
-	grep -q -- 'xbps-install -Suy -f ' "$BATS_TEST_TMPDIR/backend-args"
-	grep -q -- ' -D pnix-deadbeef00-demo' "$BATS_TEST_TMPDIR/backend-args"
-	[ -f "$PNIX_STATE_DIR/void/installed/demo/meta" ]
-}
-
 @test "force-reinstall: hooks receive PNIX_HOOK_PHASE=upgrade and PNIX_HOOK_REASON=reinstall" {
 	make_profile void hookapp
 	local dir="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/hookapp"
@@ -167,69 +142,6 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" --force --no-hooks hookapp
 	[ "$status" -eq 0 ]
 	[ ! -s "$HOOK_LOG" ]
-}
-
-@test "force-reinstall: xbps isolates PNIX_FORCE=0 when ensure_src_tooling runs" {
-	if [ -d "$PROFILES_ROOT/cached_profiles/void/xbps-src-tools" ]; then
-		cp -a "$PROFILES_ROOT/cached_profiles/void/xbps-src-tools" \
-			"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/xbps-src-tools"
-	fi
-	mkdir -p "$PNIX_SRC_DIR/etc"
-	cp "$PNIX_TESTS_DIR/mocks/xbps-src" "$PNIX_SRC_DIR/xbps-src"
-	chmod +x "$PNIX_SRC_DIR/xbps-src"
-
-	# Install xbps-src-tools first so it is up-to-date.
-	run "$PNIX_ROOT/bin/pnix-install.sh" xbps-src-tools
-	[ "$status" -eq 0 ]
-	local trec tver
-	trec="$(pnix_record_get "pnix-deadbeef00-xbps-src-tools")"
-	tver="${trec#* }"
-
-	make_profile void srcapp 'SRC_DEPS="brave-bin"'
-	rm -f "$BATS_TEST_TMPDIR/backend-args"
-	export MOCK_INSTALLED="pnix-deadbeef00-xbps-src-tools"
-	export MOCK_PKG_VERSIONS="pnix-deadbeef00-xbps-src-tools=${tver}"
-
-	run "$PNIX_ROOT/bin/pnix-install.sh" --force srcapp
-	[ "$status" -eq 0 ]
-	grep -q 'pnix-deadbeef00-srcapp' "$BATS_TEST_TMPDIR/backend-args"
-	! grep -q 'pnix-deadbeef00-xbps-src-tools' "$BATS_TEST_TMPDIR/backend-args"
-}
-
-@test "force-reinstall: apt passes --reinstall and bypasses up-to-date skip" {
-	make_profile debian debapp
-	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		run "$PNIX_ROOT/bin/pnix-install.sh" debapp
-	[ "$status" -eq 0 ]
-	local rec ver
-	rec="$(pnix_record_get "pnix-deadbeef00-debapp")"
-	ver="${rec#* }"
-
-	rm -f "$BATS_TEST_TMPDIR/backend-args"
-	export MOCK_INSTALLED="pnix-deadbeef00-debapp"
-	export MOCK_PKG_VERSION="${ver}"
-	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		run "$PNIX_ROOT/bin/pnix-install.sh" --force debapp
-	[ "$status" -eq 0 ]
-	grep -q -- 'apt-get install -y --reinstall ' "$BATS_TEST_TMPDIR/backend-args"
-}
-
-@test "force-reinstall: pacman bypasses up-to-date skip and runs pacman -U" {
-	make_profile arch archapp
-	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		run "$PNIX_ROOT/bin/pnix-install.sh" archapp
-	[ "$status" -eq 0 ]
-	local rec ver
-	rec="$(pnix_record_get "pnix-deadbeef00-archapp")"
-	ver="${rec#* }"
-
-	rm -f "$BATS_TEST_TMPDIR/backend-args"
-	export MOCK_INSTALLED="pnix-deadbeef00-archapp"
-	export MOCK_PKG_VERSION="${ver}"
-	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		run "$PNIX_ROOT/bin/pnix-install.sh" -f archapp
-	[ "$status" -eq 0 ]
-	grep -q -- 'pacman -U --noconfirm ' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "list-reinstall: menu hides Reinstall (--force) when only uninstalled profiles are picked" {
