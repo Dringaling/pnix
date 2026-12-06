@@ -175,7 +175,7 @@ EOF
 			"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/xbps-src-tools"
 	fi
 	mkdir -p "$PNIX_SRC_DIR/etc"
-	cp "$BATS_TEST_DIRNAME/mocks/xbps-src" "$PNIX_SRC_DIR/xbps-src"
+	cp "$PNIX_TESTS_DIR/mocks/xbps-src" "$PNIX_SRC_DIR/xbps-src"
 	chmod +x "$PNIX_SRC_DIR/xbps-src"
 
 	# Install xbps-src-tools first so it is up-to-date.

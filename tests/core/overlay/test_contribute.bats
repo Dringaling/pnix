@@ -206,5 +206,5 @@ EOF
 }
 
 @test "contribute: install.sh includes the new command" {
-	grep -q 'SCRIPTS=.*contribute' "$BATS_TEST_DIRNAME/../install.sh"
+	grep -q 'SCRIPTS=.*contribute' "$REAL_ROOT/install.sh"
 }

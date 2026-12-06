@@ -10,6 +10,17 @@
 # the rest. Backend build dirs are user state: a live pnix-install keeps its
 # local repository there, so the suite must never purge $TMPDIR/pnix-build-*.
 
+# Reverse helper location resolution (follows symlinked tests/<subdir>/helper.bash).
+_pnix_tests_self="${BASH_SOURCE[0]}"
+while [ -L "$_pnix_tests_self" ]; do
+  _pnix_tests_dir="$(cd -P "$(dirname "$_pnix_tests_self")" > /dev/null 2>&1 && pwd)"
+  _pnix_tests_self="$(readlink "$_pnix_tests_self")"
+  [[ $_pnix_tests_self != /* ]] && _pnix_tests_self="${_pnix_tests_dir}/${_pnix_tests_self}"
+done
+PNIX_TESTS_DIR="$(cd -P "$(dirname "$_pnix_tests_self")" > /dev/null 2>&1 && pwd)"
+export PNIX_TESTS_DIR
+unset _pnix_tests_self _pnix_tests_dir
+
 # Remove artifacts left behind by previous runs. Call from setup_file().
 # Only suite-owned paths are touched; backend build dirs may belong to an
 # install that is running right now. The current run's bats tempdir is
@@ -43,7 +54,7 @@ pnix_test_profiles_root() {
 
 # Record the repository state so teardown() can prove tests never write to it.
 pnix_test_snapshot_repo() {
-  REAL_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  REAL_ROOT="$(cd -P "$PNIX_TESTS_DIR/.." && pwd)"
   export REAL_ROOT
   PROFILES_ROOT="$(pnix_test_profiles_root)"
   export PROFILES_ROOT
@@ -53,7 +64,7 @@ pnix_test_snapshot_repo() {
 
 # Create the per-test sandbox and point pnix at it.
 pnix_test_setup() {
-  REAL_ROOT="${REAL_ROOT:-$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
+  REAL_ROOT="${REAL_ROOT:-$(cd -P "$PNIX_TESTS_DIR/.." && pwd)}"
   export REAL_ROOT
   PROFILES_ROOT="$(pnix_test_profiles_root)"
   export PROFILES_ROOT
@@ -91,15 +102,15 @@ pnix_test_setup() {
   ln -sfn local/profiles "$PNIX_ROOT/profiles"
   ln -sfn local/cached_profiles "$PNIX_ROOT/cached_profiles"
   ln -sfn local/unused "$PNIX_ROOT/unused"
-  export PATH="$BATS_TEST_DIRNAME/mocks:$PATH"
+  export PATH="$PNIX_TESTS_DIR/mocks:$PATH"
   # Ensure mocks are executable regardless of repo file modes.
-  chmod +x "$BATS_TEST_DIRNAME"/mocks/* 2> /dev/null || true
+  chmod +x "$PNIX_TESTS_DIR"/mocks/* 2> /dev/null || true
   export PNIX_FORCE_DISTRO=void
   export PNIX_FORCE_BACKEND=xbps
   export PNIX_NO_PROMPT=1
   export PNIX_SELF_UPDATE_CHECK=0
   export PNIX_INDEX_CACHE_DIR="$BATS_TEST_TMPDIR/index"
-  export PNIX_GC_BIN="$BATS_TEST_DIRNAME/mocks/pnix-gc"
+  export PNIX_GC_BIN="$PNIX_TESTS_DIR/mocks/pnix-gc"
   # Deterministic identity: token prefixes every package name, epoch goes into
   # the version. Tests that exercise token creation must unset PNIX_TOKEN.
   export PNIX_TOKEN=deadbeef00

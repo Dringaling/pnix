@@ -39,7 +39,7 @@ EOF
 make_checkout() {
 	local dir="$1"
 	mkdir -p "$dir/etc"
-	cp "$BATS_TEST_DIRNAME/mocks/xbps-src" "$dir/xbps-src"
+	cp "$PNIX_TESTS_DIR/mocks/xbps-src" "$dir/xbps-src"
 	chmod +x "$dir/xbps-src"
 }
 
@@ -47,7 +47,7 @@ make_checkout() {
 make_src_repo() {
 	local repo="$BATS_TEST_TMPDIR/void-packages-src"
 	mkdir -p "$repo"
-	cp "$BATS_TEST_DIRNAME/mocks/xbps-src" "$repo/xbps-src"
+	cp "$PNIX_TESTS_DIR/mocks/xbps-src" "$repo/xbps-src"
 	chmod +x "$repo/xbps-src"
 	git -C "$repo" init -q
 	git -C "$repo" add .

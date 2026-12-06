@@ -309,7 +309,7 @@ tty_env() {
 }
 
 @test "unified-list: internal callers use --installed --pkg-names (not the human table)" {
-	local root="$BATS_TEST_DIRNAME/.."
+	local root="$REAL_ROOT"
 	local f
 	for f in bin/pnix-gc.sh bin/pnix-recover.sh bin/pnix-remove.sh uninstall.sh utils/profile-picker.sh; do
 		! grep -n "awk 'NR > 2" "$root/$f"

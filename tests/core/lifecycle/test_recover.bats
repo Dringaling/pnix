@@ -157,5 +157,5 @@ EOF
 }
 
 @test "recover: install.sh ships the command" {
-	grep -q 'SCRIPTS=.*recover' "$BATS_TEST_DIRNAME/../install.sh"
+	grep -q 'SCRIPTS=.*recover' "$REAL_ROOT/install.sh"
 }

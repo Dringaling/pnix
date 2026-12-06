@@ -288,7 +288,11 @@ pnix được phát hành qua 3 repository công khai (đều dùng Git SHA-256)
 Chạy từ thư mục gốc repository:
 
 ```sh
-setsid bats tests/ < /dev/null   # chạy toàn bộ bộ test BATS (chạy trong sandbox, không đụng hệ thống)
+make tests                       # chạy toàn bộ bộ test (core + kiểm tra & test profiles)
+make test-cores                  # chỉ chạy bộ test core BATS
+make test-core <nhóm|suite>      # chạy 1 nhóm core (ui, hooks, ...) hoặc 1 suite (recover)
+make test-profiles               # kiểm tra profile/catalog + tất cả suite của profile
+make test-profile <tên>          # kiểm tra và chạy test riêng cho 1 profile (vd: tmux)
 make lint                        # shfmt -w ., shellcheck -x, kiểm tra trung lập frontend
 scripts/msg-tool.sh check        # kiểm tra đồng bộ key log EN/VI và cấu trúc thư mục help tập trung
 make check-profiles              # kiểm tra manifest profile và quy tắc văn bản thuần

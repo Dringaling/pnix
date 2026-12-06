@@ -288,7 +288,11 @@ pnix is published across three focused repositories (all Git SHA-256):
 Run from the repository root:
 
 ```sh
-setsid bats tests/ < /dev/null   # run the full BATS suite (sandboxed, no system writes)
+make tests                       # run all tests (core suite + profile checks & suites)
+make test-cores                  # run core BATS suites only
+make test-core <group|suite>     # run one core group (ui, hooks, ...) or suite (recover)
+make test-profiles               # static profile/catalog checks + all profile suites
+make test-profile <name>         # validate and test a single profile (e.g., tmux)
 make lint                        # shfmt -w ., shellcheck -x, frontend neutrality guard
 scripts/msg-tool.sh check        # validate EN/VI log key parity and centralized help layout
 make check-profiles              # validate profile manifests and text-only rules

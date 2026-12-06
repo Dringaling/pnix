@@ -128,9 +128,21 @@ settings (environment or `.pnix.local.config`).
 `PNIX_SRC_MIN_FREE_MB=0`, plus `PNIX_FORCE_DISTRO`/`PNIX_FORCE_BACKEND`.
 Tests may override them per case (e.g. `PNIX_EDITOR`, `PNIX_ASSUME_TTY`).
 
+## Running split test suites
+
+`tests/` is split into `tests/core/<group>/` (`lib`, `lifecycle`, `discovery`,
+`overlay`, `hooks`, `ui`, `lang`) and `tests/profiles/<name>/`, routed by
+`scripts/test-runner.sh`:
+
+- `make tests` — run core suite first, then profile static checks & profile suites.
+- `make test-cores` — run all `tests/core/` suites.
+- `make test-core <group|suite>` — run a core group (e.g. `ui`) or single suite (e.g. `recover`, `test_ui`).
+- `make test-profiles` — run `check-profiles.sh`, `catalog-check.sh`, and all `tests/profiles/` suites.
+- `make test-profile <name>` — run `check-profiles.sh` and BATS tests for `<name>` (positional or `TARGET=<name>`).
+
 ## Test dependencies
 
-The suite needs `bats`. `tests/test_profile_tmux.bats` also requires `zsh`
+The suite needs `bats`. `tests/profiles/tmux/test_profile_tmux.bats` also requires `zsh`
 (5.9.2 tested) because it runs the generated rc menu in both Bash and Zsh; the
 test fails with a clear message when `zsh` is missing. One test creates a Unix
 socket with `python3`; it is skipped when `python3` is not installed.

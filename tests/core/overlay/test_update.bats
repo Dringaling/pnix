@@ -188,17 +188,17 @@ teardown() {
 }
 
 @test "update: install.sh includes the new command" {
-	grep -q 'SCRIPTS=.*update' "$BATS_TEST_DIRNAME/../install.sh"
+	grep -q 'SCRIPTS=.*update' "$REAL_ROOT/install.sh"
 }
 
 @test "update: config documents the self-update keys" {
 	grep -q 'PNIX_SELF_UPDATE_CHECK' "$PNIX_ROOT/.pnix.config" 2>/dev/null ||
-		grep -q 'PNIX_SELF_UPDATE_CHECK' "$BATS_TEST_DIRNAME/../.pnix.config"
+		grep -q 'PNIX_SELF_UPDATE_CHECK' "$REAL_ROOT/.pnix.config"
 }
 
 @test "update: every frontend calls the autocheck hook" {
 	local missing
-	missing="$(grep -L 'pnix_self_update_autocheck' "$BATS_TEST_DIRNAME"/../bin/pnix-*.sh |
+	missing="$(grep -L 'pnix_self_update_autocheck' "$REAL_ROOT"/bin/pnix-*.sh |
 		grep -v 'pnix-update.sh' || true)"
 	[ -z "$missing" ]
 }
@@ -310,12 +310,12 @@ teardown() {
 
 @test "update: user guide documents the non-interactive autocheck" {
 	grep -q 'never prompts for git credentials' \
-		"$BATS_TEST_DIRNAME/../docs/user-guide.en.md"
+		"$REAL_ROOT/docs/user-guide.en.md"
 }
 
 @test "update: vietnamese guide documents the non-interactive autocheck" {
 	grep -q 'không bao giờ hỏi credential' \
-		"$BATS_TEST_DIRNAME/../docs/user-guide.vi.md"
+		"$REAL_ROOT/docs/user-guide.vi.md"
 }
 
 @test "update: --no-sync suppresses the sync hint" {

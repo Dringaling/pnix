@@ -105,7 +105,7 @@ EOF
 
 @test "cleanup: --dry-run lists but keeps backend build dirs" {
 	mkdir -p "$PNIX_ROOT/tests"
-	cp "$BATS_TEST_DIRNAME/cleanup.sh" "$PNIX_ROOT/tests/cleanup.sh"
+	cp "$PNIX_TESTS_DIR/cleanup.sh" "$PNIX_ROOT/tests/cleanup.sh"
 	mkdir -p "$TMPDIR/pnix-build-keep"
 	run bash "$PNIX_ROOT/tests/cleanup.sh" --dry-run
 	[ "$status" -eq 0 ]
@@ -115,7 +115,7 @@ EOF
 
 @test "cleanup: removes backend build dirs when run manually" {
 	mkdir -p "$PNIX_ROOT/tests"
-	cp "$BATS_TEST_DIRNAME/cleanup.sh" "$PNIX_ROOT/tests/cleanup.sh"
+	cp "$PNIX_TESTS_DIR/cleanup.sh" "$PNIX_ROOT/tests/cleanup.sh"
 	mkdir -p "$TMPDIR/pnix-build-old"
 	run bash "$PNIX_ROOT/tests/cleanup.sh"
 	[ "$status" -eq 0 ]
@@ -123,7 +123,7 @@ EOF
 }
 
 @test "cleanup: help warns about running installs" {
-	run bash "$BATS_TEST_DIRNAME/cleanup.sh" -h
+	run bash "$PNIX_TESTS_DIR/cleanup.sh" -h
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-install"* ]]
 	[[ "$output" == *"pnix-build-"* ]]

@@ -156,5 +156,5 @@ EOF
 }
 
 @test "sync: install.sh includes the new command" {
-	grep -q 'SCRIPTS=.*profile-sync' "$BATS_TEST_DIRNAME/../install.sh"
+	grep -q 'SCRIPTS=.*profile-sync' "$REAL_ROOT/install.sh"
 }
