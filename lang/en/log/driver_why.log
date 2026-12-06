@@ -14,3 +14,6 @@ msg.why_no_desc|no description
 msg.why_path|    Path    : %s
 msg.why_not_found|  -> No profile declares package '%s'.
 msg.why_not_found_hint|     (It may be installed directly or be an indirect dependency.)
+msg.why_other_token_header|  * Also held on this system by another pnix token/user for '%s':
+msg.why_other_token_entry|    - profile '%s' (%s) — owner '%s' (uid=%s, token=%s)
+msg.why_other_token_entry_unknown|    - profile '%s' (%s) — unknown owner (token=%s)

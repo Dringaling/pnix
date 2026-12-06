@@ -50,6 +50,20 @@ case "$1" in
 		done
 	fi
 	;;
+-X)
+	target="${2:-}"
+	if [ -n "${MOCK_RDEPS:-}" ]; then
+		for p in ${MOCK_RDEPS}; do
+			printf '%s\n' "$p"
+		done
+	elif [ -n "${MOCK_RDEPS_MAP:-}" ]; then
+		for pair in ${MOCK_RDEPS_MAP}; do
+			if [ "${pair%%=*}" = "$target" ]; then
+				printf '%s\n' "${pair#*=}"
+			fi
+		done
+	fi
+	;;
 *)
 	if [ -n "${MOCK_PKG_INSTALLED:-}" ] && [ "${MOCK_PKG_INSTALLED}" = "1" ]; then
 		echo "$1-1.0_1"

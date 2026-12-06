@@ -161,7 +161,11 @@ process_repo() {
     return 0
   fi
   if ! pnix_self_update_is_git_repo "$dir"; then
-    log_warn_t msg.self_update_not_git "$dir"
+    if [ ! -e "${dir}/.git" ]; then
+      log_warn_t msg.self_update_source_copy_hint "$dir"
+    else
+      log_warn_t msg.self_update_not_git "$dir"
+    fi
     ERRORS=1
     return 0
   fi

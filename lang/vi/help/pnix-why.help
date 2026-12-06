@@ -22,6 +22,7 @@ pnix-why <package_name>
 - Quét toàn bộ profile đã bật trong `local/profiles/<distro>/` và so khớp trọn vẹn `<package_name>` theo token (không khớp chuỗi con, nên `gcc` không lẫn với `libgcc`).
 - Kiểm tra cả `DEPS` lẫn mọi giai đoạn của `PRE_DEPS` (in kèm số giai đoạn nếu khớp trong `PRE_DEPS`).
 - In tên profile, tên metapackage (`pnix-<token>-<NAME>`), phiên bản, trạng thái cài đặt, mô tả và đường dẫn thật của file `.conf`.
+- Trên `xbps`, kiểm tra thêm phụ thuộc ngược (`xbps-query -X`) kết hợp `/usr/share/pnix/packages/<pkg>.meta` để báo rõ nếu một profile pnix thuộc user/token khác trên máy vẫn đang giữ `<package_name>`.
 
 ## Ví dụ
 

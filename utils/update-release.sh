@@ -118,25 +118,6 @@ pnix_release_verify_tar_prefix() {
   return 0
 }
 
-pnix_release_detect_scope() {
-  local home_prefix="${HOME:-}" sys_prefix="/usr/local"
-  if [ -n "$home_prefix" ]; then
-    case "${PNIX_ROOT}" in
-      "${home_prefix}/"*)
-        printf 'user\t\n'
-        return 0
-        ;;
-    esac
-  fi
-  case "${PNIX_ROOT}" in
-    */share/pnix/cores)
-      sys_prefix="${PNIX_ROOT%/share/pnix/cores}"
-      [ -n "$sys_prefix" ] || sys_prefix="/usr/local"
-      ;;
-  esac
-  printf 'system\t%s\n' "$sys_prefix"
-}
-
 pnix_release_check_writable() {
   local dir="${1:-}" parent
   [ -n "$dir" ] || return 1
@@ -151,7 +132,6 @@ pnix_release_check_writable() {
 pnix_release_apply_cores() {
   local tag="${1:-}" ver arch repo base_url dl_base tar_name
   local tmp_dl tar_file sum_file parent stage_dir stage_cores prev_dir
-  local scope prefix
   local -a install_args=()
 
   [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
@@ -204,12 +184,7 @@ pnix_release_apply_cores() {
     return 1
   fi
 
-  if [ -f "${PNIX_ROOT}/.pnix.local.config" ]; then
-    cp -p "${PNIX_ROOT}/.pnix.local.config" "${stage_cores}/.pnix.local.config"
-  fi
-  if [ -f "${PNIX_ROOT}/.pnix.state" ]; then
-    cp -p "${PNIX_ROOT}/.pnix.state" "${stage_cores}/.pnix.state"
-  fi
+  chmod -R u+rwX "$stage_cores" 2> /dev/null || true
 
   prev_dir="${parent}/cores.prev"
   rm -rf "$prev_dir"
@@ -221,14 +196,9 @@ pnix_release_apply_cores() {
   fi
   rm -rf "$stage_dir"
 
-  IFS=$'\t' read -r scope prefix < <(pnix_release_detect_scope)
-  if [ "$scope" = "user" ]; then
-    install_args=(--user --no-rc --no-configure --no-prompt)
-  else
-    install_args=(--system --prefix "$prefix" --no-rc --no-configure --no-prompt)
-  fi
+  install_args=(--no-rc --no-configure --no-fonts --no-prompt)
 
-  if ! PNIX_INSTALL_NO_ELEVATE=1 PNIX_NO_PROMPT=1 \
+  if ! PNIX_INSTALL_ROOT="$parent" PNIX_NO_PROMPT=1 \
     bash "${PNIX_ROOT}/install.sh" "${install_args[@]}" < /dev/null; then
     rm -rf "$PNIX_ROOT"
     mv "$prev_dir" "$PNIX_ROOT" 2> /dev/null || true
@@ -289,10 +259,7 @@ pnix_release_apply_profiles() {
     rm -rf "$stage_dir"
     return 1
   fi
-  if [ -d "${PNIX_PROFILES_ROOT}/local" ]; then
-    rm -rf "${stage_profiles}/local"
-    cp -a "${PNIX_PROFILES_ROOT}/local" "${stage_profiles}/local"
-  fi
+  chmod -R u+rwX "$stage_profiles" 2> /dev/null || true
 
   prev_dir="${parent}/pnix-profiles.prev"
   rm -rf "$prev_dir"

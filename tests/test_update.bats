@@ -320,9 +320,9 @@ teardown() {
 
 @test "update: --no-sync suppresses the sync hint" {
 	advance_remote "$BATS_TEST_TMPDIR/profiles.git" "$BATS_TEST_TMPDIR/profileswork" cached_profiles/void/new.txt new
-	mkdir -p "$PNIX_PROFILES_ROOT/local/cached_profiles/void/office"
+	mkdir -p "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office"
 	printf 'NAME="office"\nVERSION="1"\nDESC="d"\nDEPS=""\nTAGS="pnix"\n' \
-		>"$PNIX_PROFILES_ROOT/local/cached_profiles/void/office/office.conf"
+		>"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office/office.conf"
 	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-cores --no-sync
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"pnix-profile-sync"* ]]
@@ -330,9 +330,9 @@ teardown() {
 
 @test "update: suggests sync after a profile update with local profiles" {
 	advance_remote "$BATS_TEST_TMPDIR/profiles.git" "$BATS_TEST_TMPDIR/profileswork" cached_profiles/void/new.txt new
-	mkdir -p "$PNIX_PROFILES_ROOT/local/cached_profiles/void/office"
+	mkdir -p "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office"
 	printf 'NAME="office"\nVERSION="1"\nDESC="d"\nDEPS=""\nTAGS="pnix"\n' \
-		>"$PNIX_PROFILES_ROOT/local/cached_profiles/void/office/office.conf"
+		>"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office/office.conf"
 	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-cores
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-profile-sync"* ]]

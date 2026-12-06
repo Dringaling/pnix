@@ -59,10 +59,14 @@ pnix_test_setup() {
   export PROFILES_ROOT
   unset PNIX_PROFILES_ROOT
   export PNIX_ROOT="$BATS_TEST_TMPDIR/pnix"
-  # State lives outside the checkout; tests that exercise the real layout
-  # unset PNIX_STATE_FILE. The override keeps older tests on the legacy path.
+  # State, config and local profiles live under XDG dirs; tests that exercise
+  # the real XDG defaults unset these overrides. Keeping them inside the
+  # sandbox prevents legacy tests from touching $HOME.
   export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/pnix-state"
   export PNIX_STATE_FILE="$PNIX_ROOT/.pnix.state"
+  export PNIX_CONFIG_FILE="$PNIX_ROOT/.pnix.local.config"
+  export PNIX_LOCAL_PROFILES_ROOT="$PNIX_ROOT/local"
+  export PNIX_PKG_META_DIR="$BATS_TEST_TMPDIR/pkg-meta"
   # Backend build dirs follow TMPDIR, so keep them inside the sandbox.
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$PNIX_ROOT" "$TMPDIR"
@@ -115,6 +119,11 @@ pnix_test_setup() {
 # Fail when a test leaves files behind in the repository.
 pnix_test_assert_clean_repo() {
   local current
+  # Unseal read-only snapshots inside the test sandbox so BATS teardown can
+  # remove $BATS_TEST_TMPDIR without Permission denied errors.
+  if [ -n "${BATS_TEST_TMPDIR:-}" ] && [ -d "$BATS_TEST_TMPDIR" ]; then
+    chmod -R u+w "$BATS_TEST_TMPDIR" 2> /dev/null || true
+  fi
   current="$(mktemp)"
   git -C "$PROFILES_ROOT" status --porcelain -- profiles cached_profiles unused templates \
     > "$current" 2> /dev/null || true

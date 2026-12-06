@@ -138,7 +138,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q -- '--multi' "$FZF_LOG"
 	grep -q -- '--preview' "$FZF_LOG"
-	grep -q -- '--preview-pick {}' "$FZF_LOG"
+	grep -q -- '--preview-row {1}' "$FZF_LOG"
 	grep -qx -- '-y brave' "$INSTALL_LOG"
 	grep -qx -- '-y office' "$INSTALL_LOG"
 	[[ "$output" == *"2 profile(s) succeeded, 0 failed."* ]]
@@ -209,17 +209,17 @@ teardown() {
 	[[ "$output" == *"basic"* ]]
 }
 
-@test "list-interactive: --preview-pick renders profile preview without brand header or errors" {
+@test "list-interactive: --preview-row renders profile preview without brand header or errors" {
 	local rows_file="$BATS_TEST_TMPDIR/rows.tsv"
-	printf 'cached\toffice\tOffice productivity suite\toffice,doc\t2.0_1\t%s\n' \
+	printf 'cached\t-\t-\toffice\t-\t2.0_1\t1\tOffice productivity suite\t%s\t-\t-\t-\n' \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/office/office.conf" >"$rows_file"
 	export PNIX_LIST_ROWS_FILE="$rows_file"
 	export PNIX_HEADER=always
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --preview-pick "1 [cached] office 2.0_1 1 Office"
+	run "$PNIX_ROOT/bin/pnix-list.sh" --preview-row "1"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Source: cached"* ]]
-	[[ "$output" == *"Name: office"* ]]
+	[[ "$output" == *"Source       : cached"* ]]
+	[[ "$output" == *"Profile      : office"* ]]
 	[[ "$output" == *"Office productivity suite"* ]]
 	[[ "$output" == *"libreoffice"* ]]
 	[[ "$output" != *"Poor Man's Nix"* ]]
@@ -246,20 +246,57 @@ teardown() {
 	[ ! -s "$FZF_LOG" ]
 }
 
-@test "list-interactive: --installed and --details stay non-picker on TTY" {
+@test "list-interactive: --installed --plain and --details stay non-picker on TTY" {
 	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-list.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'INSTALLED_DRIVER_OK\n'
 EOF
 	chmod +x "$PNIX_ROOT/drivers/xbps/xbpsix-list.sh"
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	export PNIX_TOKEN=deadbeef00
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"INSTALLED_DRIVER_OK"* ]]
+	[[ "$output" == *"SOURCE"*"STATUS"*"NAME"* ]]
 	[ ! -s "$FZF_LOG" ]
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details office
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Profile: office"* ]]
 	[ ! -s "$FZF_LOG" ]
+}
+
+@test "list-interactive: real PTY with PNIX_UI=auto opens picker inside command substitution" {
+	command -v python3 >/dev/null 2>&1 || skip "python3 required for PTY test"
+	unset PNIX_ASSUME_TTY
+	MOCK_FZF_MATCH="brave" run python3 -c '
+import os, pty, select, subprocess, sys
+master, slave = pty.openpty()
+proc = subprocess.Popen(
+    [sys.argv[1], "--no-install"],
+    stdin=slave, stdout=slave, stderr=slave, close_fds=True
+)
+os.close(slave)
+out = bytearray()
+while True:
+    r, _, _ = select.select([master], [], [], 0.2)
+    if r:
+        try:
+            chunk = os.read(master, 4096)
+            if not chunk:
+                break
+            out.extend(chunk)
+        except OSError:
+            break
+    elif proc.poll() is not None:
+        break
+os.close(master)
+rc = proc.wait()
+sys.stdout.write(out.decode("utf-8", errors="replace"))
+sys.exit(rc)
+' "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	[ -s "$FZF_INPUT" ]
+	grep -q 'brave' "$FZF_INPUT"
+	[[ "$output" == *"brave"* ]]
+	[[ "$output" != *"No profiles or templates found"* ]]
 }

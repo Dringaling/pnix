@@ -118,13 +118,16 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-gc.sh"
 	! grep -q 'pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
-	[[ "$output" == *"different ownership token"* || "$output" == *"khác token"* ]]
+	[[ "$output" == *"other token"* || "$output" == *"thuộc token khác"* ]]
 }
 
-@test "gc backend: --force removes foreign tokens" {
+@test "gc backend: --force -y removes same-UID foreign tokens" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	mkdir -p "$PNIX_PKG_META_DIR"
+	printf 'SCHEMA=1\nPKG_NAME=pnix-0123456789-foo\nPROFILE=foo\nTOKEN=0123456789\nOWNER_UID=%s\nOWNER_USER=tester\n' \
+		"$(id -u)" >"$PNIX_PKG_META_DIR/pnix-0123456789-foo.meta"
 	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-gc.sh" --force
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --force -y
 	grep -q 'xbps-remove -y pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
 }
 

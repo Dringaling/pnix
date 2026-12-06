@@ -78,7 +78,7 @@ Install `pnix` and `pnix-profiles` into user-space (`~/.local/share/pnix` and `~
 curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Upgrade anytime with `pnix-update` (preserves `pnix-profiles/local/`, `.pnix.local.config`, and `~/.local/pnix/`). See [`pnix-installer`](https://github.com/Dringaling/pnix-installer) for `--version`, `--system`, `--lang`, and `--no-prompt`.
+Upgrade anytime with `pnix-update` (user profiles in `~/.config/pnix/local/`, settings in `~/.config/pnix/config`, and state in `~/.local/state/pnix/` live outside the app folder and are never touched during upgrades). See [`pnix-installer`](https://github.com/Dringaling/pnix-installer) for `--version`, `--local-dir`, `--lang`, and `--no-prompt`.
 
 <details>
 <summary><strong>Manual install (download from Releases — no <code>curl</code> or <code>git</code> required)</strong></summary>
@@ -89,7 +89,7 @@ Download the archive(s) and `.sha256` file(s) from the [GitHub Releases](https:/
 
 Download `pnix-0.1.0-x86_64.tar.gz` and `pnix-0.1.0-x86_64.tar.gz.sha256`.
 
-> **Where to extract?** `pnix` runs in place from **any** directory you prefer (for example `~/pnix` or `/opt/pnix`), so keep the extracted folder after installing (command binaries in `~/.local/bin` are symlinks pointing to it). Extracting into **`~/.local/share/pnix`** is recommended to follow the standard XDG layout and stay consistent with the one-line installer.
+> **XDG per-user layout:** `pnix` installs per-user under `~/.local/share/pnix/{cores,pnix-profiles}` (commands symlinked in `~/.local/bin`), while user settings (`~/.config/pnix/config`), local profiles (`~/.config/pnix/local/`), state/snapshots (`~/.local/state/pnix/`), and cache (`~/.cache/pnix/`) live strictly in your XDG directories.
 
 ```sh
 # 1. Verify checksum
@@ -99,7 +99,7 @@ sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
 mkdir -p ~/.local/share/pnix
 tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
 
-# 3. Run the installer (choose user or system scope, language, editor, and optional bundled fonts)
+# 3. Run the installer (choose local profiles path, language, editor, and optional bundled fonts)
 chmod +x ~/.local/share/pnix/install.sh
 ~/.local/share/pnix/install.sh
 ```
@@ -133,12 +133,12 @@ chmod +x ~/.local/share/pnix/cores/install.sh
 Clone `pnix` (cores) and [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) side by side, then run from `pnix`:
 
 ```sh
-make install            # prompts user (~/.local/bin, default) or system (/usr/local/bin)
-make configure          # choose display language (en/vi) and default editor
-make uninstall          # remove symlinks, PATH block, and installed pnix fonts
+make install            # prompts Copy (~/.local/share/pnix, default) or Symlink (--link, for dev/git pull)
+make configure          # choose display language (en/vi) and default editor (~/.config/pnix/config)
+make uninstall          # advisory user-space uninstall (checks packages/snapshots; keeps fonts, config & state by default; pass --remove-fonts / --purge-data)
 ```
 
-Non-interactive scope flags: `./install.sh --user` or `./install.sh --system` (`PREFIX` and `DESTDIR` are overridable). During install, `pnix` verifies `vendor/SHA256SUMS`, unpacks vendor docs, and optionally installs bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) into user or system font directories.
+Non-interactive flags: `./install.sh --copy` (default, copies files with user-writable permissions so you can patch locally), `./install.sh --link` (symlinks `~/.local/share/pnix/{cores,pnix-profiles}` to your checkout for live dev and git-mode `pnix-update`), and `--local-dir <DIR>` (symlinks `~/.config/pnix/local` to a custom folder). During install, `pnix` verifies `vendor/SHA256SUMS`, unpacks vendor docs, and optionally installs bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) into `~/.local/share/fonts/pnix`.
 
 </details>
 
@@ -172,30 +172,36 @@ pnix-gc
 
 ## Command reference
 
-You only need the **Main commands** below for everyday use. Run `<command> -h` for full options.
+Although `pnix` ships **20 commands**, **99% of the time you only need the 3 main commands below** — each covers a complete interactive cycle and invokes the other commands automatically. Run `<command> -h` for full options.
 
 ### Main commands (start here)
+| Command | Scope | Description |
+| --- | --- | --- |
+| `pnix` | Local documentation | Render this README in your configured language (`PNIX_LANG`, fallback to `README.md`; supports `--lang`, `--plain`). |
+| `pnix-flow` | Search, create & batch-install | Guided interactive session: search repeatedly, collect draft packages, create/update profiles, and install in one batch. |
+| `pnix-list` | Local profiles & installed packages | Unified browser for profiles already on your machine and installed packages (`SOURCE STATUS REGISTERED NAME TOKEN VERSION` on TTY with 3-part preview, scroll via `Ctrl+U/D` / `Alt+↑↓`, contextual actions `Install`/`Update`/`Reinstall (--force)`/`Edit`/`Recover`/`Remove`/`Archive`/`gc-token`; `--installed`, `--all-tokens`, `--pkg-names`). |
+
+### Core execution commands
+Direct commands when you want to run a single step explicitly or inside scripts:
+
 | Command | Description |
 | --- | --- |
-| `pnix` | Render this README in your configured language (`PNIX_LANG`, fallback to `README.md`; supports `--lang`, `--plain`). |
-| `pnix-flow` | Guided interactive session: search repeatedly, collect draft packages, create/update profiles, and install in one batch. |
-| `pnix-list` | Browse profiles (`local` → `cached` → `enabled`) with `fzf` preview & batch actions (`Install`, `Edit`, `Remove`, `Archive`). |
 | `pnix-search <query>` | Search profiles, curated catalogs, and backend repositories with `fzf` preview (`--repo`, `--refresh-index`). |
-| `pnix-install <name...>` | Validate, build, and install one or more profiles (`-a/--all`, `-u/--update`, `--overwrite`, `--no-hooks`). |
+| `pnix-install <name...>` | Validate, build, and install one or more profiles (`-a/--all`, `-u/--update`, `-f/--force`, `--overwrite`, `--no-hooks`). |
 | `pnix-remove <name...>` | Remove one or more profile metapackages without recursive dependency removal (`-f/--force`, `-u` archive local, `--gc`). |
-| `pnix-gc` | Clean broken symlinks, orphaned metapackages, stale snapshots (`--prune`), `local/unused/`, and backend package orphans. |
+| `pnix-gc` | Clean broken symlinks, orphaned metapackages, stale snapshots (`--prune`), `local/unused/`, and backend package orphans (`--force` same-UID old tokens, `--token <HEX>` explicit cleanup). |
 | `pnix-recover <name>` | Rebuild missing or corrupted installed snapshots (`--all`, `--dry-run`, `--yes`). |
+| `pnix-init [name]` | Initialize workspace and create a profile from a template (`--full`, `--min`, `-t`, `-d`, `-v` Python venv scan). |
+| `pnix-edit [name]` | Pick (on TTY), fork (if upstream), and edit `<name>.conf` / `<name>-hooks.sh` with syntax validation (`bash -n`) and post-edit install prompt. |
+| `pnix-why <pkg>` | Trace which enabled profiles (or other users/tokens on the machine via `.meta`) hold a package. |
 
 <details>
-<summary><strong>Supporting &amp; standalone commands (9 commands)</strong> — create, edit, inspect, or script individual profiles (see also <a href="docs/user-guide.en.md">user-guide.en.md</a>)</summary>
+<summary><strong>Supporting &amp; standalone commands (6 commands)</strong> — script individual profile edits, recommendations, or cart management (see also <a href="docs/user-guide.en.md">user-guide.en.md</a>)</summary>
 
 ### Supporting & standalone commands
 | Command | Description |
 | --- | --- |
-| `pnix-init [name]` | Initialize workspace and create a profile from a template (`--full`, `--min`, `-t`, `-d`, `-v` Python venv scan). |
-| `pnix-edit [name]` | Pick (on TTY), fork (if upstream), and edit `<name>.conf` / `<name>-hooks.sh` with syntax validation (`bash -n`) and post-edit install prompt. |
 | `pnix-add-profile` | Append packages to an existing profile (`pnix-update-profile` merge shorthand). |
-| `pnix-why <pkg>` | Trace which enabled profiles declare a package and whether it is installed. |
 | `pnix-create-profile` | Create a profile directly from package names or a file (`--full`, `--min`, `--packages`, `--from-file`). |
 | `pnix-update-profile` | Merge or `--replace` packages in a profile's `DEPS` (keeps a `.bak` backup). |
 | `pnix-select` | Browse catalog, profile, or installed packages and turn selections into a profile. |

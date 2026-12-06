@@ -48,20 +48,23 @@ cd pnix
 make install
 ```
 
-Đầu tiên, installer hỏi cài cho ai:
+Đầu tiên, installer hỏi chế độ cài đặt (thuần user-space chuẩn XDG, không cần `sudo`):
 
-1. **user** (nhấn Enter): symlink vào `~/.local/bin`, không cần sudo. Nếu thư
-   mục này chưa có trong `PATH`, installer thêm một block có marker vào các
-   file rc đang tồn tại (`.bashrc`, `.zshrc`, `.profile`). Mở terminal mới sau
-   khi cài.
-2. **system**: symlink vào `/usr/local/bin`; script tự chạy lại bằng
-   `sudo`/`doas` khi cần.
+1. **copy** (nhấn Enter, mặc định): copy `pnix-cores` và `pnix-profiles` vào
+   `~/.local/share/pnix/` (giữ quyền ghi bình thường để bạn tự do chỉnh sửa
+   code) và tạo symlink lệnh vào `~/.local/bin`. Nếu thư mục này chưa có trong
+   `PATH`, installer thêm một block có marker vào các file rc đang tồn tại
+   (`.bashrc`, `.zshrc`, `.profile`). Mở terminal mới sau khi cài.
+2. **link** (`--link`): gắn symlink `~/.local/share/pnix/{cores,pnix-profiles}`
+   trỏ về thư mục git checkout hiện tại (tiện phát triển và dùng `pnix-update`
+   chế độ git).
 
-Không có terminal thì installer chọn system. Có thể bỏ qua câu hỏi:
+Có thể bỏ qua câu hỏi bằng cờ dòng lệnh:
 
 ```bash
-./install.sh --user      # ~/.local/bin, không cần sudo
-./install.sh --system    # /usr/local/bin, cần root
+./install.sh --copy                        # copy vào ~/.local/share/pnix (mặc định)
+./install.sh --link                        # symlink ~/.local/share/pnix về repo hiện tại
+./install.sh --local-dir ~/my-pnix-local   # symlink ~/.config/pnix/local về thư mục riêng
 ```
 
 Sau đó pnix hỏi hai câu:
@@ -71,14 +74,17 @@ Sau đó pnix hỏi hai câu:
 2. **Editor mặc định**: chọn `micro` đi kèm, một editor phát hiện trên máy
    (`nano`, `vim`, `geany`, VS Code, ...), hoặc để trống để pnix tự chọn.
 
-Lựa chọn được ghi vào `.pnix.local.config` (tạo từ `.pnix.config`). Đổi lại bất cứ lúc nào:
+Lựa chọn được ghi vào `~/.config/pnix/config` (`PNIX_CONFIG_FILE`, tạo từ
+`.pnix.config`), còn profile local nằm tại `~/.config/pnix/local` và
+state/snapshots tại `~/.local/state/pnix/`. Đổi lại bất cứ lúc nào:
 
 ```bash
 make configure
 ```
 
-Gỡ lệnh bằng `make uninstall` (hỏi lại phạm vi) hoặc `./uninstall.sh --user`,
-lệnh này xoá luôn block PATH.
+Gỡ pnix bằng `make uninstall` hoặc `./uninstall.sh` (kiểm tra chỉ đọc gói và
+snapshot trước khi gỡ, mặc định giữ lại font, `~/.config/pnix` và
+`~/.local/state/pnix`; dùng `--remove-fonts` / `--purge-data` nếu muốn xóa hẳn).
 
 Kiểm tra lệnh đã cài:
 
@@ -132,10 +138,12 @@ copy/paste/cắt, `Ctrl+F` tìm.
 ## 4b. Tìm profile có sẵn
 
 ```bash
-pnix-list                 # profile/template có sẵn
-pnix-list brave           # tìm theo tên
+pnix-list                  # picker thống nhất (profile + trạng thái đã cài, cuộn preview bằng Ctrl+U/D & Alt+↑↓)
+pnix-list brave            # tìm theo tên
 pnix-list --details vscode # xem dependency, comment, hooks
-pnix-list --installed     # chỉ các metapackage đã cài
+pnix-list --installed      # lọc metapackage đã cài của token hiện tại
+pnix-list --all-tokens     # lọc metapackage đã cài của mọi token/user
+pnix-list --installed --pkg-names # in tên gói đầy đủ pnix-<token>-<name> cho script
 ```
 
 `--details` in cả script hooks và nhắc bạn đọc kỹ trước khi cài.
@@ -218,6 +226,7 @@ dùng `pnix-install -y desktop` sau khi đã đọc cảnh báo.
 
 ```bash
 pnix-install desktop     # cài
+pnix-install -f desktop  # ép build lại và cài đè metapackage (làm mới .meta + snapshot)
 pnix-install -a          # cài mọi profile đang bật
 pnix-remove desktop      # gỡ metapackage, giữ định nghĩa
 pnix-remove -u desktop   # gỡ và lưu profile local vào local/unused/
@@ -236,6 +245,7 @@ side effect.
 
 Một số cờ hữu ích:
 
+- `-f/--force` (install): ép build lại và cài đè metapackage (làm mới `.meta` và snapshot, chạy `pre_upgrade`/`post_upgrade` với `PNIX_HOOK_REASON=reinstall`, không ghi đè gói con trong `DEPS`).
 - `-n/--dry-run` (gc): chỉ in kế hoạch, không xoá gì.
 - `-y/--yes`: tự đồng ý câu hỏi (dùng cẩn thận).
 - `--assume-no`: tự từ chối; thắng cờ đồng ý.
@@ -328,7 +338,7 @@ Mỗi file chứa các dòng `key|mẫu printf`, ví dụ:
 msg.skipped_profile|Skipped profile '%s'.
 ```
 
-Chọn ngôn ngữ bằng `.pnix.local.config`:
+Chọn ngôn ngữ bằng `~/.config/pnix/config`:
 
 ```bash
 PNIX_LANG=vi

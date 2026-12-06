@@ -471,6 +471,9 @@ pnix_ui_pick() {
     args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
     args+=(--bind 'shift-up:preview-up' --bind 'shift-down:preview-down'
       --bind 'shift-page-up:preview-page-up' --bind 'shift-page-down:preview-page-down')
+    # Terminals often keep Shift+arrows for scrollback; these always reach fzf.
+    args+=(--bind 'ctrl-u:preview-half-page-up' --bind 'ctrl-d:preview-half-page-down'
+      --bind 'alt-up:preview-up' --bind 'alt-down:preview-down')
     if [ "$multi" -eq 1 ]; then
       args+=(--multi --marker='✓ ' --pointer='▶'
         --bind "${PNIX_UI_KEY_TOGGLE}:toggle+down"

@@ -11,3 +11,22 @@ msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Prompt (default No): clean the b
 msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Prompt (default No): remove masterdir/old distfiles/binpkgs with 'zap' + 'purge-distfiles'.
 msg.skipping_xbps_src_workspace_cleanup|--> Skipping xbps-src workspace cleanup.
 msg.no_xbps_src_at_skipping_workspace|--> No xbps-src at %s; skipping workspace cleanup.
+msg.gc_foreign_summary_header|Skipping %s package(s) belonging to other token(s):
+msg.gc_foreign_same_user_item|  - your old token %s (created %s): %s package(s) — recover or clean with 'pnix-gc --force' / 'pnix-gc --token <HEX>'
+msg.gc_foreign_other_user_item|  - user '%s' (uid=%s, token=%s): %s package(s) — skipped
+msg.gc_foreign_unknown_item|  - unknown owner (token=%s, missing .meta): %s package(s) — skipped
+msg.gc_foreign_clean_hint|Inspect all tokens with 'pnix-list --installed --all-tokens', or target one explicitly with 'pnix-gc --token <HEX>'.
+msg.gc_force_same_user_header|Found %s package(s) from your previous token(s) (same UID):
+msg.gc_force_same_user_dry_run|  [DRY-RUN] Would prompt to remove %s package(s) from your previous token(s):
+msg.gc_force_same_user_confirm|Remove %s package(s) from your previous token(s)?
+msg.gc_force_same_user_skipped|--> Skipped removing packages from your previous token(s).
+msg.gc_force_other_user_skipped|Skipped %s package(s) owned by another user (or missing .meta) even under --force; use 'pnix-gc --token <HEX>' to target explicitly.
+msg.gc_token_target_header|==> [1/2] Targeting metapackages for token '%s'...
+msg.gc_token_target_none|--> No installed metapackages found for token '%s'.
+msg.gc_token_target_other_user_warn|WARNING: These packages belong to ANOTHER user '%s' (uid=%s, token=%s)!
+msg.gc_token_target_same_user_info|Token '%s' belongs to your previous state (created %s).
+msg.gc_token_target_unknown_warn|WARNING: Owner metadata (.meta) is missing for token '%s'; packages may belong to another user.
+msg.gc_token_target_dry_run|  [DRY-RUN] Would remove %s package(s) for token '%s':
+msg.gc_token_target_confirm|Permanently remove %s package(s) for token '%s'?
+msg.gc_token_target_skipped|--> Aborted removal for token '%s'.
+msg.gc_token_target_removing|--> Removing %s package(s) for token '%s'...

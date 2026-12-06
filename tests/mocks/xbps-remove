@@ -7,4 +7,12 @@ if [ -n "${MOCK_REQUIRE_FILE:-}" ] && [ ! -e "$MOCK_REQUIRE_FILE" ]; then
 	echo "missing required file: $MOCK_REQUIRE_FILE" >&2
 	exit 1
 fi
+if [ -n "${PNIX_PKG_META_DIR:-}" ]; then
+	for arg in "$@"; do
+		case "$arg" in
+		-*) continue ;;
+		*) rm -f "${PNIX_PKG_META_DIR}/${arg}.meta" ;;
+		esac
+	done
+fi
 exit 0

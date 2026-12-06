@@ -25,3 +25,7 @@ msg.unused_is_already_empty|--> Thư mục unused/ hiện đang rỗng.
 msg.simulation_complete_run_without_dry_run|==> Mô phỏng hoàn tất! Chạy '%s' không có cờ --dry-run để thực thi thật.
 msg.garbage_collection_completed_successfully|==> Chu trình Garbage Collection đã hoàn tất thành công!
 msg.dry_run_mode_banner| [CHẾ ĐỘ DRY-RUN] Chỉ mô phỏng và kiểm tra, không ghi đè hay xóa hệ thống
+msg.gc_token_needs_value|--token cần một token sở hữu gồm 10 ký tự hex.
+msg.gc_invalid_token|Token sở hữu không hợp lệ '%s' (yêu cầu đúng 10 ký tự hex chữ thường).
+msg.gc_force_token_conflict|Không thể dùng đồng thời --force và --token.
+msg.gc_token_is_current|Token '%s' là token hiện tại của bạn; hãy dùng 'pnix-gc' thường hoặc 'pnix-remove'.

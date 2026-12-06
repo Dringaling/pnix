@@ -71,7 +71,8 @@ setup() {
 	mv "$PNIX_ROOT" "$tarball_cores"
 	export PNIX_ROOT="$tarball_cores"
 	export PNIX_PROFILES_ROOT="$tarball_profiles"
-	export PNIX_LOCAL_PROFILES_ROOT="$tarball_profiles/local"
+	export PNIX_CONFIG_FILE="$HOME/.config/pnix/config"
+	export PNIX_LOCAL_PROFILES_ROOT="$HOME/.config/pnix/local"
 
 	rm -rf "$PNIX_ROOT/.git"
 	cat >"$PNIX_ROOT/MANIFEST" <<'EOF'
@@ -81,7 +82,8 @@ version=0.1.0
 tag=v0.1.0
 arch=x86_64
 EOF
-	printf 'PNIX_LANG=en\nPNIX_EDITOR=@bundled\n' >"$PNIX_ROOT/.pnix.local.config"
+	mkdir -p "$HOME/.config/pnix"
+	printf 'PNIX_LANG=en\nPNIX_EDITOR=@bundled\n' >"$PNIX_CONFIG_FILE"
 
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/office" \
@@ -177,17 +179,17 @@ teardown() {
 	grep -qx "version=0.1.0" "$PNIX_PROFILES_ROOT/MANIFEST"
 }
 
-@test "update-release: -y --no-profiles upgrades only cores and keeps config + cores.prev" {
+@test "update-release: -y --no-profiles upgrades only cores and keeps XDG config + cores.prev" {
 	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
 	[ "$status" -eq 0 ]
 	grep -qx "version=0.2.0" "$PNIX_ROOT/MANIFEST"
 	grep -qx "version=0.1.0" "$HOME/.local/share/pnix/cores.prev/MANIFEST"
-	grep -qx "PNIX_EDITOR=@bundled" "$PNIX_ROOT/.pnix.local.config"
+	grep -qx "PNIX_EDITOR=@bundled" "$PNIX_CONFIG_FILE"
 	grep -qx "version=0.1.0" "$PNIX_PROFILES_ROOT/MANIFEST"
 	grep -q -- "--no-configure" "$MOCK_INSTALL_LOG"
 }
 
-@test "update-release: -y --no-cores upgrades only profiles, keeps local/ and updates pnix.fzf.conf" {
+@test "update-release: -y --no-cores upgrades only profiles, keeps XDG local/ and updates pnix.fzf.conf" {
 	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-cores
 	[ "$status" -eq 0 ]
 	grep -qx "version=0.2.0" "$PNIX_PROFILES_ROOT/MANIFEST"
@@ -201,9 +203,8 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -qx "version=0.2.0" "$PNIX_ROOT/MANIFEST"
 	grep -qx "version=0.2.0" "$PNIX_PROFILES_ROOT/MANIFEST"
-	grep -qx "PNIX_EDITOR=@bundled" "$PNIX_ROOT/.pnix.local.config"
+	grep -qx "PNIX_EDITOR=@bundled" "$PNIX_CONFIG_FILE"
 	[ -f "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/myprof/myprof.conf" ]
-	grep -q -- "--user" "$MOCK_INSTALL_LOG"
 	grep -q -- "--no-configure" "$MOCK_INSTALL_LOG"
 }
 
@@ -235,12 +236,12 @@ teardown() {
 	grep -qx "version=0.1.0" "$PNIX_ROOT/MANIFEST"
 }
 
-@test "update-release: unwritable install parent prints sudo hint and exits 1" {
+@test "update-release: unwritable install parent prints permission error and exits 1" {
 	chmod 0555 "$HOME/.local/share/pnix"
 	run "$PNIX_ROOT/bin/pnix-update.sh" -y --no-profiles
 	chmod 0755 "$HOME/.local/share/pnix"
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"sudo"* ]]
+	[[ "$output" == *"No write permission"* ]]
 	grep -qx "version=0.1.0" "$PNIX_ROOT/MANIFEST"
 }
 

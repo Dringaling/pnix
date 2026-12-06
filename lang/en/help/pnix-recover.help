@@ -27,6 +27,7 @@ pnix-recover -a [OPTIONS]
 - Looks up each profile definition in `local/cached_profiles/<distro>/` first, then upstream `cached_profiles/<distro>/`.
 - Moves any corrupted snapshot directory to `broken/<name>.<epoch>/` before writing a fresh sealed (`0500`/`0400`) snapshot marked `ADOPTED=1` with the current profile digest.
 - Never runs hooks and never installs or removes packages.
+- Supports current-token packages (Cases A & F) by default, and old/legacy-token packages owned by you or without `.meta` (Cases B & E) when invoked with `PNIX_TOKEN=<HEX>` (or via `pnix-list`'s `Recover snapshot` action). Never touches packages owned by another user.
 
 ## Examples
 

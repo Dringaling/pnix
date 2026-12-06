@@ -20,6 +20,7 @@ pnix-install -a [OPTIONS] [-- <backend-flags>...]
 | --- | --- |
 | `-a, --all` | Cài toàn bộ profile đã bật trong `local/profiles/<distro>/` (không quét profile cached chưa bật). |
 | `-u, --update` | Cập nhật gói cho profile không đổi mà không build lại metapackage. |
+| `-f, --force` | Ép build lại và cài đè metapackage kể cả khi profile không đổi (đặt `PNIX_FORCE=1`; xem phạm vi bên dưới). |
 | `-l, --link` | Tạo symlink thư mục profile vừa cài vào thư mục làm việc hiện tại. |
 | `-o, --overwrite` | Ghi đè bản local cached cũ khi nhập `.conf` ngoài có nội dung khác mà không cần hỏi. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự chấp nhận câu hỏi (`WARNING`, cập nhật gói) mà không hỏi lại. |
@@ -33,7 +34,11 @@ pnix-install -a [OPTIONS] [-- <backend-flags>...]
 - Phải chạy bằng người dùng thường (`pnix` chỉ nâng quyền khi gọi trình quản lý gói; từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
 - Kiểm tra định dạng text-only, các trường bắt buộc (`NAME`, `VERSION`, `DESC`, `DEPS`), và cú pháp hook trước khi tác động hệ thống.
 - File `.conf` bên ngoài được chép vào `local/cached_profiles/<distro>/<name>/` (giữ nguyên file gốc) rồi tạo symlink bật trong `local/profiles/<distro>/<name>`.
-- Tính luỹ đẳng: profile không đổi sẽ bỏ qua bước build và hook (trừ `final_cleanup`). Dùng `-u` để cập nhật gói qua backend mà không build lại metapackage.
+- Tính luỹ đẳng: profile không đổi sẽ bỏ qua bước build và hook (trừ `final_cleanup`). Dùng `-u` để cập nhật gói qua backend mà không build lại metapackage, hoặc `-f/--force` để ép build và cài lại.
+- **Phạm vi tác động của `-f, --force`:**
+  1. *Tầng profile (`pnix`):* bỏ qua kiểm tra idempotency (`digest`/version), build lại metapackage và các stage `PRE_DEPS` (`-rN`), tạo lại `/usr/share/pnix/packages/<pkg>.meta` và snapshot sealed mới, chạy `pre_upgrade`/`post_upgrade` với `PNIX_HOOK_REASON=reinstall` (vẫn bỏ qua khi kèm `--no-hooks`; không tự chạy lại `post_install` một-lần).
+  2. *Tầng backend:* chỉ ép cài đè **chính metapackage** (`xbps-install -f`, `apt-get --reinstall`, `pacman -U`); **không** ép ghi đè gói con trong `DEPS`, **không** tự ép rebuild `SRC_DEPS` đã có binary, và cách ly `PNIX_FORCE=0` khi tự cài `xbps-src-tools`.
+  3. *Tầng cờ sau `--`:* giữ nguyên mọi cờ backend truyền sau `--` (nếu cần ép sâu hơn ở trình quản lý gói như `-- -ff` trên xbps thì truyền ở phần này).
 - Đóng gói snapshot chỉ-đọc tại `$PNIX_STATE_DIR/<distro>/installed/<name>/` để `pnix-remove` và lần nâng cấp sau dọn đúng `OWNED_PATHS` và hooks.
 - Khi truyền nhiều profile hoặc `-a`, từng profile được xử lý độc lập; trả mã lỗi nếu có ít nhất 1 profile thất bại.
 - Nếu lỗi kiểm tra, hook hoặc backend, các symlink và file vừa nhập sẽ được hoàn tác.
@@ -49,6 +54,9 @@ pnix-install -y brave office fonts
 
 # Cập nhật toàn bộ profile đã bật không cần hỏi
 pnix-install -a -u -y
+
+# Ép build lại và cài đè profile đã cài (làm mới .meta và snapshot)
+pnix-install -f office
 
 # Nhập file profile bên ngoài và gắn symlink tại thư mục hiện tại
 pnix-install -l ./myapp.conf

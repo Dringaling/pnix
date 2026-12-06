@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# scripts/install-fonts.sh - Verify and install/uninstall bundled terminal fonts.
+# scripts/install-fonts.sh - Verify and install/uninstall bundled terminal fonts
+# under the user's XDG fonts directory.
 set -Eeuo pipefail
 
 if [ -z "${PNIX_ROOT:-}" ]; then
@@ -19,9 +20,6 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/common.sh"
 pnix_trap_errors
 
-SCOPE="user"
-PREFIX="${PREFIX:-/usr/local}"
-DESTDIR="${DESTDIR:-}"
 TARGET_HOME=""
 UNINSTALL=0
 
@@ -30,13 +28,11 @@ usage() {
 Usage: install-fonts.sh [OPTIONS]
 
 Verify bundled terminal fonts against vendor/SHA256SUMS and install (or remove)
-them under the user or system fonts directory.
+them under the user's fonts directory (${XDG_DATA_HOME:-~/.local/share}/fonts/pnix).
 
 Options:
-  --user             Target ~/.local/share/fonts/pnix (default).
-  --system           Target ${DESTDIR}${PREFIX}/share/fonts/pnix.
-  --prefix DIR       System prefix (default /usr/local).
-  --target-home DIR  Override home directory for --user scope.
+  --user             Accepted for compatibility (user-space is the only scope).
+  --target-home DIR  Override home directory for user fonts.
   --uninstall        Remove the installed pnix fonts directory.
   -h, --help         Show this help.
 EOF
@@ -45,20 +41,11 @@ EOF
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --user)
-      SCOPE="user"
       shift
       ;;
-    --system)
-      SCOPE="system"
-      shift
-      ;;
-    --prefix)
-      [ "$#" -ge 2 ] || {
-        log_err_t msg.install_prefix_needs_value
-        exit 2
-      }
-      PREFIX="$2"
-      shift 2
+    --system | --prefix)
+      log_err_t msg.install_system_removed
+      exit 2
       ;;
     --target-home)
       [ "$#" -ge 2 ] || {
@@ -89,22 +76,11 @@ _resolve_user_home() {
     printf '%s\n' "$TARGET_HOME"
     return 0
   fi
-  if [ "$(id -u)" -ne 0 ]; then
-    printf '%s\n' "${HOME:?HOME is not set}"
-    return 0
-  fi
-  if [ -n "${SUDO_USER:-}" ]; then
-    getent passwd "$SUDO_USER" | awk -F: '{ print $6; exit }'
+  if [ -n "${HOME:-}" ]; then
+    printf '%s\n' "$HOME"
     return 0
   fi
   return 1
-}
-
-_give_back() {
-  [ "$(id -u)" -eq 0 ] || return 0
-  [ -n "${SUDO_USER:-}" ] || return 0
-  chown -R "${SUDO_USER}:" "$@" 2> /dev/null \
-    || log_warn_t msg.could_not_give_back_to "$*" "$SUDO_USER"
 }
 
 _refresh_fc_cache() {
@@ -116,14 +92,15 @@ _refresh_fc_cache() {
   fi
 }
 
-if [ "$SCOPE" = "user" ]; then
-  if ! HOME_DIR="$(_resolve_user_home)"; then
-    log_err_t msg.install_user_needs_normal_user
-    exit 1
-  fi
+if ! HOME_DIR="$(_resolve_user_home)"; then
+  log_err_t msg.install_user_needs_normal_user
+  exit 1
+fi
+
+if [ -n "$TARGET_HOME" ]; then
   FONT_DEST="${HOME_DIR}/.local/share/fonts/pnix"
 else
-  FONT_DEST="${DESTDIR}${PREFIX}/share/fonts/pnix"
+  FONT_DEST="${XDG_DATA_HOME:-${HOME_DIR}/.local/share}/fonts/pnix"
 fi
 
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -167,10 +144,6 @@ for font in "${FONT_FILES[@]}"; do
   cp -f -- "$font" "${FONT_DEST}/$(basename "$font")"
   chmod 0644 "${FONT_DEST}/$(basename "$font")"
 done
-
-if [ "$SCOPE" = "user" ]; then
-  _give_back "$FONT_DEST"
-fi
 
 log_info_t msg.install_fonts_done "${#FONT_FILES[@]}" "$FONT_DEST"
 _refresh_fc_cache "$FONT_DEST"

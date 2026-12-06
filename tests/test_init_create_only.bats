@@ -98,7 +98,7 @@ EOF
 
 @test "init: interactive yes installs the profile" {
 	prompt_env
-	run bash -c 'printf "y\n" | "$1/bin/pnix-init.sh" myprofile' _ "$PNIX_ROOT"
+	run bash -c 'printf "y\n" | "$1/bin/pnix-init.sh" --full myprofile' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	grep -q -- '-y myprofile' "$MOCK_INSTALL_LOG"
 }
@@ -106,7 +106,7 @@ EOF
 @test "init: install failure keeps the profile cached and disabled" {
 	prompt_env
 	export MOCK_INSTALL_RC=1
-	run bash -c 'printf "y\n" | "$1/bin/pnix-init.sh" myprofile' _ "$PNIX_ROOT"
+	run bash -c 'printf "y\n" | "$1/bin/pnix-init.sh" --full myprofile' _ "$PNIX_ROOT"
 	[ "$status" -ne 0 ]
 	[ -f "$PNIX_ROOT/local/cached_profiles/void/myprofile/myprofile.conf" ]
 	[ ! -L "$PNIX_ROOT/local/profiles/void/myprofile" ]

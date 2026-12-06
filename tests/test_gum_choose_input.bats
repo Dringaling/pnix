@@ -77,7 +77,7 @@ teardown() {
 }
 
 @test "gum choose: a candidate starting with a dash is not a flag" {
-	run bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; _pnix_ui_gum_choose 0 "" "" -- -n foo </dev/null' _ "$PNIX_ROOT"
+	run bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; _pnix_ui_gum_choose 0 "" "" -n foo </dev/null' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "$output" = "-n" ]
 	grep -q -- '-- -n foo' "$MOCK_GUM_LOG"

@@ -114,6 +114,9 @@ SRC_KEEP_BINPKGS=""
 SRC_CLEAN=""
 
 . "$CONF_FILE"
+if [ "${PNIX_FORCE:-0}" = "1" ]; then
+  FORCE="true"
+fi
 
 # Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
 HOOKS_DISABLED_REASON=""
@@ -311,8 +314,6 @@ fi
 # ------------------------------------------------------------------------------
 # 6. BUILD HELPERS
 # ------------------------------------------------------------------------------
-DESTDIR="${TMP_DIR}/destdir"
-mkdir -p "$DESTDIR"
 
 # Normalize a dependency string: strip comments/blank lines and append >=0 when
 # no operator is given. Used for DEPS and for every PRE_DEPS stage.
@@ -333,7 +334,27 @@ normalize_deps() {
 # Args: name, version, description, normalized deps, long description.
 build_and_install() {
   local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
+  local pkg_destdir meta_dest owner_uid owner_user token_created installed_at
+  local stage="" parent=""
   local args=()
+
+  pkg_destdir="${TMP_DIR}/destdir-${pkg}"
+  rm -rf "$pkg_destdir"
+  mkdir -p "$pkg_destdir"
+
+  owner_uid="$(pnix_current_uid)"
+  owner_user="$(pnix_current_user)"
+  token_created="$(pnix_token_created 2> /dev/null || true)"
+  installed_at="$(pnix_iso_now)"
+  if parent="$(pnix_stage_parent "$pkg" 2> /dev/null)"; then
+    stage="${pkg##*-r}"
+  else
+    parent=""
+  fi
+  meta_dest="${pkg_destdir}/usr/share/pnix/packages/${pkg}.meta"
+  pnix_pkg_meta_write "$meta_dest" "$pkg" "$NAME" "$PKG_TOKEN" \
+    "$owner_uid" "$owner_user" "$token_created" "$installed_at" "$PNIX_DISTRO" \
+    "$stage" "$parent"
 
   args+=("-A" "$ARCH")
   args+=("-n" "${pkg}-${ver}")
@@ -353,7 +374,7 @@ build_and_install() {
   log_info_t msg.building_metapackage "${pkg}" "${ver}"
   (
     cd "$TMP_DIR"
-    xbps-create "${args[@]}" "$DESTDIR"
+    xbps-create "${args[@]}" "$pkg_destdir"
     log_info_t msg.indexing_local_repository
     xbps-rindex -a ./*.xbps
   )
@@ -384,7 +405,7 @@ ensure_src_tooling() {
   pnix_profile_link "xbps-src-tools" "$dir"
 
   log_info_t msg.installing_build_tooling_profile_pnix_token
-  "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"
+  PNIX_FORCE=0 "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"
 }
 
 # ------------------------------------------------------------------------------

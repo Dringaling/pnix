@@ -156,11 +156,11 @@ teardown() {
 @test "list-batch: plain table orders local -> cached -> enabled -> template -> unused (A-Z inside each)" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain -s all -a
 	[ "$status" -eq 0 ]
-	mapfile -t order < <(printf '%s\n' "$output" | awk 'NR > 2 && NF { print $2 ":" $1 }')
+	mapfile -t order < <(printf '%s\n' "$output" | awk 'NR > 2 && NF { print $1 ":" $4 }')
 	# Expected: alpha-local, zeta-local, alpha-up, zeta-up, en-local, en-up, aaa-tmpl, old-unused
 	# Note: -a includes duplicates for en-local/en-up in local/cached as well, so check source order first
 	run bash -c '
-		"$1/bin/pnix-list.sh" --plain -s all | awk "NR > 2 && NF { print \$2 \":\" \$1 }"
+		"$1/bin/pnix-list.sh" --plain -s all | awk "NR > 2 && NF { print \$1 \":\" \$4 }"
 	' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	expected=$'local:alpha-local\nlocal:zeta-local\ncached:alpha-up\ncached:zeta-up\nenabled:en-local\nenabled:en-up\ntemplate:aaa-tmpl\nunused:old-unused'
@@ -172,13 +172,13 @@ teardown() {
 	[ "$status" -eq 0 ]
 	! grep -q 'aaa-tmpl' "$FZF_INPUT"
 	mapfile -t sources < <(awk '{ print $2 }' "$FZF_INPUT")
-	[ "${sources[0]}" = "[local]" ]
-	[ "${sources[1]}" = "[local]" ]
-	[ "${sources[2]}" = "[cached]" ]
-	[ "${sources[3]}" = "[cached]" ]
-	[ "${sources[4]}" = "[enabled]" ]
-	[ "${sources[5]}" = "[enabled]" ]
-	[ "${sources[6]}" = "[unused]" ]
+	[ "${sources[0]}" = "local" ]
+	[ "${sources[1]}" = "local" ]
+	[ "${sources[2]}" = "cached" ]
+	[ "${sources[3]}" = "cached" ]
+	[ "${sources[4]}" = "enabled" ]
+	[ "${sources[5]}" = "enabled" ]
+	[ "${sources[6]}" = "unused" ]
 }
 
 @test "list-batch: action menu hides Remove & archive local to unused when only upstream selected" {

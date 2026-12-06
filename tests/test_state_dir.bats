@@ -15,7 +15,7 @@ setup() {
 	mkdir -p "$HOME"
 	export PNIX_UI=plain
 	export PNIX_NO_PROMPT=1
-	unset PNIX_TOKEN PNIX_STATE_FILE
+	unset PNIX_TOKEN PNIX_STATE_FILE XDG_STATE_HOME
 	export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/state"
 	export PNIX_DISTRO=void
 	# shellcheck source=../utils/common.sh
@@ -27,14 +27,15 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "state: default path is per distro" {
+@test "state: default path follows XDG_STATE_HOME per distro" {
 	unset PNIX_STATE_DIR
 	run pnix_token_ensure
 	[ "$status" -eq 0 ]
-	[ -f "$HOME/.local/pnix/void/state" ]
-	grep -q '^PNIX_TOKEN=' "$HOME/.local/pnix/void/state"
-	[ "$(stat -c '%a' "$HOME/.local/pnix/void")" = "700" ]
-	[ "$(stat -c '%a' "$HOME/.local/pnix/void/state")" = "600" ]
+	[ -f "$HOME/.local/state/pnix/void/state" ]
+	grep -q '^PNIX_TOKEN=' "$HOME/.local/state/pnix/void/state"
+	grep -q '^PNIX_TOKEN_CREATED=' "$HOME/.local/state/pnix/void/state"
+	[ "$(stat -c '%a' "$HOME/.local/state/pnix/void")" = "700" ]
+	[ "$(stat -c '%a' "$HOME/.local/state/pnix/void/state")" = "600" ]
 }
 
 @test "state: PNIX_STATE_DIR override is used" {
@@ -83,42 +84,6 @@ teardown() {
 	[ -f "$HOME/pnix-state/void/state" ]
 }
 
-@test "state: legacy .pnix.state is migrated and renamed" {
-	printf 'PNIX_TOKEN=deadbeef00\nBUILD pkg-a 1 2\n' >"$PNIX_ROOT/.pnix.state"
-	run pnix_token
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"deadbeef00"* ]]
-	grep -q '^BUILD pkg-a 1 2$' "$PNIX_STATE_DIR/void/state"
-	[ ! -e "$PNIX_ROOT/.pnix.state" ]
-	[ -f "$PNIX_ROOT/.pnix.state.migrated" ]
-}
-
-@test "state: invalid legacy file is not migrated" {
-	printf 'not a state file\n' >"$PNIX_ROOT/.pnix.state"
-	run pnix_token
-	[ "$status" -ne 0 ]
-	[ ! -e "$PNIX_STATE_DIR/void/state" ]
-	[ -f "$PNIX_ROOT/.pnix.state" ]
-}
-
-@test "state: symlinked legacy file is refused" {
-	ln -s /tmp/elsewhere "$PNIX_ROOT/.pnix.state"
-	run pnix_token
-	[ "$status" -ne 0 ]
-	[ -L "$PNIX_ROOT/.pnix.state" ]
-}
-
-@test "state: existing state wins and legacy is renamed" {
-	mkdir -p "$PNIX_STATE_DIR/void"
-	printf 'PNIX_TOKEN=aaaaaaaaaa\n' >"$PNIX_STATE_DIR/void/state"
-	printf 'PNIX_TOKEN=bbbbbbbbbb\n' >"$PNIX_ROOT/.pnix.state"
-	run pnix_token
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"aaaaaaaaaa"* ]]
-	[ ! -e "$PNIX_ROOT/.pnix.state" ]
-	[ -f "$PNIX_ROOT/.pnix.state.migrated" ]
-}
-
 @test "state: lock is refused while another process holds it" {
 	mkdir -p "$PNIX_STATE_DIR/void"
 	(
@@ -148,8 +113,4 @@ teardown() {
 	export PNIX_ROOT="$BATS_TEST_TMPDIR/other-root"
 	second="$(pnix_token)"
 	[ "$first" = "$second" ]
-}
-
-@test "state: migrated file is gitignored" {
-	grep -q '^\.pnix\.state\.migrated$' "$BATS_TEST_DIRNAME/../.gitignore"
 }

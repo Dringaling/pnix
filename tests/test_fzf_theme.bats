@@ -71,6 +71,7 @@ mapfile -t lines
 printf '%s\n' "${lines[0]}"
 EOF
 	chmod +x "$STUB/fzf"
+	unset PNIX_NO_PROMPT
 	export PNIX_FZF_BIN="$STUB/fzf" PNIX_UI=fzf MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
 	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]

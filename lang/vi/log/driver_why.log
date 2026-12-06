@@ -14,3 +14,6 @@ msg.why_no_desc|không có mô tả
 msg.why_path|    Đường dẫn: %s
 msg.why_not_found|  -> Không có profile nào khai báo gói '%s'.
 msg.why_not_found_hint|     (Gói có thể được cài trực tiếp hoặc là phụ thuộc gián tiếp.)
+msg.why_other_token_header|  * Gói '%s' còn đang được giữ bởi token/user pnix khác trên hệ thống:
+msg.why_other_token_entry|    - profile '%s' (%s) — chủ sở hữu '%s' (uid=%s, token=%s)
+msg.why_other_token_entry_unknown|    - profile '%s' (%s) — không rõ chủ sở hữu (token=%s)

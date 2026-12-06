@@ -3,4 +3,20 @@
 # SPDX-License-Identifier: MPL-2.0
 # Mock xbps-create for tests.
 echo "xbps-create $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+if [ -n "${PNIX_PKG_META_DIR:-}" ] && [ "$#" -gt 0 ]; then
+	destdir="${!#}"
+	meta_src="${destdir}/usr/share/pnix/packages"
+	if [ -d "$meta_src" ]; then
+		mkdir -p "$PNIX_PKG_META_DIR"
+		shopt -s nullglob
+		metas=("${meta_src}"/*.meta)
+		shopt -u nullglob
+		if [ "${#metas[@]}" -gt 0 ]; then
+			cp -f -- "${metas[@]}" "$PNIX_PKG_META_DIR/"
+			if [ -n "${MOCK_CREATE_META_LOG:-}" ]; then
+				printf '%s:%s\n' "$(basename "$destdir")" "${#metas[@]}" >>"$MOCK_CREATE_META_LOG"
+			fi
+		fi
+	fi
+fi
 exit 0

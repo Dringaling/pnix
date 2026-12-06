@@ -20,6 +20,7 @@ pnix-install -a [OPTIONS] [-- <backend-flags>...]
 | --- | --- |
 | `-a, --all` | Install every enabled profile in `local/profiles/<distro>/` (never scans unenabled cached profiles). |
 | `-u, --update` | Refresh packages for an unchanged profile without rebuilding its metapackage. |
+| `-f, --force` | Force-rebuild and reinstall the metapackage even when the profile is unchanged (sets `PNIX_FORCE=1`; see scope below). |
 | `-l, --link` | Symlink each installed profile directory into the current working directory. |
 | `-o, --overwrite` | Replace an existing local cached copy when importing a changed external `.conf` without prompting. |
 | `-y, --yes, --assume-yes, --no-confirm` | Accept prompts (`WARNING`, package updates) without asking. |
@@ -33,7 +34,11 @@ pnix-install -a [OPTIONS] [-- <backend-flags>...]
 - Must run as your normal user (`pnix` elevates only package-manager calls; root is refused unless `PNIX_ALLOW_ROOT=1`).
 - Validates text-only layout, required fields (`NAME`, `VERSION`, `DESC`, `DEPS`), and hook syntax before touching the system.
 - External `.conf` imports are copied into `local/cached_profiles/<distro>/<name>/` (leaving caller files untouched) and linked into `local/profiles/<distro>/<name>`.
-- Idempotent: unchanged profiles skip rebuilding and hooks (except `final_cleanup`). Pass `-u` to run a package-manager update without rebuilding.
+- Idempotent: unchanged profiles skip rebuilding and hooks (except `final_cleanup`). Pass `-u` to run a package-manager update without rebuilding, or `-f/--force` to force-rebuild and reinstall.
+- **Scope of `-f, --force`:**
+  1. *Profile layer (`pnix`):* bypasses the idempotency digest/version skip, rebuilds the metapackage and any `PRE_DEPS` (`-rN`) stages, refreshes `/usr/share/pnix/packages/<pkg>.meta` and the sealed snapshot, and runs `pre_upgrade`/`post_upgrade` with `PNIX_HOOK_REASON=reinstall` (still skipped when `--no-hooks` is passed; never re-runs one-time `post_install`).
+  2. *Backend layer:* forces reinstalling **only the metapackage itself** (`xbps-install -f`, `apt-get --reinstall`, `pacman -U`). It does **not** force-overwrite child packages in `DEPS`, does **not** rebuild already-built `SRC_DEPS`, and isolates `PNIX_FORCE=0` when auto-provisioning `xbps-src-tools`.
+  3. *Passthrough flags (`-- ...`):* flags after `--` are forwarded verbatim to the backend untouched (pass deeper backend force flags such as `-- -ff` there if needed).
 - Seals a read-only snapshot under `$PNIX_STATE_DIR/<distro>/installed/<name>/` so later `pnix-remove` and upgrades know exact `OWNED_PATHS` and hooks.
 - When multiple profiles or `-a` are given, each profile is processed independently; exit status is non-zero if any profile fails.
 - On validation, hook, or backend failure, newly created symlinks and imported copies are rolled back.
@@ -49,6 +54,9 @@ pnix-install -y brave office fonts
 
 # Update all enabled profiles without prompting
 pnix-install -a -u -y
+
+# Force-rebuild and reinstall an already-installed profile (refreshes .meta and snapshot)
+pnix-install -f office
 
 # Import an external profile file and link it in the current directory
 pnix-install -l ./myapp.conf

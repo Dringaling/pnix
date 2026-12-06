@@ -62,12 +62,9 @@ teardown() {
 	grep -q -- "-f $FAKE_HOME/.local/share/fonts/pnix" "$FC_CACHE_LOG"
 }
 
-@test "vendor-fonts: install-fonts.sh --system installs into DESTDIR/PREFIX/share/fonts/pnix" {
-	DESTDIR="$FAKE_DESTDIR" run bash "$PNIX_ROOT/scripts/install-fonts.sh" --system --prefix /usr/local
-	[ "$status" -eq 0 ]
-	[ -f "$FAKE_DESTDIR/usr/local/share/fonts/pnix/NotoSansMono-Regular.ttf" ]
-	[ -f "$FAKE_DESTDIR/usr/local/share/fonts/pnix/NotoSansCJKsc-Regular.otf" ]
-	grep -q -- "-f $FAKE_DESTDIR/usr/local/share/fonts/pnix" "$FC_CACHE_LOG"
+@test "vendor-fonts: install-fonts.sh rejects removed --system option" {
+	run bash "$PNIX_ROOT/scripts/install-fonts.sh" --system --prefix /usr/local
+	[ "$status" -eq 2 ]
 }
 
 @test "vendor-fonts: install-fonts.sh aborts on SHA-256 mismatch without copying" {
@@ -93,11 +90,11 @@ teardown() {
 
 @test "vendor-fonts: install.sh interactive prompt defaults to No and installs on y" {
 	unset PNIX_NO_PROMPT
-	run bash -c 'printf "n\n" | PNIX_ASSUME_TTY=1 bash "$1/install.sh" --user --no-rc --no-configure' _ "$PNIX_ROOT"
+	run bash -c 'printf "\nn\n" | PNIX_ASSUME_TTY=1 bash "$1/install.sh" --copy --no-rc --no-configure' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ ! -d "$FAKE_HOME/.local/share/fonts/pnix" ]
 
-	run bash -c 'printf "y\n" | PNIX_ASSUME_TTY=1 bash "$1/install.sh" --user --no-rc --no-configure' _ "$PNIX_ROOT"
+	run bash -c 'printf "\ny\n" | PNIX_ASSUME_TTY=1 bash "$1/install.sh" --copy --no-rc --no-configure' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ -f "$FAKE_HOME/.local/share/fonts/pnix/NotoSansMono-Regular.ttf" ]
 	[ -f "$FAKE_HOME/.local/share/fonts/pnix/NotoSansCJKsc-Regular.otf" ]
@@ -114,7 +111,7 @@ teardown() {
 	[ -d "$FAKE_HOME/.local/share/fonts/pnix" ]
 	: >"$FC_CACHE_LOG"
 
-	run bash "$PNIX_ROOT/uninstall.sh" --user --no-rc
+	run bash "$PNIX_ROOT/uninstall.sh" --remove-fonts --no-rc
 	[ "$status" -eq 0 ]
 	[ ! -d "$FAKE_HOME/.local/share/fonts/pnix" ]
 	grep -q -- "-f $FAKE_HOME/.local/share/fonts" "$FC_CACHE_LOG"

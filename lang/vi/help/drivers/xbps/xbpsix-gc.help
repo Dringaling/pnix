@@ -23,7 +23,8 @@ pnix-gc -f -u
 
 ### Lưu ý riêng của xbps
 
-- Giữ nguyên gói trợ giúp `-r<N>` khi profile cha còn hoạt động; `-f`/`--force` khớp mọi gói mang dạng pnix bất kể ownership token (đường khôi phục nếu mất state file).
+- Giữ nguyên gói trợ giúp `-r<N>` khi profile cha còn hoạt động.
+- Đọc `/usr/share/pnix/packages/<pkg>.meta` để phân biệt chủ sở hữu giữa các user: `pnix-gc` thường gom báo gọn và bỏ qua token khác; `-f`/`--force` chỉ hỏi xác nhận `[y/N]` cho token cũ thuộc cùng UID hiện tại và luôn bỏ qua user khác; `--token <HEX>` nhắm đích danh 1 token kèm cảnh báo chủ sở hữu và hỏi `[y/N]`.
 - Nếu tồn tại `$PNIX_SRC_DIR` (mặc định `~/void-packages`), `xbpsix-gc` hỏi 2 câu `[y/N]`:
   1. Dọn thư mục build và repocache (`xbps-src clean` + `clean-repocache`).
   2. Dọn sạch masterdir và distfiles cũ (`xbps-src zap` + `purge-distfiles`).
@@ -34,5 +35,5 @@ pnix-gc -f -u
 Người dùng thông thường luôn chạy `pnix-gc`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
 
 ```bash
-drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force] [-y|--assume-no]
+drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force|--token=<HEX>] [-y|--assume-no]
 ```

@@ -47,18 +47,20 @@ make install
 
 The installer first asks where to install:
 
-1. **user** (press Enter): symlinks in `~/.local/bin`, no sudo needed. If that
-   directory is not in `PATH`, the installer adds a marked block to the rc
-   files that already exist (`.bashrc`, `.zshrc`, `.profile`). Open a new
-   terminal afterwards.
-2. **system**: symlinks in `/usr/local/bin`; the script re-runs itself with
-   `sudo`/`doas` when needed.
+1. **copy** (press Enter, default): copies `pnix-cores` and `pnix-profiles`
+   into `~/.local/share/pnix/` (user-writable so you can inspect or patch code)
+   and symlinks commands into `~/.local/bin`, no sudo needed. If `~/.local/bin`
+   is not in `PATH`, the installer adds a marked block to existing shell rc
+   files (`.bashrc`, `.zshrc`, `.profile`). Open a new terminal afterwards.
+2. **link** (`--link`): symlinks `~/.local/share/pnix/{cores,pnix-profiles}` to
+   your git checkout (ideal for development and git-mode `pnix-update`).
 
-Without a terminal the installer uses system. You can skip the question:
+You can skip the prompts:
 
 ```bash
-./install.sh --user      # ~/.local/bin, no sudo
-./install.sh --system    # /usr/local/bin, needs root
+./install.sh --copy                        # copy into ~/.local/share/pnix (default)
+./install.sh --link                        # symlink ~/.local/share/pnix to this checkout
+./install.sh --local-dir ~/my-pnix-local   # symlink ~/.config/pnix/local to a custom dir
 ```
 
 Then it asks two questions:
@@ -68,14 +70,18 @@ Then it asks two questions:
 2. **Default editor**: the bundled micro, any detected editor (`nano`, `vim`,
    `geany`, VS Code, ...), or leave it empty so pnix chooses at runtime.
 
-The choices are written to `.pnix.local.config` (created from `.pnix.config`). Change them later with:
+The choices are written to `~/.config/pnix/config` (`PNIX_CONFIG_FILE`, created
+from `.pnix.config`), while local profiles live in `~/.config/pnix/local` and
+state/snapshots in `~/.local/state/pnix/`. Change settings later with:
 
 ```bash
 make configure
 ```
 
-Remove the commands again with `make uninstall` (same scope question) or
-`./uninstall.sh --user`, which also removes the PATH block.
+Remove pnix with `make uninstall` or `./uninstall.sh` (advisory per-user
+uninstall: checks remaining packages/snapshots, removes commands/PATH block/app,
+and keeps fonts, `~/.config/pnix`, and `~/.local/state/pnix` by default unless
+`--remove-fonts` / `--purge-data` are passed).
 
 Check the installed commands:
 
@@ -130,10 +136,12 @@ copy/paste/cut, `Ctrl+F` searches.
 ## 4b. Discover profiles
 
 ```bash
-pnix-list                  # available profiles/templates
+pnix-list                  # unified picker (profiles + installed state, Ctrl+U/D & Alt+↑↓ scroll preview)
 pnix-list brave            # search by name
 pnix-list --details vscode # dependencies, comments, hooks
-pnix-list --installed      # installed metapackages only
+pnix-list --installed      # filter to installed metapackages of your current token
+pnix-list --all-tokens     # filter to installed metapackages across all tokens/users
+pnix-list --installed --pkg-names # full pnix-<token>-<name> lines for scripts
 ```
 
 `--details` also prints the hooks script and reminds you to review it before
@@ -221,6 +229,7 @@ scripts, use `pnix-install -y desktop` after reading the warning.
 
 ```bash
 pnix-install desktop     # install
+pnix-install -f desktop  # force-rebuild and reinstall the metapackage (.meta + snapshot)
 pnix-install -a          # install every enabled profile
 pnix-remove desktop      # remove the metapackage, keep the definition
 pnix-remove -u desktop   # remove and archive a local profile in local/unused/
@@ -240,6 +249,7 @@ the snapshot to clean side effects.
 
 Useful flags:
 
+- `-f/--force` (install): force-rebuild and reinstall the metapackage (refreshes `.meta` and snapshot, runs `pre_upgrade`/`post_upgrade` with `PNIX_HOOK_REASON=reinstall`, does not overwrite child `DEPS`).
 - `-n/--dry-run` (gc): print the plan without deleting anything.
 - `-y/--yes`: answer yes (use carefully).
 - `--assume-no`: answer no; wins over yes flags.
@@ -336,7 +346,7 @@ Each file contains `key|printf-template` lines such as:
 msg.skipped_profile|Skipped profile '%s'.
 ```
 
-Select the language in `.pnix.local.config`:
+Select the language in `~/.config/pnix/config`:
 
 ```bash
 PNIX_LANG=vi

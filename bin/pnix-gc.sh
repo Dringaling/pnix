@@ -42,25 +42,45 @@ mkdir -p "$PROFILES_DIR" "$CACHED_DIR" "$UNUSED_DIR"
 CLEAN_UNUSED=false
 DRY_RUN=false
 PRUNE=false
+FORCE=false
+TARGET_TOKEN=""
 PASSTHRU_ARGS=()
 
-for arg in "$@"; do
-  case "$arg" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     -n | --dry-run)
       DRY_RUN=true
-      PASSTHRU_ARGS+=("$arg")
+      PASSTHRU_ARGS+=("$1")
+      shift
       ;;
     -f | --force)
-      PASSTHRU_ARGS+=("$arg")
+      FORCE=true
+      PASSTHRU_ARGS+=("$1")
+      shift
+      ;;
+    --token)
+      [ "$#" -ge 2 ] || {
+        log_err_t msg.gc_token_needs_value
+        exit 1
+      }
+      TARGET_TOKEN="$2"
+      shift 2
+      ;;
+    --token=*)
+      TARGET_TOKEN="${1#--token=}"
+      shift
       ;;
     -y | --yes | --assume-yes | --no-confirm | --assume-no)
-      PASSTHRU_ARGS+=("$arg")
+      PASSTHRU_ARGS+=("$1")
+      shift
       ;;
     -u | --unused)
       CLEAN_UNUSED=true
+      shift
       ;;
     --prune)
       PRUNE=true
+      shift
       ;;
     --)
       shift
@@ -72,12 +92,24 @@ for arg in "$@"; do
       exit 0
       ;;
     *)
-      log_err_t msg.unrecognized_option "$arg"
+      log_err_t msg.unrecognized_option "$1"
       show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-gc"
       exit 1
       ;;
   esac
 done
+
+if [ -n "$TARGET_TOKEN" ]; then
+  if [ "$FORCE" = true ]; then
+    log_err_t msg.gc_force_token_conflict
+    exit 1
+  fi
+  if ! pnix_token_is_valid "$TARGET_TOKEN"; then
+    log_err_t msg.gc_invalid_token "$TARGET_TOKEN"
+    exit 1
+  fi
+  PASSTHRU_ARGS+=("--token=${TARGET_TOKEN}")
+fi
 
 if [ "$DRY_RUN" = true ]; then
   echo "======================================================================"
@@ -96,6 +128,11 @@ PNIX_TOKEN="$(pnix_token)" || {
   exit 1
 }
 export PNIX_TOKEN
+
+if [ -n "$TARGET_TOKEN" ] && [ "$TARGET_TOKEN" = "$PNIX_TOKEN" ]; then
+  log_err_t msg.gc_token_is_current "$TARGET_TOKEN"
+  exit 1
+fi
 
 # ------------------------------------------------------------------------------
 # 4. CHECK FOR BROKEN SYMLINKS IN PROFILES/
@@ -216,8 +253,7 @@ pnix_gc_snapshots() {
   installed_root="${root}/installed"
   staging_root="${root}/staging"
   broken_root="${root}/broken"
-  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null \
-    | awk 'NR > 2 { print $1 }')"
+  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null)"
 
   if [ -d "$installed_root" ]; then
     for dir in "$installed_root"/*; do

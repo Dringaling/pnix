@@ -1,63 +1,90 @@
 # pnix-list
 
-Browse available profiles and templates, inspect a profile in detail, or batch install/remove selected profiles interactively.
+Browse available profiles and installed metapackages in one unified view, inspect a profile in detail, or run batch actions interactively.
 
-- **Scope:** Available profiles (`local`, `cached`, `enabled` by default; pass `--source template|unused|all` for templates/archives, or `-i` for installed metapackages).
-- **Interactive:** On a TTY (without `--plain`, `--names`, `--details`, `--installed`, or `--source template`), opens an `fzf` multi-select picker with live preview and an action menu (`Install`, `Edit`, `Remove`, `Remove & archive local to unused`, `Cancel`). Non-TTY runs print a static table.
+- **Scope:** Default mode merges available profiles (`local`, `cached`, `enabled`) with live installed state visible to the current user (current-token packages plus your own old-token / legacy packages). Pass `--installed` to show only installed packages, `--all-tokens` to also include other users' packages as read-only reference, or `--source template|unused|all` for templates/archives.
+- **Interactive:** On a TTY (without `--plain`, `--names`, `--pkg-names`, `--details`, or `--source template`), opens a unified 6-column `fzf` multi-select picker (`SOURCE STATUS REGISTERED NAME TOKEN VERSION`; `NAME` strips `pnix-<token>-`) with a 3-part live preview (package/token/snapshot metadata, dependencies & hooks, raw `.conf`; scroll with `Ctrl+U/D`, `Alt+↑↓`, or `Shift+↑↓`) and a contextual action menu. Non-TTY runs or `--plain` print the aligned 8-column static table (`SOURCE STATUS REGISTERED NAME TOKEN VERSION DEPS DESC`).
 
 ## Usage
 
 ```bash
 pnix-list [QUERY...] [OPTIONS]
 pnix-list --details <name>
-pnix-list --installed
+pnix-list --installed [--all-tokens]
 ```
 
-`QUERY` matches case-insensitively across profile name, path, and metadata (all words must match; 0 matches exits non-zero).
+`QUERY` matches case-insensitively across profile name, full package name, token, status, path, and metadata/snapshot `.conf` (all words must match; 0 matches exits non-zero).
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `-i, --installed` | List installed pnix metapackages owned by this checkout (delegates to backend driver). |
+| `-i, --installed` | Filter the unified list to installed pnix packages owned by you or without `.meta` (current token + old/legacy tokens; notes hidden other-user packages on stderr). |
+| `--all-tokens` | Also include packages owned by other users (`other-user:<user>(<uid>)`) as read-only reference (implies `--installed`). |
 | `-d, --details <name>` | Print full static inspection of one profile or template (dependencies, hooks, warnings; never executes Bash). |
 | `-s, --source <src>` | Filter by `available` (default), `local`, `cached`, `enabled`, `template`, `unused`, or `all`. |
 | `-a, --all` | Include duplicate names across layers and archived `unused/` entries. |
-| `--plain` | Print the static table even on an interactive terminal. |
-| `--long` | Include the real `.conf` file path column in static table output. |
-| `--names` | Print profile names only (one per line; disables interactive picker). |
-| `--action <act>` | Skip the post-selection action menu and run `install`, `edit`, `remove`, or `remove-unused` directly. |
-| `--no-install` | In interactive mode, print selected profile names to stdout instead of running an action. |
+| `--plain` | Print the aligned 8-column static table (`SOURCE STATUS REGISTERED NAME TOKEN VERSION DEPS DESC`) even on an interactive terminal. |
+| `--long` | Append the real `.conf` file `PATH` column in static table output. |
+| `--names` | Print bare profile names only (one per line; disables interactive picker). |
+| `--pkg-names` | Print full metapackage names (`pnix-<token>-<name>`, one per line; always bypasses UI). With `--installed` (without `--all-tokens`), prints only current-token packages owned by you or without `.meta` (Cases A & F) for internal scripts. |
+| `--action <act>` | Skip the post-selection action menu and run `install`, `update`, `reinstall`, `edit`, `recover`, `remove`, `remove-unused`, or `gc-token` directly. |
+| `--no-install` | In interactive mode, print selected names/packages to stdout instead of running an action. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-confirm `[y/N]` prompts inside the chosen action (does not skip the action menu unless `--action` is also given). |
-| `--assume-no` | Skip executing any install/remove action after picking (wins over `-y`). |
+| `--assume-no` | Skip executing any action after picking (wins over `-y`). |
 | `-h, --help` | Show this help. |
+
+## Ownership visibility & action rules (Cases A–F)
+
+Because snapshots live under each user's private `$PNIX_STATE_DIR`, `pnix-list` classifies every installed package using `.meta` (`OWNER_UID`) and its 10-hex `TOKEN`:
+
+| Case | `.meta` (`OWNER_UID`) | `TOKEN` | `pnix-list` & `--installed` | `--all-tokens` | `STATUS` & allowed actions |
+| --- | --- | --- | --- | --- | --- |
+| **A** | Current user | Current token | Shown (merged with `.conf`) | Shown | `installed`: full actions (`Update`, `Reinstall (--force)`, `Edit`, `Recover`, `Remove`, `Remove & archive local`). |
+| **F** | Missing (no `.meta`) | Current token | Shown (merged with `.conf`) | Shown | `installed`: full actions (same as **A**). |
+| **B** | Current user | Other token | Shown (separate row) | Shown | `old-token`: `Reinstall (--force)` *(if `.conf` exists)*, `Recover` *(via `PNIX_TOKEN=<old>`)`, `Clean old/legacy token(s) via pnix-gc --token`. |
+| **E** | Missing (no `.meta`) | Other token | Shown (separate row) | Shown | `legacy-token`: same actions as **B**. |
+| **C** | Another user | Other token | Hidden | Shown (read-only) | `other-user:<user>(<uid>)`: **read-only reference** (no actions in `pnix-list`). |
+| **D** | Another user | Current token | Hidden (never merged into `.conf`) | Shown (read-only) | `other-user:<user>(<uid>)`: **read-only reference** (no actions in `pnix-list`). |
+
+The **`REGISTERED`** column (shown in both `--plain` and interactive `fzf`) tracks whether an installed package has both its `.meta` file and a valid snapshot: `yes` (both valid), `no-meta` (valid snapshot, missing `.meta` — run `Reinstall (--force)`), `no-snap` (`.meta` present, missing/corrupted snapshot — run `Recover snapshot`), `no` (missing both), or `-` (uninstalled or another user's package).
 
 ## Ordering and interactive actions
 
-- Entries are ordered by source priority so unenabled profiles appear first: `local` -> `cached` -> `enabled` (A-Z within each group).
-- Templates are excluded from default `pnix-list` output and from the interactive `fzf` picker because they are starter blueprints for `pnix-init -t <name>` (use `--source template` to list templates statically, or `--details <template>` to inspect one).
-- After selecting profiles in `fzf`, choose from:
-  - **Install**: installs all selected profiles via `pnix-install`.
-  - **Edit**: opens each selected profile in `pnix-edit` (without running `pnix-gc`).
-  - **Remove**: removes selected enabled profiles (skips unenabled ones with a warning) and runs `pnix-gc` once at the end.
-  - **Remove & archive local to unused** *(shown only when at least one selected profile is local)*: lists the exact local profiles to be moved into `local/unused/` (upstream profiles stay intact), warns that `pnix-gc` can permanently delete `unused/`, asks for final confirmation, removes enabled ones, moves unenabled local ones to `unused/`, and runs `pnix-gc` once.
+- Default mode orders entries `local` -> `cached` -> `enabled` -> `orphan` (A/F) -> `old-token`/`legacy-token` (B/E), A–Z within each group. `--installed` orders **A+F** then **B+E**; `--all-tokens` appends **C+D** at the bottom.
+- Templates are excluded from default output and from the `fzf` picker (use `--source template` to list templates statically, or `--details <template>` to inspect one).
+- Contextual actions shown after selecting rows in `fzf`:
+  - **Install** / **Update (`pnix-install -u`)**: installs selected profiles (or updates when all selected `.conf` profiles are already installed under the current token).
+  - **Reinstall (`--force`)** *(shown when at least one selected A/F `.conf` profile or B/E package with `.conf` is installed)*: asks `[y/N]` confirmation, then:
+    - For **A/F** and newly selected `.conf` profiles: runs `pnix-install --force -y <name>`.
+    - For **B/E** (`old-token`/`legacy-token`) with a matching `.conf`: removes **only** the old metapackage with `PNIX_TOKEN=<old> pnix-remove --no-hooks --no-cleanup -y <name>` (no hooks, no dependency removal, current snapshots untouched), then installs fresh with `pnix-install --force -y <name>` under your current token.
+    - For **B/E** without a `.conf`: skips and warns with the exact package name, leaving it untouched.
+  - **Edit**: opens selected `.conf` profiles in `pnix-edit` (without running `pnix-gc`).
+  - **Recover snapshot (`pnix-recover`)** *(supported for **A, F, B, E** when no valid snapshot exists)*: rebuilds snapshots via `pnix-recover` (passing `PNIX_TOKEN=<old>` for **B/E**; never overwrites an existing valid snapshot).
+  - **Remove**: removes selected enabled/installed profiles of the current token (**A/F**) and runs `pnix-gc` once at the end.
+  - **Remove & archive local to unused** *(shown when at least one selected profile is local)*: confirms the exact local list to move into `local/unused/` (upstream stays intact), removes enabled/installed ones, archives unenabled local ones, and runs `pnix-gc` once.
+  - **Clean old/legacy token(s) via `pnix-gc --token`** *(shown for **B/E** packages)*: runs `pnix-gc --token <HEX>` with confirmation.
   - **Cancel**: exits cleanly with no changes.
 
 ## Examples
 
 ```bash
-# Open interactive fzf picker with live preview and action menu
+# Open unified interactive fzf picker (all profiles + A/F/B/E installed state)
 pnix-list
 
-# Filter interactively by keyword and go straight to install
-pnix-list brave --action install
+# Filter interactively to installed packages (A/F/B/E) or inspect other users read-only
+pnix-list --installed
+pnix-list --all-tokens
 
-# Print static table (good for scripts or quick scanning)
+# Migrate old/legacy-token packages with matching .conf to the current token
+pnix-list --installed --action reinstall
+
+# Print aligned 7-column static table
 pnix-list --plain
+
+# Print full current-token metapackage names (A & F) for scripts
+pnix-list --installed --pkg-names
 
 # Inspect dependencies, warnings, and hooks safely without executing code
 pnix-list --details office
-
-# List installed metapackages on this system
-pnix-list --installed
 ```

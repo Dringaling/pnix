@@ -102,8 +102,12 @@ LICENSE="CC0-1.0"
 CONFLICTS=""
 PROVIDES=""
 REPLACES=""
+FORCE=""
 
 . "$CONF_FILE"
+if [ "${PNIX_FORCE:-0}" = "1" ]; then
+  FORCE="true"
+fi
 
 # Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
 HOOKS_DISABLED_REASON=""

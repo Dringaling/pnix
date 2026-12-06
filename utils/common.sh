@@ -25,15 +25,23 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 unset _pnix_common_dir
 
 # Resolve the profile data repository. Profiles live in pnix-profiles, which is
-# checked out next to pnix-cores (git submodule or sibling directory) or inside
-# it. A single-repo checkout keeps profiles under PNIX_ROOT.
+# checked out next to pnix-cores (git submodule or sibling directory), inside
+# it, or installed under XDG_DATA_HOME/pnix/pnix-profiles.
 pnix_resolve_profiles_root() {
-  local cand
+  local cand data_home
   if [ -n "${PNIX_PROFILES_ROOT:-}" ]; then
     printf '%s\n' "$PNIX_PROFILES_ROOT"
     return 0
   fi
-  for cand in "${PNIX_ROOT:-}" "${PNIX_ROOT:-}/pnix-profiles" "${PNIX_ROOT:-}/../pnix-profiles"; do
+  data_home="${XDG_DATA_HOME:-}"
+  if [ -z "$data_home" ] && [ -n "${HOME:-}" ]; then
+    data_home="${HOME}/.local/share"
+  fi
+  for cand in \
+    "${PNIX_ROOT:-}" \
+    "${PNIX_ROOT:-}/pnix-profiles" \
+    "${PNIX_ROOT:-}/../pnix-profiles" \
+    "${data_home:+${data_home}/pnix/pnix-profiles}"; do
     [ -n "$cand" ] || continue
     if [ -d "$cand/profiles" ] || [ -d "$cand/cached_profiles" ] || [ -d "$cand/templates" ]; then
       (cd "$cand" && pwd -P)
@@ -44,9 +52,6 @@ pnix_resolve_profiles_root() {
 }
 PNIX_PROFILES_ROOT="$(pnix_resolve_profiles_root)"
 export PNIX_PROFILES_ROOT
-# User-owned overlay inside the profiles repository. It is gitignored upstream.
-PNIX_LOCAL_PROFILES_ROOT="${PNIX_LOCAL_PROFILES_ROOT:-${PNIX_PROFILES_ROOT}/local}"
-export PNIX_LOCAL_PROFILES_ROOT
 
 # Literal log_info/log_warn/log_err helpers were removed: every message must be
 # catalogued through utils/msg.sh so it can be translated.
@@ -168,28 +173,40 @@ pnix_reject_recursive_flags() {
 # package, so treat it as fixed.
 PNIX_TOKEN_LEN=10
 
-# Root directory for pnix state (token, records, snapshots).
-# PNIX_STATE_DIR overrides the default; the distro is appended by pnix.
-pnix_state_dir() {
-  local dir="${PNIX_STATE_DIR:-}"
-  if [ -z "$dir" ]; then
-    [ -n "${HOME:-}" ] || return 1
-    dir="${HOME}/.local/pnix"
-  fi
-  case "$dir" in
-    '~') dir="${HOME:-}" ;;
+# Validate and normalize an absolute path (expanding a leading ~).
+_pnix_abs_path() {
+  local p="${1:-}"
+  [ -n "$p" ] || return 1
+  case "$p" in
+    '~') p="${HOME:-}" ;;
   esac
-  if [ "${dir#\~/}" != "$dir" ]; then
-    dir="${HOME:-}/${dir#\~/}"
+  if [ "${p#\~/}" != "$p" ]; then
+    [ -n "${HOME:-}" ] || return 1
+    p="${HOME}/${p#\~/}"
   fi
-  case "$dir" in
+  case "$p" in
     /*) ;;
     *) return 1 ;;
   esac
-  case "/${dir}/" in
+  case "/${p}/" in
     */../*) return 1 ;;
   esac
-  printf '%s\n' "$dir"
+  printf '%s\n' "$p"
+}
+
+# Root directory for pnix state (token, records, snapshots).
+# PNIX_STATE_DIR overrides the XDG default; the distro is appended by pnix.
+pnix_state_dir() {
+  local dir="${PNIX_STATE_DIR:-}"
+  if [ -z "$dir" ]; then
+    if [ -n "${XDG_STATE_HOME:-}" ]; then
+      dir="${XDG_STATE_HOME%/}/pnix"
+    else
+      [ -n "${HOME:-}" ] || return 1
+      dir="${HOME}/.local/state/pnix"
+    fi
+  fi
+  _pnix_abs_path "$dir"
 }
 
 # Per-distro state directory: <root>/<distro>.
@@ -225,39 +242,7 @@ pnix_state_owner_ok() {
   [ "$owner" = "$(id -u)" ]
 }
 
-# Copy a legacy $PNIX_ROOT/.pnix.state into the new state file, then rename it.
-pnix_state_migrate_legacy() {
-  local new_file="${1:-}" legacy="${PNIX_ROOT:-}/.pnix.state" migrated
-  [ -n "$new_file" ] || return 1
-  [ -n "${PNIX_ROOT:-}" ] || return 0
-  [ -f "$legacy" ] || return 0
-  if [ -L "$legacy" ]; then
-    log_err_t msg.state_legacy_is_symlink "$legacy"
-    return 1
-  fi
-  if [ -e "$new_file" ] \
-    && [ "$(readlink -m "$legacy")" = "$(readlink -m "$new_file")" ]; then
-    return 0
-  fi
-  migrated="${legacy}.migrated"
-  if [ -e "$new_file" ]; then
-    mv -f "$legacy" "$migrated" || return 1
-    log_info_t msg.state_legacy_renamed "$migrated"
-    return 0
-  fi
-  cp -- "$legacy" "$new_file" || return 1
-  chmod 600 "$new_file" 2> /dev/null || true
-  if ! grep -q '^PNIX_TOKEN=' "$new_file"; then
-    rm -f "$new_file"
-    log_err_t msg.state_legacy_invalid "$legacy"
-    return 1
-  fi
-  mv -f "$legacy" "$migrated" || return 1
-  log_info_t msg.state_migrated "$new_file"
-  return 0
-}
-
-# Create the state directory, check ownership and run the legacy migration.
+# Create the state directory and verify ownership.
 pnix_state_prepare() {
   local dir file
   if [ -n "${PNIX_STATE_FILE:-}" ]; then
@@ -288,7 +273,6 @@ pnix_state_prepare() {
     log_err_t msg.state_file_not_owned "$file"
     return 1
   fi
-  pnix_state_migrate_legacy "$file" || return 1
   return 0
 }
 
@@ -338,9 +322,33 @@ pnix_token() {
   return 1
 }
 
-# Print the ownership token, creating it on first use.
+# UTC ISO-8601 timestamp. Uses PNIX_BUILD_EPOCH when set for deterministic tests.
+pnix_iso_now() {
+  if [ -n "${PNIX_BUILD_EPOCH:-}" ]; then
+    date -u -d "@${PNIX_BUILD_EPOCH}" '+%Y-%m-%dT%H:%M:%SZ'
+    return $?
+  fi
+  date -u '+%Y-%m-%dT%H:%M:%SZ'
+}
+
+# Print the UTC timestamp recorded when the ownership token was created.
+pnix_token_created() {
+  local file line
+  pnix_state_prepare || return 1
+  file="$(pnix_state_file)"
+  if [ -r "$file" ]; then
+    line="$(sed -n 's/^PNIX_TOKEN_CREATED=//p' "$file" | head -n 1)"
+    if [ -n "$line" ]; then
+      printf '%s\n' "$line"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+# Print the ownership token, creating it (and PNIX_TOKEN_CREATED) on first use.
 pnix_token_ensure() {
-  local file token tmp
+  local file token created tmp
   if token="$(pnix_token)"; then
     printf '%s\n' "$token"
     return 0
@@ -350,9 +358,10 @@ pnix_token_ensure() {
   if [ "${#token}" -ne "$PNIX_TOKEN_LEN" ]; then
     return 1
   fi
+  created="$(pnix_iso_now)" || return 1
   file="$(pnix_state_file)"
   tmp="${file}.$$"
-  printf 'PNIX_TOKEN=%s\n' "$token" > "$tmp" || return 1
+  printf 'PNIX_TOKEN=%s\nPNIX_TOKEN_CREATED=%s\n' "$token" "$created" > "$tmp" || return 1
   chmod 600 "$tmp" 2> /dev/null || true
   mv -f "$tmp" "$file" || return 1
   printf '%s\n' "$token"
@@ -537,6 +546,108 @@ pnix_src_record_del() {
   _pnix_record_del_kind SRC "${1:-}"
 }
 
+# Return 0 when <hex> is a well-formed ownership token (10 lowercase hex chars).
+pnix_token_is_valid() {
+  local hex="${1:-}" re="^[0-9a-f]{${PNIX_TOKEN_LEN}}$"
+  [[ "$hex" =~ $re ]]
+}
+
+# Current effective UID (PNIX_FAKE_UID overrides in tests).
+pnix_current_uid() {
+  printf '%s\n' "${PNIX_FAKE_UID:-$(id -u)}"
+}
+
+# Current username (PNIX_FAKE_USER overrides in tests).
+pnix_current_user() {
+  if [ -n "${PNIX_FAKE_USER:-}" ]; then
+    printf '%s\n' "$PNIX_FAKE_USER"
+    return 0
+  fi
+  id -un 2> /dev/null || printf '%s\n' "${USER:-unknown}"
+}
+
+# Extract the 10-hex ownership token from "pnix-<token>-<name>".
+pnix_pkg_token_from_name() {
+  local name="${1:-}" rest tok
+  case "$name" in
+    pnix-*-?*) ;;
+    *) return 1 ;;
+  esac
+  rest="${name#pnix-}"
+  tok="${rest%%-*}"
+  pnix_token_is_valid "$tok" || return 1
+  printf '%s\n' "$tok"
+}
+
+# Extract the bare profile name from "pnix-<token>-<name>[-rN]".
+pnix_pkg_profile_from_name() {
+  local name="${1:-}" tok rest parent
+  tok="$(pnix_pkg_token_from_name "$name")" || return 1
+  rest="${name#pnix-"${tok}"-}"
+  [ -n "$rest" ] || return 1
+  if parent="$(pnix_stage_parent "$rest" 2> /dev/null)"; then
+    rest="$parent"
+  fi
+  printf '%s\n' "$rest"
+}
+
+# Directory holding read-only package-owned .meta files.
+# PNIX_PKG_META_DIR overrides the system path in tests.
+pnix_pkg_meta_dir() {
+  printf '%s\n' "${PNIX_PKG_META_DIR:-/usr/share/pnix/packages}"
+}
+
+# Path to the .meta file owned by <pkg>.
+pnix_pkg_meta_file() {
+  local pkg="${1:-}"
+  [ -n "$pkg" ] || return 1
+  printf '%s/%s.meta\n' "$(pnix_pkg_meta_dir)" "$pkg"
+}
+
+# Write a read-only KEY=VALUE package descriptor (never sourced).
+# Usage: pnix_pkg_meta_write <dest> <pkg> <profile> <token> <uid> <user> \
+#                            <token_created> <installed_at> <distro> [stage] [parent]
+pnix_pkg_meta_write() {
+  local dest="$1" pkg="$2" profile="$3" token="$4" uid="$5" user="$6"
+  local token_created="${7:-}" installed_at="${8:-}" distro="${9:-}"
+  local stage="${10:-}" parent="${11:-}"
+  [ -n "$dest" ] && [ -n "$pkg" ] && [ -n "$profile" ] && [ -n "$token" ] || return 1
+  mkdir -p "$(dirname "$dest")" || return 1
+  {
+    printf 'SCHEMA=1\n'
+    printf 'PKG_NAME=%s\n' "$pkg"
+    printf 'PROFILE=%s\n' "$profile"
+    printf 'TOKEN=%s\n' "$token"
+    printf 'OWNER_UID=%s\n' "$uid"
+    printf 'OWNER_USER=%s\n' "$user"
+    if [ -n "$token_created" ]; then printf 'TOKEN_CREATED=%s\n' "$token_created"; fi
+    if [ -n "$installed_at" ]; then printf 'INSTALLED_AT=%s\n' "$installed_at"; fi
+    if [ -n "$distro" ]; then printf 'DISTRO=%s\n' "$distro"; fi
+    if [ -n "$stage" ]; then printf 'STAGE=%s\n' "$stage"; fi
+    if [ -n "$parent" ]; then printf 'PARENT=%s\n' "$parent"; fi
+  } > "$dest" || return 1
+  chmod 0644 "$dest" 2> /dev/null || true
+}
+
+# Read one KEY from a package .meta file without sourcing it.
+# Usage: pnix_pkg_meta_get <pkg> <KEY>
+pnix_pkg_meta_get() {
+  local pkg="${1:-}" key="${2:-}" file line
+  [ -n "$pkg" ] && [ -n "$key" ] || return 1
+  file="$(pnix_pkg_meta_file "$pkg")" || return 1
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      "${key}="*)
+        printf '%s\n' "${line#"${key}="}"
+        return 0
+        ;;
+    esac
+  done < "$file"
+  return 1
+}
+
 # Map a profile NAME to its package name: "pnix-<token>-<NAME>".
 pnix_pkg_name() {
   local name="${1:-}" token="${2:-}"
@@ -664,8 +775,20 @@ pnix_license_is_valid() {
 # A flat <name>.conf is an import source, not a stored profile.
 # ------------------------------------------------------------------------------
 
+# User-owned local profiles overlay root (XDG config by default).
+# PNIX_LOCAL_PROFILES_ROOT overrides the default.
 pnix_local_profiles_root() {
-  printf '%s\n' "${PNIX_LOCAL_PROFILES_ROOT:-${PNIX_PROFILES_ROOT}/local}"
+  local dir="${PNIX_LOCAL_PROFILES_ROOT:-}"
+  if [ -z "$dir" ]; then
+    if [ -n "${XDG_CONFIG_HOME:-}" ]; then
+      dir="${XDG_CONFIG_HOME%/}/pnix/local"
+    elif [ -n "${HOME:-}" ]; then
+      dir="${HOME}/.config/pnix/local"
+    else
+      dir="${PNIX_PROFILES_ROOT}/local"
+    fi
+  fi
+  _pnix_abs_path "$dir" || printf '%s\n' "$dir"
 }
 
 pnix_local_profiles_dir() {
@@ -711,12 +834,26 @@ pnix_profile_definition_dir() {
 }
 
 # Return 0 when a .conf path is inside the user-owned local overlay.
+# Handles symlinked ~/.config/pnix/local by comparing canonical paths as well.
 pnix_profile_is_local() {
-  local conf="${1:-}" root
+  local conf="${1:-}" root real_root real_conf
+  [ -n "$conf" ] || return 1
   root="$(pnix_local_profiles_root)"
   case "$conf" in
     "${root}/"*) return 0 ;;
   esac
+  real_root="$(readlink -f "$root" 2> /dev/null || true)"
+  if [ -n "$real_root" ]; then
+    case "$conf" in
+      "${real_root}/"*) return 0 ;;
+    esac
+    real_conf="$(readlink -f "$conf" 2> /dev/null || true)"
+    if [ -n "$real_conf" ]; then
+      case "$real_conf" in
+        "${real_root}/"*) return 0 ;;
+      esac
+    fi
+  fi
   return 1
 }
 
@@ -1162,24 +1299,36 @@ pnix_config_template_file() {
   printf '%s\n' "${PNIX_ROOT:-}/.pnix.config"
 }
 
-# Path to the per-checkout active config (gitignored).
+# Path to the active user config file (XDG config by default).
+# PNIX_CONFIG_FILE overrides the default and must resolve to an absolute path.
 pnix_config_file() {
-  printf '%s\n' "${PNIX_ROOT:-}/.pnix.local.config"
+  local file="${PNIX_CONFIG_FILE:-}"
+  if [ -n "$file" ]; then
+    _pnix_abs_path "$file"
+    return $?
+  fi
+  if [ -n "${XDG_CONFIG_HOME:-}" ]; then
+    _pnix_abs_path "${XDG_CONFIG_HOME%/}/pnix/config"
+    return $?
+  fi
+  [ -n "${HOME:-}" ] || return 1
+  _pnix_abs_path "${HOME}/.config/pnix/config"
 }
 
-# Create the active config from the template when it does not exist yet.
-# The template is tracked and never modified; the local file is gitignored.
+# Create the active user config from the template when it does not exist yet.
+# The template is never modified; the user copy is always made user-writable.
 pnix_config_ensure() {
   local file template
-  file="$(pnix_config_file)"
+  file="$(pnix_config_file)" || return 1
   template="$(pnix_config_template_file)"
   [ -f "$file" ] && return 0
   mkdir -p "$(dirname "$file")" || return 1
   if [ -f "$template" ]; then
-    cp -p "$template" "$file"
+    cp -- "$template" "$file" || return 1
   else
-    : > "$file"
+    : > "$file" || return 1
   fi
+  chmod 644 "$file" 2> /dev/null || true
 }
 
 # Print the value of a KEY=VALUE entry from one config file.

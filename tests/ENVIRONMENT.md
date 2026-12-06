@@ -15,21 +15,22 @@ the persistent settings (help language, editor, source builds).
 | `PNIX_BUILD_EPOCH` | `PNIX_BUILD_EPOCH=1700000000` | Fixed epoch for `<VERSION>.<epoch>` (reproducible builds/tests). |
 | `PNIX_NO_HOOKS` | `PNIX_NO_HOOKS=1` | Same as `--no-hooks` on `pnix-install`/`pnix-remove`: skip `post_install()`/`post_remove()` and their syntax check. |
 | `PNIX_UPDATE` | `PNIX_UPDATE=1` | Force (`1`) or skip (`0`) package updates for unchanged profiles, bypassing the prompt. Set by `pnix-install -u/--update` and `-y`; tests/CI may set it directly. |
-| `PNIX_STATE_DIR` | `PNIX_STATE_DIR=/tmp/pnix-state` | Root of pnix state (default `~/.local/pnix`); pnix appends `<distro>/state`, `installed/`, `staging/`. |
+| `PNIX_STATE_DIR` | `PNIX_STATE_DIR=/tmp/pnix-state` | Root of pnix state (default `${XDG_STATE_HOME:-~/.local/state}/pnix`); pnix appends `<distro>/state`, `installed/`, `staging/`. |
 | `PNIX_STATE_FILE` | `PNIX_STATE_FILE=/tmp/state` | Use this file instead of `<distro>/state` (tests keep the legacy path). |
+| `PNIX_CONFIG_FILE` | `PNIX_CONFIG_FILE=/tmp/pnix.conf` | Active user config path (default `${XDG_CONFIG_HOME:-~/.config}/pnix/config`). |
+| `PNIX_LOCAL_PROFILES_ROOT` | `PNIX_LOCAL_PROFILES_ROOT=/tmp/local` | User local profiles overlay root (default `${XDG_CONFIG_HOME:-~/.config}/pnix/local`). |
 | `PNIX_STATE_LOCK_WAIT` | `PNIX_STATE_LOCK_WAIT=1` | Seconds to wait for the per-distro state lock. |
 
 ## Installer
 
-`install.sh` and `uninstall.sh` normally run through `make install` /
-`make uninstall`. These switches skip their prompts or make them testable.
+`install.sh` and `uninstall.sh` install/remove pnix per-user under XDG paths
+(normally via `make install` / `make uninstall`).
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
-| `PNIX_INSTALL_SCOPE` | `PNIX_INSTALL_SCOPE=user` | `user` or `system`; skips the scope prompt. Non-interactive runs default to `system` without it. |
+| `PNIX_INSTALL_ROOT` | `PNIX_INSTALL_ROOT=/tmp/pnix-app` | Target app directory (default `${XDG_DATA_HOME:-~/.local/share}/pnix`). |
 | `PNIX_INSTALL_NO_RC` | `PNIX_INSTALL_NO_RC=1` | Same as `--no-rc`: never touch `.bashrc`, `.zshrc` or `.profile`. |
 | `PNIX_INSTALL_NO_CONFIGURE` | `PNIX_INSTALL_NO_CONFIGURE=1` | Same as `--no-configure`: skip the language/editor step. |
-| `PNIX_INSTALL_NO_ELEVATE` | `PNIX_INSTALL_NO_ELEVATE=1` | Never re-run through sudo/doas; fail instead. Used by tests. |
 
 ## Interactive UI
 
@@ -113,7 +114,9 @@ settings (environment or `.pnix.local.config`).
 | `PNIX_INDEX_CACHE_DIR` | `PNIX_INDEX_CACHE_DIR=/tmp/index` | Directory for the normalized search index. |
 | `PNIX_KEYWORD_MAP_FILE` | `PNIX_KEYWORD_MAP_FILE=/tmp/map.tsv` | Override the keyword map path. |
 | `PNIX_ASSUME_TTY` | `PNIX_ASSUME_TTY=1` | Pretend stdin is a TTY (test prompts without a terminal). |
-| `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` tests). |
+| `PNIX_FAKE_UID` | `PNIX_FAKE_UID=0` | Pretend to have a different EUID (`pnix_require_nonroot` and `.meta`/GC tests). |
+| `PNIX_FAKE_USER` | `PNIX_FAKE_USER=userb` | Pretend to have a different username when writing `.meta` files in tests. |
+| `PNIX_PKG_META_DIR` | `PNIX_PKG_META_DIR=/tmp/meta` | Override `/usr/share/pnix/packages` for read-only `.meta` package descriptors in tests. |
 | `PNIX_TRASH_BIN` | `PNIX_TRASH_BIN=none` | Force the built-in trash fallback, or point to a stub instead of `gio`/`trash-put`. |
 | `PNIX_COPY_IMAGE_MANAGERS` | `PNIX_COPY_IMAGE_MANAGERS="thunar nemo"` | Override the file managers detected by the `copy-image-to-clipboard` hook; `none` forces an empty list. |
 

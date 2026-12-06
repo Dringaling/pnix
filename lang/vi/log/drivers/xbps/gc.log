@@ -11,3 +11,22 @@ msg.dry_run_prompt_default_no_clean|  [DRY-RUN] Hỏi (mặc định Không): d�
 msg.dry_run_prompt_default_no_remove|  [DRY-RUN] Hỏi (mặc định Không): xoá masterdir/distfiles cũ/binpkgs bằng 'zap' + 'purge-distfiles'.
 msg.skipping_xbps_src_workspace_cleanup|--> Bỏ qua dọn workspace xbps-src.
 msg.no_xbps_src_at_skipping_workspace|--> Không có xbps-src tại %s; bỏ qua dọn workspace.
+msg.gc_foreign_summary_header|Bỏ qua %s gói thuộc token khác:
+msg.gc_foreign_same_user_item|  - token cũ của chính bạn %s (tạo lúc %s): %s gói — khôi phục hoặc dọn bằng 'pnix-gc --force' / 'pnix-gc --token <HEX>'
+msg.gc_foreign_other_user_item|  - user '%s' (uid=%s, token=%s): %s gói — bỏ qua
+msg.gc_foreign_unknown_item|  - không rõ chủ sở hữu (token=%s, thiếu .meta): %s gói — bỏ qua
+msg.gc_foreign_clean_hint|Xem tất cả token bằng 'pnix-list --installed --all-tokens', hoặc dọn đích danh bằng 'pnix-gc --token <HEX>'.
+msg.gc_force_same_user_header|Tìm thấy %s gói từ token cũ của chính bạn (cùng UID):
+msg.gc_force_same_user_dry_run|  [DRY-RUN] Sẽ hỏi xác nhận gỡ %s gói từ token cũ của chính bạn:
+msg.gc_force_same_user_confirm|Gỡ bỏ %s gói từ token cũ của chính bạn?
+msg.gc_force_same_user_skipped|--> Đã bỏ qua việc gỡ các gói từ token cũ của bạn.
+msg.gc_force_other_user_skipped|Đã bỏ qua %s gói thuộc user khác (hoặc thiếu .meta) ngay cả khi dùng --force; dùng 'pnix-gc --token <HEX>' nếu cố ý xóa.
+msg.gc_token_target_header|==> [1/2] Nhắm các metapackage thuộc token '%s'...
+msg.gc_token_target_none|--> Không tìm thấy metapackage nào thuộc token '%s'.
+msg.gc_token_target_other_user_warn|CẢNH BÁO: Các gói này thuộc user KHÁC '%s' (uid=%s, token=%s)!
+msg.gc_token_target_same_user_info|Token '%s' thuộc state cũ của chính bạn (tạo lúc %s).
+msg.gc_token_target_unknown_warn|CẢNH BÁO: Không có file .meta cho token '%s'; gói có thể thuộc user khác.
+msg.gc_token_target_dry_run|  [DRY-RUN] Sẽ gỡ bỏ %s gói thuộc token '%s':
+msg.gc_token_target_confirm|Gỡ vĩnh viễn %s gói thuộc token '%s'?
+msg.gc_token_target_skipped|--> Đã hủy gỡ các gói thuộc token '%s'.
+msg.gc_token_target_removing|--> Đang gỡ bỏ %s gói thuộc token '%s'...

@@ -103,8 +103,12 @@ PROVIDES=""
 REPLACES=""
 SECTION=""
 PRIORITY="optional"
+FORCE=""
 
 . "$CONF_FILE"
+if [ "${PNIX_FORCE:-0}" = "1" ]; then
+  FORCE="true"
+fi
 
 # Hooks: --no-hooks wins over HOOKS=false; missing/empty keeps them enabled.
 HOOKS_DISABLED_REASON=""
@@ -267,8 +271,12 @@ build_and_install() {
     return 1
   fi
 
+  local -a apt_args=(install -y)
+  if [ "${FORCE:-false}" = "true" ]; then
+    apt_args+=(--reinstall)
+  fi
   log_info_t msg.installing_via_apt_get "$pkg"
-  elevate apt-get install -y "${BACKEND_FLAGS[@]}" "$deb"
+  elevate apt-get "${apt_args[@]}" "${BACKEND_FLAGS[@]}" "$deb"
 }
 
 # ------------------------------------------------------------------------------

@@ -16,11 +16,11 @@ msg.list_hooks_disable|HOOKS_DISABLE=%s
 msg.list_hook_enabled|enabled
 msg.list_hook_disabled_by_list|disabled by HOOKS_DISABLE
 msg.list_hook_not_defined|not defined
-msg.list_pick_instruction|Select profiles to install (Tab: toggle, Ctrl+A: all, Enter: confirm, Esc: cancel)
+msg.list_pick_instruction|Select profiles or packages (Tab: toggle, Ctrl+A: all, Enter: actions, Esc: cancel)
 msg.list_pick_header|#  [source]  name  version  deps  desc
 msg.list_pick_unused_hint|'%s' is archived in unused/; restore it before installing.
 msg.list_empty|No profiles or templates found.
-msg.list_bad_action|Invalid action: %s (expected install, edit, remove, or remove-unused).
+msg.list_bad_action|Invalid action: %s (expected install, update, reinstall, edit, recover, remove, remove-unused, or gc-token).
 msg.list_action_header|Choose an action for %s selected profile(s):
 msg.list_action_install|Install
 msg.list_action_edit|Edit
@@ -53,3 +53,32 @@ msg.list_detail_config_paths|Configuration files:
 msg.list_detail_notes|Notes:
 msg.list_detail_hooks|Hooks:
 msg.list_detail_hooks_disabled|  Disabled: hooks will not run.
+msg.list_other_tokens_note|Note: %s additional pnix package(s) belonging to other user(s) exist on this system. Run 'pnix-list --installed --all-tokens' for read-only reference.
+msg.list_installed_empty|No installed pnix metapackages found.
+msg.list_installed_pick_prompt|Select installed packages (Tab: toggle, Ctrl+A: all, Enter: actions, Esc: cancel)
+msg.list_installed_preview_package|Package      : %s
+msg.list_installed_preview_profile|Profile      : %s
+msg.list_installed_preview_token|Token        : %s (%s)
+msg.list_installed_preview_token_current|current token
+msg.list_installed_preview_token_other|other token
+msg.list_installed_preview_owner|Owner        : %s (uid=%s)
+msg.list_installed_preview_owner_missing|Owner        : unknown (no .meta file; reinstall profile to generate)
+msg.list_installed_preview_created|Token Created: %s
+msg.list_installed_preview_installed_at|Installed At : %s
+msg.list_installed_preview_distro|Distro       : %s
+msg.list_installed_action_header|Choose an action for %s selected package(s):
+msg.list_installed_action_remove|Remove selected profile(s) (%s)
+msg.list_installed_action_gc_token|Clean old/legacy token(s) via pnix-gc --token (%s)
+msg.list_preview_source|Source       : %s
+msg.list_preview_status|Status       : %s
+msg.list_preview_registered|Registered   : %s
+msg.list_preview_snapshot|Snapshot     : %s
+msg.list_preview_conf_title|Profile file : %s
+msg.list_action_update|Update (pnix-install -u)
+msg.list_action_reinstall|Reinstall (--force)
+msg.list_reinstall_confirm|Reinstall %s profile(s) with --force?
+msg.list_reinstall_skip_no_conf|Skipping '%s': no profile .conf found; leaving old package untouched.
+msg.list_other_user_readonly|Skipping %s package(s) owned by another user (read-only reference in --all-tokens).
+msg.list_action_recover|Recover snapshot (pnix-recover)
+msg.list_action_nothing|No action available for the selected rows.
+msg.list_no_token|No ownership token yet; run pnix-install first.

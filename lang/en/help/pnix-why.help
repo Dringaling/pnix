@@ -22,6 +22,7 @@ pnix-why <package_name>
 - Scans every enabled profile in `local/profiles/<distro>/` and matches `<package_name>` as a whole token (never substrings, so `gcc` will not match `libgcc`).
 - Checks both `DEPS` and every stage of `PRE_DEPS` (reporting the stage number when matched in `PRE_DEPS`).
 - Prints the profile name, metapackage name (`pnix-<token>-<NAME>`), version, install status, description, and resolved `.conf` path.
+- On `xbps`, also inspects reverse dependencies (`xbps-query -X`) and `/usr/share/pnix/packages/<pkg>.meta` to report when another user/token's pnix profile is still holding `<package_name>` on the system.
 
 ## Examples
 

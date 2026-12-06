@@ -11,7 +11,7 @@ Lists installed pnix metapackages on Void Linux for `pnix-list --installed`.
 
 ### xbps-specific notes
 
-- Matches packages by ownership token (`pnix-<token>-*`) rather than metadata tags.
+- Matches packages by ownership token (`pnix-<token>-*`) rather than metadata tags. When other tokens exist on the system, prints a short hint to `stderr` so `stdout` stays script-safe; pass `--all-tokens` to inspect every token with `OWNER` and `TOKEN` columns read from `/usr/share/pnix/packages/<pkg>.meta`.
 - Hides `-r<N>` pre-requisite helper packages from the table.
 - `STATUS` shows `Active` when backed by an enabled profile, or `Unregistered` when the symlink was removed without running `pnix-remove`.
 
@@ -20,5 +20,5 @@ Lists installed pnix metapackages on Void Linux for `pnix-list --installed`.
 Normal users run `pnix-list --installed`. To invoke the driver directly while developing or testing:
 
 ```bash
-drivers/xbps/xbpsix-list.sh
+drivers/xbps/xbpsix-list.sh [--all-tokens]
 ```

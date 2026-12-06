@@ -11,7 +11,7 @@ Liệt kê các metapackage pnix đã cài trên Void Linux khi chạy `pnix-lis
 
 ### Lưu ý riêng của xbps
 
-- Nhận diện gói sở hữu theo ownership token (`pnix-<token>-*`), không dựa vào tag metadata.
+- Nhận diện gói sở hữu theo ownership token (`pnix-<token>-*`), không dựa vào tag metadata. Khi máy có gói thuộc token khác, in ghi chú gọn ra `stderr` để giữ sạch `stdout`; truyền `--all-tokens` để xem đủ mọi token kèm cột `OWNER` và `TOKEN` đọc từ `/usr/share/pnix/packages/<pkg>.meta`.
 - Ẩn các gói trợ giúp tiền đề `-r<N>` khỏi bảng kết quả.
 - Cột `STATUS` báo `Active` khi có profile bật tương ứng, hoặc `Unregistered` khi symlink đã bị xoá mà chưa chạy `pnix-remove`.
 
@@ -20,5 +20,5 @@ Liệt kê các metapackage pnix đã cài trên Void Linux khi chạy `pnix-lis
 Người dùng thông thường chạy `pnix-list --installed`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
 
 ```bash
-drivers/xbps/xbpsix-list.sh
+drivers/xbps/xbpsix-list.sh [--all-tokens]
 ```

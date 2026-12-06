@@ -60,6 +60,7 @@ DO_OVERWRITE=false
 ASSUME_YES=false
 ASSUME_NO=false
 UPDATE_REQUESTED=false
+FORCE_REINSTALL=false
 POSITIONAL=()
 BACKEND_FLAGS=()
 
@@ -87,6 +88,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -u | --update)
       UPDATE_REQUESTED=true
+      shift
+      ;;
+    -f | --force)
+      FORCE_REINSTALL=true
       shift
       ;;
     --assume-no)
@@ -156,6 +161,14 @@ PNIX_ASSUME_NO=0
 export PNIX_ASSUME_YES PNIX_ASSUME_NO
 
 pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
+
+if [ "$FORCE_REINSTALL" = true ]; then
+  export PNIX_FORCE=1
+elif [ -n "${PNIX_FORCE:-}" ]; then
+  export PNIX_FORCE
+else
+  export PNIX_FORCE=0
+fi
 
 if [ "$ASSUME_NO" = true ]; then
   export PNIX_UPDATE=0

@@ -49,7 +49,7 @@ EOF
 
 @test "list backend: filters by ownership token" {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-bar-2.0_1 pnix-0123456789-baz-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" == *"pnix-deadbeef00-bar"* ]]
 	[[ "$output" != *"pnix-0123456789-baz"* ]]
@@ -83,7 +83,7 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
-	[[ "$output" == *"Active"* ]]
+	[[ "$output" == *"installed"* ]]
 }
 
 @test "list backend: Unregistered status" {
@@ -91,7 +91,7 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED=""
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
-	[[ "$output" == *"Unregistered"* ]]
+	[[ "$output" == *"unregistered"* ]]
 }
 
 @test "list backend: one installed query and one manual query" {
@@ -202,13 +202,13 @@ DEPS=""
 TAGS="pnix"
 EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-weird-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names
 	[[ "$output" == *"pnix-deadbeef00-weird"* ]]
 }
 
 @test "list backend: hides pre-requisite helpers" {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-deadbeef00-foo-r1-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names
 	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
 	[[ "$output" != *"pnix-deadbeef00-foo-r1"* ]]
 }
@@ -237,7 +237,7 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *" foo "* ]]
 	[[ "$output" == *"test profile"* ]]
 	[[ "$output" == *"2"* ]]
 }
@@ -259,8 +259,8 @@ EOF
 	PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
 		run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
-	[[ "$output" == *"Active"* ]]
+	[[ "$output" == *" foo "* ]]
+	[[ "$output" == *"installed"* ]]
 	[[ "$output" == *"test profile"* ]]
 	[[ "$output" == *"2"* ]]
 }
@@ -273,8 +273,8 @@ EOF
 	PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
 		run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
-	[[ "$output" == *"Active"* ]]
+	[[ "$output" == *" foo "* ]]
+	[[ "$output" == *"installed"* ]]
 	[[ "$output" == *"2"* ]]
 }
 

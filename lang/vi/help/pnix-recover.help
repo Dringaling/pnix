@@ -27,6 +27,7 @@ pnix-recover -a [OPTIONS]
 - Tìm định nghĩa profile ở `local/cached_profiles/<distro>/` trước, sau đó tới upstream `cached_profiles/<distro>/`.
 - Di chuyển snapshot hỏng sang `broken/<name>.<epoch>/` trước khi ghi snapshot niêm phong mới (`0500`/`0400`) đánh dấu `ADOPTED=1` kèm digest hiện tại.
 - Không bao giờ chạy hook và không cài hay gỡ gói nào.
+- Mặc định hỗ trợ gói thuộc token hiện tại (nhóm A & F), và hỗ trợ khôi phục gói token cũ/legacy của bạn hoặc chưa có `.meta` (nhóm B & E) khi truyền `PNIX_TOKEN=<HEX>` (hoặc qua hành động `Khôi phục snapshot` trong `pnix-list`). Không tác động tới gói thuộc người dùng khác.
 
 ## Ví dụ
 

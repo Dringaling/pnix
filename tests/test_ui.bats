@@ -271,7 +271,7 @@ EOF
 	[ "${lines[1]}" = "c" ]
 	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; printf '9\n' | pnix_ui_menu --plain -- a b c"
 	[ "$status" -eq 1 ]
-	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_ui_menu --plain"
+	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; pnix_ui_menu --plain </dev/null"
 	[ "$status" -eq 1 ]
 }
 

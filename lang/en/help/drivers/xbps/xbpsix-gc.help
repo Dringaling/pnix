@@ -23,7 +23,8 @@ pnix-gc -f -u
 
 ### xbps-specific notes
 
-- Keeps `-r<N>` helpers while their parent profile remains active; `-f`/`--force` matches pnix-shaped packages with any ownership token (recovery path if the state file was lost).
+- Keeps `-r<N>` helpers while their parent profile remains active.
+- Reads `/usr/share/pnix/packages/<pkg>.meta` to identify package ownership across users: normal `pnix-gc` skips foreign tokens with a grouped summary; `-f`/`--force` prompts `[y/N]` only for previous tokens owned by your UID and always skips other users; `--token <HEX>` targets a single explicit token with an owner warning and `[y/N]` prompt.
 - If `$PNIX_SRC_DIR` (default `~/void-packages`) exists, `xbpsix-gc` asks two `[y/N]` prompts:
   1. Clean build directory and repocache (`xbps-src clean` + `clean-repocache`).
   2. Purge masterdir and old distfiles (`xbps-src zap` + `purge-distfiles`).
@@ -34,5 +35,5 @@ pnix-gc -f -u
 Normal users always run `pnix-gc`. To invoke the driver directly while developing or testing:
 
 ```bash
-drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force] [-y|--assume-no]
+drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force|--token=<HEX>] [-y|--assume-no]
 ```

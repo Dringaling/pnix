@@ -98,8 +98,7 @@ trap 'rm -f "$INSTALLED_LIST" "${CAND_FILE:-}"' EXIT
 # Print the profile names of installed pnix metapackages.
 installed_profile_names() {
   local pkg prefix="pnix-${TOKEN}-"
-  "$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null \
-    | awk 'NR > 2 { print $1 }' \
+  "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null \
     | while IFS= read -r pkg; do
       case "$pkg" in
         "$prefix"*) printf '%s\n' "${pkg#"$prefix"}" ;;

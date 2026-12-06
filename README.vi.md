@@ -78,7 +78,7 @@ Cài `pnix` và `pnix-profiles` vào không gian người dùng (`~/.local/share
 curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Chạy `pnix-update` bất cứ lúc nào để cập nhật bản tarball mà vẫn giữ nguyên `pnix-profiles/local/`, `.pnix.local.config` và `~/.local/pnix/`. Xem thêm các cờ `--version`, `--system`, `--lang`, `--no-prompt` tại [`pnix-installer`](https://github.com/Dringaling/pnix-installer).
+Chạy `pnix-update` bất cứ lúc nào để cập nhật bản tarball — dữ liệu người dùng (`~/.config/pnix/local/`, `~/.config/pnix/config`, `~/.local/state/pnix/`) nằm tách biệt hoàn toàn theo chuẩn XDG nên không bao giờ bị ảnh hưởng khi nâng cấp. Xem thêm các cờ `--version`, `--local-dir`, `--lang`, `--no-prompt` tại [`pnix-installer`](https://github.com/Dringaling/pnix-installer).
 
 <details>
 <summary><strong>Cài đặt thủ công (tải file nén từ Releases — không cần <code>curl</code> hay <code>git</code>)</strong></summary>
@@ -89,7 +89,7 @@ Tải file nén và file `.sha256` tương ứng từ trang [GitHub Releases](ht
 
 Tải `pnix-0.1.0-x86_64.tar.gz` và `pnix-0.1.0-x86_64.tar.gz.sha256`.
 
-> **Nên giải nén vào đâu?** `pnix` chạy trực tiếp tại **bất kỳ** thư mục nào bạn muốn (ví dụ `~/pnix` hay `/opt/pnix`), vì vậy hãy giữ lại thư mục sau khi cài (các lệnh trong `~/.local/bin` là symlink trỏ về thư mục này). Tuy nhiên, **khuyên dùng `~/.local/share/pnix`** để đúng chuẩn chung (XDG) và đồng bộ với trình cài đặt 1 dòng.
+> **Bố cục XDG theo từng người dùng:** `pnix` cài thuần user-space tại `~/.local/share/pnix/{cores,pnix-profiles}` (lệnh symlink tại `~/.local/bin`), còn cấu hình cá nhân (`~/.config/pnix/config`), profile local (`~/.config/pnix/local/`), state/snapshot (`~/.local/state/pnix/`) và cache (`~/.cache/pnix/`) đều nằm riêng trong thư mục XDG của bạn.
 
 ```sh
 # 1. Kiểm tra mã băm SHA-256
@@ -99,7 +99,7 @@ sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
 mkdir -p ~/.local/share/pnix
 tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
 
-# 3. Cấp quyền thực thi và chạy trình cài đặt (chọn user/system, ngôn ngữ, editor và bộ font đi kèm)
+# 3. Cấp quyền thực thi và chạy trình cài đặt (chọn vị trí local/, ngôn ngữ, editor và bộ font đi kèm)
 chmod +x ~/.local/share/pnix/install.sh
 ~/.local/share/pnix/install.sh
 ```
@@ -133,12 +133,12 @@ chmod +x ~/.local/share/pnix/cores/install.sh
 Clone hai repo `pnix` (`pnix-cores`) và [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) đặt cạnh nhau, rồi chạy trong thư mục `pnix`:
 
 ```sh
-make install            # hỏi cài user (~/.local/bin, mặc định) hay system (/usr/local/bin)
-make configure          # chọn lại ngôn ngữ hiển thị (en/vi) và trình soạn thảo mặc định
-make uninstall          # gỡ symlink, khối PATH và font pnix đã cài
+make install            # hỏi chọn Copy (~/.local/share/pnix, mặc định) hay Symlink (--link cho dev / git pull)
+make configure          # chọn lại ngôn ngữ hiển thị (en/vi) và trình soạn thảo mặc định (~/.config/pnix/config)
+make uninstall          # gỡ an toàn kèm hướng dẫn (kiểm tra gói/snapshot; mặc định giữ font, config & state; hỗ trợ --remove-fonts / --purge-data)
 ```
 
-Hoặc chỉ định thẳng phạm vi không cần hỏi: `./install.sh --user` / `./install.sh --system` (hỗ trợ `PREFIX` và `DESTDIR`). Trong quá trình cài, `pnix` kiểm tra `vendor/SHA256SUMS`, giải nén tài liệu vendor và hỏi cài bộ font terminal đi kèm (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) vào thư mục font của user hoặc hệ thống.
+Các cờ chạy tự động: `./install.sh --copy` (mặc định, giữ quyền ghi bình thường để người dùng có thể tự sửa code), `./install.sh --link` (gắn symlink `~/.local/share/pnix/{cores,pnix-profiles}` về repo đang làm việc, giữ `pnix-update` chế độ git) và `--local-dir <DIR>` (gắn symlink `~/.config/pnix/local` tới thư mục tùy chọn). Trong quá trình cài, `pnix` kiểm tra `vendor/SHA256SUMS`, giải nén tài liệu vendor và hỏi cài bộ font terminal đi kèm (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) vào `~/.local/share/fonts/pnix`.
 
 </details>
 
@@ -172,30 +172,36 @@ pnix-gc
 
 ## Danh mục lệnh
 
-Bạn chỉ cần nhớ nhóm **Các lệnh chính** dưới đây cho nhu cầu hằng ngày. Chạy `<lệnh> -h` để xem chi tiết tùy chọn.
+Mặc dù `pnix` có **20 lệnh**, nhưng **99% thời gian bạn chỉ cần 3 lệnh chính dưới đây** — mỗi lệnh đủ chạy trọn một chu trình tương tác và tự gọi các lệnh còn lại khi cần. Chạy `<lệnh> -h` để xem chi tiết tùy chọn.
 
 ### Các lệnh chính (ưu tiên dùng trước)
+| Lệnh | Phạm vi | Chức năng |
+| --- | --- | --- |
+| `pnix` | Đọc hướng dẫn tại chỗ | Hiển thị tài liệu README này ngay trong terminal theo ngôn ngữ đã cài (`PNIX_LANG`, tự rơi về `README.md`; hỗ trợ `--lang`, `--plain`). |
+| `pnix-flow` | Tìm kiếm, tạo mới & cài hàng loạt | Phiên tương tác trọn gói: tìm nhiều lần, gom gói nháp, tạo/cập nhật profile và cài đặt một lần. |
+| `pnix-list` | Profile đã có trên máy & gói đã cài | Trình duyệt thống nhất cho profile có sẵn trên máy và gói đã cài (`SOURCE STATUS REGISTERED NAME TOKEN VERSION` trên TTY kèm preview 3 phần, cuộn `Ctrl+U/D` / `Alt+↑↓`, menu ngữ cảnh `Cài`/`Cập nhật`/`Cài lại (--force)`/`Sửa`/`Khôi phục`/`Gỡ`/`Archive`/`gc-token`; hỗ trợ `--installed`, `--all-tokens`, `--pkg-names`). |
+
+### Nhóm lệnh thực thi chính
+Các lệnh trực tiếp khi bạn muốn chạy riêng từng bước hoặc gọi trong script:
+
 | Lệnh | Chức năng |
 | --- | --- |
-| `pnix` | Hiển thị tài liệu README này ngay trong terminal theo ngôn ngữ đã cài (`PNIX_LANG`, tự rơi về `README.md`; hỗ trợ `--lang`, `--plain`). |
-| `pnix-flow` | Phiên tương tác trọn gói: tìm nhiều lần, gom gói nháp, tạo/cập nhật profile và cài đặt một lần. |
-| `pnix-list` | Duyệt profile (`local` → `cached` → `enabled`) kèm `fzf` preview & hành động hàng loạt (`Install`, `Edit`, `Remove`, `Archive`). |
 | `pnix-search <từ khóa>` | Tìm trên profile, catalog và kho gói của backend kèm `fzf` preview (`--repo`, `--refresh-index`). |
-| `pnix-install <tên...>` | Kiểm tra, đóng gói và cài một hoặc nhiều profile (`-a/--all`, `-u/--update`, `--overwrite`, `--no-hooks`). |
+| `pnix-install <tên...>` | Kiểm tra, đóng gói và cài một hoặc nhiều profile (`-a/--all`, `-u/--update`, `-f/--force`, `--overwrite`, `--no-hooks`). |
 | `pnix-remove <tên...>` | Gỡ metapackage của một hoặc nhiều profile mà không xóa đệ quy phụ thuộc (`-f/--force`, `-u` đưa local vào `unused/`, `--gc`). |
-| `pnix-gc` | Dọn symlink hỏng, metapackage mồ côi, snapshot lỗi thời (`--prune`), `local/unused/` và gói mồ côi của backend. |
+| `pnix-gc` | Dọn symlink hỏng, metapackage mồ côi, snapshot lỗi thời (`--prune`), `local/unused/` và gói mồ côi của backend (`--force` chỉ dọn token cũ cùng UID, `--token <HEX>` dọn đích danh). |
 | `pnix-recover <tên>` | Dựng lại snapshot đã cài bị thiếu hoặc hỏng (`--all`, `--dry-run`, `--yes`). |
+| `pnix-init [tên]` | Khởi tạo workspace và tạo profile mới từ template (`--full`, `--min`, `-t`, `-d`, `-v` quét Python venv). |
+| `pnix-edit [tên]` | Chọn (trên TTY), fork (nếu là upstream) và sửa `<tên>.conf` / `<tên>-hooks.sh` kèm kiểm tra cú pháp (`bash -n`) và hỏi cài ngay. |
+| `pnix-why <gói>` | Truy vết gói thuộc profile nào đang bật (và báo rõ nếu đang được giữ bởi user/token pnix khác qua `.meta`). |
 
 <details>
-<summary><strong>Các lệnh hỗ trợ &amp; thao tác lẻ (9 lệnh)</strong> — tạo, sửa, truy vết hoặc viết script cho từng profile (xem thêm <a href="docs/user-guide.vi.md">user-guide.vi.md</a>)</summary>
+<summary><strong>Các lệnh hỗ trợ &amp; thao tác lẻ (6 lệnh)</strong> — viết script chỉnh sửa profile, gợi ý gói hoặc quản lý giỏ hàng (xem thêm <a href="docs/user-guide.vi.md">user-guide.vi.md</a>)</summary>
 
 ### Các lệnh hỗ trợ & thao tác lẻ
 | Lệnh | Chức năng |
 | --- | --- |
-| `pnix-init [tên]` | Khởi tạo workspace và tạo profile mới từ template (`--full`, `--min`, `-t`, `-d`, `-v` quét Python venv). |
-| `pnix-edit [tên]` | Chọn (trên TTY), fork (nếu là upstream) và sửa `<tên>.conf` / `<tên>-hooks.sh` kèm kiểm tra cú pháp (`bash -n`) và hỏi cài ngay. |
 | `pnix-add-profile` | Lệnh rút gọn để thêm gói vào profile hiện có (gọi `pnix-update-profile` ở chế độ merge). |
-| `pnix-why <gói>` | Truy vết gói thuộc profile nào đang bật và trạng thái cài đặt hiện tại. |
 | `pnix-create-profile` | Tạo profile trực tiếp từ danh sách gói hoặc file (`--full`, `--min`, `--packages`, `--from-file`). |
 | `pnix-update-profile` | Gộp hoặc thay thế (`--replace`) danh sách gói trong `DEPS` (tự tạo bản sao lưu `.bak`). |
 | `pnix-select` | Duyệt gói từ catalog, profile hoặc gói đã cài để dựng thành profile. |

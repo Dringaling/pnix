@@ -122,6 +122,44 @@ while IFS= read -r conf; do
   fi
 done < <(pnix_profile_confs "$PROFILES_DIR")
 
+# Also check reverse dependencies for pnix metapackages owned by another token/user.
+CUR_TOKEN="$(pnix_token 2> /dev/null || true)"
+mapfile -t RDEP_PKGVERS < <(xbps-query -X "$TARGET" 2> /dev/null || true)
+OTHER_HOLDERS=()
+if [ ${#RDEP_PKGVERS[@]} -gt 0 ]; then
+  declare -A SEEN_HOLDER=()
+  mapfile -t RDEP_NAMES < <(xbps-uhelper getpkgname "${RDEP_PKGVERS[@]}" 2> /dev/null || true)
+  for rpkg in "${RDEP_NAMES[@]}"; do
+    [ -n "$rpkg" ] || continue
+    pnix_pkg_name_matches "$rpkg" any || continue
+    rtok="$(pnix_pkg_token_from_name "$rpkg" 2> /dev/null || true)"
+    [ -n "$rtok" ] || continue
+    if [ -n "$CUR_TOKEN" ] && [ "$rtok" = "$CUR_TOKEN" ]; then
+      continue
+    fi
+    if [ -z "${SEEN_HOLDER[$rpkg]:-}" ]; then
+      SEEN_HOLDER["$rpkg"]=1
+      OTHER_HOLDERS+=("$rpkg")
+    fi
+  done
+fi
+
+if [ ${#OTHER_HOLDERS[@]} -gt 0 ]; then
+  found=1
+  pnix_msg msg.why_other_token_header "$TARGET"
+  for rpkg in "${OTHER_HOLDERS[@]}"; do
+    rtok="$(pnix_pkg_token_from_name "$rpkg" 2> /dev/null || true)"
+    rprof="$(pnix_pkg_meta_get "$rpkg" PROFILE 2> /dev/null || pnix_pkg_profile_from_name "$rpkg" 2> /dev/null || printf '%s' "$rpkg")"
+    ruid="$(pnix_pkg_meta_get "$rpkg" OWNER_UID 2> /dev/null || true)"
+    ruser="$(pnix_pkg_meta_get "$rpkg" OWNER_USER 2> /dev/null || true)"
+    if [ -n "$ruid" ]; then
+      pnix_msg msg.why_other_token_entry "$rprof" "$rpkg" "${ruser:-?}" "$ruid" "$rtok"
+    else
+      pnix_msg msg.why_other_token_entry_unknown "$rprof" "$rpkg" "$rtok"
+    fi
+  done
+fi
+
 if [ "$found" -eq 0 ]; then
   pnix_msg msg.why_not_found "$TARGET"
   pnix_msg msg.why_not_found_hint

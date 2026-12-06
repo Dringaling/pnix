@@ -16,11 +16,11 @@ msg.list_hooks_disable|HOOKS_DISABLE=%s
 msg.list_hook_enabled|bật
 msg.list_hook_disabled_by_list|tắt bởi HOOKS_DISABLE
 msg.list_hook_not_defined|chưa định nghĩa
-msg.list_pick_instruction|Chọn profile muốn cài (Tab: chọn, Ctrl+A: chọn hết, Enter: xác nhận, Esc: huỷ)
+msg.list_pick_instruction|Chọn profile hoặc gói (Tab: chọn, Ctrl+A: tất cả, Enter: hành động, Esc: hủy)
 msg.list_pick_header|#  [nguồn]  tên  phiên bản  gói  mô tả
 msg.list_pick_unused_hint|'%s' đang lưu trong unused/; hãy khôi phục trước khi cài.
 msg.list_empty|Không tìm thấy profile hoặc template nào.
-msg.list_bad_action|Hành động không hợp lệ: %s (chỉ nhận install, edit, remove hoặc remove-unused).
+msg.list_bad_action|Hành động không hợp lệ: %s (chấp nhận install, update, reinstall, edit, recover, remove, remove-unused hoặc gc-token).
 msg.list_action_header|Chọn hành động cho %s profile đã chọn:
 msg.list_action_install|Cài đặt (Install)
 msg.list_action_edit|Sửa (Edit)
@@ -53,3 +53,32 @@ msg.list_detail_config_paths|Tệp cấu hình:
 msg.list_detail_notes|Ghi chú:
 msg.list_detail_hooks|Hooks:
 msg.list_detail_hooks_disabled|  Đã tắt: hooks sẽ không chạy.
+msg.list_other_tokens_note|Lưu ý: trên máy còn %s gói pnix thuộc người dùng khác. Chạy 'pnix-list --installed --all-tokens' để xem tham khảo (chỉ đọc).
+msg.list_installed_empty|Không tìm thấy metapackage pnix nào đang cài.
+msg.list_installed_pick_prompt|Chọn gói đã cài (Tab: đánh dấu, Ctrl+A: tất cả, Enter: hành động, Esc: hủy)
+msg.list_installed_preview_package|Gói          : %s
+msg.list_installed_preview_profile|Profile      : %s
+msg.list_installed_preview_token|Token        : %s (%s)
+msg.list_installed_preview_token_current|token hiện tại
+msg.list_installed_preview_token_other|token khác
+msg.list_installed_preview_owner|Chủ sở hữu   : %s (uid=%s)
+msg.list_installed_preview_owner_missing|Chủ sở hữu   : chưa rõ (chưa có file .meta; cài lại profile để tạo)
+msg.list_installed_preview_created|Tạo token lúc: %s
+msg.list_installed_preview_installed_at|Cài đặt lúc  : %s
+msg.list_installed_preview_distro|Distro       : %s
+msg.list_installed_action_header|Chọn hành động cho %s gói đã chọn:
+msg.list_installed_action_remove|Gỡ các profile thuộc token hiện tại (%s)
+msg.list_installed_action_gc_token|Dọn token cũ/legacy qua pnix-gc --token (%s)
+msg.list_preview_source|Nguồn         : %s
+msg.list_preview_status|Trạng thái    : %s
+msg.list_preview_registered|Đăng ký       : %s
+msg.list_preview_snapshot|Snapshot      : %s
+msg.list_preview_conf_title|File profile   : %s
+msg.list_action_update|Cập nhật (pnix-install -u)
+msg.list_action_reinstall|Cài lại (--force)
+msg.list_reinstall_confirm|Cài lại %s profile với --force?
+msg.list_reinstall_skip_no_conf|Bỏ qua '%s': không tìm thấy file .conf; giữ nguyên gói cũ.
+msg.list_other_user_readonly|Bỏ qua %s gói thuộc người dùng khác (chỉ hiển thị tham khảo trong --all-tokens).
+msg.list_action_recover|Khôi phục snapshot (pnix-recover)
+msg.list_action_nothing|Không có hành động nào cho các dòng đã chọn.
+msg.list_no_token|Chưa có token sở hữu; hãy chạy pnix-install trước.

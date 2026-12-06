@@ -272,8 +272,8 @@ package_installed() {
   local name="$1" pkg
   pkg="$(pnix_pkg_name "$name" 2> /dev/null || true)"
   [ -n "$pkg" ] || return 1
-  "$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null \
-    | awk 'NR > 2 { print $1 }' | grep -Fxq -- "$pkg"
+  "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null \
+    | grep -Fxq -- "$pkg"
 }
 
 # Find the enabled entry for a profile name in local/profiles.

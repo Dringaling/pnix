@@ -121,7 +121,14 @@ EOF
 	ln -s "$PNIX_ROOT/cached_profiles/void/enabled" "$PNIX_ROOT/profiles/void/enabled"
 	cat >"$BATS_TEST_TMPDIR/gum" <<'EOF'
 #!/usr/bin/env bash
-cat
+sep=0
+for arg in "$@"; do
+  if [ "$sep" -eq 1 ]; then
+    printf '%s\n' "$arg"
+  elif [ "$arg" = "--" ]; then
+    sep=1
+  fi
+done
 EOF
 	chmod +x "$BATS_TEST_TMPDIR/gum"
 	run env -u PNIX_NO_PROMPT PNIX_UI=gum PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum" \

@@ -7,14 +7,19 @@ msg.install_symlink|Symlink: %s -> %s
 msg.install_missing_script|Source script not found: %s (skipping)
 msg.install_done|Installed all pnix commands into %s
 msg.install_path_hint|%s is not in PATH yet; open a new terminal or source your shell rc file.
-msg.install_needs_root|Installing system-wide requires root. Re-run with sudo, or use --user.
-msg.install_elevating|Elevating to install system-wide...
-msg.install_user_needs_normal_user|Cannot resolve a user home for --user when running as root. Run it as your normal user.
-msg.install_prefix_needs_value|--prefix needs a value.
+msg.install_user_needs_normal_user|Cannot resolve a user home directory. Run as a normal user with HOME set.
+msg.install_system_removed|System-wide installation (--system / --prefix) is no longer supported; pnix installs per-user under XDG directories (~/.local/share/pnix, ~/.config/pnix, ~/.local/state/pnix).
+msg.install_mode_conflict|Cannot combine --copy and --link.
+msg.install_local_dir_needs_value|--local-dir needs a directory path.
+msg.install_invalid_mode_using_copy|Invalid choice '%s'; using copy mode.
+msg.install_copied|Copied %s -> %s
+msg.install_linked_app|Linked %s -> %s
+msg.install_local_ready|Local profiles directory: %s
+msg.install_local_linked|Linked local profiles: %s -> %s
+msg.install_local_prompt|Local profiles directory [Enter = %s, or enter a custom path to symlink]:
+msg.install_summary_header|pnix XDG paths:
+msg.install_summary_line|  %-14s %s
 msg.install_unknown_option|Unknown option '%s'.
-msg.install_invalid_scope_env|Ignoring PNIX_INSTALL_SCOPE='%s'; expected user or system.
-msg.install_invalid_scope_using_user|Invalid choice '%s'; using user scope.
-msg.install_no_tty_default_system|No terminal: installing system-wide by default.
 msg.install_configure_skipped|Skipping language/editor configuration (--no-configure).
 msg.rc_path_present|%s is already in PATH; no shell rc file changed.
 msg.rc_path_added|Added %s to PATH in %s
@@ -27,10 +32,36 @@ msg.uninstall_nothing_at|Nothing to remove in %s
 msg.uninstall_removed|Removed: %s
 msg.uninstall_skipped_foreign|Skipped %s (not a pnix symlink; use --force to remove)
 msg.uninstall_done|Removed pnix from %s
-msg.uninstall_invalid_scope_using_user|Invalid choice '%s'; using user scope.
-msg.uninstall_needs_root|Removing system-wide links requires root. Re-run with sudo, or use --user.
-msg.uninstall_prefix_needs_value|--prefix needs a value.
+msg.uninstall_unlinked|Unlinked: %s
+msg.uninstall_kept_data|Kept user data at %s and %s
 msg.uninstall_unknown_option|Unknown option '%s'.
+msg.uninstall_fonts_conflict|Cannot combine --remove-fonts and --keep-fonts.
+msg.uninstall_fonts_prompt|Remove bundled pnix terminal fonts in %s? (Keep if you still use them)
+msg.uninstall_fonts_kept|Kept pnix terminal fonts at %s (pass --remove-fonts to remove them).
+msg.uninstall_found_packages|Found %s installed pnix package(s) for your current token: %s
+msg.uninstall_missing_snapshots|Snapshot(s) missing or invalid for %s package(s): %s
+msg.uninstall_guide_1a_header|Recommended steps before uninstalling (missing/invalid snapshots detected):
+msg.uninstall_guide_1a_step1|  1. Restore missing snapshots: pnix-recover --all
+msg.uninstall_guide_1a_step2|  2. Remove installed profiles: pnix-list  (select all -> Remove; optionally run pnix-gc to clean dependencies)
+msg.uninstall_guide_1a_step3|  3. Re-run uninstall.sh afterward.
+msg.uninstall_guide_1a_note|  Note: if pnix-recover cannot restore a snapshot (e.g. its .conf was deleted), keep %s and %s — deleting them loses your token/state and prevents guaranteed clean removal later.
+msg.uninstall_guide_1b_header|Recommended steps before uninstalling:
+msg.uninstall_guide_1b_step1|  1. Remove installed profiles: pnix-list  (select all -> Remove; optionally run pnix-gc to clean dependencies)
+msg.uninstall_guide_1b_step2|  2. Re-run uninstall.sh afterward.
+msg.uninstall_menu_header|Installed pnix packages are still present. How would you like to proceed?
+msg.uninstall_menu_opt1|Pause uninstall now so I can clean up packages first (recommended)
+msg.uninstall_menu_opt2|Uninstall app only, keep config and state (recommended if continuing)
+msg.uninstall_menu_opt3|Uninstall app AND delete config and state (cannot guarantee clean removal later)
+msg.uninstall_paused|Uninstall paused. No files were removed.
+msg.uninstall_purge_warn|WARNING: Deleting %s and %s while pnix packages are still installed means pnix can no longer guarantee clean removal later.
+msg.uninstall_purge_confirm_again|Are you sure you want to delete config and state anyway?
+msg.uninstall_purge_downgraded|Keeping config and state; proceeding with app-only uninstall.
+msg.uninstall_purge_needs_yes|Refusing --purge-data in non-interactive mode while pnix packages are still installed; pass --purge-data -y to override, or remove packages first.
+msg.uninstall_custom_profiles_warn|Custom/local profiles found under %s: %s
+msg.uninstall_local_symlink_note|Note: %s is a symlink; only the symlink will be removed (its target directory will stay untouched).
+msg.uninstall_purge_data_prompt|Also remove user config (%s), state (%s), and cache (%s)?
+msg.uninstall_purged_data|Removed user config/state/cache directories.
+msg.uninstall_non_tty_hints|Kept user data (pass --purge-data to remove config/state/cache, or --remove-fonts to remove fonts).
 msg.install_fonts_prompt|Install bundled terminal fonts (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono/CJK) into %s so Vietnamese, Chinese, and Japanese render cleanly?
 msg.install_fonts_done|Installed %s font(s) into %s
 msg.install_fonts_none|No bundled fonts found under %s; skipping font install.

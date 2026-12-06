@@ -2,7 +2,7 @@
 
 Cập nhật an toàn `pnix-cores` và `pnix-profiles`, tự động nhận diện chế độ git checkout (fast-forward pull) hoặc bản cài tarball release (nâng cấp từ GitHub Releases có kiểm tra SHA-256).
 
-- **Phạm vi:** Cập nhật `pnix-cores` và `pnix-profiles` (không chạm tới meta repo, submodule pointer, `local/` hay `.pnix.local.config`).
+- **Phạm vi:** Cập nhật `pnix-cores` và `pnix-profiles` tại `~/.local/share/pnix` (không chạm tới meta repo, submodule pointer, `~/.config/pnix/` hay `~/.local/state/pnix/`).
 - **Tương tác:** Báo các bản cập nhật mới và hỏi `[y/N]` trước khi áp dụng trừ khi truyền `-y`.
 
 ## Cách dùng
@@ -28,7 +28,8 @@ pnix-update [OPTIONS]
 ## Cách hoạt động
 
 - **Chế độ git checkout** (khi có `.git`): fetch remote cấu hình, từ chối nếu có file theo dõi bị bẩn hoặc lịch sử rẽ nhánh, và cập nhật bằng `git merge --ff-only`. Không bao giờ chạy `reset`, `stash`, `clean` hay `sudo`.
-- **Chế độ release tarball** (khi có `MANIFEST`, không có `.git`): tra bản GitHub Release mới nhất của `PNIX_SELF_UPDATE_RELEASE_REPO`, xác thực `.sha256` và đường dẫn tar, hoán đổi atomic giữ nguyên `.pnix.local.config` và `pnix-profiles/local/`, tự rollback nếu lỗi.
+- **Chế độ release tarball** (khi có `MANIFEST`, không có `.git`): tra bản GitHub Release mới nhất của `PNIX_SELF_UPDATE_RELEASE_REPO`, xác thực `.sha256` và đường dẫn tar, hoán đổi atomic trong `~/.local/share/pnix/` (giữ nguyên toàn bộ `~/.config/pnix/` và `~/.local/state/pnix/`), tự rollback nếu lỗi.
+- **Bản copy từ mã nguồn cục bộ** (cài qua `install.sh --copy`, không có `.git` và không có `MANIFEST`): in hướng dẫn chạy `git pull && ./install.sh --copy` trong repo nguồn, hoặc chuyển sang `--link` / `pnix-install.sh`.
 - Sau khi cập nhật `pnix-profiles` trên TTY, tự kiểm tra bản fork local bằng `pnix-profile-sync --check`; nếu có thay đổi từ upstream ảnh hưởng đến fork local, hỏi mở thẳng `pnix-profile-sync` tương tác (`[y/N]`, mặc định không).
 
 ## Ví dụ

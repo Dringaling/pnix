@@ -27,16 +27,23 @@ PROFILES_DIR="$(pnix_local_profiles_dir)"
 # ------------------------------------------------------------------------------
 # 2. HELP
 # ------------------------------------------------------------------------------
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  show_help "$(basename "$0")"
-  exit 0
-fi
+TSV=0
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help)
+      show_help "$(basename "$0")"
+      exit 0
+      ;;
+    --tsv) TSV=1 ;;
+    --all-tokens) ;;
+  esac
+done
 
 # ------------------------------------------------------------------------------
 # 3. TABLE HEADER
 # ------------------------------------------------------------------------------
-printf "%-20s %-14s %-10s %-6s %-40s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
-printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
+[ "$TSV" -eq 1 ] || printf "%-20s %-14s %-10s %-6s %-40s\n" "NAME" "STATUS" "VERSION" "DEPS" "DESC"
+[ "$TSV" -eq 1 ] || printf "%-20s %-14s %-10s %-6s %-40s\n" "----" "------" "-------" "----" "----"
 
 # ------------------------------------------------------------------------------
 # 4. INDEX PROFILES ONCE, THEN MATCH AGAINST THE INSTALLED DATABASE
@@ -79,6 +86,14 @@ while IFS= read -r pkg_name; do
     status="Active"
   else
     status="Unregistered"
+  fi
+  if [ "$TSV" -eq 1 ]; then
+    tsv_status="installed"
+    [ "$status" = "Active" ] || tsv_status="unregistered"
+    tsv_prof="$(pnix_pkg_profile_from_name "$pkg_name" 2> /dev/null || true)"
+    tsv_tok="$(pnix_pkg_token_from_name "$pkg_name" 2> /dev/null || true)"
+    printf '%s\t%s\t%s\t-\t-\t%s\n' "$pkg_name" "${tsv_prof:--}" "${tsv_tok:--}" "$tsv_status"
+    continue
   fi
   printf "%-20s %-14s %-10s %-6s %-40s\n" \
     "$pkg_name" "$status" "${PROFILE_VERSION[$pkg_name]:-?}" \

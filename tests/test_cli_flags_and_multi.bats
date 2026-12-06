@@ -212,9 +212,8 @@ EOF
 	make_installed_profile "up-a" "$PNIX_PROFILES_ROOT/cached_profiles/void/up-a"
 	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-list.sh" <<'EOF'
 #!/usr/bin/env bash
-printf 'NAME STATUS VERSION DEPS DESC\n---- ------ ------- ---- ----\n'
-printf 'pnix-deadbeef00-loc-a Active 1.0 1 Local\n'
-printf 'pnix-deadbeef00-up-a Active 1.0 1 Upstream\n'
+printf 'pnix-deadbeef00-loc-a\tloc-a\tdeadbeef00\t1000\tuser\tinstalled\n'
+printf 'pnix-deadbeef00-up-a\tup-a\tdeadbeef00\t1000\tuser\tinstalled\n'
 EOF
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
@@ -235,9 +234,8 @@ EOF
 @test "cli-multi: pnix-remove --no-cleanup cleans up all temporary dirs across multiple profiles" {
 	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-list.sh" <<'EOF'
 #!/usr/bin/env bash
-printf 'NAME STATUS VERSION DEPS DESC\n---- ------ ------- ---- ----\n'
-printf 'pnix-deadbeef00-up-a Active 1.0 1 Upstream\n'
-printf 'pnix-deadbeef00-up-b Active 1.0 1 Upstream\n'
+printf 'pnix-deadbeef00-up-a\tup-a\tdeadbeef00\t1000\tuser\tinstalled\n'
+printf 'pnix-deadbeef00-up-b\tup-b\tdeadbeef00\t1000\tuser\tinstalled\n'
 EOF
 	chmod +x "$PNIX_ROOT/drivers/xbps/xbpsix-list.sh"
 

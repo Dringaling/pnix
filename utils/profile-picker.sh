@@ -15,7 +15,7 @@ fi
 # Print names of currently installed pnix profiles (one per line).
 _pnix_pick_installed_names() {
   local installed rows name pkg
-  installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed 2> /dev/null | awk 'NR > 2 { print $1 }')"
+  installed="$("$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null)"
   [ -n "$installed" ] || return 1
   rows="$(pnix_list_entries "$PNIX_DISTRO" all 0 "" \
     | awk -F'\t' '$1 == "enabled" || $1 == "local" || $1 == "cached" { print $2 }')"
@@ -103,7 +103,7 @@ pnix_pick_profiles() {
     esac
   done
 
-  pnix_ui_enabled || return 1
+  pnix_ui_capture_enabled || return 1
 
   [ "$mode" = "multi" ] && pick_args+=(--multi)
 

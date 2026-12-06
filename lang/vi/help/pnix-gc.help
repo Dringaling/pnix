@@ -16,7 +16,8 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 | Cờ | Mô tả |
 | --- | --- |
 | `-n, --dry-run` | Mô phỏng, chỉ in kế hoạch dọn dẹp mà không xoá gì. |
-| `-f, --force` | Dọn cả các gói dạng pnix mang ownership token khác (đường khôi phục nếu mất state file). |
+| `-f, --force` | Dọn thêm các gói thuộc ownership token cũ của chính bạn (khớp `OWNER_UID` trong `.meta`, hỏi xác nhận `[y/N]`; luôn bỏ qua gói của user khác). |
+| `--token <HEX>` | Nhắm dọn đích danh một ownership token 10-hex cụ thể (in cảnh báo chủ sở hữu từ `.meta` và hỏi `[y/N]`; không dùng chung với `--force`). |
 | `-u, --unused` | Xoá vĩnh viễn toàn bộ profile đã lưu trữ trong `local/unused/<distro>/`. |
 | `--prune` | Dọn snapshot của profile đã tắt/xoá định nghĩa cùng thư mục staging/broken còn sót. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự động chấp nhận các câu hỏi xác nhận. |
@@ -47,6 +48,9 @@ pnix-gc
 # Dọn toàn bộ không hỏi (gồm unused/ và snapshot cũ)
 pnix-gc -u --prune -y
 
-# Dọn khôi phục sau khi mất state file / ownership token
+# Dọn khôi phục các gói từ token cũ của chính bạn sau khi mất state
 pnix-gc -f
+
+# Dọn đích danh một token 10-hex cụ thể
+pnix-gc --token a1b2c3d4e5
 ```

@@ -131,6 +131,7 @@ make_src_repo() {
 	rm -rf "$PNIX_ROOT/local/cached_profiles/void/xbps-src-tools" \
 		"$PNIX_ROOT/templates/void/xbps-src-tools.conf.template"
 	export PNIX_PROFILES_ROOT="$profiles_repo"
+	export PNIX_LOCAL_PROFILES_ROOT="$profiles_repo/local"
 	make_checkout "$SRC"
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"

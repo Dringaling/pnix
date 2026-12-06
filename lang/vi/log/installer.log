@@ -7,14 +7,19 @@ msg.install_symlink|Symlink: %s -> %s
 msg.install_missing_script|Không thấy script nguồn: %s (bỏ qua)
 msg.install_done|Đã cài toàn bộ lệnh pnix vào %s
 msg.install_path_hint|%s chưa có trong PATH; hãy mở terminal mới hoặc source file rc của shell.
-msg.install_needs_root|Cài toàn hệ thống cần quyền root. Chạy lại bằng sudo, hoặc dùng --user.
-msg.install_elevating|Đang nâng quyền để cài toàn hệ thống...
-msg.install_user_needs_normal_user|Không xác định được home cho --user khi chạy bằng root. Hãy chạy bằng người dùng thường.
-msg.install_prefix_needs_value|--prefix cần một giá trị.
+msg.install_user_needs_normal_user|Không xác định được thư mục home của người dùng. Hãy chạy bằng người dùng thường có biến HOME.
+msg.install_system_removed|Chế độ cài toàn hệ thống (--system / --prefix) đã bị loại bỏ; pnix chỉ cài theo từng người dùng chuẩn XDG (~/.local/share/pnix, ~/.config/pnix, ~/.local/state/pnix).
+msg.install_mode_conflict|Không thể dùng đồng thời --copy và --link.
+msg.install_local_dir_needs_value|--local-dir cần một đường dẫn thư mục.
+msg.install_invalid_mode_using_copy|Lựa chọn '%s' không hợp lệ; dùng chế độ copy.
+msg.install_copied|Đã copy %s -> %s
+msg.install_linked_app|Đã liên kết %s -> %s
+msg.install_local_ready|Thư mục profile local: %s
+msg.install_local_linked|Đã liên kết profile local: %s -> %s
+msg.install_local_prompt|Thư mục profile local [Enter = %s, hoặc nhập đường dẫn khác để tạo symlink]:
+msg.install_summary_header|Các đường dẫn XDG của pnix:
+msg.install_summary_line|  %-14s %s
 msg.install_unknown_option|Tùy chọn không hợp lệ '%s'.
-msg.install_invalid_scope_env|Bỏ qua PNIX_INSTALL_SCOPE='%s'; chỉ nhận user hoặc system.
-msg.install_invalid_scope_using_user|Lựa chọn '%s' không hợp lệ; dùng phạm vi user.
-msg.install_no_tty_default_system|Không có terminal: mặc định cài toàn hệ thống.
 msg.install_configure_skipped|Bỏ qua bước chọn ngôn ngữ/editor (--no-configure).
 msg.rc_path_present|%s đã có trong PATH; không sửa file rc nào.
 msg.rc_path_added|Đã thêm %s vào PATH trong %s
@@ -27,10 +32,36 @@ msg.uninstall_nothing_at|Không có gì để gỡ trong %s
 msg.uninstall_removed|Đã xóa: %s
 msg.uninstall_skipped_foreign|Bỏ qua %s (không phải symlink của pnix; dùng --force để xóa)
 msg.uninstall_done|Đã gỡ pnix khỏi %s
-msg.uninstall_invalid_scope_using_user|Lựa chọn '%s' không hợp lệ; dùng phạm vi user.
-msg.uninstall_needs_root|Gỡ liên kết toàn hệ thống cần quyền root. Chạy lại bằng sudo, hoặc dùng --user.
-msg.uninstall_prefix_needs_value|--prefix cần một giá trị.
+msg.uninstall_unlinked|Đã gỡ symlink: %s
+msg.uninstall_kept_data|Đã giữ lại dữ liệu người dùng tại %s và %s
 msg.uninstall_unknown_option|Tùy chọn không hợp lệ '%s'.
+msg.uninstall_fonts_conflict|Không thể dùng đồng thời --remove-fonts và --keep-fonts.
+msg.uninstall_fonts_prompt|Xóa bộ font terminal của pnix tại %s? (Giữ lại nếu bạn vẫn đang dùng)
+msg.uninstall_fonts_kept|Đã giữ lại bộ font terminal tại %s (truyền --remove-fonts để xóa).
+msg.uninstall_found_packages|Phát hiện %s gói pnix đang cài cho token hiện tại của bạn: %s
+msg.uninstall_missing_snapshots|Có %s gói bị thiếu hoặc hỏng snapshot: %s
+msg.uninstall_guide_1a_header|Các bước nên làm trước khi gỡ pnix (phát hiện gói thiếu/hỏng snapshot):
+msg.uninstall_guide_1a_step1|  1. Khôi phục snapshot bị thiếu: pnix-recover --all
+msg.uninstall_guide_1a_step2|  2. Gỡ toàn bộ gói đang cài: pnix-list  (chọn tất cả -> Remove; chạy thêm pnix-gc nếu muốn dọn phụ thuộc)
+msg.uninstall_guide_1a_step3|  3. Quay lại chạy uninstall.sh sau khi dọn xong.
+msg.uninstall_guide_1a_note|  Lưu ý: nếu không thể khôi phục snapshot bằng pnix-recover (vd đã xóa file .conf), hãy giữ lại %s và %s — nếu xóa sẽ mất token/trạng thái và không còn cách nào đảm bảo dọn sạch gói về sau.
+msg.uninstall_guide_1b_header|Các bước nên làm trước khi gỡ pnix:
+msg.uninstall_guide_1b_step1|  1. Gỡ toàn bộ gói đang cài: pnix-list  (chọn tất cả -> Remove; chạy thêm pnix-gc nếu muốn dọn phụ thuộc)
+msg.uninstall_guide_1b_step2|  2. Quay lại chạy uninstall.sh sau khi dọn xong.
+msg.uninstall_menu_header|Vẫn còn gói pnix đang cài trên máy. Bạn muốn tiếp tục thế nào?
+msg.uninstall_menu_opt1|Tạm dừng uninstall ngay để đi dọn gói trước (khuyên dùng)
+msg.uninstall_menu_opt2|Chỉ gỡ app, giữ lại config và state (mặc định an toàn)
+msg.uninstall_menu_opt3|Gỡ app VÀ xóa cả config và state (không thể đảm bảo dọn sạch gói về sau)
+msg.uninstall_paused|Đã tạm dừng gỡ cài đặt. Chưa có file nào bị xóa.
+msg.uninstall_purge_warn|CẢNH BÁO: Xóa %s và %s khi vẫn còn gói pnix đang cài sẽ không còn cách nào đảm bảo dọn sạch tự động về sau.
+msg.uninstall_purge_confirm_again|Bạn có chắc chắn vẫn muốn xóa cả config và state không?
+msg.uninstall_purge_downgraded|Đã giữ lại config và state; tiếp tục chỉ gỡ app.
+msg.uninstall_purge_needs_yes|Từ chối --purge-data ở chế độ không tương tác khi vẫn còn gói pnix đang cài; truyền --purge-data -y nếu cố ý, hoặc gỡ gói trước.
+msg.uninstall_custom_profiles_warn|Phát hiện các profile tự tạo/local trong %s: %s
+msg.uninstall_local_symlink_note|Lưu ý: %s là symlink; chỉ gỡ symlink này (thư mục đích vẫn được giữ nguyên).
+msg.uninstall_purge_data_prompt|Xóa luôn config (%s), state (%s) và cache (%s) của người dùng?
+msg.uninstall_purged_data|Đã xóa thư mục config/state/cache của người dùng.
+msg.uninstall_non_tty_hints|Đã giữ lại dữ liệu người dùng (truyền --purge-data để xóa config/state/cache, hoặc --remove-fonts để xóa font).
 msg.install_fonts_prompt|Cài 3 font terminal đi kèm (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono/CJK) vào %s để hiển thị rõ tiếng Việt, Trung (中文) và Nhật (日本語)?
 msg.install_fonts_done|Đã cài %s font vào %s
 msg.install_fonts_none|Không tìm thấy font đi kèm trong %s; bỏ qua bước cài font.

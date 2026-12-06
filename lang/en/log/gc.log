@@ -25,3 +25,7 @@ msg.unused_is_already_empty|--> unused/ is already empty.
 msg.simulation_complete_run_without_dry_run|==> Simulation complete! Run '%s' without --dry-run to apply changes.
 msg.garbage_collection_completed_successfully|==> Garbage collection completed successfully!
 msg.dry_run_mode_banner| [DRY-RUN] Simulation only; nothing is changed or deleted.
+msg.gc_token_needs_value|--token requires a 10-hex ownership token.
+msg.gc_invalid_token|Invalid ownership token '%s' (expected 10 lowercase hex characters).
+msg.gc_force_token_conflict|Cannot combine --force and --token.
+msg.gc_token_is_current|Token '%s' is your current active token; run normal 'pnix-gc' or 'pnix-remove' instead.

@@ -2,7 +2,7 @@
 
 Update `pnix-cores` and `pnix-profiles` safely, automatically detecting git checkouts (fast-forward pull) or release tarball installations (verified GitHub Release upgrade).
 
-- **Scope:** Updates the `pnix-cores` and `pnix-profiles` installations (never touches the meta repository, submodule pointers, `local/`, or `.pnix.local.config`).
+- **Scope:** Updates the `pnix-cores` and `pnix-profiles` installations under `~/.local/share/pnix` (never touches the meta repository, submodule pointers, `~/.config/pnix/`, or `~/.local/state/pnix/`).
 - **Interactive:** Reports incoming updates and asks `[y/N]` before applying unless `-y` is given.
 
 ## Usage
@@ -28,7 +28,8 @@ pnix-update [OPTIONS]
 ## How it works
 
 - **Git checkout mode** (`.git` present): fetches the configured remote, refuses dirty tracked files or diverged history, and pulls with `git merge --ff-only`. Never runs `reset`, `stash`, `clean`, or `sudo`.
-- **Release tarball mode** (`MANIFEST` present without `.git`): queries the latest GitHub Release of `PNIX_SELF_UPDATE_RELEASE_REPO`, verifies `.sha256` checksums and tar paths, atomically swaps directories while preserving `.pnix.local.config` and `pnix-profiles/local/`, and rolls back on failure.
+- **Release tarball mode** (`MANIFEST` present without `.git`): queries the latest GitHub Release of `PNIX_SELF_UPDATE_RELEASE_REPO`, verifies `.sha256` checksums and tar paths, atomically swaps directories under `~/.local/share/pnix/` (leaving `~/.config/pnix/` and `~/.local/state/pnix/` untouched), and rolls back on failure.
+- **Local source copy** (installed via `install.sh --copy`, no `.git` and no `MANIFEST`): prints guidance to run `git pull && ./install.sh --copy` from your source repo, or switch to `--link` / `pnix-install.sh`.
 - After pulling new `pnix-profiles` on a TTY, checks local forks via `pnix-profile-sync --check`; if upstream changes affect any local fork, offers to launch interactive `pnix-profile-sync` (`[y/N]`, default no).
 
 ## Examples

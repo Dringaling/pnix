@@ -16,7 +16,8 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 | Flag | Description |
 | --- | --- |
 | `-n, --dry-run` | Preview planned changes without deleting packages, snapshots, or files. |
-| `-f, --force` | Also clean pnix-shaped packages carrying a different ownership token (recovery path if state was lost). |
+| `-f, --force` | Also clean packages from your own previous ownership token(s) (matching `OWNER_UID` in `.meta`, prompts `[y/N]`; always skips packages owned by other users). |
+| `--token <HEX>` | Target packages for one specific 10-hex ownership token explicitly (shows owner info from `.meta` and prompts `[y/N]`; cannot combine with `--force`). |
 | `-u, --unused` | Permanently purge all archived profiles in `local/unused/<distro>/`. |
 | `--prune` | Remove snapshots whose profile is disabled or missing, plus leftover staging/broken snapshot directories. |
 | `-y, --yes, --assume-yes, --no-confirm` | Accept confirmation prompts automatically. |
@@ -47,6 +48,9 @@ pnix-gc
 # Full non-interactive cleanup including unused/ archives and stale snapshots
 pnix-gc -u --prune -y
 
-# Recovery cleanup after losing the state file / ownership token
+# Recovery cleanup of your own previous token(s) after losing state
 pnix-gc -f
+
+# Explicitly remove packages belonging to a specific 10-hex token
+pnix-gc --token a1b2c3d4e5
 ```
