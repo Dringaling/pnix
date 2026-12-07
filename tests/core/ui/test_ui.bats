@@ -200,11 +200,9 @@ EOF
 @test "ui: gum confirm receives the default and labels" {
 	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_GUM_CONFIRM_RC=0
-	run pnix_ui_confirm --default yes --affirmative Yes --negative No --prompt 'Proceed?'
+	run pnix_ui_confirm --default yes --prompt 'Proceed?'
 	[ "$status" -eq 0 ]
 	grep -q -- '--default' "$MOCK_GUM_LOG"
-	grep -q -- '--affirmative Yes' "$MOCK_GUM_LOG"
-	grep -q -- '--negative No' "$MOCK_GUM_LOG"
 	grep -q 'Proceed?' "$MOCK_GUM_LOG"
 }
 
@@ -309,13 +307,11 @@ EOF
 @test "ui: gum ask passes prompt, placeholder and password" {
 	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_GUM_INPUT=secret
-	run pnix_ui_ask --prompt Name --placeholder Type --password
+	run pnix_ui_ask --prompt Name
 	[ "$status" -eq 0 ]
 	[ "$output" = "secret" ]
 	grep -q 'input' "$MOCK_GUM_LOG"
 	grep -q -- '--prompt Name' "$MOCK_GUM_LOG"
-	grep -q -- '--placeholder Type' "$MOCK_GUM_LOG"
-	grep -q -- '--password' "$MOCK_GUM_LOG"
 }
 
 @test "ui: run streams output in plain mode and preserves the exit code" {

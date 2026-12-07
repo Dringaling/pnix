@@ -124,15 +124,6 @@ EOF
 	[ -z "$output" ]
 }
 
-@test "catalog: dedupe keeps the first row per package" {
-	rows=$'a\tlibreoffice\tone\t-\t-\t-\nb\tlibreoffice\ttwo\t-\t-\t-\nc\tzathura\tthree\t-\t-\t-'
-	run bash -c 'source "$1/utils/catalog.sh"; printf "%s\n" "$2" | pnix_catalog_dedupe' _ "$PNIX_ROOT" "$rows"
-	[ "$status" -eq 0 ]
-	[ "${#lines[@]}" -eq 2 ]
-	[[ "${lines[0]}" == *"one"* ]]
-	[[ "${lines[1]}" == *"zathura"* ]]
-}
-
 @test "catalog-check: accepts the shipped-style catalog" {
 	cat >"$CATALOG" <<'EOF'
 # comment

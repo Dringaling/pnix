@@ -152,15 +152,3 @@ pnix_catalog_match() {
   done < <(pnix_catalog_rows "$file")
   [ "$matched" -eq 1 ]
 }
-
-pnix_catalog_dedupe() {
-  local row package
-  local -A seen=()
-  while IFS= read -r row; do
-    [ -n "$row" ] || continue
-    package="$(printf '%s' "$row" | cut -f2)"
-    [ -n "${seen[$package]:-}" ] && continue
-    seen["$package"]=1
-    printf '%s\n' "$row"
-  done
-}

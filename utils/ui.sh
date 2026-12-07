@@ -621,7 +621,7 @@ pnix_ui_menu() {
 }
 
 pnix_ui_ask() {
-  local prompt="" placeholder="" default="" password=0 plain=0 answer="" gum
+  local prompt="" default="" plain=0 answer="" gum
   local -a args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -629,17 +629,9 @@ pnix_ui_ask() {
         prompt="${2:-}"
         shift 2
         ;;
-      --placeholder)
-        placeholder="${2:-}"
-        shift 2
-        ;;
       --default)
         default="${2:-}"
         shift 2
-        ;;
-      --password)
-        password=1
-        shift
         ;;
       --plain)
         plain=1
@@ -661,9 +653,7 @@ pnix_ui_ask() {
     gum="$(pnix_ui_tool gum)" || return 1
     args=(input)
     [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
-    [ -n "$placeholder" ] && args+=(--placeholder "$placeholder")
     [ -n "$default" ] && args+=(--value "$default")
-    [ "$password" -eq 1 ] && args+=(--password)
     answer="$("$gum" "${args[@]}")" || return 1
     [ -n "$answer" ] || answer="$default"
     [ -n "$answer" ] || return 1
@@ -678,7 +668,7 @@ pnix_ui_ask() {
 }
 
 pnix_ui_confirm() {
-  local prompt="" default="no" affirmative="" negative="" plain=0 answer suffix gum
+  local prompt="" default="no" plain=0 answer suffix gum
   local -a args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -688,14 +678,6 @@ pnix_ui_confirm() {
         ;;
       --default)
         default="${2:-no}"
-        shift 2
-        ;;
-      --affirmative)
-        affirmative="${2:-}"
-        shift 2
-        ;;
-      --negative)
-        negative="${2:-}"
         shift 2
         ;;
       --plain)
@@ -724,8 +706,6 @@ pnix_ui_confirm() {
     gum="$(pnix_ui_tool gum)" || return 1
     args=(confirm)
     [ "$default" = "yes" ] && args+=(--default)
-    [ -n "$affirmative" ] && args+=(--affirmative "$affirmative")
-    [ -n "$negative" ] && args+=(--negative "$negative")
     args+=("$prompt")
     if "$gum" "${args[@]}"; then
       return 0
