@@ -6,13 +6,7 @@ set -Eeuo pipefail
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT & LOAD LIBRARIES
 # ------------------------------------------------------------------------------
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/../.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 . "${PNIX_ROOT}/utils/detect.sh"
@@ -22,15 +16,7 @@ pnix_detect_env
 pnix_trap_errors
 
 # ------------------------------------------------------------------------------
-# 2. HELP
-# ------------------------------------------------------------------------------
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  show_help "$(basename "$0")"
-  exit 0
-fi
-
-# ------------------------------------------------------------------------------
-# 3. ARGUMENT PARSING
+# 2. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
 CONF_FILE=""
 BACKEND_FLAGS=()
@@ -174,19 +160,11 @@ pkg_installed_version() {
 
 # Refuse Case D: current token matches an installed package owned by another UID.
 check_case_d_conflict() {
-  local stage="" helper="" pkg_ver="" p=""
+  local pkg_ver="" p=""
   if xbps-query "$PKG_NAME" > /dev/null 2>&1 && pnix_pkg_is_other_user "$PKG_NAME"; then
     pnix_log_case_d_conflict "$NAME" "$PKG_NAME" "$PKG_TOKEN"
     exit 1
   fi
-  while IFS=$'\t' read -r stage _; do
-    [ -n "$stage" ] || continue
-    helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
-    if xbps-query "$helper" > /dev/null 2>&1 && pnix_pkg_is_other_user "$helper"; then
-      pnix_log_case_d_conflict "$NAME" "$helper" "$PKG_TOKEN"
-      exit 1
-    fi
-  done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
   while IFS= read -r pkg_ver; do
     [ -n "$pkg_ver" ] || continue
     p="$(xbps-uhelper getpkgname "$pkg_ver" 2> /dev/null || echo "${pkg_ver%%-[0-9]*}")"

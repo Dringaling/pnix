@@ -175,10 +175,25 @@ _ensure_masterdir() {
 }
 
 _template_version() {
-  local pkg="$1" out ver rev
+  local pkg="$1" out line ver="" rev=""
   out="$(_xbps_src show "$pkg" 2> /dev/null)" || return 1
-  ver="$(printf '%s\n' "$out" | sed -n 's/^version:[[:space:]]*//p' | head -n 1)"
-  rev="$(printf '%s\n' "$out" | sed -n 's/^revision:[[:space:]]*//p' | head -n 1)"
+  while IFS= read -r line; do
+    case "$line" in
+      version:*)
+        if [ -z "$ver" ]; then
+          ver="${line#version:}"
+          ver="${ver#"${ver%%[![:space:]]*}"}"
+        fi
+        ;;
+      revision:*)
+        if [ -z "$rev" ]; then
+          rev="${line#revision:}"
+          rev="${rev#"${rev%%[![:space:]]*}"}"
+        fi
+        ;;
+    esac
+    [ -n "$ver" ] && [ -n "$rev" ] && break
+  done <<< "$out"
   [ -n "$ver" ] || return 1
   printf '%s_%s\n' "$ver" "${rev:-1}"
 }
@@ -187,24 +202,49 @@ _installed_version() {
   xbps-query -p pkgver "$1" 2> /dev/null || true
 }
 
-# Build + install one source package. Skips when the installed/recorded version
-# matches the template version (unless PNIX_SRC_FORCE=1).
-_build_one() {
-  local pkg="$1" ver inst rec rec_ver pkgfile repo
+_find_binpkg_match() {
+  find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "$1" 2> /dev/null | sort | head -n 1
+}
+
+_find_binpkg() {
+  local pkg="$1" ver="$2" pkgfile
+  pkgfile="$(_find_binpkg_match "${pkg}-${ver}.*.xbps")"
+  if [ -z "$pkgfile" ]; then
+    pkgfile="$(_find_binpkg_match "${pkg}-*.xbps")"
+  fi
+  printf '%s\n' "$pkgfile"
+}
+
+_prepare_pkg() {
+  local pkg="$1"
   if ! [[ "$pkg" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
     src_err_t msg.invalid_source_package_name "$pkg"
     return 1
   fi
   src_info_t msg.preparing_package "$pkg"
-  ver="$(_template_version "$pkg")" || {
+  _SRC_VER="$(_template_version "$pkg")" || {
     src_err_t msg.no_template_for_in "$pkg" "$SRC_DIR"
     src_err_t msg.tip_check_the_package_name_or "$SRC_DIR" "$pkg"
     return 1
   }
-  [ -n "$ver" ] || {
-    src_err_t msg.cannot_read_the_version_from_the "$pkg"
+}
+
+_build_pkg() {
+  local pkg="$1" ver="$2"
+  src_info_t msg.building_package "$pkg" "${ver}"
+  _xbps_src pkg "$pkg" || {
+    src_err_t msg.build_failed "$pkg"
+    src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
     return 1
   }
+}
+
+# Build + install one source package. Skips when the installed/recorded version
+# matches the template version (unless PNIX_SRC_FORCE=1).
+_build_one() {
+  local pkg="$1" ver inst rec rec_ver pkgfile repo
+  _prepare_pkg "$pkg" || return 1
+  ver="$_SRC_VER"
   inst="$(_installed_version "$pkg")"
   rec="$(pnix_src_record_get "$pkg" || true)"
   rec_ver="${rec%% *}"
@@ -217,17 +257,9 @@ _build_one() {
     src_warn_t msg.is_installed_from_the_repository_pnix "$pkg" "${inst}" "${ver}"
   fi
 
-  src_info_t msg.building_package "$pkg" "${ver}"
-  _xbps_src pkg "$pkg" || {
-    src_err_t msg.build_failed "$pkg"
-    src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
-    return 1
-  }
+  _build_pkg "$pkg" "$ver" || return 1
 
-  pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-${ver}.*.xbps" 2> /dev/null | sort | head -n 1)"
-  if [ -z "$pkgfile" ]; then
-    pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-*.xbps" 2> /dev/null | sort | head -n 1)"
-  fi
+  pkgfile="$(_find_binpkg "$pkg" "$ver")"
   [ -n "$pkgfile" ] || {
     src_err_t msg.no_built_package_found_for_in "$pkg" "$SRC_DIR"
     src_err_t msg.tip_read_the_build_log_above "$SRC_DIR" "$pkg"
@@ -252,31 +284,15 @@ _build_one() {
 # Build a package without installing it. Prints the artifact path.
 _build_only() {
   local pkg="$1" ver pkgfile
-  if ! [[ "$pkg" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
-    src_err_t msg.invalid_source_package_name "$pkg"
-    return 1
-  fi
-  src_info_t msg.preparing_package "$pkg"
-  ver="$(_template_version "$pkg")" || {
-    src_err_t msg.no_template_for_in "$pkg" "$SRC_DIR"
-    src_err_t msg.tip_check_the_package_name_or "$SRC_DIR" "$pkg"
-    return 1
-  }
-  pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-${ver}.*.xbps" 2> /dev/null | sort | head -n 1)"
+  _prepare_pkg "$pkg" || return 1
+  ver="$_SRC_VER"
+  pkgfile="$(_find_binpkg_match "${pkg}-${ver}.*.xbps")"
   if [ -n "$pkgfile" ] && [ "$SRC_FORCE" != "1" ]; then
     src_info_t msg.already_available "$pkg" "${ver}" "$pkgfile"
     return 0
   fi
-  src_info_t msg.building_package "$pkg" "${ver}"
-  if ! _xbps_src pkg "$pkg"; then
-    src_err_t msg.build_failed "$pkg"
-    src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
-    return 1
-  fi
-  pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-${ver}.*.xbps" 2> /dev/null | sort | head -n 1)"
-  if [ -z "$pkgfile" ]; then
-    pkgfile="$(find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "${pkg}-*.xbps" 2> /dev/null | sort | head -n 1)"
-  fi
+  _build_pkg "$pkg" "$ver" || return 1
+  pkgfile="$(_find_binpkg "$pkg" "$ver")"
   [ -n "$pkgfile" ] || {
     src_err_t msg.no_artifact_found_for_in_hostdir "$pkg" "$SRC_DIR"
     return 1
@@ -302,6 +318,20 @@ _clean_workspace() {
   esac
 }
 
+_run_with_workspace() {
+  local worker="$1" pkg
+  shift
+  trap '_pnix_src_cleanup' EXIT INT TERM HUP
+  _pnix_src_lock || exit 1
+  _ensure_repo || exit 1
+  _pnix_src_conf_prepare
+  _ensure_masterdir || exit 1
+  for pkg in "$@"; do
+    "$worker" "$pkg" || exit 1
+  done
+  _clean_workspace
+}
+
 # ------------------------------------------------------------------------------
 # 5. COMMANDS
 # ------------------------------------------------------------------------------
@@ -314,30 +344,14 @@ case "$cmd" in
       src_err_t msg.build_requires_at_least_one_package
       exit 1
     }
-    trap '_pnix_src_cleanup' EXIT INT TERM HUP
-    _pnix_src_lock || exit 1
-    _ensure_repo || exit 1
-    _pnix_src_conf_prepare
-    _ensure_masterdir || exit 1
-    for pkg in "$@"; do
-      _build_only "$pkg" || exit 1
-    done
-    _clean_workspace
+    _run_with_workspace _build_only "$@"
     ;;
   run)
     [ $# -gt 0 ] || {
       src_err_t msg.run_requires_at_least_one_package
       exit 1
     }
-    trap '_pnix_src_cleanup' EXIT INT TERM HUP
-    _pnix_src_lock || exit 1
-    _ensure_repo || exit 1
-    _pnix_src_conf_prepare
-    _ensure_masterdir || exit 1
-    for pkg in "$@"; do
-      _build_one "$pkg" || exit 1
-    done
-    _clean_workspace
+    _run_with_workspace _build_one "$@"
     ;;
   status)
     [ $# -gt 0 ] || {
