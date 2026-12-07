@@ -147,11 +147,6 @@ fi
 # ------------------------------------------------------------------------------
 # 6. HELPERS
 # ------------------------------------------------------------------------------
-# Resolve a user-supplied profile argument to its real .conf path.
-resolve_conf() {
-  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
-}
-
 # Find the entry in profiles/<distro>/ for a given conf (symlink, dir or file).
 find_profile_entry() {
   local conf="$1" stem entry resolved
@@ -164,6 +159,7 @@ find_profile_entry() {
     fi
   done
 
+  [ -f "$conf" ] || return 1
   while IFS= read -r entry; do
     [ -n "$entry" ] || continue
     resolved="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
@@ -250,26 +246,6 @@ cleanup_tmp_remove_dirs() {
 }
 trap cleanup_tmp_remove_dirs EXIT
 
-# Return 0 when the metapackage for <name> is installed.
-# Uses pnix_ownership_inventory instead of pnix-list.sh --installed --pkg-names.
-package_installed() {
-  local name="$1"
-  pnix_ownership_inventory "$name"
-  [ ${#PNIX_INV_AF_PKGS[@]} -gt 0 ]
-}
-
-# Find the enabled entry for a profile name in local/profiles.
-find_entry_by_name() {
-  local name="$1" cand
-  for cand in "${PROFILES_DIR}/${name}" "${PROFILES_DIR}/${name}.conf"; do
-    if [ -e "$cand" ] || [ -L "$cand" ]; then
-      printf '%s\n' "$cand"
-      return 0
-    fi
-  done
-  return 1
-}
-
 REMOVED_ANY=0
 
 # Print the comma-separated list of tokens from an array.
@@ -345,159 +321,162 @@ remove_one() {
   snapshot_dir="$(pnix_snapshot_installed_dir "$target_name" 2> /dev/null || true)"
   snap_meta_tok="$(pnix_snapshot_meta "$snapshot_dir" TOKEN 2> /dev/null || true)"
 
-  _snap_usable_for() {
+  # Try loading an installed snapshot for token $1. Returns 0 if loaded,
+  # 1 if missing, 2 if corrupted (error already logged).
+  _try_load_snapshot() {
     case "$(pnix_snapshot_status "$target_name" "${1:-}" "$allow_struct")" in
-      valid | struct-ok) return 0 ;;
+      valid | struct-ok)
+        from_snapshot=true
+        conf_file="${snapshot_dir}/${target_name}.conf"
+        profile_stem="$target_name"
+        profile_entry="$(find_profile_entry "$target_name" || true)"
+        return 0
+        ;;
+      corrupted)
+        log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
+        return 2
+        ;;
       *) return 1 ;;
     esac
   }
 
-  _snap_corrupted_for() {
-    [ "$(pnix_snapshot_status "$target_name" "${1:-}" "$allow_struct")" = "corrupted" ]
+  _recover_and_load_snapshot() {
+    if [ "$PICKED_PROFILE" = true ] \
+      || pnix_ui_confirm --default no \
+        --prompt "$(pnix_msg msg.ui_recover_before_remove "$profile_stem")"; then
+      if PNIX_STATE_LOCK_HELD=1 "$PNIX_ROOT/bin/pnix-recover.sh" "$profile_stem" --yes; then
+        snapshot_dir="$(pnix_snapshot_installed_dir "$profile_stem" 2> /dev/null || true)"
+        if [ "$(pnix_snapshot_status "$profile_stem")" = "valid" ]; then
+          from_snapshot=true
+          conf_file="${snapshot_dir}/${profile_stem}.conf"
+          snap_meta_tok="$(pnix_snapshot_meta "$snapshot_dir" TOKEN 2> /dev/null || true)"
+          [ -n "$snap_meta_tok" ] && target_tok="$snap_meta_tok"
+          return 0
+        fi
+      fi
+    fi
+    log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
+    return 1
   }
 
-  if [ "${PNIX_GC_TYPE1_ORPHAN:-0}" = "1" ]; then
-    if ! _snap_usable_for ""; then
-      log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
-      return 1
-    fi
-    from_snapshot=true
-    pkg_only=false
-    target_tok="${snap_meta_tok:-$cur_tok}"
-    conf_file="${snapshot_dir}/${target_name}.conf"
-    profile_stem="$target_name"
-    profile_entry="$(find_entry_by_name "$target_name" || true)"
-    for i in "${!PNIX_INV_CD_PKGS[@]}"; do
-      if [ "${PNIX_INV_CD_TOKS[$i]}" = "$target_tok" ]; then
-        matched_cd="${PNIX_INV_CD_PKGS[$i]}"
-        break
-      fi
-    done
-    if [ -n "$matched_cd" ]; then
-      log_warn_t msg.remove_gc_type1_other_user_skip_backend "$matched_cd" "$(pnix_pkg_owner_label "$matched_cd")"
-      skip_driver=true
-    fi
-  elif [ -n "$requested_tok" ]; then
-    for i in "${!PNIX_INV_CD_PKGS[@]}"; do
-      if [ "${PNIX_INV_CD_TOKS[$i]}" = "$requested_tok" ]; then
-        pnix_log_other_user_refusal "${PNIX_INV_CD_PKGS[$i]}"
+  _resolve_remove_target() {
+    local snap_rc=0
+
+    if [ "${PNIX_GC_TYPE1_ORPHAN:-0}" = "1" ]; then
+      _try_load_snapshot "" || snap_rc=$?
+      if [ "$snap_rc" -ne 0 ]; then
+        [ "$snap_rc" -eq 1 ] && log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
         return 1
       fi
-    done
-    for i in "${!PNIX_INV_AF_TOKS[@]}"; do
-      if [ "${PNIX_INV_AF_TOKS[$i]}" = "$requested_tok" ]; then
-        tok_installed=true
-        target_pkg="${PNIX_INV_AF_PKGS[$i]}"
-        break
-      fi
-    done
-    if [ "$tok_installed" != true ]; then
-      for i in "${!PNIX_INV_BE_TOKS[@]}"; do
-        if [ "${PNIX_INV_BE_TOKS[$i]}" = "$requested_tok" ]; then
-          tok_installed=true
-          target_pkg="${PNIX_INV_BE_PKGS[$i]}"
+      pkg_only=false
+      target_tok="${snap_meta_tok:-$cur_tok}"
+      for i in "${!PNIX_INV_CD_PKGS[@]}"; do
+        if [ "${PNIX_INV_CD_TOKS[$i]}" = "$target_tok" ]; then
+          matched_cd="${PNIX_INV_CD_PKGS[$i]}"
           break
         fi
       done
+      if [ -n "$matched_cd" ]; then
+        log_warn_t msg.remove_gc_type1_other_user_skip_backend "$matched_cd" "$(pnix_pkg_owner_label "$matched_cd")"
+        skip_driver=true
+      fi
+      return 0
     fi
 
-    target_tok="$requested_tok"
-    if [ "$pkg_only" != true ] && _snap_usable_for "$target_tok"; then
-      from_snapshot=true
-      conf_file="${snapshot_dir}/${target_name}.conf"
-      profile_stem="$target_name"
-      profile_entry="$(find_entry_by_name "$target_name" || true)"
-    elif [ "$pkg_only" != true ] && _snap_corrupted_for "$target_tok"; then
-      log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
-      return 1
-    elif [ "$tok_installed" = true ]; then
-      pkg_only=true
-      profile_stem="$target_name"
-      profile_entry="$(find_entry_by_name "$target_name" || true)"
-    elif [ "$explicit_conf" = true ]; then
-      conf_file="$target_arg"
-      profile_stem="$target_name"
-      profile_entry="$(find_profile_entry "$conf_file" || true)"
-    elif [ "$NO_CLEANUP" = true ]; then
-      log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
-      return 0
-    else
-      log_err_t msg.remove_token_not_installed "$target_name" "$target_tok"
-      return 1
-    fi
-  else
-    # No explicit --token: prioritize A/F, then single B/E with snapshot, refuse C/D.
-    if [ ${#PNIX_INV_AF_PKGS[@]} -gt 0 ]; then
-      target_tok="${PNIX_INV_AF_TOKS[0]}"
-      target_pkg="${PNIX_INV_AF_PKGS[0]}"
-      if [ "$pkg_only" = true ]; then
+    if [ -n "$requested_tok" ]; then
+      for i in "${!PNIX_INV_CD_PKGS[@]}"; do
+        if [ "${PNIX_INV_CD_TOKS[$i]}" = "$requested_tok" ]; then
+          pnix_log_other_user_refusal "${PNIX_INV_CD_PKGS[$i]}"
+          return 1
+        fi
+      done
+      for i in "${!PNIX_INV_AF_TOKS[@]}"; do
+        if [ "${PNIX_INV_AF_TOKS[$i]}" = "$requested_tok" ]; then
+          tok_installed=true
+          break
+        fi
+      done
+      if [ "$tok_installed" != true ]; then
+        for i in "${!PNIX_INV_BE_TOKS[@]}"; do
+          if [ "${PNIX_INV_BE_TOKS[$i]}" = "$requested_tok" ]; then
+            tok_installed=true
+            break
+          fi
+        done
+      fi
+      target_tok="$requested_tok"
+      if [ "$pkg_only" != true ]; then
+        _try_load_snapshot "$target_tok" || snap_rc=$?
+        [ "$snap_rc" -eq 0 ] && return 0
+        [ "$snap_rc" -eq 2 ] && return 1
+      fi
+      if [ "$tok_installed" = true ]; then
+        pkg_only=true
         profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
-      elif _snap_usable_for "$target_tok"; then
-        from_snapshot=true
-        conf_file="${snapshot_dir}/${target_name}.conf"
-        profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
-      elif _snap_corrupted_for "$target_tok"; then
-        log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
-        return 1
+        profile_entry="$(find_profile_entry "$target_name" || true)"
       elif [ "$explicit_conf" = true ]; then
         conf_file="$target_arg"
         profile_stem="$target_name"
         profile_entry="$(find_profile_entry "$conf_file" || true)"
+      elif [ "$NO_CLEANUP" = true ]; then
+        log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
+        return 2
       else
-        conf_file="$(resolve_conf "$target_arg")" || {
-          log_err_t msg.profile_not_found "$target_arg"
-          return 1
-        }
-        profile_stem="$(pnix_conf_stem "$conf_file")"
-        profile_entry="$(find_profile_entry "$conf_file" || true)"
-        if [ "$PICKED_PROFILE" = true ] \
-          || pnix_ui_confirm --default no \
-            --prompt "$(pnix_msg msg.ui_recover_before_remove "$profile_stem")"; then
-          if ! PNIX_STATE_LOCK_HELD=1 \
-            "$PNIX_ROOT/bin/pnix-recover.sh" "$profile_stem" --yes; then
-            log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-            return 1
-          fi
-          snapshot_dir="$(pnix_snapshot_installed_dir "$profile_stem" 2> /dev/null || true)"
-          if [ "$(pnix_snapshot_status "$profile_stem")" = "valid" ]; then
-            from_snapshot=true
-            conf_file="${snapshot_dir}/${profile_stem}.conf"
-            snap_meta_tok="$(pnix_snapshot_meta "$snapshot_dir" TOKEN 2> /dev/null || true)"
-            [ -n "$snap_meta_tok" ] && target_tok="$snap_meta_tok"
-          else
-            log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-            return 1
-          fi
-        else
-          log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-          return 1
-        fi
+        log_err_t msg.remove_token_not_installed "$target_name" "$target_tok"
+        return 1
       fi
-    elif [ ${#PNIX_INV_BE_PKGS[@]} -gt 1 ]; then
+      return 0
+    fi
+
+    # No explicit --token: prioritize A/F, then single B/E with snapshot, refuse C/D.
+    if [ ${#PNIX_INV_AF_PKGS[@]} -gt 0 ]; then
+      target_tok="${PNIX_INV_AF_TOKS[0]}"
+      if [ "$pkg_only" = true ]; then
+        profile_stem="$target_name"
+        profile_entry="$(find_profile_entry "$target_name" || true)"
+        return 0
+      fi
+      _try_load_snapshot "$target_tok" || snap_rc=$?
+      [ "$snap_rc" -eq 0 ] && return 0
+      [ "$snap_rc" -eq 2 ] && return 1
+      if [ "$explicit_conf" = true ]; then
+        conf_file="$target_arg"
+        profile_stem="$target_name"
+        profile_entry="$(find_profile_entry "$conf_file" || true)"
+        return 0
+      fi
+      conf_file="$(pnix_resolve_conf "$target_arg" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR")" || {
+        log_err_t msg.profile_not_found "$target_arg"
+        return 1
+      }
+      profile_stem="$(pnix_conf_stem "$conf_file")"
+      profile_entry="$(find_profile_entry "$conf_file" || true)"
+      _recover_and_load_snapshot
+      return $?
+    fi
+
+    if [ ${#PNIX_INV_BE_PKGS[@]} -gt 1 ]; then
       log_err_t msg.remove_multi_be_token_ambiguous "$target_name" "$(_join_csv "${PNIX_INV_BE_TOKS[@]}")"
       return 1
-    elif [ ${#PNIX_INV_BE_PKGS[@]} -eq 1 ]; then
+    fi
+
+    if [ ${#PNIX_INV_BE_PKGS[@]} -eq 1 ]; then
       target_tok="${PNIX_INV_BE_TOKS[0]}"
       target_pkg="${PNIX_INV_BE_PKGS[0]}"
       if [ "$pkg_only" = true ]; then
         profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
-      elif _snap_usable_for "$target_tok"; then
-        from_snapshot=true
-        conf_file="${snapshot_dir}/${target_name}.conf"
-        profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
-      elif _snap_corrupted_for "$target_tok"; then
-        log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
-        return 1
-      else
-        log_err_t msg.remove_be_no_snapshot_blocked \
-          "$target_pkg" "$target_tok" "$target_tok" "$target_name" "$target_tok" "$target_name"
-        return 1
+        profile_entry="$(find_profile_entry "$target_name" || true)"
+        return 0
       fi
-    elif [ ${#PNIX_INV_CD_PKGS[@]} -gt 0 ]; then
+      _try_load_snapshot "$target_tok" || snap_rc=$?
+      [ "$snap_rc" -eq 0 ] && return 0
+      [ "$snap_rc" -eq 2 ] && return 1
+      log_err_t msg.remove_be_no_snapshot_blocked \
+        "$target_pkg" "$target_tok" "$target_tok" "$target_name" "$target_tok" "$target_name"
+      return 1
+    fi
+
+    if [ ${#PNIX_INV_CD_PKGS[@]} -gt 0 ]; then
       matched_cd="${PNIX_INV_CD_PKGS[0]}"
       for i in "${!PNIX_INV_CD_TOKS[@]}"; do
         if [ -n "$cur_tok" ] && [ "${PNIX_INV_CD_TOKS[$i]}" = "$cur_tok" ]; then
@@ -507,58 +486,41 @@ remove_one() {
       done
       pnix_log_other_user_refusal "$matched_cd"
       return 1
-    else
-      target_tok="$cur_tok"
-      if [ "$pkg_only" != true ] && _snap_usable_for ""; then
-        from_snapshot=true
-        conf_file="${snapshot_dir}/${target_name}.conf"
-        profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
+    fi
+
+    target_tok="$cur_tok"
+    if [ "$pkg_only" != true ]; then
+      _try_load_snapshot "" || snap_rc=$?
+      if [ "$snap_rc" -eq 0 ]; then
         [ -n "$snap_meta_tok" ] && target_tok="$snap_meta_tok"
-      elif [ "$pkg_only" != true ] && _snap_corrupted_for ""; then
-        log_err_t msg.snapshot_invalid_recover "$target_name" "$target_name"
-        return 1
-      elif [ "$pkg_only" = true ]; then
-        package_installed "$target_name" || {
-          log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
-          return 0
-        }
-        profile_stem="$target_name"
-        profile_entry="$(find_entry_by_name "$target_name" || true)"
-      else
-        conf_file="$(resolve_conf "$target_arg")" || {
-          log_err_t msg.profile_not_found "$target_arg"
-          return 1
-        }
-        profile_stem="$(pnix_conf_stem "$conf_file")"
-        profile_entry="$(find_profile_entry "$conf_file" || true)"
-        if [ "$explicit_conf" != true ] && package_installed "$profile_stem"; then
-          if [ "$PICKED_PROFILE" = true ] \
-            || pnix_ui_confirm --default no \
-              --prompt "$(pnix_msg msg.ui_recover_before_remove "$profile_stem")"; then
-            if ! PNIX_STATE_LOCK_HELD=1 \
-              "$PNIX_ROOT/bin/pnix-recover.sh" "$profile_stem" --yes; then
-              log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-              return 1
-            fi
-            snapshot_dir="$(pnix_snapshot_installed_dir "$profile_stem" 2> /dev/null || true)"
-            if [ "$(pnix_snapshot_status "$profile_stem")" = "valid" ]; then
-              from_snapshot=true
-              conf_file="${snapshot_dir}/${profile_stem}.conf"
-              snap_meta_tok="$(pnix_snapshot_meta "$snapshot_dir" TOKEN 2> /dev/null || true)"
-              [ -n "$snap_meta_tok" ] && target_tok="$snap_meta_tok"
-            else
-              log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-              return 1
-            fi
-          else
-            log_err_t msg.snapshot_missing_package_installed "$profile_stem" "$profile_stem"
-            return 1
-          fi
-        fi
+        return 0
+      fi
+      [ "$snap_rc" -eq 2 ] && return 1
+    else
+      log_warn_t msg.metapackage_is_not_installed_skipping_removal "$target_name"
+      return 2
+    fi
+
+    conf_file="$(pnix_resolve_conf "$target_arg" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR")" || {
+      log_err_t msg.profile_not_found "$target_arg"
+      return 1
+    }
+    profile_stem="$(pnix_conf_stem "$conf_file")"
+    profile_entry="$(find_profile_entry "$conf_file" || true)"
+    if [ "$explicit_conf" != true ]; then
+      [ "$profile_stem" != "$target_name" ] && pnix_ownership_inventory "$profile_stem" "$cur_tok" "$cur_uid"
+      if [ ${#PNIX_INV_AF_PKGS[@]} -gt 0 ]; then
+        _recover_and_load_snapshot
+        return $?
       fi
     fi
-  fi
+    return 0
+  }
+
+  local resolve_rc=0
+  _resolve_remove_target || resolve_rc=$?
+  [ "$resolve_rc" -eq 2 ] && return 0
+  [ "$resolve_rc" -ne 0 ] && return 1
 
   if [ "$pkg_only" = true ] && [ "$from_snapshot" != true ]; then
     IFS=$'\t' read -r tmp_remove_dir conf_file <<< "$(_make_pkg_only_conf "$target_name")"
@@ -696,7 +658,8 @@ remove_one() {
 
 # Prompt once for all selected targets missing a valid snapshot (defaults to a = skip).
 _prompt_missing_snapshot_choice() {
-  local opt_a opt_b opt_c selected="" answer=""
+  local opt_a opt_b opt_c selected=""
+  local -a menu_args=(--header "$(pnix_msg msg.ui_remove_missing_snap_header)")
   if [ "$ASSUME_NO" = true ] || [ "${PNIX_NO_PROMPT:-0}" = "1" ] || ! pnix_is_interactive; then
     printf 'a\n'
     return 0
@@ -705,29 +668,15 @@ _prompt_missing_snapshot_choice() {
   opt_b="$(pnix_msg msg.ui_remove_missing_snap_opt_b)"
   opt_c="$(pnix_msg msg.ui_remove_missing_snap_opt_c)"
   if pnix_ui_tool gum > /dev/null 2>&1; then
-    selected="$(pnix_ui_menu --tool gum --header "$(pnix_msg msg.ui_remove_missing_snap_header)" -- "$opt_a" "$opt_b" "$opt_c" || true)"
-    case "$selected" in
-      "$opt_b") printf 'b\n' ;;
-      "$opt_c") printf 'c\n' ;;
-      *) printf 'a\n' ;;
-    esac
-    return 0
+    menu_args+=(--tool gum)
+  else
+    printf '\n==> %s\n' "$(pnix_msg msg.ui_remove_missing_snap_header)" >&2
+    menu_args+=(--plain)
   fi
-  printf '\n==> %s\n' "$(pnix_msg msg.ui_remove_missing_snap_header)" >&2
-  printf '  a) %s\n' "$opt_a" >&2
-  printf '  b) %s\n' "$opt_b" >&2
-  printf '  c) %s\n' "$opt_c" >&2
-  printf '[Enter = a, a/b/c]: ' >&2
-  if ! IFS= read -r answer; then
-    if [ -r /dev/tty ]; then
-      IFS= read -r answer < /dev/tty || answer=""
-    else
-      answer=""
-    fi
-  fi
-  case "${answer,,}" in
-    b | 2) printf 'b\n' ;;
-    c | 3) printf 'c\n' ;;
+  selected="$(pnix_ui_menu "${menu_args[@]}" -- "$opt_a" "$opt_b" "$opt_c" || true)"
+  case "$selected" in
+    "$opt_b") printf 'b\n' ;;
+    "$opt_c") printf 'c\n' ;;
     *) printf 'a\n' ;;
   esac
 }
@@ -735,7 +684,7 @@ _prompt_missing_snapshot_choice() {
 # Process interactive picker selections in two groups:
 # Group 1 (valid matching snapshot) runs first; Group 2 (no snapshot) prompts once.
 _dispatch_picked_rows() {
-  local row p_name p_tok p_badge cur_tok cur_uid item choice snap_ok
+  local row p_name p_tok p_badge cur_tok cur_uid item choice
   local -a group1=() group2=() recover_failed=()
   cur_tok="$(pnix_token 2> /dev/null || true)"
   cur_uid="$(pnix_current_uid 2> /dev/null || true)"
@@ -771,15 +720,10 @@ _dispatch_picked_rows() {
       continue
     fi
 
-    snap_ok=0
     case "$(pnix_snapshot_status "$p_name" "$p_tok" "$([ "$FORCE_SNAPSHOT" = true ] && printf 1 || printf 0)")" in
-      valid | struct-ok) snap_ok=1 ;;
+      valid | struct-ok) group1+=("${p_name}"$'\t'"${p_tok}") ;;
+      *) group2+=("${p_name}"$'\t'"${p_tok}"$'\t'"${p_badge:-[no-snapshot]}") ;;
     esac
-    if [ "$snap_ok" -eq 1 ]; then
-      group1+=("${p_name}"$'\t'"${p_tok}")
-    else
-      group2+=("${p_name}"$'\t'"${p_tok}"$'\t'"${p_badge:-[no-snapshot]}")
-    fi
   done
 
   for item in "${group1[@]}"; do
@@ -889,8 +833,6 @@ fi
 run_gc() {
   if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
     "$GC_BIN"
-  elif command -v pnix-gc > /dev/null 2>&1; then
-    pnix-gc
   else
     log_warn_t msg.pnix_gc_not_found_skipping_garbage
   fi

@@ -284,7 +284,6 @@ pnix_gc_snapshots() {
   staging_root="${root}/staging"
   broken_root="${root}/broken"
   cur_uid="$(pnix_current_uid 2> /dev/null || true)"
-  # Uses pnix_ownership_inventory instead of pnix-list.sh --installed --pkg-names.
   pnix_ownership_inventory "" "" "$cur_uid"
   for _row_pkg in "${PNIX_INV_AF_PKGS[@]}" "${PNIX_INV_BE_PKGS[@]}"; do
     [ -n "$_row_pkg" ] && owned_installed["$_row_pkg"]=1

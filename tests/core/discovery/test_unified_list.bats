@@ -313,6 +313,6 @@ tty_env() {
 	local f
 	for f in bin/pnix-gc.sh bin/pnix-recover.sh bin/pnix-remove.sh uninstall.sh utils/profile-picker.sh; do
 		! grep -n "awk 'NR > 2" "$root/$f"
-		grep -q -- '--installed --pkg-names' "$root/$f"
+		grep -qE -- '--installed --pkg-names|pnix_ownership_inventory' "$root/$f"
 	done
 }

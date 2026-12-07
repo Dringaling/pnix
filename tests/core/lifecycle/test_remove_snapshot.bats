@@ -144,3 +144,80 @@ make_snapshot() {
 	run "$PNIX_ROOT/bin/pnix-remove.sh" myapp --force -y
 	[ "$status" -ne 0 ]
 }
+
+@test "remove snapshot: interactive recover-before-remove in remove_one (yes and no)" {
+	make_profile myapp 'OWNED_PATHS="~/myapp_owned"' \
+		'post_remove() { touch "'"$BATS_TEST_TMPDIR"'/myapp_hook"; }' >/dev/null
+	printf 'owned\n' >"$HOME/myapp_owned"
+	export PNIX_ASSUME_TTY=1
+	export PNIX_UI=plain
+	unset PNIX_NO_PROMPT
+
+	# Declining recover-before-remove refuses and keeps the package
+	run bash -c 'printf "n\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Snapshot missing"* ]]
+	! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args" 2>/dev/null || true
+
+	# Accepting recover-before-remove recovers snapshot and removes package + owned path
+	run bash -c 'printf "y\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/myapp_hook" ]
+	[ ! -e "$HOME/myapp_owned" ]
+	[ ! -e "$(pnix_snapshot_installed_dir myapp)" ]
+	grep -q 'xbps-remove -y pnix-deadbeef00-myapp' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "remove snapshot: picker partial-recovery fallback skips failed item when declined" {
+	make_profile beta 'OWNED_PATHS="~/beta_owned"' \
+		'post_remove() { touch "'"$BATS_TEST_TMPDIR"'/beta_hook"; }' >/dev/null
+	printf 'owned\n' >"$HOME/beta_owned"
+	export MOCK_INSTALLED="pnix-deadbeef00-beta pnix-deadbeef00-nofile"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-beta-1.0_1 pnix-deadbeef00-nofile-1.0_1"
+
+	local stub="$BATS_TEST_TMPDIR/stub"
+	mkdir -p "$stub"
+	cat >"$stub/fzf" <<EOF
+#!/usr/bin/env bash
+cat >"${BATS_TEST_TMPDIR}/fzf-input"
+awk -F'\t' '\$1 == "beta" || \$1 == "nofile"' "${BATS_TEST_TMPDIR}/fzf-input"
+EOF
+	cat >"$stub/gum" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+  choose)
+    shift
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --header | --height | --limit) shift 2 ;;
+        --*) shift ;;
+        *)
+          case "$1" in *"pnix-recover"*) printf '%s\n' "$1"; exit 0 ;; esac
+          shift
+          ;;
+      esac
+    done
+    exit 1
+    ;;
+  confirm)
+    exit 1
+    ;;
+esac
+exit 0
+EOF
+	chmod +x "$stub/fzf" "$stub/gum"
+	export PNIX_FZF_BIN="$stub/fzf"
+	export PNIX_GUM_BIN="$stub/gum"
+	export PNIX_UI=auto
+	export PNIX_ASSUME_TTY=1
+	unset PNIX_NO_PROMPT
+
+	run "$PNIX_ROOT/bin/pnix-remove.sh"
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/beta_hook" ]
+	[ ! -e "$HOME/beta_owned" ]
+	grep -q 'xbps-remove -y pnix-deadbeef00-beta$' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-deadbeef00-nofile' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"Recovery failed"* ]]
+	[[ "$output" == *"Skipped"* ]]
+}

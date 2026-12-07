@@ -335,7 +335,7 @@ EOF
 	: >"$BATS_TEST_TMPDIR/backend-args"
 	export MOCK_INSTALLED="pnix-1111111111-beta pnix-1111111111-beta-r1 pnix-deadbeef00-nofile"
 	export MOCK_MANUAL_PKGS="pnix-1111111111-beta-1.0_1 pnix-1111111111-beta-r1-1.0_1 pnix-deadbeef00-nofile-1.0_1"
-	run bash -c 'printf "b\ny\n" | "$1/bin/pnix-remove.sh" -y' _ "$PNIX_ROOT"
+	run bash -c 'printf "2\ny\n" | "$1/bin/pnix-remove.sh" -y' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/beta_hook" ]
 	[ ! -e "$HOME/beta_owned" ]
@@ -365,7 +365,7 @@ EOF
 	export PNIX_ASSUME_TTY=1
 	unset PNIX_NO_PROMPT
 
-	run bash -c 'printf "c\n" | "$1/bin/pnix-remove.sh"' _ "$PNIX_ROOT"
+	run bash -c 'printf "3\n" | "$1/bin/pnix-remove.sh"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ ! -e "$BATS_TEST_TMPDIR/beta_c_hook" ]
 	[ -f "$HOME/beta_keep" ]

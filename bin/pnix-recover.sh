@@ -104,7 +104,6 @@ declare -A INSTALLED_TOK=() INSTALLED_MULTI=() INSTALLED_ALL=()
 collect_installed_profiles() {
   local cur_tok i name tok
   cur_tok="${EXPLICIT_TOKEN:-$(pnix_token 2> /dev/null || true)}"
-  # Uses pnix_ownership_inventory instead of pnix-list.sh --installed --pkg-names.
   pnix_ownership_inventory "" "$cur_tok"
 
   for i in "${!PNIX_INV_AF_PROFS[@]}"; do
