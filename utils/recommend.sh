@@ -16,15 +16,6 @@ if ! declare -F pnix_resolve_conf > /dev/null 2>&1; then
   . "${BASH_SOURCE[0]%/*}/common.sh"
 fi
 
-_pnix_recommend_err() {
-  if declare -F log_err_t > /dev/null 2>&1; then
-    log_err_t "$@"
-  else
-    shift
-    printf '[ERROR] %s\n' "$*" >&2
-  fi
-}
-
 pnix_recommend_file() {
   local file
   if [ -n "${PNIX_RECOMMEND_FILE:-}" ]; then
@@ -42,47 +33,47 @@ pnix_recommend_validate_row() {
   case "$source_kind" in
     profile | tag) ;;
     *)
-      _pnix_recommend_err msg.recommend_bad_source_kind "$file" "$lineno" "$source_kind"
+      _pnix_catalog_err msg.recommend_bad_source_kind "$file" "$lineno" "$source_kind"
       return 1
       ;;
   esac
   [[ "$source" =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || {
-    _pnix_recommend_err msg.recommend_bad_source "$file" "$lineno" "$source"
+    _pnix_catalog_err msg.recommend_bad_source "$file" "$lineno" "$source"
     return 1
   }
   case "$target_kind" in
     profile | package) ;;
     *)
-      _pnix_recommend_err msg.recommend_bad_target_kind "$file" "$lineno" "$target_kind"
+      _pnix_catalog_err msg.recommend_bad_target_kind "$file" "$lineno" "$target_kind"
       return 1
       ;;
   esac
   [[ "$target" =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || {
-    _pnix_recommend_err msg.recommend_bad_target "$file" "$lineno" "$target"
+    _pnix_catalog_err msg.recommend_bad_target "$file" "$lineno" "$target"
     return 1
   }
   case "$weight" in
     '' | *[!0-9]*)
-      _pnix_recommend_err msg.recommend_bad_weight "$file" "$lineno" "$weight"
+      _pnix_catalog_err msg.recommend_bad_weight "$file" "$lineno" "$weight"
       return 1
       ;;
   esac
   [ "$weight" -ge 1 ] && [ "$weight" -le 100 ] || {
-    _pnix_recommend_err msg.recommend_bad_weight "$file" "$lineno" "$weight"
+    _pnix_catalog_err msg.recommend_bad_weight "$file" "$lineno" "$weight"
     return 1
   }
   [[ "$reason_key" =~ ^[a-z0-9_]+$ ]] || {
-    _pnix_recommend_err msg.recommend_bad_reason "$file" "$lineno" "$reason_key"
+    _pnix_catalog_err msg.recommend_bad_reason "$file" "$lineno" "$reason_key"
     return 1
   }
 }
 
 pnix_recommend_rows() {
-  local file="${1:-}" line lineno=0 nfields
+  local file="${1:-}" line lineno=0 stripped nfields
   local source_kind source target_kind target weight reason_key
   local -A seen=()
   [ -f "$file" ] || {
-    _pnix_recommend_err msg.recommend_missing_file "$file"
+    _pnix_catalog_err msg.recommend_missing_file "$file"
     return 1
   }
   # shellcheck disable=SC2094
@@ -92,9 +83,10 @@ pnix_recommend_rows() {
     case "$line" in
       '' | '#'*) continue ;;
     esac
-    nfields="$(awk -F'\t' '{print NF}' <<< "$line")"
+    stripped="${line//[^$'\t']/}"
+    nfields=$((${#stripped} + 1))
     if [ "$nfields" -ne 6 ]; then
-      _pnix_recommend_err msg.recommend_bad_columns "$file" "$lineno" "$nfields"
+      _pnix_catalog_err msg.recommend_bad_columns "$file" "$lineno" "$nfields"
       return 1
     fi
     IFS=$'\t' read -r source_kind source target_kind target weight reason_key <<< "$line"
@@ -102,7 +94,7 @@ pnix_recommend_rows() {
       "$source_kind" "$source" "$target_kind" "$target" \
       "$weight" "$reason_key" "$file" "$lineno" || return 1
     if [ -n "${seen["$source_kind|$source|$target_kind|$target"]:-}" ]; then
-      _pnix_recommend_err msg.recommend_duplicate "$file" "$lineno" "$source" "$target"
+      _pnix_catalog_err msg.recommend_duplicate "$file" "$lineno" "$source" "$target"
       return 1
     fi
     seen["$source_kind|$source|$target_kind|$target"]=1
@@ -139,12 +131,10 @@ pnix_recommend_target_desc() {
 }
 
 pnix_recommend_installed_cache() {
-  local cache="${PNIX_RECOMMEND_INSTALLED_CACHE:-}" driver
+  local cache="${PNIX_RECOMMEND_INSTALLED_CACHE:-}"
   [ -n "$cache" ] || return 1
   [ -f "$cache" ] && return 0
-  driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
-  [ -x "$driver" ] || return 1
-  "$driver" --manual > "$cache" 2> /dev/null || return 1
+  pnix_query_installed_cache --manual "$cache"
 }
 
 pnix_recommend_is_installed() {
@@ -218,7 +208,7 @@ pnix_recommend_for() {
   [ -n "$profile" ] || return 1
   conf="$(pnix_resolve_conf "$profile" 2> /dev/null || true)"
   [ -n "$conf" ] || {
-    _pnix_recommend_err msg.recommend_profile_not_found "$profile"
+    _pnix_catalog_err msg.recommend_profile_not_found "$profile"
     return 1
   }
   name="$(pnix_list_field "$conf" NAME || true)"

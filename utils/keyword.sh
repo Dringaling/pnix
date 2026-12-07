@@ -8,15 +8,6 @@ if ! declare -F pnix_keyword_normalize > /dev/null 2>&1; then
   . "$(dirname "${BASH_SOURCE[0]}")/catalog.sh"
 fi
 
-_pnix_keyword_err() {
-  if declare -F log_err_t > /dev/null 2>&1; then
-    log_err_t "$@"
-  else
-    shift
-    printf '[ERROR] %s\n' "$*" >&2
-  fi
-}
-
 pnix_keyword_map_file() {
   local file
   if [ -n "${PNIX_KEYWORD_MAP_FILE:-}" ]; then
@@ -29,11 +20,11 @@ pnix_keyword_map_file() {
 }
 
 pnix_keyword_map_rows() {
-  local file="${1:-}" line lineno=0 nfields lang term en note norm part clean_en
+  local file="${1:-}" line lineno=0 stripped nfields lang term en note norm part clean_en
   local -A seen=()
   local -a parts=()
   [ -f "$file" ] || {
-    _pnix_keyword_err msg.keyword_missing_file "$file"
+    _pnix_catalog_err msg.keyword_missing_file "$file"
     return 1
   }
   # shellcheck disable=SC2094
@@ -43,24 +34,25 @@ pnix_keyword_map_rows() {
     case "$line" in
       '' | '#'*) continue ;;
     esac
-    nfields="$(awk -F'\t' '{print NF}' <<< "$line")"
+    stripped="${line//[^$'\t']/}"
+    nfields=$((${#stripped} + 1))
     if [ "$nfields" -ne 4 ]; then
-      _pnix_keyword_err msg.keyword_bad_columns "$file" "$lineno" "$nfields"
+      _pnix_catalog_err msg.keyword_bad_columns "$file" "$lineno" "$nfields"
       return 1
     fi
     IFS=$'\t' read -r lang term en note <<< "$line"
     if [[ ! "$lang" =~ ^[a-z]{2,3}(-[A-Za-z0-9]+)?$ ]]; then
-      _pnix_keyword_err msg.keyword_bad_lang "$file" "$lineno" "$lang"
+      _pnix_catalog_err msg.keyword_bad_lang "$file" "$lineno" "$lang"
       return 1
     fi
     norm="$(pnix_keyword_normalize "$term")"
     if [ -z "$term" ] || [ "$term" != "$norm" ]; then
-      _pnix_keyword_err msg.keyword_bad_term "$file" "$lineno" "$term"
+      _pnix_catalog_err msg.keyword_bad_term "$file" "$lineno" "$term"
       return 1
     fi
     IFS=',' read -r -a parts <<< "$en"
     if [ ${#parts[@]} -lt 1 ] || [ ${#parts[@]} -gt 2 ]; then
-      _pnix_keyword_err msg.keyword_bad_en "$file" "$lineno" "$en"
+      _pnix_catalog_err msg.keyword_bad_en "$file" "$lineno" "$en"
       return 1
     fi
     clean_en=""
@@ -68,13 +60,13 @@ pnix_keyword_map_rows() {
       part="${part#"${part%%[![:space:]]*}"}"
       part="${part%"${part##*[![:space:]]}"}"
       if [[ ! "$part" =~ ^[a-z0-9][a-z0-9+._\ -]*$ ]]; then
-        _pnix_keyword_err msg.keyword_bad_en "$file" "$lineno" "$en"
+        _pnix_catalog_err msg.keyword_bad_en "$file" "$lineno" "$en"
         return 1
       fi
       clean_en="${clean_en:+$clean_en,}$part"
     done
     if [ -n "${seen["$lang|$term"]:-}" ]; then
-      _pnix_keyword_err msg.keyword_duplicate "$file" "$lineno" "$term" "$lang"
+      _pnix_catalog_err msg.keyword_duplicate "$file" "$lineno" "$term" "$lang"
       return 1
     fi
     seen["$lang|$term"]=1

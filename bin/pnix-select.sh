@@ -11,8 +11,6 @@ export PNIX_ROOT
 pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
-# shellcheck source=../utils/catalog.sh
-. "${PNIX_ROOT}/utils/catalog.sh"
 # shellcheck source=../utils/profile.sh
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/search.sh
@@ -53,10 +51,6 @@ while [ "$#" -gt 0 ]; do
     --plain)
       PLAIN=1
       shift
-      ;;
-    -*)
-      log_err_t msg.unknown_option "$1"
-      exit 1
       ;;
     *)
       log_err_t msg.unknown_option "$1"

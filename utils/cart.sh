@@ -43,48 +43,43 @@ _pnix_cart_valid_name() {
   [[ "${1:-}" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]
 }
 
-pnix_cart_has() {
-  local name="${1:-}" file
-  [ -n "$name" ] || return 1
-  file="$(pnix_cart_file)" || return 1
-  [ -f "$file" ] || return 1
-  awk -F'\t' -v n="$name" '$1 == n { found = 1 } END { exit !found }' "$file"
+_pnix_listfile_has() {
+  local file="${1:-}" key="${2:-}"
+  [ -n "$key" ] && [ -n "$file" ] && [ -f "$file" ] || return 1
+  awk -F'\t' -v k="$key" '$1 == k { found = 1 } END { exit !found }' "$file"
 }
 
-pnix_cart_add() {
-  local name="${1:-}" origin="${2:-manual}" note="${3:-}" file
-  [ -n "$name" ] || return 1
-  _pnix_cart_valid_name "$name" || {
-    log_err_t msg.flow_bad_profile_name "$name"
+_pnix_listfile_add() {
+  local file_fn="$1" key="${2:-}" origin="${3:-}" note="${4:-}" bad_msg="$5" file
+  [ -n "$key" ] || return 1
+  _pnix_cart_valid_name "$key" || {
+    log_err_t "$bad_msg" "$key"
     return 1
   }
-  file="$(pnix_cart_file)" || return 1
-  pnix_cart_init || return 1
-  pnix_cart_has "$name" && return 0
-  printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$file"
+  file="$("$file_fn")" || return 1
+  _pnix_cart_ensure_file "$file" || return 1
+  _pnix_listfile_has "$file" "$key" && return 0
+  printf '%s\t%s\t%s\n' "$key" "$origin" "$note" >> "$file"
 }
 
-pnix_cart_remove() {
-  local name="${1:-}" file tmp
-  [ -n "$name" ] || return 1
-  file="$(pnix_cart_file)" || return 1
-  [ -f "$file" ] || return 1
+_pnix_listfile_remove() {
+  local file="${1:-}" key="${2:-}" tmp
+  [ -n "$key" ] && [ -n "$file" ] && [ -f "$file" ] || return 1
   tmp="$(mktemp "${file}.XXXXXX")" || return 1
-  awk -F'\t' -v n="$name" '$1 != n' "$file" > "$tmp"
+  awk -F'\t' -v k="$key" '$1 != k' "$file" > "$tmp"
   chmod 600 "$tmp" 2> /dev/null || true
   mv "$tmp" "$file"
 }
 
-pnix_cart_list() {
-  local file
-  file="$(pnix_cart_file)" || return 1
-  [ -f "$file" ] || return 1
+_pnix_listfile_list() {
+  local file="${1:-}"
+  [ -n "$file" ] && [ -f "$file" ] || return 1
   awk 'NF { print }' "$file"
 }
 
-pnix_cart_count() {
-  local file
-  file="$(pnix_cart_file)" || return 1
+_pnix_listfile_count() {
+  local file="${1:-}"
+  [ -n "$file" ] || return 1
   [ -f "$file" ] || {
     printf '0\n'
     return 0
@@ -92,21 +87,56 @@ pnix_cart_count() {
   awk 'NF { n++ } END { print n + 0 }' "$file"
 }
 
-pnix_cart_clear() {
-  local file
-  file="$(pnix_cart_file)" || return 1
-  pnix_cart_init || return 1
+_pnix_listfile_clear() {
+  local file="${1:-}"
+  [ -n "$file" ] || return 1
+  _pnix_cart_ensure_file "$file" || return 1
   : > "$file"
 }
 
+pnix_cart_has() {
+  local file
+  file="$(pnix_cart_file)" || return 1
+  _pnix_listfile_has "$file" "${1:-}"
+}
+
+pnix_cart_add() {
+  _pnix_listfile_add pnix_cart_file "${1:-}" "${2:-manual}" "${3:-}" msg.flow_bad_profile_name
+}
+
+pnix_cart_remove() {
+  local file
+  file="$(pnix_cart_file)" || return 1
+  _pnix_listfile_remove "$file" "${1:-}"
+}
+
+pnix_cart_list() {
+  local file
+  file="$(pnix_cart_file)" || return 1
+  _pnix_listfile_list "$file"
+}
+
+pnix_cart_count() {
+  local file
+  file="$(pnix_cart_file)" || return 1
+  _pnix_listfile_count "$file"
+}
+
+pnix_cart_clear() {
+  local file
+  file="$(pnix_cart_file)" || return 1
+  _pnix_listfile_clear "$file"
+}
+
 pnix_cart_validate_file() {
-  local file="${1:-}" line lineno=0 name origin note nfields
+  local file="${1:-}" line lineno=0 name origin note stripped nfields
   [ -f "$file" ] || return 1
   # shellcheck disable=SC2094
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     [ -n "$line" ] || continue
-    nfields="$(awk -F'\t' '{ print NF }' <<< "$line")"
+    stripped="${line//[^$'\t']/}"
+    nfields=$((${#stripped} + 1))
     if [ "$nfields" -ne 3 ]; then
       log_err_t msg.flow_cart_bad_row "$file" "$lineno" "$nfields"
       return 1
@@ -130,7 +160,7 @@ pnix_cart_load() {
 }
 
 pnix_cart_save() {
-  local target="${1:-}" file tmp
+  local target="${1:-}" file
   [ -n "$target" ] || return 1
   [ "$target" = "none" ] && return 0
   file="$(pnix_cart_file)" || return 1
@@ -139,77 +169,45 @@ pnix_cart_save() {
     log_warn_t msg.flow_cart_exists "$target"
     return 2
   fi
-  mkdir -p "$(dirname "$target")" || return 1
-  tmp="$(mktemp "${target}.XXXXXX")" || return 1
-  cp "$file" "$tmp" || {
-    rm -f "$tmp"
-    return 1
-  }
-  chmod 600 "$tmp" 2> /dev/null || true
-  mv "$tmp" "$target" || {
-    rm -f "$tmp"
-    return 1
-  }
+  _pnix_cart_replace "$target" "$file"
 }
 
 pnix_draft_has() {
-  local package="${1:-}" file
-  [ -n "$package" ] || return 1
+  local file
   file="$(pnix_draft_file)" || return 1
-  [ -f "$file" ] || return 1
-  awk -F'\t' -v p="$package" '$1 == p { found = 1 } END { exit !found }' "$file"
+  _pnix_listfile_has "$file" "${1:-}"
 }
 
 pnix_draft_add() {
-  local package="${1:-}" origin="${2:-search}" note="${3:-}" file
-  [ -n "$package" ] || return 1
-  _pnix_cart_valid_name "$package" || {
-    log_err_t msg.flow_bad_package_name "$package"
-    return 1
-  }
-  file="$(pnix_draft_file)" || return 1
-  pnix_draft_init || return 1
-  pnix_draft_has "$package" && return 0
-  printf '%s\t%s\t%s\n' "$package" "$origin" "$note" >> "$file"
+  _pnix_listfile_add pnix_draft_file "${1:-}" "${2:-search}" "${3:-}" msg.flow_bad_package_name
 }
 
 pnix_draft_remove() {
-  local package="${1:-}" file tmp
-  [ -n "$package" ] || return 1
+  local file
   file="$(pnix_draft_file)" || return 1
-  [ -f "$file" ] || return 1
-  tmp="$(mktemp "${file}.XXXXXX")" || return 1
-  awk -F'\t' -v p="$package" '$1 != p' "$file" > "$tmp"
-  chmod 600 "$tmp" 2> /dev/null || true
-  mv "$tmp" "$file"
+  _pnix_listfile_remove "$file" "${1:-}"
 }
 
 pnix_draft_list() {
   local file
   file="$(pnix_draft_file)" || return 1
-  [ -f "$file" ] || return 1
-  awk 'NF { print }' "$file"
+  _pnix_listfile_list "$file"
 }
 
 pnix_draft_count() {
   local file
   file="$(pnix_draft_file)" || return 1
-  [ -f "$file" ] || {
-    printf '0\n'
-    return 0
-  }
-  awk 'NF { n++ } END { print n + 0 }' "$file"
+  _pnix_listfile_count "$file"
 }
 
 pnix_draft_clear() {
   local file
   file="$(pnix_draft_file)" || return 1
-  pnix_draft_init || return 1
-  : > "$file"
+  _pnix_listfile_clear "$file"
 }
 
 pnix_cart_installed_cache() {
-  local cache="${PNIX_CART_INSTALLED_CACHE:-}" driver
+  local cache="${PNIX_CART_INSTALLED_CACHE:-}"
   if [ -z "$cache" ]; then
     cache="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-installed.XXXXXX")" || return 1
     PNIX_CART_INSTALLED_CACHE="$cache"
@@ -222,9 +220,7 @@ pnix_cart_installed_cache() {
     export PNIX_CART_INSTALLED_READY=1
     return 0
   fi
-  driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
-  [ -x "$driver" ] || return 1
-  "$driver" --manual > "$cache" 2> /dev/null || return 1
+  pnix_query_installed_cache --manual "$cache" || return 1
   export PNIX_CART_INSTALLED_READY=1
 }
 
@@ -273,12 +269,13 @@ pnix_cart_backup_corrupt() {
 }
 
 pnix_cart_clean_file() {
-  local source="${1:-}" dest="${2:-}" line nfields kind name target origin note
+  local source="${1:-}" dest="${2:-}" line stripped nfields kind name target origin note
   [ -f "$source" ] || return 1
   : > "$dest"
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$line" ] || continue
-    nfields="$(awk -F'\t' '{ print NF }' <<< "$line")"
+    stripped="${line//[^$'\t']/}"
+    nfields=$((${#stripped} + 1))
     case "$nfields" in
       3)
         IFS=$'\t' read -r name origin note <<< "$line"
@@ -308,40 +305,48 @@ pnix_cart_clean_file() {
   done < "$source"
 }
 
-pnix_cart_resume() {
-  local target="${1:-${PNIX_CART_FILE:-}}" tmp cleaned installed_cache=""
-  local name origin note choice
-  [ -n "$target" ] && [ "$target" != "none" ] || return 0
-  [ -f "$target" ] && [ -s "$target" ] || return 0
-  tmp="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-resume.XXXXXX")" || return 0
-  cleaned="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-clean.XXXXXX")" || {
-    rm -f "$tmp"
-    return 0
-  }
+_pnix_cart_prepare_clean() {
+  local target="${1:-}" cleaned="${2:-}" out_removed="${3:-}"
+  local tmp name origin note skipped=0
+  tmp="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-clean.XXXXXX")" || return 1
   if ! pnix_cart_clean_file "$target" "$tmp"; then
-    rm -f "$tmp" "$cleaned"
+    rm -f "$tmp"
     pnix_cart_backup_corrupt "$target"
-    return 0
-  fi
-  if [ -z "${PNIX_CART_INSTALLED_CACHE:-}" ]; then
-    installed_cache="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-installed.XXXXXX")"
-    PNIX_CART_INSTALLED_CACHE="$installed_cache"
-    export PNIX_CART_INSTALLED_CACHE
+    return 1
   fi
   if pnix_cart_installed_cache; then
     export PNIX_CART_INSTALLED_KNOWN=1
   else
     export PNIX_CART_INSTALLED_KNOWN=0
   fi
+  : > "$cleaned"
   while IFS=$'\t' read -r name origin note; do
     [ -n "$name" ] || continue
     if [ "${PNIX_CART_INSTALLED_KNOWN:-1}" = "1" ] && pnix_cart_profile_installed "$name"; then
       log_info_t msg.cart_installed_skipped "$name"
+      skipped=$((skipped + 1))
       continue
     fi
     printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$cleaned"
   done < "$tmp"
   rm -f "$tmp"
+  [ -n "$out_removed" ] && printf -v "$out_removed" '%s' "$skipped"
+  return 0
+}
+
+pnix_cart_resume() {
+  local target="${1:-${PNIX_CART_FILE:-}}" cleaned owned_cache="" installed_cache=""
+  local name origin note choice
+  [ -n "$target" ] && [ "$target" != "none" ] || return 0
+  [ -f "$target" ] && [ -s "$target" ] || return 0
+  cleaned="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-clean.XXXXXX")" || return 0
+  [ -z "${PNIX_CART_INSTALLED_CACHE:-}" ] && owned_cache=1
+  if ! _pnix_cart_prepare_clean "$target" "$cleaned"; then
+    [ -n "$owned_cache" ] && installed_cache="${PNIX_CART_INSTALLED_CACHE:-}"
+    rm -f "$cleaned" "$installed_cache"
+    return 0
+  fi
+  [ -n "$owned_cache" ] && installed_cache="${PNIX_CART_INSTALLED_CACHE:-}"
   if [ ! -s "$cleaned" ]; then
     rm -f "$cleaned" "$installed_cache"
     log_info_t msg.cart_all_installed
@@ -396,42 +401,21 @@ pnix_cart_resume() {
 }
 
 pnix_cart_prune() {
-  local target="${1:-$(pnix_cart_file 2> /dev/null || true)}" tmp cleaned installed_cache=""
-  local name origin note removed=0
+  local target="${1:-$(pnix_cart_file 2> /dev/null || true)}" cleaned owned_cache="" installed_cache=""
+  local removed=0
   [ -n "$target" ] && [ -f "$target" ] || return 0
-  tmp="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-prune.XXXXXX")" || return 1
-  cleaned="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-prune-clean.XXXXXX")" || {
-    rm -f "$tmp"
-    return 1
-  }
-  if ! pnix_cart_clean_file "$target" "$tmp"; then
-    rm -f "$tmp" "$cleaned"
-    pnix_cart_backup_corrupt "$target"
+  cleaned="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-prune-clean.XXXXXX")" || return 1
+  [ -z "${PNIX_CART_INSTALLED_CACHE:-}" ] && owned_cache=1
+  if ! _pnix_cart_prepare_clean "$target" "$cleaned" removed; then
+    [ -n "$owned_cache" ] && installed_cache="${PNIX_CART_INSTALLED_CACHE:-}"
+    rm -f "$cleaned" "$installed_cache"
     return 1
   fi
-  if [ -z "${PNIX_CART_INSTALLED_CACHE:-}" ]; then
-    installed_cache="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-installed.XXXXXX")"
-    PNIX_CART_INSTALLED_CACHE="$installed_cache"
-    export PNIX_CART_INSTALLED_CACHE
-  fi
-  if pnix_cart_installed_cache; then
-    export PNIX_CART_INSTALLED_KNOWN=1
-  else
-    export PNIX_CART_INSTALLED_KNOWN=0
-  fi
-  while IFS=$'\t' read -r name origin note; do
-    [ -n "$name" ] || continue
-    if [ "${PNIX_CART_INSTALLED_KNOWN:-1}" = "1" ] && pnix_cart_profile_installed "$name"; then
-      log_info_t msg.cart_installed_skipped "$name"
-      removed=$((removed + 1))
-      continue
-    fi
-    printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$cleaned"
-  done < "$tmp"
+  [ -n "$owned_cache" ] && installed_cache="${PNIX_CART_INSTALLED_CACHE:-}"
   _pnix_cart_replace "$target" "$cleaned" || {
-    rm -f "$tmp" "$cleaned" "$installed_cache"
+    rm -f "$cleaned" "$installed_cache"
     return 1
   }
-  rm -f "$tmp" "$cleaned" "$installed_cache"
+  rm -f "$cleaned" "$installed_cache"
   log_info_t msg.cart_prune_done "$removed"
 }

@@ -1617,3 +1617,16 @@ show_help() {
 
   cat "${help_files[@]}"
 }
+
+pnix_query_driver() {
+  local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
+  [ -x "$driver" ] || return 1
+  printf '%s\n' "$driver"
+}
+
+pnix_query_installed_cache() {
+  local mode="${1:-}" cache="${2:-}" driver
+  [ -n "$cache" ] || return 1
+  driver="$(pnix_query_driver)" || return 1
+  "$driver" "$mode" > "$cache" 2> /dev/null || return 1
+}

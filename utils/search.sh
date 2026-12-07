@@ -3,6 +3,10 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/search.sh - Search result assembly, preview and profile install.
 
+if ! declare -F pnix_query_driver > /dev/null 2>&1; then
+  # shellcheck source=./common.sh
+  . "${BASH_SOURCE[0]%/*}/common.sh"
+fi
 if ! declare -F pnix_preview_render > /dev/null 2>&1; then
   # shellcheck source=./preview.sh
   . "${BASH_SOURCE[0]%/*}/preview.sh"
@@ -17,21 +21,18 @@ if ! declare -F pnix_index_load > /dev/null 2>&1; then
 fi
 
 pnix_search_query_driver() {
-  local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-query.sh"
-  [ -x "$driver" ] || return 1
-  printf '%s\n' "$driver"
+  pnix_query_driver
 }
 
 pnix_search_installed_cache() {
-  local cache="${1:-}" driver
+  local cache="${1:-}"
   : > "$cache"
-  driver="$(pnix_search_query_driver)" || return 1
-  "$driver" --installed > "$cache" 2> /dev/null || return 1
+  pnix_query_installed_cache --installed "$cache"
 }
 
 pnix_search_installed_manual() {
   local driver
-  driver="$(pnix_search_query_driver)" || return 1
+  driver="$(pnix_query_driver)" || return 1
   "$driver" --manual 2> /dev/null
 }
 
@@ -82,30 +83,56 @@ pnix_search_deps_cached() {
   printf '%s\t%s\n' "$count" "$list"
 }
 
+_pnix_search_matches_words() {
+  local haystack="${1:-}" word
+  shift || true
+  for word in "$@"; do
+    case "$haystack" in
+      *"$word"*) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+_pnix_search_index_load() {
+  [ "${PNIX_INDEX_CACHE:-1}" != "0" ] || return 1
+  if [ -n "${PNIX_SEARCH_INDEX_FILE:-}" ]; then
+    if [ ! -s "$PNIX_SEARCH_INDEX_FILE" ]; then
+      pnix_index_load > "$PNIX_SEARCH_INDEX_FILE" 2> /dev/null || {
+        : > "$PNIX_SEARCH_INDEX_FILE"
+        return 1
+      }
+    fi
+    cat "$PNIX_SEARCH_INDEX_FILE"
+    return 0
+  fi
+  pnix_index_load 2> /dev/null
+}
+
+_pnix_search_index_rows() {
+  local target_kind="$1" index
+  local kind iname idesc itags isource iconf iextra ihaystack
+  shift || true
+  index="$(_pnix_search_index_load)" || return 1
+  while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
+    [ "$kind" = "$target_kind" ] || continue
+    _pnix_search_matches_words "$ihaystack" "$@" || continue
+    if [ "$target_kind" = "profile" ]; then
+      printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$iname" "$idesc" "$itags" "$isource" "$iconf"
+    else
+      printf 'catalog\t%s\t%s\t%s\t-\t%s\n' "$iname" "$idesc" "$itags" "$iextra"
+    fi
+  done <<< "$index"
+}
+
 pnix_search_profile_rows() {
   local query="${1:-}" include_all="${2:-0}" norm_query source name path conf
-  local desc tags deps haystack word matched index
-  local kind iname idesc itags isource iconf iextra ihaystack
+  local desc tags deps haystack
   local -a query_words=()
   norm_query="$(pnix_keyword_normalize "$query")"
   [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
-  if [ "$include_all" -eq 0 ] && [ "${PNIX_INDEX_CACHE:-1}" != "0" ] \
-    && index="$(pnix_index_load 2> /dev/null)"; then
-    while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
-      [ "$kind" = "profile" ] || continue
-      matched=1
-      for word in "${query_words[@]}"; do
-        case "$ihaystack" in
-          *"$word"*) ;;
-          *)
-            matched=0
-            break
-            ;;
-        esac
-      done
-      [ "$matched" -eq 1 ] || continue
-      printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$iname" "$idesc" "$itags" "$isource" "$iconf"
-    done <<< "$index"
+  if [ "$include_all" -eq 0 ] && _pnix_search_index_rows profile "${query_words[@]}"; then
     return 0
   fi
   while IFS=$'\t' read -r source name path conf; do
@@ -114,43 +141,17 @@ pnix_search_profile_rows() {
     tags="$(pnix_list_field "$conf" TAGS || true)"
     deps="$(pnix_list_block "$conf" DEPS || true)"
     haystack="$(pnix_keyword_normalize "$name $desc $tags $deps $path")"
-    matched=1
-    for word in "${query_words[@]}"; do
-      case "$haystack" in
-        *"$word"*) ;;
-        *)
-          matched=0
-          break
-          ;;
-      esac
-    done
-    [ "$matched" -eq 1 ] || continue
+    _pnix_search_matches_words "$haystack" "${query_words[@]}" || continue
     printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$name" "$desc" "$tags" "$source" "$conf"
   done < <(pnix_list_entries "$PNIX_DISTRO" available "$include_all" "")
 }
 
 pnix_search_catalog_rows() {
-  local query="${1:-}" file row keywords package desc tags profiles note extra
-  local index kind iname idesc itags isource iconf iextra ihaystack word matched norm_query
+  local query="${1:-}" file row keywords package desc tags profiles note extra norm_query
   local -a query_words=()
-  if [ "${PNIX_INDEX_CACHE:-1}" != "0" ] && index="$(pnix_index_load 2> /dev/null)"; then
-    norm_query="$(pnix_keyword_normalize "$query")"
-    [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
-    while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
-      [ "$kind" = "catalog" ] || continue
-      matched=1
-      for word in "${query_words[@]}"; do
-        case "$ihaystack" in
-          *"$word"*) ;;
-          *)
-            matched=0
-            break
-            ;;
-        esac
-      done
-      [ "$matched" -eq 1 ] || continue
-      printf 'catalog\t%s\t%s\t%s\t-\t%s\n' "$iname" "$idesc" "$itags" "$iextra"
-    done <<< "$index"
+  norm_query="$(pnix_keyword_normalize "$query")"
+  [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
+  if _pnix_search_index_rows catalog "${query_words[@]}"; then
     return 0
   fi
   file="$(pnix_catalog_file)" || return 0
@@ -346,10 +347,11 @@ pnix_search_session_init() {
   local prefix="${1:-search}"
   PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-installed.XXXXXX")"
   PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-rows.XXXXXX")"
+  PNIX_SEARCH_INDEX_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-index.XXXXXX")"
   if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then
     PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-deps.XXXXXX")"
   fi
-  export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_DEPS_CACHE
+  export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_INDEX_FILE PNIX_SEARCH_DEPS_CACHE
   if pnix_search_installed_cache "$PNIX_SEARCH_CACHE"; then
     export PNIX_SEARCH_INSTALLED_KNOWN=1
   else
@@ -359,7 +361,7 @@ pnix_search_session_init() {
 
 # Remove temporary files created by pnix_search_session_init.
 pnix_search_session_cleanup() {
-  rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}" "${PNIX_SEARCH_DEPS_CACHE:-}"
+  rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}" "${PNIX_SEARCH_INDEX_FILE:-}" "${PNIX_SEARCH_DEPS_CACHE:-}"
 }
 
 # Launch the interactive search/select picker over merged TSV rows and store
@@ -383,7 +385,7 @@ pnix_search_pick_interactive() {
     --multi
     --instruction "$(pnix_msg msg.ui_pick_multi_title)"
     --header "$(pnix_msg msg.search_header)"
-    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}"
+    --preview "\"${PNIX_ROOT}/bin/pnix-search.sh\" --preview-pick {}"
   )
   picker="$(pnix_search_choose_picker)" || return 2
   if [ "$picker" = "plain" ]; then
