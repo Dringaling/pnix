@@ -18,6 +18,10 @@ export PNIX_WORKSPACE_READONLY
 . "${REPO_DIR}/utils/detect.sh"
 # shellcheck source=utils/common.sh
 . "${REPO_DIR}/utils/common.sh"
+if [ -f "${REPO_DIR}/utils/list.sh" ]; then
+  # shellcheck source=utils/list.sh
+  . "${REPO_DIR}/utils/list.sh"
+fi
 pnix_trap_errors
 pnix_header_show "$@"
 # shellcheck source=scripts/rc-path.sh
@@ -175,31 +179,43 @@ USER_CACHE_DIR="${CACHE_HOME%/}/pnix"
 STATE_STATUS="clean"
 INSTALLED_PROFILES=()
 MISSING_SNAPSHOTS=()
+FOREIGN_BE_PACKAGES=()
 
 _inspect_installed_state() {
   local tok prefix pkg name snap_dir distro_dir=""
+  local _row_src _row_st _row_reg _row_name _row_tok _row_pkg _rest
   pnix_detect_env > /dev/null 2>&1 || return 0
   tok="$(pnix_token 2> /dev/null || true)"
-  [ -n "$tok" ] || return 0
-  [ -x "${REPO_DIR}/bin/pnix-list.sh" ] || return 0
+  if [ -n "$tok" ] && [ -x "${REPO_DIR}/bin/pnix-list.sh" ]; then
+    distro_dir="$(pnix_state_distro_dir 2> /dev/null || true)"
+    prefix="pnix-${tok}-"
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] || continue
+      case "$pkg" in
+        "${prefix}"*)
+          name="${pkg#"$prefix"}"
+          [ -n "$name" ] || continue
+          INSTALLED_PROFILES+=("$name")
+          snap_dir="${distro_dir}/installed/${name}"
+          if [ -z "$distro_dir" ] || [ ! -d "$snap_dir" ] \
+            || ! pnix_snapshot_validate "$snap_dir" > /dev/null 2>&1; then
+            MISSING_SNAPSHOTS+=("$name")
+          fi
+          ;;
+      esac
+    done < <("${REPO_DIR}/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)
+  fi
 
-  distro_dir="$(pnix_state_distro_dir 2> /dev/null || true)"
-  prefix="pnix-${tok}-"
-  while IFS= read -r pkg; do
-    [ -n "$pkg" ] || continue
-    case "$pkg" in
-      "${prefix}"*)
-        name="${pkg#"$prefix"}"
-        [ -n "$name" ] || continue
-        INSTALLED_PROFILES+=("$name")
-        snap_dir="${distro_dir}/installed/${name}"
-        if [ -z "$distro_dir" ] || [ ! -d "$snap_dir" ] \
-          || ! pnix_snapshot_validate "$snap_dir" > /dev/null 2>&1; then
-          MISSING_SNAPSHOTS+=("$name")
-        fi
-        ;;
-    esac
-  done < <("${REPO_DIR}/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)
+  if declare -F pnix_list_unified_rows > /dev/null 2>&1; then
+    while IFS=$'\t' read -r _row_src _row_st _row_reg _row_name _row_tok _ _ _ _ _row_pkg _rest; do
+      case "$_row_st" in
+        old-token | legacy-token)
+          [ -n "${_row_pkg:-}" ] && [ "$_row_pkg" != "-" ] || continue
+          FOREIGN_BE_PACKAGES+=("${_row_pkg} (${_row_st}, token ${_row_tok})")
+          ;;
+      esac
+    done < <(pnix_list_unified_rows "${PNIX_DISTRO:-}" all 0 "" installed 2> /dev/null || true)
+  fi
 
   if [ "${#INSTALLED_PROFILES[@]}" -gt 0 ]; then
     if [ "${#MISSING_SNAPSHOTS[@]}" -gt 0 ]; then
@@ -207,33 +223,47 @@ _inspect_installed_state() {
     else
       STATE_STATUS="has_packages"
     fi
+  elif [ "${#FOREIGN_BE_PACKAGES[@]}" -gt 0 ]; then
+    STATE_STATUS="has_foreign_packages"
   fi
 }
 
 _inspect_installed_state
 
 _print_package_guidance() {
-  local pkg_csv miss_csv
-  pkg_csv="$(
-    IFS=', '
-    printf '%s' "${INSTALLED_PROFILES[*]}"
-  )"
-  log_warn_t msg.uninstall_found_packages "${#INSTALLED_PROFILES[@]}" "$pkg_csv"
-  if [ "$STATE_STATUS" = "missing_snapshot" ]; then
-    miss_csv="$(
+  local pkg_csv miss_csv foreign_csv
+  if [ "${#INSTALLED_PROFILES[@]}" -gt 0 ]; then
+    pkg_csv="$(
       IFS=', '
-      printf '%s' "${MISSING_SNAPSHOTS[*]}"
+      printf '%s' "${INSTALLED_PROFILES[*]}"
     )"
-    log_warn_t msg.uninstall_missing_snapshots "${#MISSING_SNAPSHOTS[@]}" "$miss_csv"
-    pnix_msg msg.uninstall_guide_1a_header
-    pnix_msg msg.uninstall_guide_1a_step1
-    pnix_msg msg.uninstall_guide_1a_step2
-    pnix_msg msg.uninstall_guide_1a_step3
-    pnix_msg msg.uninstall_guide_1a_note "$USER_STATE_DIR" "$USER_CONFIG_DIR"
-  else
-    pnix_msg msg.uninstall_guide_1b_header
-    pnix_msg msg.uninstall_guide_1b_step1
-    pnix_msg msg.uninstall_guide_1b_step2
+    log_warn_t msg.uninstall_found_packages "${#INSTALLED_PROFILES[@]}" "$pkg_csv"
+    if [ "$STATE_STATUS" = "missing_snapshot" ]; then
+      miss_csv="$(
+        IFS=', '
+        printf '%s' "${MISSING_SNAPSHOTS[*]}"
+      )"
+      log_warn_t msg.uninstall_missing_snapshots "${#MISSING_SNAPSHOTS[@]}" "$miss_csv"
+      pnix_msg msg.uninstall_guide_1a_header
+      pnix_msg msg.uninstall_guide_1a_step1
+      pnix_msg msg.uninstall_guide_1a_step2
+      pnix_msg msg.uninstall_guide_1a_step3
+      pnix_msg msg.uninstall_guide_1a_note "$USER_STATE_DIR" "$USER_CONFIG_DIR"
+    else
+      pnix_msg msg.uninstall_guide_1b_header
+      pnix_msg msg.uninstall_guide_1b_step1
+      pnix_msg msg.uninstall_guide_1b_step2
+    fi
+  fi
+  if [ "${#FOREIGN_BE_PACKAGES[@]}" -gt 0 ]; then
+    foreign_csv="$(
+      IFS=', '
+      printf '%s' "${FOREIGN_BE_PACKAGES[*]}"
+    )"
+    log_warn_t msg.uninstall_found_foreign_packages "${#FOREIGN_BE_PACKAGES[@]}" "$foreign_csv"
+    pnix_msg msg.uninstall_guide_be_header
+    pnix_msg msg.uninstall_guide_be_step1
+    pnix_msg msg.uninstall_guide_be_step2
   fi
 }
 

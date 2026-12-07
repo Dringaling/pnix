@@ -23,6 +23,7 @@ setup() {
 }
 
 teardown() {
+	chmod -R u+w "${PNIX_STATE_DIR:-}" 2>/dev/null || true
 	pnix_test_assert_clean_repo
 }
 
@@ -410,6 +411,10 @@ EOF
 
 @test "remove: no args picks an installed profile and removes it" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
+	export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/state"
+	export PNIX_DISTRO=void PNIX_BACKEND=xbps PNIX_TOKEN=deadbeef00
+	pnix_snapshot_write "$PNIX_ROOT/profiles/void/myapp.conf" pnix-deadbeef00-myapp deadbeef00 0
+	pnix_snapshot_commit myapp
 	export PNIX_UI=fzf PNIX_FZF_BIN="$STUB_DIR/fzf"
 	export MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log" MOCK_FZF_SELECT=myapp
 	export MOCK_INSTALLED="pnix-deadbeef00-myapp"

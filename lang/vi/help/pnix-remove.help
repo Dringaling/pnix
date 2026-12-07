@@ -22,17 +22,20 @@ pnix-remove [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
 | `-y, --yes, --assume-yes, --no-confirm` | Tự chấp nhận câu hỏi: xoá vĩnh viễn `OWNED_PATHS`, đưa `CONFIG_PATHS` vào thùng rác, và chạy `pnix-gc`. |
 | `--assume-no` | Từ chối câu hỏi: đưa `OWNED_PATHS` vào thùng rác, giữ `CONFIG_PATHS`, và bỏ qua `pnix-gc` (thắng `-y`). |
 | `--no-hooks` | Bỏ qua toàn bộ hook, câu hỏi `CONFIG_PATHS`, và dọn `OWNED_PATHS`; hỏi lại trước khi xoá snapshot. |
-| `--no-cleanup` | Chỉ gỡ metapackage và gói trợ giúp `-r<N>`; bỏ qua hook và dọn file, giữ snapshot cho `pnix-gc`. |
+| `--no-cleanup` | Chỉ gỡ metapackage và gói trợ giúp `-r<N>` của token đã xác định; bỏ qua hook và dọn file, giữ nguyên các snapshot không liên quan. |
 | `-f, --force` | Bỏ qua lỗi lệch hash snapshot (vẫn từ chối snapshot là symlink, nhị phân hoặc khác chủ sở hữu). |
+| `--token <HEX>` | Nhắm đúng token sở hữu 10 ký tự hex (Case A, F, B, E; luôn từ chối Case C và D của user khác). Nếu token đó chưa có snapshot thì chuyển sang chế độ chỉ gỡ gói. |
 | `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
 | `--` | Ngừng phân tích cờ của `pnix-remove` và chuyển nguyên phần sau `--` cho driver backend. |
 
 ## Cách hoạt động
 
 - Phải chạy bằng người dùng thường (từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
-- Đọc từ snapshot đã niêm phong tại `$PNIX_STATE_DIR/<distro>/installed/<name>/` để chạy đúng hook và dọn đúng `OWNED_PATHS`/`CONFIG_PATHS` lúc cài. Nếu gói đã cài nhưng thiếu snapshot, sẽ đề nghị chạy `pnix-recover`.
+- **An toàn quyền sở hữu (Case A–F):** Luôn từ chối gói của user khác (Case C và D, kể cả khi truyền `--token`, `-f` hay `-y`; nếu UID cũ đã bị xóa khỏi hệ thống, hãy gỡ trực tiếp với quyền root bằng trình quản lý gói gốc). Khi không truyền `--token`, ưu tiên A/F nếu trùng tên, tự nhận diện B/E đơn lẻ khi đã có snapshot (báo lỗi nếu có nhiều token B/E trùng tên hoặc B/E chưa có snapshot), và giữ nguyên symlink/định nghĩa local nếu vẫn còn token khác của bạn đang cài.
+- **Picker tương tác:** Hiển thị đủ A, F, B, E (kèm gói orphan) và đẩy các gói thiếu snapshot xuống cuối danh sách. Sau khi gỡ nhóm có snapshot, hỏi **một lần** cho toàn bộ các gói thiếu snapshot: `(a)` Bỏ qua (mặc định), `(b)` Chạy `pnix-recover` rồi gỡ (kèm một câu hỏi dự phòng nếu có gói recover thất bại), hoặc `(c)` Chỉ gỡ metapackage + gói phụ `-r<N>`.
+- Đọc từ snapshot đã niêm phong tại `$PNIX_STATE_DIR/<distro>/installed/<name>/` khớp token đích để chạy đúng hook và dọn đúng `OWNED_PATHS`/`CONFIG_PATHS` lúc cài.
 - Chạy backend driver trước; nếu backend lỗi thì symlink, snapshot và profile cached được giữ nguyên vẹn.
-- Sau khi backend thành công: xử lý `CONFIG_PATHS` (hỏi chuyển vào thùng rác, mặc định No) và `OWNED_PATHS` (`-y` xoá hẳn, `--assume-no` chuyển thùng rác, tương tác mặc định chuyển thùng rác), xoá snapshot, gỡ symlink trong `local/profiles/<distro>/`, và lưu trữ profile local nếu có `-u`.
+- Sau khi backend thành công: xử lý `CONFIG_PATHS` (hỏi chuyển vào thùng rác, mặc định No) và `OWNED_PATHS` (`-y` xoá hẳn, `--assume-no` chuyển thùng rác, tương tác mặc định chuyển thùng rác), xoá snapshot khớp token, và chỉ khi không còn gói sở hữu nào khác cho profile đó mới gỡ symlink `local/profiles/<distro>/` hay lưu trữ với `-u`.
 - Khi gỡ nhiều profile cùng lúc, từng profile được xử lý độc lập và `pnix-gc` chỉ chạy **một lần duy nhất** ở cuối lô.
 
 ## Ví dụ
@@ -40,6 +43,9 @@ pnix-remove [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
 ```bash
 # Gỡ một profile (hỏi tương tác cho config/owned và GC)
 pnix-remove myapp
+
+# Gỡ tường minh một gói old/legacy-token (B/E)
+pnix-remove --token 1122334455 myapp
 
 # Gỡ nhiều profile, chuyển profile local vào unused/ và chạy GC 1 lần
 pnix-remove -u -y myapp old-tools

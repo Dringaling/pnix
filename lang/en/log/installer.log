@@ -48,6 +48,10 @@ msg.uninstall_guide_1a_note|  Note: if pnix-recover cannot restore a snapshot (e
 msg.uninstall_guide_1b_header|Recommended steps before uninstalling:
 msg.uninstall_guide_1b_step1|  1. Remove installed profiles: pnix-list  (select all -> Remove; optionally run pnix-gc to clean dependencies)
 msg.uninstall_guide_1b_step2|  2. Re-run uninstall.sh afterward.
+msg.uninstall_found_foreign_packages|Found %s old/legacy-token package(s) belonging to your previous state: %s
+msg.uninstall_guide_be_header|Recommended steps for remaining old/legacy-token packages:
+msg.uninstall_guide_be_step1|  1. Inspect them: pnix-list --installed
+msg.uninstall_guide_be_step2|  2. Recover/remove one with 'pnix-recover --token <HEX> <name>' + 'pnix-remove --token <HEX> <name>', or prune unmanaged ones with 'pnix-gc --token <HEX>'.
 msg.uninstall_menu_header|Installed pnix packages are still present. How would you like to proceed?
 msg.uninstall_menu_opt1|Pause uninstall now so I can clean up packages first (recommended)
 msg.uninstall_menu_opt2|Uninstall app only, keep config and state (recommended if continuing)

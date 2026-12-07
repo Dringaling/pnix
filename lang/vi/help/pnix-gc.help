@@ -16,10 +16,10 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 | Cờ | Mô tả |
 | --- | --- |
 | `-n, --dry-run` | Mô phỏng, chỉ in kế hoạch dọn dẹp mà không xoá gì. |
-| `-f, --force` | Dọn thêm các gói thuộc ownership token cũ của chính bạn (khớp `OWNER_UID` trong `.meta`, hỏi xác nhận `[y/N]`; luôn bỏ qua gói của user khác). |
-| `--token <HEX>` | Nhắm dọn đích danh một ownership token 10-hex cụ thể (in cảnh báo chủ sở hữu từ `.meta` và hỏi `[y/N]`; không dùng chung với `--force`). |
+| `-f, --force` | Dọn thêm các gói thuộc token cũ của chính bạn không còn được quản lý (Case B khớp `OWNER_UID` trong `.meta`, hỏi `[y/N]`; bỏ qua `legacy-token` Case E thiếu `.meta`, bảo vệ B/E còn snapshot/symlink, và luôn bỏ qua gói của user khác). |
+| `--token <HEX>` | Nhắm dọn gói không còn quản lý của một token 10-hex cụ thể (Case B & E; cảnh báo khi `legacy-token` thiếu `.meta`, bảo vệ B/E còn quản lý, và luôn từ chối từng gói của user khác kèm gợi ý lệnh root). Không dùng chung với `--force`. |
 | `-u, --unused` | Xoá vĩnh viễn toàn bộ profile đã lưu trữ trong `local/unused/<distro>/`. |
-| `--prune` | Dọn snapshot của profile đã tắt/xoá định nghĩa cùng thư mục staging/broken còn sót. |
+| `--prune` | Dọn snapshot thuộc token hiện tại (A/F) của profile đã tắt/xoá định nghĩa cùng thư mục staging/broken còn sót (luôn bỏ qua snapshot B/E đang còn cài; hãy dùng `pnix-remove --token`). |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự động chấp nhận các câu hỏi xác nhận. |
 | `--assume-no` | Tự động từ chối các câu hỏi xác nhận (thắng `-y`). |
 | `-h, --help` | Hiển thị hướng dẫn này (kèm phụ lục backend đang dùng). |
@@ -29,8 +29,10 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 
 - Phải chạy bằng người dùng thường (từ chối chạy root trừ khi `PNIX_ALLOW_ROOT=1`).
 - Quét xoá symlink hỏng trong `local/profiles/<distro>/` và di dời thư mục/file thật bị đặt nhầm tại đây về `local/cached_profiles/<distro>/` rồi gắn lại symlink.
-- Hợp nhất danh sách profile đang bật và snapshot hợp lệ làm danh sách hoạt động, sau đó gọi driver backend gỡ metapackage `pnix-<token>-*` mồ côi (giữ `-r<N>` khi profile cha còn bật) và dọn gói mồ côi/cache hệ thống.
-- Snapshot mồ côi loại 1 (gói đã bị gỡ) được dọn tự động; loại 2 (profile đã tắt/mất nguồn) và thư mục broken/staging cần cờ `--prune`.
+- Hợp nhất danh sách profile đang bật và snapshot token hiện tại (loại các gói Case D của user khác) làm danh sách hoạt động, sau đó gọi driver backend (`utils/gc-common.sh`) gỡ metapackage `pnix-<token>-*` thừa (giữ `-r<N>` khi profile cha còn bật) và dọn gói mồ côi/cache hệ thống.
+- Luôn bảo vệ gói của user khác (Case C và D, lọc theo từng gói qua `OWNER_UID` trong `.meta`) kể cả khi dùng `-f`, `--token` hoặc `-y`, kèm gợi ý lệnh trình quản lý gói gốc với quyền root nếu UID cũ đã bị xóa.
+- Ở chế độ `-f` hoặc `--token <HEX>`, bảo vệ gói B/E còn được quản lý khi có snapshot tương ứng hoặc vẫn còn symlink profile mong muốn mà chưa có gói A/F thay thế (`--managed-foreign-list`).
+- Snapshot mồ côi loại 1 mà gói không còn cài cho UID hiện tại (trên cả A, F, B, E) được dọn tự động qua `pnix-remove` (an toàn không gỡ gói hệ thống nếu có Case D trùng tên); `--prune` loại 2 chỉ áp dụng cho A/F.
 - Không bao giờ động tới `cached_profiles/` upstream.
 
 ## Ví dụ

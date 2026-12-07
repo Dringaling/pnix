@@ -16,10 +16,10 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 | Flag | Description |
 | --- | --- |
 | `-n, --dry-run` | Preview planned changes without deleting packages, snapshots, or files. |
-| `-f, --force` | Also clean packages from your own previous ownership token(s) (matching `OWNER_UID` in `.meta`, prompts `[y/N]`; always skips packages owned by other users). |
-| `--token <HEX>` | Target packages for one specific 10-hex ownership token explicitly (shows owner info from `.meta` and prompts `[y/N]`; cannot combine with `--force`). |
+| `-f, --force` | Clean unmanaged old-token packages owned by your current UID (Case B with matching `OWNER_UID` in `.meta`, prompts `[y/N]`; skips Case E legacy-tokens missing `.meta`, skips managed B/E still backed by snapshots/symlinks, and always skips other users). |
+| `--token <HEX>` | Target unmanaged packages for one specific 10-hex ownership token (Cases B & E; warns on missing `.meta` for legacy-tokens, skips managed B/E, and strictly skips any package owned by another UID with a native root hint). Cannot combine with `--force`. |
 | `-u, --unused` | Permanently purge all archived profiles in `local/unused/<distro>/`. |
-| `--prune` | Remove snapshots whose profile is disabled or missing, plus leftover staging/broken snapshot directories. |
+| `--prune` | Remove current-token (A/F) snapshots whose profile is disabled or missing, plus leftover staging/broken snapshot directories (never prunes installed old/legacy-token B/E snapshots; use `pnix-remove --token`). |
 | `-y, --yes, --assume-yes, --no-confirm` | Accept confirmation prompts automatically. |
 | `--assume-no` | Decline confirmation prompts (wins over `-y`). |
 | `-h, --help` | Show this help (followed by active backend help). |
@@ -29,8 +29,10 @@ pnix-gc [OPTIONS] [-- <backend-flags>...]
 
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
 - Sweeps broken symlinks in `local/profiles/<distro>/` and relocates any stray real profile files there into `local/cached_profiles/<distro>/` with a symlink back.
-- Unions enabled profiles and valid snapshots to build the active package list, then delegates to the backend driver to remove unreferenced `pnix-<token>-*` metapackages (keeping `-r<N>` helpers while their parent is active) and clean system orphans/cache.
-- Type-1 orphan snapshots (package already gone) are cleaned automatically; type-2 snapshots (disabled/missing definition) and broken/staging dirs require `--prune`.
+- Unions enabled profiles and current-token snapshots (excluding other-user Case D collisions) to build the active package list, then delegates to the backend driver (`utils/gc-common.sh`) to remove stale current-token `pnix-<token>-*` metapackages (keeping `-r<N>` helpers while their parent is active) and clean system orphans/cache.
+- Never removes another user's packages (Case C or D, checked per package via `.meta` `OWNER_UID`) even with `-f`, `--token`, or `-y`, and prints native root removal commands when an old UID was deleted.
+- Under `-f` or `--token <HEX>`, protects managed B/E packages that still have a matching snapshot or an active desire symlink with no current-token A/F replacement (`--managed-foreign-list`).
+- Type-1 orphan snapshots whose package is no longer installed for your UID (across A, F, B, E) are cleaned automatically via `pnix-remove` (safely skipping backend removal if a Case D package occupies the system package name); type-2 `--prune` applies only to A/F.
 - Never touches upstream `cached_profiles/`.
 
 ## Examples

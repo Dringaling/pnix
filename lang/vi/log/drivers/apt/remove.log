@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/remove) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.apt_remove_other_user_native_hint|Nếu user cũ không còn tồn tại trên hệ thống, hãy gỡ trực tiếp với quyền root: apt-get purge -y %s

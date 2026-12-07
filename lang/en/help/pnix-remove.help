@@ -22,17 +22,20 @@ pnix-remove [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
 | `-y, --yes, --assume-yes, --no-confirm` | Accept prompts: permanently delete `OWNED_PATHS`, move `CONFIG_PATHS` to trash, and run `pnix-gc`. |
 | `--assume-no` | Decline prompts: move `OWNED_PATHS` to trash, keep `CONFIG_PATHS`, and skip `pnix-gc` (wins over `-y`). |
 | `--no-hooks` | Skip all hooks, `CONFIG_PATHS` prompt, and `OWNED_PATHS` cleanup; asks before deleting the snapshot. |
-| `--no-cleanup` | Remove only the metapackage and `-r<N>` helpers; skip hooks and file cleanup, keeping the snapshot for `pnix-gc`. |
+| `--no-cleanup` | Remove only the metapackage and `-r<N>` helpers for the resolved token; skip hooks and file cleanup, keeping unrelated snapshots intact. |
 | `-f, --force` | Bypass a snapshot hash mismatch (symlinked, binary, or foreign-owned snapshots are still rejected). |
+| `--token <HEX>` | Target a specific 10-hex ownership token (Cases A, F, B, E; other-user Cases C and D are always refused). Falls back to package-only removal if that token lacks a snapshot. |
 | `-h, --help` | Show this help (followed by active backend help). |
 | `--` | Stop parsing `pnix-remove` flags and forward everything after `--` verbatim to the backend driver. |
 
 ## How it works
 
 - Must run as your normal user (root is refused unless `PNIX_ALLOW_ROOT=1`).
-- Reads the sealed snapshot installed under `$PNIX_STATE_DIR/<distro>/installed/<name>/` so hooks and `OWNED_PATHS`/`CONFIG_PATHS` match what was actually installed. If a package is installed without a snapshot, offers to run `pnix-recover`.
+- **Ownership safety (Cases A–F):** Always refuses other users' packages (Cases C and D, even with `--token`, `-f`, or `-y`; if the old UID no longer exists, remove directly as root with the distro package manager). Without `--token`, prefers current-token A/F on name collisions, auto-targets single B/E packages that have a valid snapshot (errors if multiple B/E tokens exist or if a B/E package has no snapshot), and keeps shared symlinks/local definitions intact if another owned package remains installed.
+- **Interactive picker:** Displays A, F, B, and E packages (including orphans), sorting missing-snapshot packages to the bottom. After removing items with valid snapshots, asks once for all missing-snapshot selections: `(a)` Skip (default), `(b)` Run `pnix-recover` & remove (offering one fallback prompt for failed recoveries), or `(c)` Package-only removal (`-r<N>` helpers included).
+- Reads the sealed snapshot installed under `$PNIX_STATE_DIR/<distro>/installed/<name>/` matching the target token so hooks and `OWNED_PATHS`/`CONFIG_PATHS` match what was actually installed.
 - Runs the backend driver first; if backend removal fails, profile symlinks, snapshots, and cached definitions remain untouched.
-- After backend success: handles `CONFIG_PATHS` (trash prompt, default no) and `OWNED_PATHS` (`-y` deletes, `--assume-no` trashes, interactive defaults to trash), deletes the snapshot, removes the `local/profiles/<distro>/` symlink, and archives local definitions with `-u`.
+- After backend success: handles `CONFIG_PATHS` (trash prompt, default no) and `OWNED_PATHS` (`-y` deletes, `--assume-no` trashes, interactive defaults to trash), deletes the matching snapshot, and when no other owned token remains installed, removes the `local/profiles/<distro>/` symlink and archives local definitions with `-u`.
 - When removing multiple profiles, each profile is processed independently and `pnix-gc` runs **once** at the end after all removals complete.
 
 ## Examples
@@ -40,6 +43,9 @@ pnix-remove [OPTIONS] <name|path.conf>... [-- <backend-flags>...]
 ```bash
 # Remove a single profile (interactive prompts for config/owned files and GC)
 pnix-remove myapp
+
+# Remove a specific old/legacy token (B/E) explicitly
+pnix-remove --token 1122334455 myapp
 
 # Remove multiple profiles, archive local ones to unused/, and run GC once
 pnix-remove -u -y myapp old-tools

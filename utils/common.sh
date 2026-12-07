@@ -24,6 +24,8 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/update.sh"
 # shellcheck source=workspace.sh
 . "${_pnix_common_dir}/workspace.sh"
+# shellcheck source=ownership.sh
+. "${_pnix_common_dir}/ownership.sh"
 unset _pnix_common_dir
 
 # Resolve the profile data repository. Profiles live in pnix-profiles, which is

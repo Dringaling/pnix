@@ -29,3 +29,5 @@ msg.gc_token_needs_value|--token cần một token sở hữu gồm 10 ký tự 
 msg.gc_invalid_token|Token sở hữu không hợp lệ '%s' (yêu cầu đúng 10 ký tự hex chữ thường).
 msg.gc_force_token_conflict|Không thể dùng đồng thời --force và --token.
 msg.gc_token_is_current|Token '%s' là token hiện tại của bạn; hãy dùng 'pnix-gc' thường hoặc 'pnix-remove'.
+msg.gc_active_skipped_case_d|Loại '%s' khỏi danh sách bảo vệ active vì gói đang cài thuộc về %s (Case D).
+msg.gc_snapshot_be_type2_skipped|Bỏ qua --prune cho snapshot old/legacy-token '%s' vì gói vẫn đang cài; hãy dùng 'pnix-remove --token %s %s'.

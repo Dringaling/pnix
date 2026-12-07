@@ -22,3 +22,26 @@ msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Lưu ý: Sau khi %s metapacka
 msg.dry_run_orphan_dependencies_note|            các dependency độc quyền của chúng sẽ xuất hiện thêm trong danh sách orphan này.
 msg.cleaning_orphaned_packages_and_the_package|--> Đang dọn thư viện mồ côi và làm sạch cache gói...
 msg.dry_run_backend_simulation| [CHẾ ĐỘ DRY-RUN] Backend %six-gc: chỉ mô phỏng
+msg.gc_foreign_summary_header|Bỏ qua %s gói thuộc token khác:
+msg.gc_foreign_same_user_item|  - token cũ của chính bạn %s (tạo lúc %s): %s gói — khôi phục bằng 'pnix-recover'/'pnix-remove', hoặc dọn gói không còn quản lý bằng 'pnix-gc --force' / 'pnix-gc --token <HEX>'
+msg.gc_foreign_other_user_item|  - user '%s' (uid=%s, token=%s): %s gói — bỏ qua (user khác)
+msg.gc_foreign_unknown_item|  - legacy-token (token=%s, thiếu .meta): %s gói — xem bằng 'pnix-list --installed', khôi phục bằng 'pnix-recover', hoặc dọn bằng 'pnix-gc --token <HEX>'
+msg.gc_foreign_clean_hint|Xem tất cả token bằng 'pnix-list --installed --all-tokens', hoặc dọn đích danh bằng 'pnix-gc --token <HEX>'.
+msg.gc_force_same_user_header|Tìm thấy %s gói không còn quản lý từ token cũ của chính bạn (cùng UID):
+msg.gc_force_same_user_dry_run|  [DRY-RUN] Sẽ hỏi xác nhận gỡ %s gói từ token cũ của chính bạn:
+msg.gc_force_same_user_confirm|Gỡ bỏ %s gói từ token cũ của chính bạn?
+msg.gc_force_same_user_skipped|--> Đã bỏ qua việc gỡ các gói từ token cũ của bạn.
+msg.gc_force_other_user_skipped|Đã bỏ qua %s gói thuộc user khác hoặc thiếu .meta (legacy-token) ngay cả khi dùng --force; xem bằng 'pnix-list --installed --all-tokens' hoặc dọn legacy-token bằng 'pnix-gc --token <HEX>'.
+msg.gc_token_target_header|==> [1/2] Nhắm các metapackage thuộc token '%s'...
+msg.gc_token_target_none|--> Không tìm thấy metapackage nào thuộc token '%s'.
+msg.gc_token_target_other_user_warn|CẢNH BÁO: Các gói này thuộc user KHÁC '%s' (uid=%s, token=%s)!
+msg.gc_token_target_same_user_info|Token '%s' thuộc state cũ của chính bạn (tạo lúc %s).
+msg.gc_token_target_unknown_warn|CẢNH BÁO: Thiếu file .meta cho gói legacy-token trong token '%s'; gói có thể thuộc user khác.
+msg.gc_token_target_dry_run|  [DRY-RUN] Sẽ gỡ bỏ %s gói thuộc token '%s':
+msg.gc_token_target_confirm|Gỡ vĩnh viễn %s gói thuộc token '%s'?
+msg.gc_token_target_skipped|--> Đã hủy gỡ các gói thuộc token '%s'.
+msg.gc_token_target_removing|--> Đang gỡ bỏ %s gói thuộc token '%s'...
+msg.gc_current_token_other_user_skipped|Bỏ qua '%s': trùng PNIX_TOKEN (%s) nhưng thuộc về %s (user khác, Case D).
+msg.gc_managed_foreign_skipped|Bỏ qua gói old/legacy-token còn được quản lý '%s' (còn snapshot hoặc symlink profile; hãy dùng 'pnix-remove' hoặc 'pnix-recover').
+msg.gc_token_pkg_other_user_skipped|Bỏ qua '%s' (token %s): thuộc về %s; pnix không bao giờ gỡ gói của user khác.
+msg.gc_token_target_mixed_none|--> Không tìm thấy gói hợp lệ nào thuộc quyền sở hữu của bạn (hoặc legacy-token) cho token '%s'.

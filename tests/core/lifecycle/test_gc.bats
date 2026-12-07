@@ -121,13 +121,26 @@ EOF
 	[[ "$output" == *"other token"* || "$output" == *"thuộc token khác"* ]]
 }
 
-@test "gc backend: --force -y removes same-UID foreign tokens" {
+@test "gc backend: --force -y removes unmanaged same-UID foreign tokens and protects active desires" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
 	mkdir -p "$PNIX_PKG_META_DIR"
 	printf 'SCHEMA=1\nPKG_NAME=pnix-0123456789-foo\nPROFILE=foo\nTOKEN=0123456789\nOWNER_UID=%s\nOWNER_USER=tester\n' \
 		"$(id -u)" >"$PNIX_PKG_META_DIR/pnix-0123456789-foo.meta"
-	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1"
+	printf 'SCHEMA=1\nPKG_NAME=pnix-0123456789-bar\nPROFILE=bar\nTOKEN=0123456789\nOWNER_UID=%s\nOWNER_USER=tester\n' \
+		"$(id -u)" >"$PNIX_PKG_META_DIR/pnix-0123456789-bar.meta"
+	export MOCK_INSTALLED="pnix-0123456789-foo pnix-0123456789-bar"
+	export MOCK_MANUAL_PKGS="pnix-0123456789-foo-1.0_1 pnix-0123456789-bar-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --force -y
+	[ "$status" -eq 0 ]
+	grep -q 'xbps-remove -y pnix-0123456789-bar' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
+
+	# Once current token A/F (pnix-deadbeef00-foo) replaces it, old foo becomes eligible for --force -y.
+	: >"$BATS_TEST_TMPDIR/backend-args"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo pnix-0123456789-foo"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1 pnix-0123456789-foo-1.0_1"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --force -y
+	[ "$status" -eq 0 ]
 	grep -q 'xbps-remove -y pnix-0123456789-foo' "$BATS_TEST_TMPDIR/backend-args"
 }
 

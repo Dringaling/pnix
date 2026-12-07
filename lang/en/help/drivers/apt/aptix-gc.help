@@ -4,19 +4,24 @@ Backend driver for `pnix-gc` on Debian-based systems. Invoked by the frontend; n
 
 ## Usage
 
-    aptix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run]
+    aptix-gc.sh --active-list="<pkg1> <pkg2> ..." [--managed-foreign-list="<pkg3> ..."] [--dry-run] [--force|--token=<HEX>] [-y|--assume-no]
 
 ## Options
 
-    --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
-    -n, --dry-run        Simulate only; print planned changes.
-    -h, --help           Show this help message.
+    --active-list=LIST           Space-separated NAMEs of packages managed by active profiles.
+    --managed-foreign-list=LIST  Space-separated old/legacy-token packages kept by snapshots/symlinks.
+    -n, --dry-run                Simulate only; print planned changes.
+    -f, --force                  Prompt [y/N] to purge unmanaged old-token packages matching your UID.
+    --token=HEX                  Target unmanaged packages for one 10-hex ownership token explicitly.
+    -y, --yes, --assume-yes      Accept confirmation prompts automatically.
+    --assume-no                  Decline confirmation prompts (wins over -y).
+    -h, --help                   Show this help message.
 
 ## apt commands used
 
     apt-mark showmanual          List manually-installed packages.
     apt-get -s autoremove        Simulate orphan removal.
-    apt-get purge -y             Purge a package.
+    apt-get purge -y             Purge stale pnix metapackages.
     apt-get autoremove --purge   Remove orphans and their config.
     apt-get clean                Clean the package cache.
 
@@ -25,6 +30,6 @@ Run `apt-get -h` / `apt-mark -h` for the full flag list.
 ## What it does
 
 1. Enumerates manually-installed packages (`apt-mark showmanual`).
-2. Keeps only packages named `pnix-<token>-*` (ownership token); `--force` accepts any token, and `-r<N>` helpers stay while their parent profile is active.
-3. Purges metapackages not in --active-list via `apt-get purge -y` and drops their build records from `.pnix.state`.
+2. Matches ownership via `pnix-<token>-*` and per-package `.meta` `OWNER_UID`: always refuses other users' packages (Cases C & D, even under `--force` or `--token`), protects managed B/E packages, and keeps `-r<N>` helpers while their parent is active.
+3. Purges stale/targeted metapackages via `apt-get purge -y` and drops their build records from the state file.
 4. Cleans orphans and cache via `apt-get autoremove --purge -y` and `apt-get clean`.

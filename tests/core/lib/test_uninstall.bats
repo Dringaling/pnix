@@ -245,3 +245,29 @@ make_valid_snapshot() {
 	run "$REAL_ROOT/scripts/check-frontend-neutral.sh"
 	[ "$status" -eq 0 ]
 }
+
+@test "uninstall: detects old/legacy-token B/E packages, refuses non-TTY --purge-data without -y, and ignores C/D" {
+	export PNIX_FAKE_UID=1000
+	export PNIX_FAKE_USER=usera
+	export MOCK_INSTALLED="pnix-1111111111-oldapp pnix-2222222222-otherapp"
+	export MOCK_MANUAL_PKGS="pnix-1111111111-oldapp-1.0_1 pnix-2222222222-otherapp-1.0_1"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-2222222222-otherapp.meta" \
+		pnix-2222222222-otherapp otherapp 2222222222 1001 userb \
+		"2025-01-01T00:00:00Z" "2025-01-01T00:00:00Z" "void"
+
+	run bash "$PNIX_ROOT/uninstall.sh" --purge-data --no-rc
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"pnix-1111111111-oldapp"* ]]
+	[[ "$output" == *"legacy-token"* ]]
+	[[ "$output" != *"pnix-2222222222-otherapp"* ]]
+	[[ "$output" == *"--purge-data -y"* ]]
+	[ -L "$HOME/.local/bin/pnix" ]
+	[ -f "$HOME/.local/state/pnix/void/state" ]
+
+	# If only C/D packages exist, uninstall remains clean
+	export MOCK_INSTALLED="pnix-2222222222-otherapp"
+	export MOCK_MANUAL_PKGS="pnix-2222222222-otherapp-1.0_1"
+	run bash "$PNIX_ROOT/uninstall.sh" --no-rc
+	[ "$status" -eq 0 ]
+	[ ! -L "$HOME/.local/bin/pnix" ]
+}

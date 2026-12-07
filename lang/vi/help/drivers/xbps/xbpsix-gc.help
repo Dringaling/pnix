@@ -24,7 +24,7 @@ pnix-gc -f -u
 ### Lưu ý riêng của xbps
 
 - Giữ nguyên gói trợ giúp `-r<N>` khi profile cha còn hoạt động.
-- Đọc `/usr/share/pnix/packages/<pkg>.meta` để phân biệt chủ sở hữu giữa các user: `pnix-gc` thường gom báo gọn và bỏ qua token khác; `-f`/`--force` chỉ hỏi xác nhận `[y/N]` cho token cũ thuộc cùng UID hiện tại và luôn bỏ qua user khác; `--token <HEX>` nhắm đích danh 1 token kèm cảnh báo chủ sở hữu và hỏi `[y/N]`.
+- Đọc `/usr/share/pnix/packages/<pkg>.meta` trên từng gói riêng lẻ (không lấy mẫu đại diện): `pnix-gc` thường bỏ qua xung đột Case D và tóm tắt các token khác (ghi nhãn `legacy-token` nếu thiếu `.meta`); `-f`/`--force` chỉ hỏi xác nhận `[y/N]` cho gói Case B không còn quản lý của cùng UID hiện tại và luôn bỏ qua user khác/`legacy-token`; `--token <HEX>` lọc riêng từng gói để bỏ qua Case C/D (kèm gợi ý `xbps-remove -y` với quyền root cho UID cũ đã xóa) cùng các B/E còn được quản lý.
 - Nếu tồn tại `$PNIX_SRC_DIR` (mặc định `~/void-packages`), `xbpsix-gc` hỏi 2 câu `[y/N]`:
   1. Dọn thư mục build và repocache (`xbps-src clean` + `clean-repocache`).
   2. Dọn sạch masterdir và distfiles cũ (`xbps-src zap` + `purge-distfiles`).
@@ -35,5 +35,5 @@ pnix-gc -f -u
 Người dùng thông thường luôn chạy `pnix-gc`. Chỉ dùng lệnh dưới khi debug hoặc viết test driver:
 
 ```bash
-drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [-n|--dry-run] [-f|--force|--token=<HEX>] [-y|--assume-no]
+drivers/xbps/xbpsix-gc.sh --active-list="<pkg1> <pkg2>" [--managed-foreign-list="<pkg3>"] [-n|--dry-run] [-f|--force|--token=<HEX>] [-y|--assume-no]
 ```

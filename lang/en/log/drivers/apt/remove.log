@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (drivers/apt/remove) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.apt_remove_other_user_native_hint|If the old user no longer exists on this system, remove it directly as root: apt-get purge -y %s

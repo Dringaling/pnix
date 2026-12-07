@@ -29,3 +29,5 @@ msg.gc_token_needs_value|--token requires a 10-hex ownership token.
 msg.gc_invalid_token|Invalid ownership token '%s' (expected 10 lowercase hex characters).
 msg.gc_force_token_conflict|Cannot combine --force and --token.
 msg.gc_token_is_current|Token '%s' is your current active token; run normal 'pnix-gc' or 'pnix-remove' instead.
+msg.gc_active_skipped_case_d|Excluding '%s' from active protection list: installed package belongs to %s (Case D).
+msg.gc_snapshot_be_type2_skipped|Skipping --prune for old/legacy-token snapshot '%s' while its package is installed; use 'pnix-remove --token %s %s' instead.

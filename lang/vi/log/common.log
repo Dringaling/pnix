@@ -76,3 +76,7 @@ msg.manifest_no_cleanup|%s: hook tạo file nhưng không có post_remove/prune 
 msg.check_profiles_warnings|%s profile hợp lệ, %s cảnh báo manifest
 msg.readme_missing|Không tìm thấy README.md trong %s
 msg.workspace_flat_entry|Phát hiện mục profile '%s' nằm trực tiếp dưới %s thiếu thư mục distro; hãy chuyển vào %s
+msg.pkg_owned_by_other_user_refusing|Từ chối tác động vào '%s': gói đang cài thuộc về %s (user khác).
+msg.install_case_d_token_conflict|Từ chối cài '%s': gói '%s' đã được %s cài sẵn với cùng PNIX_TOKEN (%s).
+msg.install_case_d_reset_token_hint|PNIX_TOKEN của bạn đang trùng với user khác (ví dụ do copy state hoặc config). Hãy sửa hoặc xóa %s rồi chạy 'pnix-init' để tạo PNIX_TOKEN mới trước khi cài.
+msg.other_user_orphan_uid_hint_neutral|Nếu user cũ không còn tồn tại trên hệ thống, hãy gỡ trực tiếp gói đó bằng trình quản lý gói của distro với quyền root.

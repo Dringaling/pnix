@@ -125,14 +125,24 @@ make_snapshot() {
 	[ ! -e "$(pnix_snapshot_broken_root)/old.123" ]
 }
 
-@test "gc snapshot: another token is skipped" {
+@test "gc snapshot: B/E Type 1 orphan cleans while Type 2 --prune skips" {
 	conf="$(make_profile myapp)"
-	pnix_snapshot_write "$conf" pnix-otherowner0-myapp otherowner0 0
+	# Type 1 B/E: snapshot for a1b2c3d4e5 when package is no longer installed -> cleaned automatically.
+	pnix_snapshot_write "$conf" pnix-a1b2c3d4e5-myapp a1b2c3d4e5 0
 	pnix_snapshot_commit myapp
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	[ ! -e "$(pnix_snapshot_installed_dir myapp)" ]
+
+	# Type 2 B/E: snapshot for a1b2c3d4e5 while package IS installed -> --prune skips.
+	pnix_snapshot_write "$conf" pnix-a1b2c3d4e5-myapp a1b2c3d4e5 0
+	pnix_snapshot_commit myapp
+	export MOCK_INSTALLED="pnix-a1b2c3d4e5-myapp"
+	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-myapp"
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --prune
 	[ "$status" -eq 0 ]
 	[ -d "$(pnix_snapshot_installed_dir myapp)" ]
-	[[ "$output" == *"another ownership token"* ]]
+	[[ "$output" == *"pnix-remove --token a1b2c3d4e5 myapp"* ]]
 }
 
 @test "gc snapshot: invalid snapshot is reported and kept" {

@@ -22,6 +22,8 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/detect.sh"
 # shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=/dev/null
+. "${PNIX_ROOT}/utils/list.sh"
 
 pnix_detect_env
 pnix_trap_errors
@@ -219,7 +221,11 @@ while IFS= read -r conf; do
   if [ -n "${NAME:-}" ]; then
     pkg="$(pnix_pkg_name "$NAME" 2> /dev/null || true)"
     if [ -n "$pkg" ]; then
-      ACTIVE_PACKAGES["$pkg"]=1
+      if pnix_pkg_is_other_user "$pkg"; then
+        log_warn_t msg.gc_active_skipped_case_d "$pkg" "$(pnix_pkg_owner_label "$pkg")"
+      else
+        ACTIVE_PACKAGES["$pkg"]=1
+      fi
     fi
   fi
 done < <(pnix_profile_confs "$PROFILES_DIR")
@@ -233,7 +239,9 @@ if [ -d "$SNAPSHOT_INSTALLED_ROOT" ]; then
     snapshot_token="$(pnix_snapshot_meta "$snapshot_dir" TOKEN || true)"
     [ -n "$snapshot_token" ] && [ "$snapshot_token" != "$PNIX_TOKEN" ] && continue
     snapshot_pkg="$(pnix_snapshot_meta "$snapshot_dir" PKG_NAME || true)"
-    [ -n "$snapshot_pkg" ] && ACTIVE_PACKAGES["$snapshot_pkg"]=1
+    [ -n "$snapshot_pkg" ] || continue
+    pnix_pkg_is_other_user "$snapshot_pkg" && continue
+    ACTIVE_PACKAGES["$snapshot_pkg"]=1
   done
 fi
 
@@ -248,25 +256,79 @@ if [ "$TOTAL_PROFILES" -gt 0 ]; then
   ACTIVE_LIST="${ACTIVE_LIST% }"
 fi
 
-# Clean up snapshots that no longer match an installed, enabled profile.
+# Collect managed B/E packages protected from --force / --token removal:
+#   (a) snapshot exists in state for that token (or corrupted without A/F), OR
+#   (b) profile desire symlink still exists and no A/F replacement is installed.
+MANAGED_FOREIGN_LIST=""
+if [ "$FORCE" = true ] || [ -n "$TARGET_TOKEN" ]; then
+  CUR_UID_NOW="$(pnix_current_uid 2> /dev/null || true)"
+  declare -A _GC_CUR_AF_PROFILES=() _GC_BE_BY_PKG=() _GC_MANAGED_MAP=()
+  while IFS=$'\t' read -r _ipkg _iprof _itok _iuid _ _; do
+    [ -n "$_ipkg" ] && [ -n "$_itok" ] && [ "$_itok" != "-" ] || continue
+    pnix_uid_is_other_user "$_iuid" "$CUR_UID_NOW" && continue
+    _p_name="${_iprof:--}"
+    if [ "$_p_name" = "-" ]; then
+      _p_name="$(pnix_pkg_profile_from_name "$_ipkg" 2> /dev/null || true)"
+    fi
+    [ -n "$_p_name" ] || continue
+    if [ "$_itok" = "$PNIX_TOKEN" ]; then
+      _GC_CUR_AF_PROFILES["$_p_name"]=1
+    else
+      _GC_BE_BY_PKG["$_ipkg"]="${_p_name}"$'\t'"${_itok}"
+    fi
+  done < <(pnix_list_installed_tsv || true)
+
+  for _bepkg in "${!_GC_BE_BY_PKG[@]}"; do
+    IFS=$'\t' read -r _beprof _betok <<< "${_GC_BE_BY_PKG[$_bepkg]}"
+    [ -z "$TARGET_TOKEN" ] || [ "$_betok" = "$TARGET_TOKEN" ] || continue
+    _has_af="${_GC_CUR_AF_PROFILES[$_beprof]:-}"
+    _snap_dir="${SNAPSHOT_INSTALLED_ROOT}/${_beprof}"
+    if [ -n "${SNAPSHOT_INSTALLED_ROOT}" ] && [ -d "$_snap_dir" ]; then
+      _snap_tok="$(pnix_snapshot_meta "$_snap_dir" TOKEN 2> /dev/null || true)"
+      if pnix_snapshot_validate "$_snap_dir" > /dev/null 2>&1 && [ "$_snap_tok" = "$_betok" ]; then
+        _GC_MANAGED_MAP["$_bepkg"]=1
+        continue
+      elif [ -z "$_has_af" ] && { [ "$_snap_tok" = "$_betok" ] || [ -z "$_snap_tok" ]; }; then
+        _GC_MANAGED_MAP["$_bepkg"]=1
+        continue
+      fi
+    fi
+    if [ -z "$_has_af" ] && { [ -e "${PROFILES_DIR}/${_beprof}" ] || [ -L "${PROFILES_DIR}/${_beprof}" ]; }; then
+      _GC_MANAGED_MAP["$_bepkg"]=1
+    fi
+  done
+  if [ ${#_GC_MANAGED_MAP[@]} -gt 0 ]; then
+    MANAGED_FOREIGN_LIST="$(printf '%s\n' "${!_GC_MANAGED_MAP[@]}" | LC_ALL=C sort | tr '\n' ' ')"
+    MANAGED_FOREIGN_LIST="${MANAGED_FOREIGN_LIST% }"
+  fi
+fi
+
+# Clean up snapshots that no longer match an owned installed, enabled profile.
 pnix_gc_snapshots() {
   local root installed_root staging_root broken_root name dir pkg token
-  local enabled definition installed_list
+  local enabled definition installed_list cur_uid
+  local _row_pkg _row_uid
+  local -A owned_installed=()
+  local -a remove_args=()
   root="$(pnix_state_distro_dir)" || return 0
   installed_root="${root}/installed"
   staging_root="${root}/staging"
   broken_root="${root}/broken"
-  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null)"
+  cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)"
+  while IFS= read -r _row_pkg; do
+    [ -n "$_row_pkg" ] && owned_installed["$_row_pkg"]=1
+  done <<< "$installed_list"
+  while IFS=$'\t' read -r _row_pkg _ _ _row_uid _ _; do
+    [ -n "$_row_pkg" ] || continue
+    pnix_uid_is_other_user "$_row_uid" "$cur_uid" && continue
+    owned_installed["$_row_pkg"]=1
+  done < <(pnix_list_installed_tsv || true)
 
   if [ -d "$installed_root" ]; then
     for dir in "$installed_root"/*; do
       [ -d "$dir" ] || continue
       name="$(basename "$dir")"
-      token="$(pnix_snapshot_meta "$dir" TOKEN || true)"
-      if [ -n "$token" ] && [ "$token" != "$PNIX_TOKEN" ]; then
-        pnix_msg msg.gc_snapshot_skip_token "$name"
-        continue
-      fi
       if ! pnix_snapshot_validate "$dir"; then
         pnix_msg msg.gc_snapshot_invalid "$name"
         if [ "$PRUNE" = true ] && [ "$DRY_RUN" != true ]; then
@@ -276,6 +338,7 @@ pnix_gc_snapshots() {
         fi
         continue
       fi
+      token="$(pnix_snapshot_meta "$dir" TOKEN || true)"
       pkg="$(pnix_snapshot_meta "$dir" PKG_NAME || true)"
       [ -n "$pkg" ] || continue
       enabled=false
@@ -284,13 +347,21 @@ pnix_gc_snapshots() {
       fi
       definition="$(pnix_resolve_conf "$name" "" "$CACHED_DIR" \
         "$UPSTREAM_CACHED_DIR" 2> /dev/null || true)"
-      if ! printf '%s\n' "$installed_list" | grep -Fxq -- "$pkg"; then
+      if [ -z "${owned_installed[$pkg]:-}" ]; then
         pnix_msg msg.gc_snapshot_orphan_type1 "$name"
         if [ "$DRY_RUN" = true ]; then
           pnix_msg msg.gc_dry_run_would_remove_snapshot "$name"
         else
-          PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 \
-            "$PNIX_ROOT/bin/pnix-remove.sh" "$name" -y || true
+          remove_args=("$name" -y)
+          if [ -n "$token" ] && pnix_token_is_valid "$token"; then
+            remove_args+=(--token "$token")
+          fi
+          PNIX_GC_TYPE1_ORPHAN=1 PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 \
+            "$PNIX_ROOT/bin/pnix-remove.sh" "${remove_args[@]}" || true
+        fi
+      elif [ -n "$token" ] && [ "$token" != "$PNIX_TOKEN" ]; then
+        if [ "$PRUNE" = true ] || [ "$enabled" != true ] || [ -z "$definition" ]; then
+          pnix_msg msg.gc_snapshot_be_type2_skipped "$name" "$token" "$name"
         fi
       elif [ "$enabled" != true ] || [ -z "$definition" ]; then
         pnix_msg msg.gc_snapshot_orphan_type2 "$name"
@@ -350,7 +421,11 @@ if [ ! -x "$DRIVER" ]; then
 fi
 
 BACKEND_RC=0
-"$DRIVER" --active-list="$ACTIVE_LIST" "${PASSTHRU_ARGS[@]}" || BACKEND_RC=$?
+if [ -n "$MANAGED_FOREIGN_LIST" ]; then
+  "$DRIVER" --active-list="$ACTIVE_LIST" --managed-foreign-list="$MANAGED_FOREIGN_LIST" "${PASSTHRU_ARGS[@]}" || BACKEND_RC=$?
+else
+  "$DRIVER" --active-list="$ACTIVE_LIST" "${PASSTHRU_ARGS[@]}" || BACKEND_RC=$?
+fi
 
 if [ "$BACKEND_RC" -ne 0 ]; then
   log_err_t msg.backend_ix_gc_exited_with_status "${PNIX_BACKEND}" "${BACKEND_RC}"

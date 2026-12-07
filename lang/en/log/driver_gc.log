@@ -22,3 +22,26 @@ msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Note: after the %s metapackag
 msg.dry_run_orphan_dependencies_note|            their exclusive dependencies will also appear in this orphan list.
 msg.cleaning_orphaned_packages_and_the_package|--> Cleaning orphaned packages and the package cache...
 msg.dry_run_backend_simulation| [DRY-RUN] Backend %six-gc: simulation only
+msg.gc_foreign_summary_header|Skipping %s package(s) belonging to other token(s):
+msg.gc_foreign_same_user_item|  - your old token %s (created %s): %s package(s) — recover with 'pnix-recover' / 'pnix-remove', or clean unmanaged ones with 'pnix-gc --force' / 'pnix-gc --token <HEX>'
+msg.gc_foreign_other_user_item|  - user '%s' (uid=%s, token=%s): %s package(s) — skipped (other user)
+msg.gc_foreign_unknown_item|  - legacy-token (token=%s, missing .meta): %s package(s) — inspect with 'pnix-list --installed', recover with 'pnix-recover', or clean with 'pnix-gc --token <HEX>'
+msg.gc_foreign_clean_hint|Inspect all tokens with 'pnix-list --installed --all-tokens', or target one explicitly with 'pnix-gc --token <HEX>'.
+msg.gc_force_same_user_header|Found %s unmanaged package(s) from your previous token(s) (same UID):
+msg.gc_force_same_user_dry_run|  [DRY-RUN] Would prompt to remove %s package(s) from your previous token(s):
+msg.gc_force_same_user_confirm|Remove %s package(s) from your previous token(s)?
+msg.gc_force_same_user_skipped|--> Skipped removing packages from your previous token(s).
+msg.gc_force_other_user_skipped|Skipped %s package(s) owned by another user or missing .meta (legacy-token) even under --force; inspect with 'pnix-list --installed --all-tokens' or clean legacy-token with 'pnix-gc --token <HEX>'.
+msg.gc_token_target_header|==> [1/2] Targeting metapackages for token '%s'...
+msg.gc_token_target_none|--> No installed metapackages found for token '%s'.
+msg.gc_token_target_other_user_warn|WARNING: These packages belong to ANOTHER user '%s' (uid=%s, token=%s)!
+msg.gc_token_target_same_user_info|Token '%s' belongs to your previous state (created %s).
+msg.gc_token_target_unknown_warn|WARNING: Owner metadata (.meta) is missing for legacy-token package(s) in token '%s'; packages may belong to another user.
+msg.gc_token_target_dry_run|  [DRY-RUN] Would remove %s package(s) for token '%s':
+msg.gc_token_target_confirm|Permanently remove %s package(s) for token '%s'?
+msg.gc_token_target_skipped|--> Aborted removal for token '%s'.
+msg.gc_token_target_removing|--> Removing %s package(s) for token '%s'...
+msg.gc_current_token_other_user_skipped|Skipping '%s': matches your PNIX_TOKEN (%s) but belongs to %s (other-user Case D).
+msg.gc_managed_foreign_skipped|Skipping managed old/legacy-token package '%s' (kept by snapshot or active profile symlink; use 'pnix-remove' or 'pnix-recover').
+msg.gc_token_pkg_other_user_skipped|Skipping '%s' (token %s): belongs to %s; pnix never removes another user's package.
+msg.gc_token_target_mixed_none|--> No removable metapackages belonging to your user (or legacy-token) found for token '%s'.

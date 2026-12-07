@@ -479,8 +479,7 @@ pnix_list_snapshot_state() {
 # Return 0 when an installed package's .meta records a different UID than the
 # current user (Cases C and D in the ownership matrix).
 _pnix_list_pkg_is_other_user() {
-  local uid="${1:-}" cur_uid="${2:-}"
-  [ -n "$uid" ] && [ "$uid" != "-" ] && [ -n "$cur_uid" ] && [ "$uid" != "$cur_uid" ]
+  pnix_uid_is_other_user "${1:-}" "${2:-}"
 }
 
 # Match a multi-word case-insensitive query against an installed package row

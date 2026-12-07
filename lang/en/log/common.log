@@ -76,3 +76,7 @@ msg.manifest_no_cleanup|%s: hooks create files but neither post_remove/prune nor
 msg.check_profiles_warnings|%s profile(s) valid, %s manifest warning(s)
 msg.readme_missing|README.md not found in %s
 msg.workspace_flat_entry|Found profile entry '%s' directly under %s without a distro directory; move it to %s
+msg.pkg_owned_by_other_user_refusing|Refusing to modify '%s': installed package belongs to %s (different user).
+msg.install_case_d_token_conflict|Refusing to install '%s': '%s' is already installed by %s using the same PNIX_TOKEN (%s).
+msg.install_case_d_reset_token_hint|Your PNIX_TOKEN matches another user (for example, copied state or config). Change or remove %s and run 'pnix-init' to generate a new PNIX_TOKEN before installing.
+msg.other_user_orphan_uid_hint_neutral|If the old user no longer exists on this system, remove the package directly as root using your distro package manager.

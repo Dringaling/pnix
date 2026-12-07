@@ -528,6 +528,22 @@ install_one() {
     return 1
   fi
 
+  local cur_tok="" check_name="" check_pkg="" inst_pkg=""
+  cur_tok="$(pnix_token 2> /dev/null || true)"
+  if [ -n "$cur_tok" ]; then
+    check_name="$(pnix_conf_field "$conf" NAME || true)"
+    [ -n "$check_name" ] || check_name="$stem"
+    check_pkg="$(pnix_pkg_name "$check_name" "$cur_tok" 2> /dev/null || true)"
+    if [ -n "$check_pkg" ] && pnix_pkg_is_other_user "$check_pkg"; then
+      while IFS=$'\t' read -r inst_pkg _; do
+        if [ "$inst_pkg" = "$check_pkg" ]; then
+          pnix_log_case_d_conflict "$check_name" "$check_pkg" "$cur_tok"
+          return 1
+        fi
+      done < <(pnix_list_installed_tsv || true)
+    fi
+  fi
+
   warning="$(pnix_conf_field "$conf" WARNING || true)"
   pnix_confirm_profile_warning "$stem" "$warning" || return 1
 

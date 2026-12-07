@@ -4,20 +4,24 @@ Backend driver for `pnix-gc` on Arch-based systems. Invoked by the frontend; not
 
 ## Usage
 
-    pacmanix-gc.sh --active-list="<pkg1> <pkg2> ..." [--dry-run] [--force]
+    pacmanix-gc.sh --active-list="<pkg1> <pkg2> ..." [--managed-foreign-list="<pkg3> ..."] [--dry-run] [--force|--token=<HEX>] [-y|--assume-no]
 
 ## Options
 
-    --active-list=LIST   Space-separated NAMEs of packages managed by active profiles.
-    -n, --dry-run        Simulate only; print planned changes.
-    -f, --force          Also remove pnix-looking packages with a different ownership token.
-    -h, --help           Show this help message.
+    --active-list=LIST           Space-separated NAMEs of packages managed by active profiles.
+    --managed-foreign-list=LIST  Space-separated old/legacy-token packages kept by snapshots/symlinks.
+    -n, --dry-run                Simulate only; print planned changes.
+    -f, --force                  Prompt [y/N] to remove unmanaged old-token packages matching your UID.
+    --token=HEX                  Target unmanaged packages for one 10-hex ownership token explicitly.
+    -y, --yes, --assume-yes      Accept confirmation prompts automatically.
+    --assume-no                  Decline confirmation prompts (wins over -y).
+    -h, --help                   Show this help message.
 
 ## pacman commands used
 
     pacman -Qeq          List explicitly-installed packages.
     pacman -Qdtq         List orphaned packages.
-    pacman -Rns          Remove a package with its deps and config.
+    pacman -Rns          Remove stale pnix metapackages and orphans.
     pacman -Sc           Clean the package cache.
 
 Run `pacman -h` for the full flag list.
@@ -25,6 +29,6 @@ Run `pacman -h` for the full flag list.
 ## What it does
 
 1. Enumerates explicitly-installed packages (`pacman -Qeq`).
-2. Keeps only packages named `pnix-<token>-*`; `--force` accepts any token, and `-r<N>` helpers stay while their parent profile is active.
-3. Removes metapackages not in --active-list via `pacman -Rns --noconfirm` and drops their build records from `.pnix.state`.
+2. Matches ownership via `pnix-<token>-*` and per-package `.meta` `OWNER_UID`: always refuses other users' packages (Cases C & D, even under `--force` or `--token`), protects managed B/E packages, and keeps `-r<N>` helpers while their parent is active.
+3. Removes stale/targeted metapackages via `pacman -Rns --noconfirm` and drops their build records from the state file.
 4. Cleans orphans and cache via `pacman -Rns --noconfirm $(pacman -Qdtq)` and `pacman -Sc --noconfirm`.

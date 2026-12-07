@@ -48,6 +48,10 @@ msg.uninstall_guide_1a_note|  Lưu ý: nếu không thể khôi phục snapshot 
 msg.uninstall_guide_1b_header|Các bước nên làm trước khi gỡ pnix:
 msg.uninstall_guide_1b_step1|  1. Gỡ toàn bộ gói đang cài: pnix-list  (chọn tất cả -> Remove; chạy thêm pnix-gc nếu muốn dọn phụ thuộc)
 msg.uninstall_guide_1b_step2|  2. Quay lại chạy uninstall.sh sau khi dọn xong.
+msg.uninstall_found_foreign_packages|Phát hiện %s gói old/legacy-token từ trạng thái cũ của bạn: %s
+msg.uninstall_guide_be_header|Các bước xử lý các gói old/legacy-token còn lại:
+msg.uninstall_guide_be_step1|  1. Kiểm tra danh sách: pnix-list --installed
+msg.uninstall_guide_be_step2|  2. Phục hồi/gỡ từng gói bằng 'pnix-recover --token <HEX> <tên>' + 'pnix-remove --token <HEX> <tên>', hoặc dọn các gói không còn quản lý bằng 'pnix-gc --token <HEX>'.
 msg.uninstall_menu_header|Vẫn còn gói pnix đang cài trên máy. Bạn muốn tiếp tục thế nào?
 msg.uninstall_menu_opt1|Tạm dừng uninstall ngay để đi dọn gói trước (khuyên dùng)
 msg.uninstall_menu_opt2|Chỉ gỡ app, giữ lại config và state (mặc định an toàn)

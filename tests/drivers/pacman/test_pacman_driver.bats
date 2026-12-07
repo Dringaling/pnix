@@ -284,3 +284,47 @@ EOF
 	[[ "$output" == *"other-user:usera(1000)"* ]]
 	[[ "$output" == *"pacman -Rn --noconfirm pnix-deadbeef00-shared"* ]]
 }
+
+@test "pacman gc parity: fixes pnix-* normal GC bug, supports -f -y and per-pkg --token C/D guard" {
+	export PNIX_FAKE_UID=1001
+	export PNIX_FAKE_USER=userb
+	export PNIX_DISTRO=arch
+	export PNIX_BACKEND=pacman
+	export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/state"
+	unset PNIX_STATE_FILE
+	pnix_state_prepare
+
+	mkdir -p "$PNIX_LOCAL_PROFILES_ROOT/profiles/arch" "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/arch/desired"
+	make_conf "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/arch/desired/desired.conf" desired "curl"
+	ln -sfn "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/arch/desired" "$PNIX_LOCAL_PROFILES_ROOT/profiles/arch/desired"
+
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-dcase.meta" pnix-deadbeef00-dcase dcase deadbeef00 1000 usera "2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-1111111111-desired.meta" pnix-1111111111-desired desired 1111111111 1001 userb "2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-1111111111-unmanaged.meta" pnix-1111111111-unmanaged unmanaged 1111111111 1001 userb "2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-a1b2c3d4e5-their.meta" pnix-a1b2c3d4e5-their their a1b2c3d4e5 1000 usera "2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-a1b2c3d4e5-mine.meta" pnix-a1b2c3d4e5-mine mine a1b2c3d4e5 1001 userb "2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+
+	export MOCK_INSTALLED="pnix-deadbeef00-stale pnix-deadbeef00-dcase pnix-1111111111-desired pnix-1111111111-unmanaged pnix-2222222222-legacy pnix-a1b2c3d4e5-their pnix-a1b2c3d4e5-mine"
+	export MOCK_EXPLICIT_PKGS="$MOCK_INSTALLED"
+
+	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rns --noconfirm pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-deadbeef00-dcase' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-1111111111-' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-2222222222-legacy' "$BATS_TEST_TMPDIR/backend-args"
+
+	: >"$BATS_TEST_TMPDIR/backend-args"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" -f -y
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rns --noconfirm .*pnix-1111111111-unmanaged' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-1111111111-desired' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-2222222222-legacy' "$BATS_TEST_TMPDIR/backend-args"
+
+	: >"$BATS_TEST_TMPDIR/backend-args"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --token a1b2c3d4e5 -y
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rns --noconfirm pnix-a1b2c3d4e5-mine$' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-a1b2c3d4e5-their' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"pacman -Rn --noconfirm pnix-a1b2c3d4e5-their"* ]]
+}

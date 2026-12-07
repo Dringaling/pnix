@@ -152,6 +152,25 @@ pkg_installed_version() {
   dpkg-query -W -f='${Version}' "$1" 2> /dev/null
 }
 
+# Refuse Case D: current token matches an installed package owned by another UID.
+check_case_d_conflict() {
+  local p="" st=""
+  while IFS=$'\t' read -r p st; do
+    st="${st// /}"
+    [ "$st" = "ii" ] && [ -n "$p" ] || continue
+    case "$p" in
+      "$PKG_NAME" | "${PKG_NAME}-r"[0-9]*)
+        if pnix_pkg_is_other_user "$p"; then
+          pnix_log_case_d_conflict "$NAME" "$p" "$PKG_TOKEN"
+          exit 1
+        fi
+        ;;
+    esac
+  done < <(dpkg-query -W -f='${Package}\t${db:Status-Abbrev}\n' 2> /dev/null || true)
+}
+
+check_case_d_conflict
+
 DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1

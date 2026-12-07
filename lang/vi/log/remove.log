@@ -24,3 +24,16 @@ msg.hook_owned_deleted|Đã xoá: %s
 msg.hook_owned_trashed|Đã chuyển vào trash: %s
 msg.hook_owned_delete_failed|Không xoá được: %s
 msg.hook_owned_trash_failed|Không chuyển vào trash được: %s
+msg.remove_multi_be_token_ambiguous|Có nhiều token cũ cho '%s' (%s); hãy truyền --token <HEX> để chọn một token cụ thể.
+msg.remove_be_no_snapshot_blocked|Gói old/legacy-token '%s' (token %s) đang cài nhưng chưa có snapshot; hãy chạy 'pnix-recover --token %s %s' trước hoặc truyền 'pnix-remove --token %s %s' để chỉ gỡ gói.
+msg.remove_token_not_installed|Profile '%s' chưa được cài cho token %s.
+msg.remove_kept_other_token_state|Giữ nguyên symlink và dữ liệu local cho '%s' vì vẫn còn gói thuộc quyền sở hữu khác (%s) đang cài.
+msg.remove_gc_type1_other_user_skip_backend|Gói hệ thống '%s' thuộc về %s; chỉ dọn snapshot/trạng thái cục bộ và không đụng vào gói hệ thống.
+msg.remove_missing_snap_header|Các gói đã chọn chưa có snapshot hợp lệ (%s):
+msg.remove_missing_snap_item|  - %s (token %s | %s)
+msg.ui_remove_missing_snap_header|Một số gói đã chọn thiếu snapshot hợp lệ. Bạn muốn xử lý thế nào?
+msg.ui_remove_missing_snap_opt_a|Bỏ qua toàn bộ các gói thiếu snapshot (mặc định)
+msg.ui_remove_missing_snap_opt_b|Chạy pnix-recover cho từng gói rồi gỡ gói phục hồi thành công
+msg.ui_remove_missing_snap_opt_c|Chỉ gỡ metapackage + gói phụ (bỏ qua hook và file sở hữu)
+msg.remove_recover_failed_header|Không phục hồi snapshot được cho %s gói:
+msg.ui_remove_recover_failed_confirm|Chỉ gỡ metapackage + gói phụ (bỏ qua hook/file) cho các gói recover thất bại ở trên?

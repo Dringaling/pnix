@@ -157,6 +157,36 @@ pkg_installed_version() {
   pacman -Q "$1" 2> /dev/null | awk '{print $2}'
 }
 
+# Refuse Case D: current token matches an installed package owned by another UID.
+check_case_d_conflict() {
+  local stage="" helper="" p=""
+  if pacman -Q "$PKG_NAME" > /dev/null 2>&1 && pnix_pkg_is_other_user "$PKG_NAME"; then
+    pnix_log_case_d_conflict "$NAME" "$PKG_NAME" "$PKG_TOKEN"
+    exit 1
+  fi
+  while IFS=$'\t' read -r stage _; do
+    [ -n "$stage" ] || continue
+    helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+    if pacman -Q "$helper" > /dev/null 2>&1 && pnix_pkg_is_other_user "$helper"; then
+      pnix_log_case_d_conflict "$NAME" "$helper" "$PKG_TOKEN"
+      exit 1
+    fi
+  done <<< "$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$p" in
+      "${PKG_NAME}-r"[0-9]*)
+        if pnix_pkg_is_other_user "$p"; then
+          pnix_log_case_d_conflict "$NAME" "$p" "$PKG_TOKEN"
+          exit 1
+        fi
+        ;;
+    esac
+  done < <(pacman -Qq 2> /dev/null || true)
+}
+
+check_case_d_conflict
+
 DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1

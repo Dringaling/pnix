@@ -121,6 +121,34 @@ PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
   exit 1
 }
 
+# Block Case C/D before running hooks or touching system state.
+check_other_user_remove() {
+  local pkg_ver="" pkg_name=""
+  if xbps-query "$PKG_NAME" > /dev/null 2>&1 && pnix_pkg_is_other_user "$PKG_NAME"; then
+    pnix_log_other_user_refusal "$PKG_NAME"
+    exit 1
+  fi
+  while IFS= read -r pkg_ver; do
+    [ -n "$pkg_ver" ] || continue
+    pkg_name="$(xbps-uhelper getpkgname "$pkg_ver" 2> /dev/null || echo "${pkg_ver%%-[0-9]*}")"
+    case "$pkg_name" in
+      "${PKG_NAME}-r"[0-9]*)
+        if pnix_pkg_is_other_user "$pkg_name"; then
+          pnix_log_other_user_refusal "$pkg_name"
+          exit 1
+        fi
+        ;;
+    esac
+  done < <(
+    {
+      xbps-query -m 2> /dev/null || true
+      xbps-query -l 2> /dev/null | awk '$1 == "ii" { print $2 }' || true
+    } | sort -u
+  )
+}
+
+check_other_user_remove
+
 log_info_t msg.profile_metapackage "$(basename "$CONF_FILE")" "$PKG_NAME"
 
 # final_cleanup runs on every exit; the composed trap also removes TMP_DIR.
@@ -150,6 +178,10 @@ fi
 # order. Discover them by name: the profile may have changed since install.
 while IFS= read -r helper; do
   [ -n "$helper" ] || continue
+  if pnix_pkg_is_other_user "$helper"; then
+    pnix_log_other_user_refusal "$helper"
+    exit 1
+  fi
   log_info_t msg.removing_pre_requisite_metapackage "$helper"
   elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$helper" || {
     log_err_t msg.failed_to_remove_pre_requisite_metapackage "$helper"

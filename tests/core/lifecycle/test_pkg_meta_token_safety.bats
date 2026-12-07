@@ -118,31 +118,39 @@ write_meta() {
 	[[ "$output" == *"missing .meta"* ]]
 }
 
-@test "gc-token: --token <HEX> without -y warns about other user and aborts safely" {
+@test "gc-token: --token <HEX> refuses Case C of another user safely (with or without -y)" {
 	write_meta "pnix-a1b2c3d4e5-chrome" "chrome" "a1b2c3d4e5" "1000" "usera"
 	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-chrome-1.0_1"
 
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --token a1b2c3d4e5
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"ANOTHER user 'usera' (uid=1000, token=a1b2c3d4e5)"* ]]
-	[[ "$output" == *"Aborted removal for token 'a1b2c3d4e5'"* ]]
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	[[ "$output" == *"xbps-remove -y pnix-a1b2c3d4e5-chrome"* ]]
 	! grep -q 'pnix-a1b2c3d4e5-chrome' "$BATS_TEST_TMPDIR/backend-args"
-}
-
-@test "gc-token: --token <HEX> -y removes only targeted token and leaves other tokens untouched" {
-	write_meta "pnix-a1b2c3d4e5-chrome" "chrome" "a1b2c3d4e5" "1000" "usera"
-	write_meta "pnix-1122334455-tmux" "tmux" "1122334455" "1001" "userb"
-	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-chrome-1.0_1 pnix-a1b2c3d4e5-chrome-r1-1.0_1 pnix-1122334455-tmux-1.0_1"
 
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --token a1b2c3d4e5 -y
 	[ "$status" -eq 0 ]
-	grep -q 'xbps-remove -y pnix-a1b2c3d4e5-chrome pnix-a1b2c3d4e5-chrome-r1' "$BATS_TEST_TMPDIR/backend-args"
-	! grep -q 'pnix-1122334455-tmux' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+	! grep -q 'pnix-a1b2c3d4e5-chrome' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "gc-token: --token <HEX> --dry-run previews without removing" {
+@test "gc-token: --token <HEX> -y removes only targeted owned token and leaves Case C & other tokens untouched" {
 	write_meta "pnix-a1b2c3d4e5-chrome" "chrome" "a1b2c3d4e5" "1000" "usera"
-	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-chrome-1.0_1"
+	write_meta "pnix-a1b2c3d4e5-mine" "mine" "a1b2c3d4e5" "1001" "userb"
+	write_meta "pnix-1122334455-tmux" "tmux" "1122334455" "1001" "userb"
+	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-chrome-1.0_1 pnix-a1b2c3d4e5-mine-1.0_1 pnix-a1b2c3d4e5-mine-r1-1.0_1 pnix-1122334455-tmux-1.0_1"
+
+	run "$PNIX_ROOT/bin/pnix-gc.sh" --token a1b2c3d4e5 -y
+	[ "$status" -eq 0 ]
+	grep -q 'xbps-remove -y pnix-a1b2c3d4e5-mine pnix-a1b2c3d4e5-mine-r1' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-a1b2c3d4e5-chrome' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pnix-1122334455-tmux' "$BATS_TEST_TMPDIR/backend-args"
+	[[ "$output" == *"other-user:usera(1000)"* ]]
+}
+
+@test "gc-token: --token <HEX> --dry-run previews own old token without removing" {
+	write_meta "pnix-a1b2c3d4e5-mine" "mine" "a1b2c3d4e5" "1001" "userb"
+	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-mine-1.0_1"
 
 	run "$PNIX_ROOT/bin/pnix-gc.sh" --token a1b2c3d4e5 --dry-run
 	[ "$status" -eq 0 ]

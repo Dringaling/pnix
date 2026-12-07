@@ -29,6 +29,49 @@ _pnix_pick_installed_names() {
   done <<< "$rows"
 }
 
+# Print installed pnix rows across A, F, B, E for pnix-remove interactive pick:
+#   <name>\t<token>\t<badge>
+# Rows with a matching valid snapshot appear first; missing-snapshot rows are
+# sorted last so the user clearly distinguishes them before confirming removal.
+_pnix_pick_installed_remove_rows() {
+  local src status name tok snap_dir snap_tok has_snap group badge count=0
+  local -a raw_rows=()
+
+  while IFS=$'\t' read -r src status _ name tok _ _ _ _ _ _ _; do
+    [ -n "$name" ] && [ -n "$tok" ] && [ "$tok" != "-" ] || continue
+    case "$status" in
+      installed | old-token | legacy-token) ;;
+      *) continue ;;
+    esac
+    has_snap=0
+    snap_dir="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
+    if [ -n "$snap_dir" ] && [ -d "$snap_dir" ] \
+      && pnix_snapshot_validate "$snap_dir" > /dev/null 2>&1; then
+      snap_tok="$(pnix_snapshot_meta "$snap_dir" TOKEN 2> /dev/null || true)"
+      if [ "$snap_tok" = "$tok" ]; then
+        has_snap=1
+      fi
+    fi
+    if [ "$has_snap" -eq 1 ]; then
+      group=0
+      badge="$status"
+    else
+      group=1
+      badge="${status}, no-snapshot"
+    fi
+    if [ "$src" = "orphan" ]; then
+      badge="${badge}, orphan"
+    fi
+    raw_rows+=("${group}"$'\t'"${name}"$'\t'"${tok}"$'\t'"[${badge}]")
+    count=$((count + 1))
+  done < <(pnix_list_unified_rows "${PNIX_DISTRO:-}" all 0 "" installed 2> /dev/null || true)
+
+  [ "$count" -gt 0 ] || return 1
+  printf '%s\n' "${raw_rows[@]}" \
+    | LC_ALL=C sort -t $'\t' -k1,1n -k2,2 -k3,3 \
+    | cut -f2-4
+}
+
 # Interactive profile picker with preview and standardized exit codes.
 #
 # Usage: pnix_pick_profiles [OPTIONS]
@@ -125,6 +168,25 @@ pnix_pick_profiles() {
   fi
 
   # Mode 2: installed metapackages (e.g., pnix-remove).
+  if [ "$source" = "installed" ] && [ "$output" = "remove-rows" ]; then
+    local rows selected
+    rows="$(_pnix_pick_installed_remove_rows || true)"
+    [ -n "$rows" ] || return 1
+    [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
+    [ -n "$header" ] && pick_args+=(--header "$header")
+    pick_args+=(
+      --delimiter $'\t'
+      --with-nth '1,2,3'
+      --preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --details {1} 2> /dev/null || printf 'Profile: %s\nToken:   %s\nStatus:  %s\n' {1} {2} {3}"
+    )
+    if ! selected="$(printf '%s\n' "$rows" | pnix_ui_pick "${pick_args[@]}")"; then
+      return 2
+    fi
+    [ -n "$selected" ] || return 2
+    printf '%s\n' "$selected"
+    return 0
+  fi
+
   if [ "$source" = "installed" ] && [ "$output" = "names" ]; then
     local names selected
     names="$(_pnix_pick_installed_names || true)"
