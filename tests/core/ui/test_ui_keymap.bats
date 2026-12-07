@@ -130,14 +130,6 @@ teardown() {
 	grep -q 'Ctrl+A: chọn hết' "$MOCK_FZF_LOG"
 }
 
-@test "keymap: gum choose receives the same multi header" {
-	run bash -c 'source "$1/utils/common.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool gum --instruction "Select packages to install:" --header "Source / name"' _ "$PNIX_ROOT"
-	[ "$status" -eq 0 ]
-	grep -q 'Select packages to install:' "$MOCK_GUM_LOG"
-	grep -q 'Tab: select' "$MOCK_GUM_LOG"
-	grep -q 'Source / name' "$MOCK_GUM_LOG"
-}
-
 @test "keymap: search keeps multi and the shared instruction" {
 	mkdir -p "$PNIX_ROOT/profiles/void/office"
 	cat >"$PNIX_ROOT/profiles/void/office/office.conf" <<'EOF'

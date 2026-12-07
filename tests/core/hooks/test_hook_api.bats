@@ -203,11 +203,12 @@ EOF
 	[ -s "$MOCK_FZF_LOG" ]
 }
 
-@test "hook api: pick honours PNIX_UI_PICKER=gum" {
+@test "hook api: pick ignores PNIX_UI_PICKER=gum and uses fzf" {
 	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_UI_PICKER=gum PNIX_ASSUME_TTY=1 pnix_hook_pick"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
-	[ -s "$MOCK_GUM_LOG" ]
+	[ -s "$MOCK_FZF_LOG" ]
+	[ ! -s "$MOCK_GUM_LOG" ]
 }
 
 @test "hook api: pick and menu refuse non-interactive runs" {

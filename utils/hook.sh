@@ -5,7 +5,7 @@
 #
 # Hooks are sourced into the driver process. They must not call gum/fzf,
 # pnix_ui_* or log_*_t directly; this file is the only supported surface.
-# The UI wrappers inherit PNIX_UI, PNIX_UI_PICKER and PNIX_NO_PROMPT.
+# The UI wrappers inherit PNIX_UI and PNIX_NO_PROMPT.
 
 # Per-profile hook catalogue: <name>-hooks.<lang>.log next to the hooks file.
 declare -gA PNIX_HOOK_MSG_CUR=()
@@ -287,17 +287,11 @@ pnix_hook_menu() {
 }
 
 pnix_hook_pick() {
-  local picker
   pnix_hook_interactive || return 1
-  picker="$(pnix_setting PNIX_UI_PICKER fzf)"
-  case "$picker" in
-    fzf | gum | auto) ;;
-    *) picker="fzf" ;;
-  esac
   if [ "$(pnix_ui_mode)" = "plain" ]; then
     pnix_ui_pick --plain "$@"
   else
-    pnix_ui_pick --tool "$picker" "$@"
+    pnix_ui_pick --tool fzf "$@"
   fi
 }
 

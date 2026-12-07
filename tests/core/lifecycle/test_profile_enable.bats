@@ -119,19 +119,12 @@ EOF
 	make_conf "$PNIX_ROOT/cached_profiles/void/enabled/enabled.conf" enabled
 	make_conf "$PNIX_ROOT/cached_profiles/void/disabled/disabled.conf" disabled
 	ln -s "$PNIX_ROOT/cached_profiles/void/enabled" "$PNIX_ROOT/profiles/void/enabled"
-	cat >"$BATS_TEST_TMPDIR/gum" <<'EOF'
+	cat >"$BATS_TEST_TMPDIR/fzf" <<'EOF'
 #!/usr/bin/env bash
-sep=0
-for arg in "$@"; do
-  if [ "$sep" -eq 1 ]; then
-    printf '%s\n' "$arg"
-  elif [ "$arg" = "--" ]; then
-    sep=1
-  fi
-done
+cat
 EOF
-	chmod +x "$BATS_TEST_TMPDIR/gum"
-	run env -u PNIX_NO_PROMPT PNIX_UI=gum PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum" \
+	chmod +x "$BATS_TEST_TMPDIR/fzf"
+	run env -u PNIX_NO_PROMPT PNIX_UI=fzf PNIX_FZF_BIN="$BATS_TEST_TMPDIR/fzf" \
 		"$PNIX_ROOT/bin/pnix-install.sh"
 	[ "$status" -eq 0 ]
 	grep -q 'pnix-deadbeef00-enabled' "$BATS_TEST_TMPDIR/backend-args"

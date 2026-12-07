@@ -270,13 +270,13 @@ pnix_pick_profiles() {
     _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
     return 2
   }
-  if [ -z "$picker" ]; then
-    _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
-    return 2
-  fi
 
   display="$(printf '%s\n' "${display_rows[@]}" | pnix_search_pick_rows)"
-  pick_args+=(--tool "$picker")
+  if [ "$picker" = "plain" ]; then
+    pick_args+=(--plain)
+  else
+    pick_args+=(--tool "$picker")
+  fi
   [ -n "$prompt" ] && pick_args+=(--instruction "$prompt")
   [ -n "$header" ] && pick_args+=(--header "$header")
   pick_args+=(--preview "${PNIX_ROOT}/bin/pnix-list.sh --preview-pick {}")

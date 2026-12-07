@@ -65,9 +65,19 @@ case "$cmd" in
 	*) exit 1 ;;
 esac
 EOF
-	chmod +x "$STUB/gum"
+	cat >"$STUB/fzf" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${MOCK_FZF_LOG:?}"
+[ "${MOCK_FZF_CANCEL:-0}" = "1" ] && exit 130
+mapfile -t lines
+[ ${#lines[@]} -gt 0 ] || exit 1
+printf '%s\n' "${lines[0]}"
+EOF
+	chmod +x "$STUB/gum" "$STUB/fzf"
 	export PNIX_GUM_BIN="$STUB/gum"
+	export PNIX_FZF_BIN="$STUB/fzf"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log"
+	export MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
 	export PNIX_UI=gum
 	export PNIX_ASSUME_TTY=1
 	export PNIX_LANG=en
@@ -82,19 +92,20 @@ teardown() {
 	run bash -c '
 		source "$1/utils/common.sh"
 		pnix_ui_banner "pnix-search" "pdf"
-		printf "a\nb\n" | pnix_ui_pick --tool gum
+		printf "a\nb\n" | pnix_ui_pick --tool fzf
 		pnix_ui_menu -- one two
 		pnix_ui_confirm --default no --prompt "Proceed?"
 		pnix_ui_spin "Working" -- sh -c "true"
 		pnix_ui_ok "Finished"
 	' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	[ "$(cut -d' ' -f1 "$MOCK_GUM_LOG" | paste -sd, -)" = "style,choose,choose,confirm,spin,style" ]
+	[ "$(cut -d' ' -f1 "$MOCK_GUM_LOG" | paste -sd, -)" = "style,choose,confirm,spin,style" ]
+	[ -s "$MOCK_FZF_LOG" ]
 }
 
 @test "flow: cancelling select returns failure" {
-	export MOCK_GUM_CHOOSE_MODE=cancel
-	run bash -c 'source "$1/utils/common.sh"; printf "a\n" | pnix_ui_pick --tool gum' _ "$PNIX_ROOT"
+	export MOCK_FZF_CANCEL=1
+	run bash -c 'source "$1/utils/common.sh"; printf "a\n" | pnix_ui_pick --tool fzf' _ "$PNIX_ROOT"
 	[ "$status" -eq 1 ]
 }
 
@@ -158,9 +169,9 @@ DEPS=""
 TAGS="office"
 EOF
 	export PNIX_UI=auto
-	export PNIX_UI_PICKER=gum
 	run "$PNIX_ROOT/bin/pnix-search.sh" --yes --no-install office
 	[ "$status" -eq 0 ]
 	[ "$(head -n 1 "$MOCK_GUM_LOG" | cut -d' ' -f1)" = "style" ]
-	grep -q '^choose' "$MOCK_GUM_LOG"
+	! grep -q '^choose' "$MOCK_GUM_LOG"
+	[ -s "$MOCK_FZF_LOG" ]
 }

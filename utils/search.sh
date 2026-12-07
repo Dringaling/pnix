@@ -332,19 +332,11 @@ pnix_search_map_selected() {
 }
 
 pnix_search_choose_picker() {
-  local mode setting
-  mode="$(pnix_ui_mode)"
-  case "$mode" in
-    gum | fzf)
-      printf '%s\n' "$mode"
-      return 0
-      ;;
-  esac
-  setting="$(pnix_setting PNIX_UI_PICKER fzf)"
-  case "$setting" in
-    gum) printf 'gum\n' ;;
-    *) printf 'fzf\n' ;;
-  esac
+  if [ "$(pnix_ui_mode)" = "plain" ]; then
+    printf 'plain\n'
+  else
+    printf 'fzf\n'
+  fi
 }
 
 # Initialize temporary cache files and installed-package cache for a search or
@@ -387,13 +379,20 @@ pnix_search_pick_interactive() {
     pnix_ui_banner "$title" \
       "$(pnix_msg msg.ui_banner_subtitle "$query" "$count" "$sources")"
   fi
+  local -a pick_args=(
+    --multi
+    --instruction "$(pnix_msg msg.ui_pick_multi_title)"
+    --header "$(pnix_msg msg.search_header)"
+    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}"
+  )
   picker="$(pnix_search_choose_picker)" || return 2
-  [ -n "$picker" ] || return 2
+  if [ "$picker" = "plain" ]; then
+    pick_args+=(--plain)
+  else
+    pick_args+=(--tool "$picker")
+  fi
   display="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
-  selected="$(printf '%s\n' "$display" | pnix_ui_pick --multi --tool "$picker" \
-    --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
-    --header "$(pnix_msg msg.search_header)" \
-    --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || return 2
+  selected="$(printf '%s\n' "$display" | pnix_ui_pick "${pick_args[@]}")" || return 2
   selected_tsv="$(printf '%s\n' "$selected" | pnix_search_map_selected "$PNIX_SEARCH_ROWS_FILE")"
   [ -n "$selected_tsv" ] || return 2
   printf -v "$out_var" '%s' "$selected_tsv"

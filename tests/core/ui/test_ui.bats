@@ -249,15 +249,14 @@ EOF
 	[ ! -e "$MOCK_FZF_LOG" ]
 }
 
-@test "ui: pick falls back to gum choose when fzf is unavailable" {
+@test "ui: pick falls back to plain menu when fzf is unavailable" {
 	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log"
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'alpha\nbeta\n' | pnix_ui_pick --multi --header Head"
-	[ "$status" -eq 0 ]
-	[ "$output" = "alpha" ]
-	grep -q 'choose' "$MOCK_GUM_LOG"
-	grep -q -- '--no-limit' "$MOCK_GUM_LOG"
-	grep -q -- '--header Head' "$MOCK_GUM_LOG"
+	run --separate-stderr setsid -w bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'alpha\nbeta\n' | PNIX_ROOT='$BATS_TEST_TMPDIR/no-vendor' pnix_ui_pick --multi --header Head" </dev/null
+	[ "$status" -eq 1 ]
+	[ ! -s "$MOCK_GUM_LOG" ]
+	[[ "$stderr" == *"1) alpha"* ]]
+	[[ "$stderr" == *"2) beta"* ]]
 }
 
 @test "ui: plain menu selects one or many items" {

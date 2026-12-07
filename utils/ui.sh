@@ -371,8 +371,8 @@ _pnix_ui_run_fzf() {
 
 pnix_ui_pick() {
   local multi=0 prompt="" query="" preview="" delimiter="" with_nth="" header="" height="" plain=0 tool=auto
-  local instruction="" hint="" gum_header="" fzf_header=""
-  local line fzf rc=0
+  local instruction="" hint="" fzf_header=""
+  local line fzf
   local -a lines=() args=() menu_args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -436,16 +436,9 @@ pnix_ui_pick() {
   if [ "$multi" -eq 1 ]; then
     hint="$(pnix_msg msg.ui_pick_multi_hint)"
   fi
-  gum_header="$(_pnix_ui_join_lines "$instruction" "$hint" "$header")"
-  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
-    if [ "$tool" = "gum" ]; then
-      rc=0
-      _pnix_ui_run_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}" || rc=$?
-      [ "$rc" -eq 0 ] && return 0
-      [ "$rc" -eq 1 ] && return 1
-    fi
+  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] && [ "$(pnix_ui_mode)" != "plain" ]; then
     if { [ "$tool" = "auto" ] && pnix_ui_use_tool_capture fzf; } \
-      || { [ "$tool" != "auto" ] && pnix_ui_tool fzf > /dev/null; }; then
+      || { [ "$tool" = "fzf" ] && pnix_ui_tool fzf > /dev/null; }; then
       fzf="$(pnix_ui_tool fzf)" || return 1
       args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
       args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
@@ -470,18 +463,11 @@ pnix_ui_pick() {
       printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}"
       return $?
     fi
-    if [ "$tool" = "fzf" ]; then
-      rc=0
-      _pnix_ui_run_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}" || rc=$?
-      [ "$rc" -eq 0 ] && return 0
-      [ "$rc" -eq 1 ] && return 1
-    fi
   fi
   [ "$multi" -eq 1 ] && menu_args+=(--multi)
   [ -n "$header" ] && menu_args+=(--header "$header")
   [ -n "$height" ] && menu_args+=(--height "$height")
-  [ "$plain" -eq 1 ] && menu_args+=(--plain)
-  pnix_ui_menu "${menu_args[@]}" -- "${lines[@]}"
+  pnix_ui_menu --plain "${menu_args[@]}" -- "${lines[@]}"
 }
 
 pnix_ui_menu() {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# Picker choice: fzf by default, gum only as an explicit legacy override.
+# Picker choice: fzf by default, plain when PNIX_UI=plain.
 
 load helper
 
@@ -94,11 +94,11 @@ teardown() {
 	[ "$output" = "fzf" ]
 }
 
-@test "picker choice: PNIX_UI_PICKER=gum is an explicit legacy override" {
+@test "picker choice: PNIX_UI_PICKER=gum is ignored and keeps fzf" {
 	export PNIX_UI_PICKER=gum
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
-	[ "$output" = "gum" ]
+	[ "$output" = "fzf" ]
 	[ ! -s "$MOCK_GUM_LOG" ]
 }
 
@@ -116,11 +116,18 @@ teardown() {
 	[ "$output" = "fzf" ]
 }
 
-@test "picker choice: a forced gum UI keeps gum" {
+@test "picker choice: a forced gum UI still picks with fzf" {
 	export PNIX_UI=gum
 	run pnix_search_choose_picker
 	[ "$status" -eq 0 ]
-	[ "$output" = "gum" ]
+	[ "$output" = "fzf" ]
+}
+
+@test "picker choice: PNIX_UI=plain returns plain" {
+	export PNIX_UI=plain
+	run pnix_search_choose_picker
+	[ "$status" -eq 0 ]
+	[ "$output" = "plain" ]
 }
 
 @test "picker choice: search goes straight to fzf without a menu" {

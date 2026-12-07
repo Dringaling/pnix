@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# Picker backend selection: gum first, fzf fallback.
+# Picker backend selection: fzf primary, plain numbered menu fallback.
 
 load helper
+
+bats_require_minimum_version 1.5.0
 
 setup_file() {
 	pnix_test_purge_leftovers
@@ -55,21 +57,22 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "picker: --tool gum calls gum" {
-	run bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool gum' _ "$PNIX_ROOT"
-	[ "$status" -eq 0 ]
-	[ "$output" = "a" ]
-	grep -q 'choose' "$MOCK_GUM_LOG"
+@test "picker: --tool gum is ignored and falls back to plain menu" {
+	run --separate-stderr setsid -w bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool gum' _ "$PNIX_ROOT" </dev/null
+	[ "$status" -eq 1 ]
+	[ ! -s "$MOCK_GUM_LOG" ]
 	[ ! -s "$MOCK_FZF_LOG" ]
+	[[ "$stderr" == *"1) a"* ]]
+	[[ "$stderr" == *"2) b"* ]]
 }
 
-@test "picker: --tool gum falls back to fzf when gum is unavailable" {
-	unset PNIX_GUM_BIN
-	run bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; printf "a\nb\n" | pnix_ui_pick --multi --tool gum' _ "$PNIX_ROOT"
-	[ "$status" -eq 0 ]
-	[ "$output" = "a" ]
+@test "picker: missing fzf falls back to plain numbered menu even when gum is available" {
+	unset PNIX_FZF_BIN
+	run --separate-stderr setsid -w bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; printf "a\nb\n" | PNIX_ROOT="$2" pnix_ui_pick --multi' _ "$PNIX_ROOT" "$BATS_TEST_TMPDIR/no-vendor" </dev/null
+	[ "$status" -eq 1 ]
 	[ ! -s "$MOCK_GUM_LOG" ]
-	grep -q -- '--multi' "$MOCK_FZF_LOG"
+	[[ "$stderr" == *"1) a"* ]]
+	[[ "$stderr" == *"2) b"* ]]
 }
 
 @test "picker: --tool fzf calls fzf" {
