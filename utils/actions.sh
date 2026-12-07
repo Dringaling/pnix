@@ -42,9 +42,11 @@ pnix_actions_create() {
   local assume_yes="${1:-0}" no_install="${2:-0}"
   shift 2 || true
   local name desc tags packages
+  export PNIX_ACTIONS_LAST_NAME=""
   packages="$(pnix_actions_join_packages "$@")" || return 1
   name="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_name)")" || return 1
   [ -n "$name" ] || return 1
+  export PNIX_ACTIONS_LAST_NAME="$name"
   desc="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_desc)" --default "Metapackage dependencies for ${name}")" || return 1
   tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_tags)" --default "")" || true
   if [ -n "${PNIX_ACTIONS_TAGS:-}" ]; then
@@ -64,14 +66,13 @@ pnix_actions_create() {
   return "$rc"
 }
 
-pnix_actions_modify() {
-  local mode="${1:-merge}" assume_yes="${2:-0}" no_install="${3:-0}"
-  shift 3 || true
-  local name packages
-  packages="$(pnix_actions_join_packages "$@")" || return 1
-  name="$(pnix_actions_pick_profile)" || return 1
+pnix_actions_update_profile() {
+  local name="${1:-}" mode="${2:-merge}" assume_yes="${3:-0}" no_install="${4:-0}"
+  shift 4 || true
   [ -n "$name" ] || return 1
-  local conf
+  local packages conf rc=0
+  export PNIX_ACTIONS_LAST_NAME="$name"
+  packages="$(pnix_actions_join_packages "$@")" || return 1
   conf="$(pnix_profile_resolve_writable "$name" 2> /dev/null || true)"
   if [ -n "$conf" ]; then
     printf '%s\n' "$(pnix_msg msg.actions_current_deps "$(pnix_profile_read_deps "$conf" | paste -sd, -)")"
@@ -81,7 +82,6 @@ pnix_actions_modify() {
   [ "$mode" = "replace" ] && args+=(--replace)
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)
-  local rc=0
   "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}" || rc=$?
   if [ "$rc" -eq 0 ]; then
     pnix_ui_ok "$(pnix_msg msg.actions_updated "$name")"
@@ -91,11 +91,25 @@ pnix_actions_modify() {
   return "$rc"
 }
 
-pnix_actions_edit() {
+pnix_actions_modify() {
+  local mode="${1:-merge}" assume_yes="${2:-0}" no_install="${3:-0}"
+  shift 3 || true
   local name
+  export PNIX_ACTIONS_LAST_NAME=""
+  pnix_actions_join_packages "$@" > /dev/null || return 1
+  name="$(pnix_actions_pick_profile)" || return 1
+  pnix_actions_update_profile "$name" "$mode" "$assume_yes" "$no_install" "$@"
+}
+
+pnix_actions_edit() {
+  local no_install="${1:-0}" name
+  export PNIX_ACTIONS_LAST_NAME=""
   name="$(pnix_actions_pick_profile)" || return 1
   [ -n "$name" ] || return 1
-  "${PNIX_ROOT}/bin/pnix-edit.sh" "$name"
+  export PNIX_ACTIONS_LAST_NAME="$name"
+  local -a args=("$name")
+  [ "$no_install" -eq 1 ] && args=(--no-install "$name")
+  "${PNIX_ROOT}/bin/pnix-edit.sh" "${args[@]}"
 }
 
 pnix_actions_install() {

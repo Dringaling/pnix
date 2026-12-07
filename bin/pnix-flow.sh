@@ -13,6 +13,10 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/list.sh"
 # shellcheck source=../utils/cart.sh
 . "${PNIX_ROOT}/utils/cart.sh"
+# shellcheck source=../utils/search.sh
+. "${PNIX_ROOT}/utils/search.sh"
+# shellcheck source=../utils/actions.sh
+. "${PNIX_ROOT}/utils/actions.sh"
 
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
@@ -114,31 +118,19 @@ pnix_flow_persist() {
   fi
 }
 
-pnix_flow_pick_profile() {
+pnix_flow_pick_from() {
+  local prompt="$1"
+  shift
   local rows
-  rows="$(pnix_list_entries "$PNIX_DISTRO" available 0 "" | awk -F'\t' '{ print $2 }')"
+  rows="$("$@" 2> /dev/null | cut -f1 || true)"
   [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_profile)"
-}
-
-pnix_flow_pick_cart() {
-  local rows
-  rows="$(pnix_cart_list 2> /dev/null | cut -f1 || true)"
-  [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_profile)"
-}
-
-pnix_flow_pick_draft() {
-  local rows
-  rows="$(pnix_draft_list 2> /dev/null | cut -f1 || true)"
-  [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_package)"
+  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$prompt"
 }
 
 pnix_flow_add_rows() {
-  local rows="${1:-}" source name desc tags
+  local rows="${1:-}" source name
   [ -n "$rows" ] || return 0
-  while IFS=$'\t' read -r source name desc tags _ _; do
+  while IFS=$'\t' read -r source name _; do
     [ -n "$name" ] || continue
     source="${source#[}"
     source="${source%]}"
@@ -170,71 +162,54 @@ pnix_flow_maybe_recommend_for() {
   pnix_flow_recommend_for "$name"
 }
 
-pnix_flow_create_from_draft() {
-  local packages name desc tags rc=0
-  packages="$(pnix_draft_list 2> /dev/null | cut -f1 | paste -sd, - || true)"
-  if [ -z "$packages" ]; then
+pnix_flow_draft_packages() {
+  PNIX_FLOW_DRAFT_PACKAGES=()
+  mapfile -t PNIX_FLOW_DRAFT_PACKAGES < <(pnix_draft_list 2> /dev/null | cut -f1 || true)
+  if [ ${#PNIX_FLOW_DRAFT_PACKAGES[@]} -eq 0 ]; then
     log_info_t msg.flow_no_packages
     return 1
   fi
-  name="$(pnix_ui_ask --prompt "$(pnix_msg msg.flow_create_name)")" || return 1
-  [ -n "$name" ] || return 1
-  desc="$(pnix_ui_ask --prompt "$(pnix_msg msg.flow_create_desc)" --default "Metapackage dependencies for ${name}")" || return 1
-  tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.flow_create_tags)" --default "")" || true
-  local -a args=("$name" --packages "$packages" --desc "$desc" --no-install --no-enable)
-  [ -n "$tags" ] && args+=(--tags "$tags")
-  "${PNIX_ROOT}/bin/pnix-create-profile.sh" "${args[@]}" || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    pnix_cart_add "$name" create || true
-    pnix_draft_clear
-    pnix_ui_ok "$(pnix_msg msg.flow_created "$name")"
-    pnix_flow_persist
-    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
-    return 0
-  fi
-  pnix_ui_err "$(pnix_msg msg.flow_failed "$name")"
-  return "$rc"
+}
+
+pnix_flow_after_draft_action() {
+  local name="$1" action="$2" msg_key="$3"
+  pnix_cart_add "$name" "$action" || true
+  pnix_draft_clear
+  pnix_ui_ok "$(pnix_msg "$msg_key" "$name")"
+  pnix_flow_persist
+  [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
+}
+
+pnix_flow_create_from_draft() {
+  pnix_flow_draft_packages || return 1
+  export PNIX_ACTIONS_TAGS=""
+  pnix_actions_create 0 1 "${PNIX_FLOW_DRAFT_PACKAGES[@]}" || return $?
+  pnix_flow_after_draft_action "$PNIX_ACTIONS_LAST_NAME" create msg.flow_created
 }
 
 pnix_flow_update_from_draft() {
-  local packages name choice rc=0
-  packages="$(pnix_draft_list 2> /dev/null | cut -f1 | paste -sd, - || true)"
-  if [ -z "$packages" ]; then
-    log_info_t msg.flow_no_packages
-    return 1
-  fi
-  name="$(pnix_flow_pick_profile)" || return 1
+  local name choice mode="merge"
+  pnix_flow_draft_packages || return 1
+  name="$(pnix_actions_pick_profile)" || return 1
   choice="$(pnix_ui_menu -- \
     "$(pnix_msg msg.flow_update_merge)" \
     "$(pnix_msg msg.flow_update_replace)" \
     "$(pnix_msg msg.flow_cancel)")" || return 1
   [ "$choice" = "$(pnix_msg msg.flow_cancel)" ] && return 0
-  local -a args=("$name" --packages "$packages" --no-install)
-  [ "$choice" = "$(pnix_msg msg.flow_update_replace)" ] && args+=(--replace)
-  "${PNIX_ROOT}/bin/pnix-update-profile.sh" "${args[@]}" || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    pnix_cart_add "$name" update || true
-    pnix_draft_clear
-    pnix_ui_ok "$(pnix_msg msg.flow_updated "$name")"
-    pnix_flow_persist
-    [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
-    return 0
-  fi
-  pnix_ui_err "$(pnix_msg msg.flow_failed "$name")"
-  return "$rc"
+  [ "$choice" = "$(pnix_msg msg.flow_update_replace)" ] && mode="replace"
+  pnix_actions_update_profile "$name" "$mode" 0 1 "${PNIX_FLOW_DRAFT_PACKAGES[@]}" || return $?
+  pnix_flow_after_draft_action "$name" update msg.flow_updated
 }
 
 pnix_flow_edit() {
-  local name
-  name="$(pnix_flow_pick_profile)" || return 1
-  "${PNIX_ROOT}/bin/pnix-edit.sh" --no-install "$name" || return 1
-  pnix_cart_add "$name" update || true
+  pnix_actions_edit 1 || return 1
+  pnix_cart_add "$PNIX_ACTIONS_LAST_NAME" update || true
   pnix_flow_persist
 }
 
 pnix_flow_recommend() {
   local name
-  name="$(pnix_flow_pick_profile)" || return 1
+  name="$(pnix_actions_pick_profile)" || return 1
   pnix_flow_recommend_for "$name"
 }
 
@@ -274,12 +249,12 @@ pnix_flow_review() {
       "$(pnix_msg msg.flow_back)")" || return 0
     case "$choice" in
       "$(pnix_msg msg.flow_remove_profile)")
-        name="$(pnix_flow_pick_cart)" || continue
+        name="$(pnix_flow_pick_from "$(pnix_msg msg.flow_pick_profile)" pnix_cart_list)" || continue
         pnix_cart_remove "$name" || true
         pnix_flow_persist
         ;;
       "$(pnix_msg msg.flow_remove_draft)")
-        name="$(pnix_flow_pick_draft)" || continue
+        name="$(pnix_flow_pick_from "$(pnix_msg msg.flow_pick_package)" pnix_draft_list)" || continue
         pnix_draft_remove "$name" || true
         ;;
       *) return 0 ;;
@@ -288,8 +263,8 @@ pnix_flow_review() {
 }
 
 pnix_flow_install() {
-  local name warning conf ok=0 fail=0 install_bin
-  local -a names=() failed=()
+  local name rc=0
+  local -a names=()
   mapfile -t names < <(pnix_cart_list 2> /dev/null | cut -f1 || true)
   if [ ${#names[@]} -eq 0 ]; then
     log_info_t msg.flow_no_cart
@@ -299,34 +274,12 @@ pnix_flow_install() {
     pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.flow_draft_remaining "$(pnix_draft_count)")" || return 1
   fi
-  for name in "${names[@]}"; do
-    conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
-    [ -n "$conf" ] || continue
-    warning="$(pnix_list_field "$conf" WARNING || true)"
-    [ -n "$warning" ] && pnix_print_warning "$warning"
-  done
-  pnix_ui_confirm --default no \
-    --prompt "$(pnix_msg msg.flow_install_confirm "${#names[@]}")" || return 1
-  install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
-  for name in "${names[@]}"; do
-    if "$install_bin" -y "$name"; then
-      pnix_cart_remove "$name" || true
-      ok=$((ok + 1))
-    else
-      fail=$((fail + 1))
-      failed+=("$name")
-    fi
+  pnix_search_install_profiles 0 "${names[@]}" || rc=$?
+  for name in "${PNIX_SEARCH_INSTALLED[@]:-}"; do
+    [ -n "$name" ] && pnix_cart_remove "$name" || true
   done
   pnix_flow_persist
-  if [ "$fail" -eq 0 ]; then
-    pnix_ui_ok "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
-  else
-    pnix_ui_err "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
-  fi
-  for name in "${failed[@]}"; do
-    log_err_t msg.flow_install_failed "$name"
-  done
-  [ "$fail" -eq 0 ]
+  return "$rc"
 }
 
 pnix_flow_clear() {

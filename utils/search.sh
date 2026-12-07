@@ -278,6 +278,7 @@ pnix_search_install_profiles() {
   shift || true
   local name conf warning ok=0 fail=0
   local -a failed=()
+  PNIX_SEARCH_INSTALLED=()
   [ "$#" -gt 0 ] || return 0
   for name in "$@"; do
     conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
@@ -290,6 +291,7 @@ pnix_search_install_profiles() {
   fi
   for name in "$@"; do
     if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$name"; then
+      PNIX_SEARCH_INSTALLED+=("$name")
       ok=$((ok + 1))
     else
       fail=$((fail + 1))
