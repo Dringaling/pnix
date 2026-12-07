@@ -14,6 +14,9 @@ pnix_bootstrap_frontend
 # shellcheck source=../utils/profile.sh
 . "${PNIX_ROOT}/utils/profile.sh"
 
+PROFILE_MODE="${PNIX_PROFILE_MODE:-}"
+unset PNIX_PROFILE_MODE
+
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 
@@ -30,10 +33,18 @@ POSITIONAL=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h | --help)
-      show_help "$(basename "$0")"
+      if [ "$PROFILE_MODE" = "add" ]; then
+        show_help "pnix-add-profile.sh"
+      else
+        show_help "$(basename "$0")"
+      fi
       exit 0
       ;;
     --replace)
+      if [ "$PROFILE_MODE" = "add" ]; then
+        log_err_t msg.unknown_option "$1"
+        exit 1
+      fi
       REPLACE=1
       shift
       ;;
@@ -101,11 +112,6 @@ if [ ${#PACKAGE_LIST[@]} -eq 0 ] && [ "$ALLOW_EMPTY" -eq 0 ]; then
   exit 1
 fi
 
-pnix_profile_resolve_writable "$NAME" > /dev/null || {
-  log_err_t msg.profile_not_writable "$NAME"
-  exit 1
-}
-
 export PNIX_APPLY_YES="$ASSUME_YES"
 export PNIX_APPLY_DRY_RUN="$DRY_RUN"
 export PNIX_APPLY_NO_BACKUP="$NO_BACKUP"
@@ -113,9 +119,10 @@ MODE="merge"
 [ "$REPLACE" -eq 1 ] && MODE="replace"
 pnix_profile_apply "$MODE" "$NAME" "${PACKAGE_LIST[@]}" || exit 1
 
-if [ "$DRY_RUN" -eq 1 ] || [ "$NO_INSTALL" -eq 1 ]; then
-  exit 0
-fi
-if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.profile_install_after "$NAME")"; then
-  "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$NAME"
+if [ "$DRY_RUN" -eq 0 ] && [ "$NO_INSTALL" -eq 0 ]; then
+  if [ "$ASSUME_YES" -eq 1 ]; then
+    pnix_profile_prompt_install --yes "$NAME" || exit 1
+  else
+    pnix_profile_prompt_install "$NAME" || exit 1
+  fi
 fi

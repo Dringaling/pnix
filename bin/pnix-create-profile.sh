@@ -161,16 +161,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 
-CREATE_ARGS=("$NAME")
-[ -n "$DESC" ] && CREATE_ARGS+=(--desc "$DESC")
-[ -n "$TAGS" ] && CREATE_ARGS+=(--tags "$TAGS")
-[ -n "$TEMPLATE" ] && CREATE_ARGS+=(--template "$TEMPLATE")
-[ -n "$HOOKS_TEMPLATE" ] && CREATE_ARGS+=(--hooks-template "$HOOKS_TEMPLATE")
-[ "$VARIANT" != "full" ] && CREATE_ARGS+=(--variant "$VARIANT")
-[ "$NO_ENABLE" -eq 1 ] && CREATE_ARGS+=(--no-enable)
-[ -n "$LOCAL_LINK" ] && CREATE_ARGS+=(--local-link "$LOCAL_LINK")
-
-pnix_profile_create "${CREATE_ARGS[@]}" || exit 1
+pnix_profile_create "$NAME" "$DESC" "$TAGS" "$TEMPLATE" "$HOOKS_TEMPLATE" "$VARIANT" "$NO_ENABLE" "$LOCAL_LINK" || exit 1
 if [ ${#PACKAGE_LIST[@]} -gt 0 ]; then
   pnix_profile_write_deps "$CONF" replace "${PACKAGE_LIST[@]}" || exit 1
 fi
@@ -187,7 +178,9 @@ if [ "$EDIT" -eq 1 ]; then
 fi
 
 if [ "$NO_INSTALL" -eq 0 ]; then
-  if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.profile_install_now "$NAME")"; then
-    "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$NAME"
+  if [ "$ASSUME_YES" -eq 1 ]; then
+    pnix_profile_prompt_install --yes "$NAME" || exit 1
+  else
+    pnix_profile_prompt_install "$NAME" || exit 1
   fi
 fi

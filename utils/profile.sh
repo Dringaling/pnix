@@ -22,14 +22,6 @@ pnix_profile_hooks() {
   printf '%s/%s-hooks.sh\n' "$(pnix_profile_dir "$name")" "$name"
 }
 
-pnix_profile_exists() {
-  local name="${1:-}" dir
-  dir="$(pnix_profile_dir "$name")"
-  [ -e "$dir" ] || [ -e "${dir}.conf" ] && return 0
-  dir="$(pnix_upstream_cached_dir)/${name}"
-  [ -e "$dir" ] || [ -e "${dir}.conf" ]
-}
-
 # Copy regular files from a profile directory, skipping symlinks and metadata.
 _pnix_profile_copy_unit() {
   local src="${1:-}" dest="${2:-}" file rel
@@ -279,50 +271,17 @@ pnix_profile_localize_template() {
   ' "${catalogs[@]}" "$file" > "$tmp" && mv "$tmp" "$file"
 }
 
+# Create a local profile directory, .conf, hooks file, and optional symlinks.
+# Usage: pnix_profile_create <name> [desc] [tags] [template] [hooks_template] [variant] [no_enable] [local_link]
 pnix_profile_create() {
-  local name="${1:-}"
-  shift || true
-  local desc="" tags="" requested_tags="" template="" hooks_template="" variant="full" no_enable=0 local_link=""
-  local dir conf hooks profiles_dir is_minimal=0
-  local fallback_conf
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --desc)
-        desc="${2:-}"
-        shift 2
-        ;;
-      --tags)
-        tags="${2:-}"
-        shift 2
-        ;;
-      --template)
-        template="${2:-}"
-        shift 2
-        ;;
-      --hooks-template)
-        hooks_template="${2:-}"
-        shift 2
-        ;;
-      --variant)
-        variant="${2:-full}"
-        shift 2
-        ;;
-      --no-enable)
-        no_enable=1
-        shift
-        ;;
-      --local-link)
-        local_link="${2:-}"
-        shift 2
-        ;;
-      *) shift ;;
-    esac
-  done
+  local name="${1:-}" desc="${2:-}" tags="${3:-}" template="${4:-}" hooks_template="${5:-}"
+  local variant="${6:-full}" no_enable="${7:-0}" local_link="${8:-}"
+  local requested_tags="" dir conf hooks profiles_dir is_minimal=0 fallback_conf
   conf_name_is_valid "$name" || {
     log_err_t msg.profile_invalid_name "$name"
     return 1
   }
-  pnix_profile_exists "$name" && {
+  pnix_profile_definition_dir "$name" > /dev/null && {
     log_err_t msg.profile_exists "$name"
     return 1
   }
@@ -402,20 +361,28 @@ FORCE="true"
   return 0
 }
 
-# Prompt to install a profile after creation or editing.
-# Usage: pnix_profile_prompt_install <name> [skip_msg_key=msg.init_not_enabled]
+# Prompt to install a profile after creation, update, or editing.
+# Usage: pnix_profile_prompt_install [--yes] <name> [skip_msg_key=msg.init_not_enabled]
 # Returns 0 when skipped or installed, 1 when install fails.
 pnix_profile_prompt_install() {
-  local name="${1:-}" skip_msg="${2:-msg.init_not_enabled}" install_bin
-  [ -n "$name" ] || return 0
-  if ! pnix_is_interactive; then
-    log_info_t "$skip_msg" "$name"
-    return 0
+  local assume_yes=0 name skip_msg install_bin
+  if [ "${1:-}" = "--yes" ]; then
+    assume_yes=1
+    shift
   fi
-  if ! pnix_ui_confirm --default no \
-    --prompt "$(pnix_msg msg.profile_install_now "$name")"; then
-    log_info_t "$skip_msg" "$name"
-    return 0
+  name="${1:-}"
+  skip_msg="${2:-msg.init_not_enabled}"
+  [ -n "$name" ] || return 0
+  if [ "$assume_yes" -eq 0 ]; then
+    if ! pnix_is_interactive; then
+      log_info_t "$skip_msg" "$name"
+      return 0
+    fi
+    if ! pnix_ui_confirm --default no \
+      --prompt "$(pnix_msg msg.profile_install_now "$name")"; then
+      log_info_t "$skip_msg" "$name"
+      return 0
+    fi
   fi
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
   if "$install_bin" -y "$name"; then
@@ -452,104 +419,86 @@ _pnix_profile_dedup_tokens() {
 pnix_profile_write_deps() {
   local conf="${1:-}" mode="${2:-replace}"
   shift 2 || true
-  local tmp token bare newblock
-  local -a existing_tokens=() new_tokens=()
+  local tmp token bare newblock=""
+  local -a new_tokens=()
   local -A seen=()
   [ -f "$conf" ] || return 1
-  while IFS= read -r token; do
-    [ -n "$token" ] || continue
-    existing_tokens+=("$token")
-    bare="$(pnix_profile_dep_name "$token")"
-    seen["$bare"]=1
-  done < <(pnix_profile_read_deps "$conf")
-  for token in "$@"; do
-    [ -n "$token" ] || continue
-    bare="$(pnix_profile_dep_name "$token")"
-    if [ "$mode" = "merge" ] && [ -n "${seen[$bare]:-}" ]; then
-      continue
-    fi
-    if [ -z "${seen[$bare]:-}" ]; then
-      seen["$bare"]=1
-      new_tokens+=("$token")
-    fi
-  done
   if [ "$mode" = "replace" ]; then
-    new_tokens=()
     for token in "$@"; do
       [ -n "$token" ] && new_tokens+=("$token")
     done
+  else
+    while IFS= read -r token; do
+      [ -n "$token" ] || continue
+      bare="$(pnix_profile_dep_name "$token")"
+      seen["$bare"]=1
+    done < <(pnix_profile_read_deps "$conf")
+    for token in "$@"; do
+      [ -n "$token" ] || continue
+      bare="$(pnix_profile_dep_name "$token")"
+      [ -n "${seen[$bare]:-}" ] && continue
+      seen["$bare"]=1
+      new_tokens+=("$token")
+    done
   fi
-  mapfile -t new_tokens < <(printf '%s\n' "${new_tokens[@]}" | _pnix_profile_dedup_tokens)
-  newblock="$(printf '%s\n' "${new_tokens[@]}")"
+  if [ "${#new_tokens[@]}" -gt 0 ]; then
+    mapfile -t new_tokens < <(printf '%s\n' "${new_tokens[@]}" | _pnix_profile_dedup_tokens)
+    newblock="$(printf '%s\n' "${new_tokens[@]}")"
+  fi
   tmp="$(mktemp "${conf}.XXXXXX")"
-  if [ "$mode" = "replace" ]; then
-    awk -v newblock="$newblock" '
-      BEGIN { n = split(newblock, new, "\n"); done = 0; inblock = 0 }
-      {
-        if (!inblock && $0 ~ /^DEPS="/) {
+  awk -v mode="$mode" -v newblock="$newblock" '
+    function print_new(    i) {
+      for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+    }
+    BEGIN { n = split(newblock, new, "\n"); done = 0; inblock = 0 }
+    {
+      if (!inblock && $0 ~ /^DEPS="/) {
+        if (mode == "replace") {
           print "DEPS=\""
-          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+          print_new()
           print "\""
           done = 1
           if ($0 !~ /^DEPS=".*"$/) inblock = 1
           next
         }
-        if (inblock) {
-          if ($0 ~ /^"/) inblock = 0
+        if ($0 ~ /^DEPS=".*"$/) {
+          line = $0
+          sub(/^DEPS="/, "", line)
+          sub(/"$/, "", line)
+          print "DEPS=\""
+          if (line != "") print "  " line
+          print_new()
+          print "\""
+          done = 1
           next
         }
         print
+        inblock = 1
+        next
       }
-      END {
-        if (!done) {
-          print "DEPS=\""
-          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
-          print "\""
-        }
-      }
-    ' "$conf" > "$tmp"
-  else
-    awk -v newblock="$newblock" '
-      BEGIN { n = split(newblock, new, "\n"); done = 0; inblock = 0 }
-      {
-        if (!inblock && $0 ~ /^DEPS="/) {
-          if ($0 ~ /^DEPS=".*"$/) {
-            line = $0
-            sub(/^DEPS="/, "", line)
-            sub(/"$/, "", line)
-            print "DEPS=\""
-            if (line != "") print "  " line
-            for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
-            print "\""
-            done = 1
-            next
-          }
-          print
-          inblock = 1
-          next
-        }
-        if (inblock) {
-          if ($0 ~ /^"/) {
-            for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
+      if (inblock) {
+        if ($0 ~ /^"/) {
+          if (mode != "replace") {
+            print_new()
             print
-            inblock = 0
             done = 1
-            next
           }
-          print
+          inblock = 0
           next
         }
-        print
+        if (mode != "replace") print
+        next
       }
-      END {
-        if (!done) {
-          print "DEPS=\""
-          for (i = 1; i <= n; i++) if (new[i] != "") print "  " new[i]
-          print "\""
-        }
+      print
+    }
+    END {
+      if (!done) {
+        print "DEPS=\""
+        print_new()
+        print "\""
       }
-    ' "$conf" > "$tmp"
-  fi
+    }
+  ' "$conf" > "$tmp"
   if ! bash -n "$tmp" 2> /dev/null; then
     rm -f "$tmp"
     log_err_t msg.profile_bad_deps "$conf"
@@ -557,17 +506,6 @@ pnix_profile_write_deps() {
   fi
   mv "$tmp" "$conf"
   return 0
-}
-
-pnix_profile_diff() {
-  local conf="${1:-}" new="${2:-}"
-  diff -u --label "a/$(basename "$conf")" --label "b/$(basename "$conf")" "$conf" "$new" || true
-}
-
-pnix_profile_backup() {
-  local conf="${1:-}"
-  [ -f "$conf" ] || return 1
-  cp -p "$conf" "${conf}.bak"
 }
 
 pnix_profile_resolve_writable() {
@@ -588,7 +526,7 @@ pnix_profile_resolve_writable() {
 pnix_profile_apply() {
   local mode="${1:-merge}" name="${2:-}"
   shift 2 || true
-  local conf tmp backup
+  local conf tmp
   conf="$(pnix_profile_resolve_writable "$name")" || {
     log_err_t msg.profile_not_writable "$name"
     return 1
@@ -605,7 +543,7 @@ pnix_profile_apply() {
     return 0
   fi
   log_info_t msg.profile_diff_header "$conf"
-  pnix_profile_diff "$conf" "$tmp"
+  diff -u --label "a/$(basename "$conf")" --label "b/$(basename "$conf")" "$conf" "$tmp" || true
   if [ "${PNIX_APPLY_DRY_RUN:-0}" = "1" ]; then
     rm -f "$tmp"
     return 0
@@ -617,8 +555,7 @@ pnix_profile_apply() {
     }
   fi
   if [ "${PNIX_APPLY_NO_BACKUP:-0}" != "1" ]; then
-    backup="${conf}.bak"
-    pnix_profile_backup "$conf" && log_info_t msg.profile_backup "$backup"
+    cp -p "$conf" "${conf}.bak" && log_info_t msg.profile_backup "${conf}.bak"
   fi
   mv "$tmp" "$conf"
   log_info_t msg.profile_updated "$conf"

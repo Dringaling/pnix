@@ -151,6 +151,29 @@ teardown() {
 	[ "$(pnix_profile_read_deps "$conf")" = $'a\nb' ]
 }
 
+@test "deps: merge handles single-line DEPS without breaking quotes" {
+	conf="$BATS_TEST_TMPDIR/single.conf"
+	cat >"$conf" <<'EOF'
+NAME="single"
+VERSION="1.0_1"
+DEPS="foo"
+EOF
+	pnix_profile_write_deps "$conf" merge bar foo
+	[ "$(pnix_profile_read_deps "$conf")" = $'foo\nbar' ]
+	bash -n "$conf"
+}
+
+@test "deps: inserts DEPS block when missing from file" {
+	conf="$BATS_TEST_TMPDIR/missing-deps.conf"
+	cat >"$conf" <<'EOF'
+NAME="missing"
+VERSION="1.0_1"
+EOF
+	pnix_profile_write_deps "$conf" merge bar foo
+	[ "$(pnix_profile_read_deps "$conf")" = $'bar\nfoo' ]
+	bash -n "$conf"
+}
+
 @test "create: help exits zero" {
 	run "$PNIX_ROOT/bin/pnix-create-profile.sh" --help
 	[ "$status" -eq 0 ]

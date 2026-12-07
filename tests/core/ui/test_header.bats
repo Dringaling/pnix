@@ -201,6 +201,9 @@ teardown() {
 
 @test "header: all entry points call pnix_header_show" {
 	for script in "$REAL_ROOT"/bin/pnix-*.sh; do
+		case "$(basename "$script")" in
+		pnix-add-profile.sh) continue ;; # execs pnix-update-profile.sh directly
+		esac
 		grep -q 'pnix_header_show "\$@"' "$script" || {
 			echo "missing header call: $script"
 			return 1

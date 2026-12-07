@@ -199,7 +199,7 @@ teardown() {
 @test "update: every frontend calls the autocheck hook" {
 	local missing
 	missing="$(grep -L 'pnix_self_update_autocheck' "$REAL_ROOT"/bin/pnix-*.sh |
-		grep -v 'pnix-update.sh' || true)"
+		grep -v 'pnix-update.sh' | grep -v 'pnix-add-profile.sh' || true)"
 	[ -z "$missing" ]
 }
 
