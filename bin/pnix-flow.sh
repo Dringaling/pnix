@@ -118,21 +118,21 @@ pnix_flow_pick_profile() {
   local rows
   rows="$(pnix_list_entries "$PNIX_DISTRO" available 0 "" | awk -F'\t' '{ print $2 }')"
   [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_flow_select --prompt "$(pnix_msg msg.flow_pick_profile)"
+  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_profile)"
 }
 
 pnix_flow_pick_cart() {
   local rows
   rows="$(pnix_cart_list 2> /dev/null | cut -f1 || true)"
   [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_flow_select --prompt "$(pnix_msg msg.flow_pick_profile)"
+  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_profile)"
 }
 
 pnix_flow_pick_draft() {
   local rows
   rows="$(pnix_draft_list 2> /dev/null | cut -f1 || true)"
   [ -n "$rows" ] || return 1
-  printf '%s\n' "$rows" | pnix_ui_flow_select --prompt "$(pnix_msg msg.flow_pick_package)"
+  printf '%s\n' "$rows" | pnix_ui_pick --prompt "$(pnix_msg msg.flow_pick_package)"
 }
 
 pnix_flow_add_rows() {
@@ -165,7 +165,7 @@ pnix_flow_maybe_recommend_for() {
   [ -n "$rows" ] || return 0
   count="$(printf '%s\n' "$rows" | awk 'NF { c++ } END { print c + 0 }')"
   [ "$count" -gt 0 ] || return 0
-  pnix_ui_flow_confirm --default no \
+  pnix_ui_confirm --default no \
     --prompt "$(pnix_msg msg.flow_recommend_prompt "$count" "$name")" || return 0
   pnix_flow_recommend_for "$name"
 }
@@ -187,12 +187,12 @@ pnix_flow_create_from_draft() {
   if [ "$rc" -eq 0 ]; then
     pnix_cart_add "$name" create || true
     pnix_draft_clear
-    pnix_ui_flow_done "$(pnix_msg msg.flow_created "$name")"
+    pnix_ui_ok "$(pnix_msg msg.flow_created "$name")"
     pnix_flow_persist
     [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
     return 0
   fi
-  pnix_ui_flow_fail "$(pnix_msg msg.flow_failed "$name")"
+  pnix_ui_err "$(pnix_msg msg.flow_failed "$name")"
   return "$rc"
 }
 
@@ -204,7 +204,7 @@ pnix_flow_update_from_draft() {
     return 1
   fi
   name="$(pnix_flow_pick_profile)" || return 1
-  choice="$(pnix_ui_flow_action -- \
+  choice="$(pnix_ui_menu -- \
     "$(pnix_msg msg.flow_update_merge)" \
     "$(pnix_msg msg.flow_update_replace)" \
     "$(pnix_msg msg.flow_cancel)")" || return 1
@@ -215,12 +215,12 @@ pnix_flow_update_from_draft() {
   if [ "$rc" -eq 0 ]; then
     pnix_cart_add "$name" update || true
     pnix_draft_clear
-    pnix_ui_flow_done "$(pnix_msg msg.flow_updated "$name")"
+    pnix_ui_ok "$(pnix_msg msg.flow_updated "$name")"
     pnix_flow_persist
     [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
     return 0
   fi
-  pnix_ui_flow_fail "$(pnix_msg msg.flow_failed "$name")"
+  pnix_ui_err "$(pnix_msg msg.flow_failed "$name")"
   return "$rc"
 }
 
@@ -249,7 +249,7 @@ pnix_flow_search() {
   pnix_flow_add_rows "$selected"
   pnix_flow_persist
   if [ "$(pnix_draft_count)" -gt 0 ]; then
-    choice="$(pnix_ui_flow_action -- \
+    choice="$(pnix_ui_menu -- \
       "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")" \
       "$(pnix_msg msg.flow_search_more)" \
       "$(pnix_msg msg.flow_discard_draft)")" || return 0
@@ -268,7 +268,7 @@ pnix_flow_review() {
     pnix_cart_list 2> /dev/null | awk -F'\t' '{ printf "  - %s (%s)\n", $1, $2 }' || true
     printf '%s\n' "$(pnix_msg msg.flow_review_draft)"
     pnix_draft_list 2> /dev/null | awk -F'\t' '{ printf "  - %s (%s)\n", $1, $2 }' || true
-    choice="$(pnix_ui_flow_action -- \
+    choice="$(pnix_ui_menu -- \
       "$(pnix_msg msg.flow_remove_profile)" \
       "$(pnix_msg msg.flow_remove_draft)" \
       "$(pnix_msg msg.flow_back)")" || return 0
@@ -296,7 +296,7 @@ pnix_flow_install() {
     return 1
   fi
   if [ "$(pnix_draft_count)" -gt 0 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.flow_draft_remaining "$(pnix_draft_count)")" || return 1
   fi
   for name in "${names[@]}"; do
@@ -305,7 +305,7 @@ pnix_flow_install() {
     warning="$(pnix_list_field "$conf" WARNING || true)"
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
-  pnix_ui_flow_confirm --default no \
+  pnix_ui_confirm --default no \
     --prompt "$(pnix_msg msg.flow_install_confirm "${#names[@]}")" || return 1
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
   for name in "${names[@]}"; do
@@ -319,9 +319,9 @@ pnix_flow_install() {
   done
   pnix_flow_persist
   if [ "$fail" -eq 0 ]; then
-    pnix_ui_flow_done "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
+    pnix_ui_ok "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
   else
-    pnix_ui_flow_fail "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
+    pnix_ui_err "$(pnix_msg msg.flow_install_summary "$ok" "$fail")"
   fi
   for name in "${failed[@]}"; do
     log_err_t msg.flow_install_failed "$name"
@@ -330,7 +330,7 @@ pnix_flow_install() {
 }
 
 pnix_flow_clear() {
-  pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.flow_clear_confirm)" || return 0
+  pnix_ui_confirm --default no --prompt "$(pnix_msg msg.flow_clear_confirm)" || return 0
   pnix_cart_clear
   pnix_draft_clear
   pnix_flow_persist
@@ -338,26 +338,26 @@ pnix_flow_clear() {
 
 pnix_flow_exit() {
   if [ "$(pnix_draft_count)" -gt 0 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.flow_exit_draft "$(pnix_draft_count)")" || return 1
   fi
   if [ "$(pnix_cart_count)" -gt 0 ] \
     && { [ -z "${PNIX_CART_FILE:-}" ] || [ "$PNIX_CART_FILE" = "none" ]; }; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.flow_exit_cart "$(pnix_cart_count)")" || return 1
   fi
   pnix_flow_persist
   return 0
 }
 
-pnix_ui_flow_begin "pnix-flow" "$(pnix_msg msg.flow_banner)"
+pnix_ui_banner "pnix-flow" "$(pnix_msg msg.flow_banner)"
 if [ -n "$QUERY" ]; then
   pnix_flow_search "$QUERY" || true
 fi
 
 while true; do
   printf '%s\n' "$(pnix_msg msg.flow_summary "$(pnix_cart_count)" "$(pnix_draft_count)")"
-  CHOICE="$(pnix_ui_flow_action -- \
+  CHOICE="$(pnix_ui_menu -- \
     "$(pnix_msg msg.flow_menu_search)" \
     "$(pnix_msg msg.flow_menu_create)" \
     "$(pnix_msg msg.flow_menu_update)" \

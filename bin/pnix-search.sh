@@ -210,7 +210,7 @@ if [ "$NO_REPO" -eq 0 ] && [ -z "$ROWS" ] && [ "$WANT_REPO" -eq 0 ]; then
     fi
   fi
   if [ -n "$TERMS" ]; then
-    if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
+    if [ "$ASSUME_YES" -eq 1 ] || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_repo_confirm "$(printf '%s' "$TERMS" | paste -sd, -)")"; then
       WANT_REPO=1
     fi
   fi

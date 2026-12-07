@@ -12,48 +12,27 @@ PNIX_UI_KEY_SELECT_ALL="ctrl+a"
 PNIX_UI_KEY_CONFIRM="enter"
 PNIX_UI_KEY_CANCEL="esc"
 
-_pnix_ui_prepare_vendor() {
-  local tool candidate var arch
-  [ -n "${PNIX_ROOT:-}" ] || return 0
-  arch="$(uname -m 2> /dev/null || true)"
-  [ -n "$arch" ] || return 0
-  for tool in gum fzf; do
-    if [ "$tool" = "gum" ]; then
-      var="PNIX_GUM_BIN"
-    else
-      var="PNIX_FZF_BIN"
-    fi
-    eval "candidate=\${$var:-}"
-    [ -n "$candidate" ] && continue
-    for candidate in \
-      "${PNIX_ROOT}/vendor/${tool}/${arch}/${tool}" \
-      "${PNIX_ROOT}/vendor/${tool}/${tool}"; do
-      [ -f "$candidate" ] || continue
-      [ -x "$candidate" ] || chmod +x "$candidate" 2> /dev/null || true
-      [ -x "$candidate" ] || continue
-      export "$var=$candidate"
-      break
-    done
-  done
-}
-
 pnix_ui_tool() {
-  local tool="${1:-}" candidate arch
-  _pnix_ui_prepare_vendor
+  local tool="${1:-}" var candidate arch
   case "$tool" in
-    gum) candidate="${PNIX_GUM_BIN:-}" ;;
-    fzf) candidate="${PNIX_FZF_BIN:-}" ;;
+    gum) var="PNIX_GUM_BIN" ;;
+    fzf) var="PNIX_FZF_BIN" ;;
     *) return 1 ;;
   esac
+  candidate="${!var:-}"
   if [ -n "$candidate" ] && [ -x "$candidate" ]; then
     printf '%s\n' "$candidate"
     return 0
   fi
-  arch="$(uname -m)"
+  [ -n "${PNIX_ROOT:-}" ] || return 1
+  arch="$(uname -m 2> /dev/null || true)"
   for candidate in \
-    "${PNIX_ROOT:-}/vendor/${tool}/${arch}/${tool}" \
-    "${PNIX_ROOT:-}/vendor/${tool}/${tool}"; do
+    ${arch:+"${PNIX_ROOT}/vendor/${tool}/${arch}/${tool}"} \
+    "${PNIX_ROOT}/vendor/${tool}/${tool}"; do
+    [ -f "$candidate" ] || continue
+    [ -x "$candidate" ] || chmod +x "$candidate" 2> /dev/null || true
     if [ -x "$candidate" ]; then
+      export "$var=$candidate"
       printf '%s\n' "$candidate"
       return 0
     fi
@@ -65,8 +44,8 @@ pnix_ui_mode() {
   pnix_setting PNIX_UI auto
 }
 
-pnix_ui_enabled() {
-  local mode
+_pnix_ui_enabled() {
+  local capture="${1:-0}" mode
   [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
   mode="$(pnix_ui_mode)"
   [ "$mode" = "plain" ] && return 1
@@ -74,58 +53,54 @@ pnix_ui_enabled() {
     gum | fzf) return 0 ;;
   esac
   [ "${PNIX_ASSUME_TTY:-0}" = "1" ] && return 0
-  [ -t 0 ] && [ -t 1 ]
+  if [ "$capture" -eq 1 ]; then
+    [ -t 0 ] || [ -t 2 ]
+  else
+    [ -t 0 ] && [ -t 1 ]
+  fi
 }
+
+pnix_ui_enabled() { _pnix_ui_enabled 0; }
 
 # Interactive check for widgets/commands whose stdout is intentionally captured
 # in command substitution (e.g. var="$(...)"), so fd 1 is a pipe while fd 0 or
 # fd 2 stays attached to the terminal.
-pnix_ui_capture_enabled() {
-  local mode
-  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
-  mode="$(pnix_ui_mode)"
-  [ "$mode" = "plain" ] && return 1
-  case "$mode" in
-    gum | fzf) return 0 ;;
-  esac
-  [ "${PNIX_ASSUME_TTY:-0}" = "1" ] && return 0
-  [ -t 0 ] || [ -t 2 ]
-}
+pnix_ui_capture_enabled() { _pnix_ui_enabled 1; }
 
-pnix_ui_use_tool() {
-  local tool="${1:-}" mode
+_pnix_ui_use_tool() {
+  local capture="${1:-0}" tool="${2:-}" mode
   [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
   mode="$(pnix_ui_mode)"
   [ "$mode" = "plain" ] && return 1
   case "$mode" in
     gum) [ "$tool" = "gum" ] || return 1 ;;
     fzf) [ "$tool" = "fzf" ] || return 1 ;;
-    auto)
-      if [ "${PNIX_ASSUME_TTY:-0}" != "1" ]; then
-        [ -t 0 ] && [ -t 1 ] || return 1
-      fi
-      ;;
+    auto) _pnix_ui_enabled "$capture" || return 1 ;;
   esac
   pnix_ui_tool "$tool" > /dev/null
 }
+
+pnix_ui_use_tool() { _pnix_ui_use_tool 0 "${1:-}"; }
 
 # Same as pnix_ui_use_tool, but allows stdout (and stdin for piped pickers) to
 # be non-TTY as long as stdin or stderr is connected to the terminal.
-pnix_ui_use_tool_capture() {
-  local tool="${1:-}" mode
-  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
-  mode="$(pnix_ui_mode)"
-  [ "$mode" = "plain" ] && return 1
-  case "$mode" in
-    gum) [ "$tool" = "gum" ] || return 1 ;;
-    fzf) [ "$tool" = "fzf" ] || return 1 ;;
-    auto)
-      if [ "${PNIX_ASSUME_TTY:-0}" != "1" ]; then
-        [ -t 0 ] || [ -t 2 ] || return 1
-      fi
-      ;;
+pnix_ui_use_tool_capture() { _pnix_ui_use_tool 1 "${1:-}"; }
+
+_pnix_ui_term_dim() {
+  local dim="${1:-lines}" fallback="${2:-24}" val="" size=""
+  val="$(tput "$dim" 2> /dev/null || true)"
+  if [ -z "$val" ]; then
+    size="$(stty size 2> /dev/null < /dev/tty || true)"
+    if [ "$dim" = "lines" ]; then
+      val="${size%% *}"
+    else
+      val="${size#* }"
+    fi
+  fi
+  case "$val" in
+    '' | *[!0-9]*) val="$fallback" ;;
   esac
-  pnix_ui_tool "$tool" > /dev/null
+  printf '%s\n' "$val"
 }
 
 # Terminal line limit used to decide when markdown needs the pager.
@@ -133,19 +108,16 @@ pnix_ui_use_tool_capture() {
 # Prints PNIX_UI_MARKDOWN_LINES when set, otherwise the terminal height,
 # falling back to 24 rows when neither is available.
 _pnix_ui_markdown_line_limit() {
-  local lines="${PNIX_UI_MARKDOWN_LINES:-}" size
+  local lines="${PNIX_UI_MARKDOWN_LINES:-}"
 
-  if [ -z "$lines" ]; then
-    lines="$(tput lines 2> /dev/null || true)"
+  if [ -n "$lines" ]; then
+    case "$lines" in
+      '' | *[!0-9]*) lines=24 ;;
+    esac
+    printf '%s\n' "$lines"
+    return 0
   fi
-  if [ -z "$lines" ]; then
-    size="$(stty size 2> /dev/null < /dev/tty || true)"
-    lines="${size%% *}"
-  fi
-  case "$lines" in
-    '' | *[!0-9]*) lines=24 ;;
-  esac
-  printf '%s\n' "$lines"
+  _pnix_ui_term_dim lines 24
 }
 
 # Content width used when wrapping markdown.
@@ -153,7 +125,7 @@ _pnix_ui_markdown_line_limit() {
 # Prints PNIX_UI_MARKDOWN_WIDTH when set, otherwise the terminal width minus
 # the gum indent and pager gutter, falling back to 68 columns.
 _pnix_ui_markdown_width() {
-  local cols="${PNIX_UI_MARKDOWN_WIDTH:-}" size width
+  local cols="${PNIX_UI_MARKDOWN_WIDTH:-}" width
 
   if [ -n "$cols" ]; then
     case "$cols" in
@@ -163,14 +135,7 @@ _pnix_ui_markdown_width() {
     return 0
   fi
 
-  cols="$(tput cols 2> /dev/null || true)"
-  if [ -z "$cols" ]; then
-    size="$(stty size 2> /dev/null < /dev/tty || true)"
-    cols="${size#* }"
-  fi
-  case "$cols" in
-    '' | *[!0-9]*) cols=80 ;;
-  esac
+  cols="$(_pnix_ui_term_dim cols 80)"
   width=$((cols - 12))
   [ "$width" -ge 30 ] || width=30
   printf '%s\n' "$width"
@@ -329,11 +294,12 @@ pnix_ui_gum_height() {
       esac
       lines="${LINES:-}"
       if [ -z "$lines" ]; then
-        lines="$(tput lines 2> /dev/null || true)"
+        lines="$(_pnix_ui_term_dim lines 24)"
+      else
+        case "$lines" in
+          *[!0-9]*) lines=24 ;;
+        esac
       fi
-      case "$lines" in
-        '' | *[!0-9]*) lines=24 ;;
-      esac
       value=$((lines * pct / 100))
       [ "$value" -ge 3 ] || value=3
       ;;
@@ -369,10 +335,44 @@ _pnix_ui_gum_choose() {
   return "$rc"
 }
 
+_pnix_ui_join_lines() {
+  local out="" part
+  for part in "$@"; do
+    [ -n "$part" ] || continue
+    if [ -n "$out" ]; then
+      out="${out}"$'\n'"${part}"
+    else
+      out="$part"
+    fi
+  done
+  printf '%s' "$out"
+}
+
+# Runs _pnix_ui_gum_choose; returns 0 on selection (printed), 1 on cancel (130),
+# or 2 when gum is unavailable / failed so the caller can fall back.
+_pnix_ui_run_gum_choose() {
+  local out rc=0
+  if out="$(_pnix_ui_gum_choose "$@")"; then
+    printf '%s\n' "$out"
+    return 0
+  fi
+  rc=$?
+  [ "$rc" -eq 130 ] && return 1
+  return 2
+}
+
+_pnix_ui_run_fzf() {
+  local fzf="$1" out
+  shift
+  out="$("$fzf" "$@")" || return 1
+  [ -n "$out" ] || return 1
+  printf '%s\n' "$out"
+}
+
 pnix_ui_pick() {
   local multi=0 prompt="" query="" preview="" delimiter="" with_nth="" header="" height="" plain=0 tool=auto
   local instruction="" hint="" gum_header="" fzf_header=""
-  local line fzf out rc
+  local line fzf rc=0
   local -a lines=() args=() menu_args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -436,82 +436,46 @@ pnix_ui_pick() {
   if [ "$multi" -eq 1 ]; then
     hint="$(pnix_msg msg.ui_pick_multi_hint)"
   fi
-  gum_header="$header"
-  if [ -n "$instruction" ]; then
-    if [ -n "$hint" ] && [ -n "$gum_header" ]; then
-      gum_header="${instruction}"$'\n'"${hint}"$'\n'"${gum_header}"
-    elif [ -n "$hint" ]; then
-      gum_header="${instruction}"$'\n'"${hint}"
-    elif [ -n "$gum_header" ]; then
-      gum_header="${instruction}"$'\n'"${gum_header}"
-    else
-      gum_header="$instruction"
-    fi
-  elif [ -n "$hint" ]; then
-    if [ -n "$gum_header" ]; then
-      gum_header="${hint}"$'\n'"${gum_header}"
-    else
-      gum_header="$hint"
-    fi
-  fi
-  if [ "$plain" -eq 0 ] && [ "$tool" = "gum" ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
-    if out="$(_pnix_ui_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}")"; then
-      printf '%s\n' "$out"
-      return 0
-    else
-      rc=$?
-    fi
-    [ "$rc" -eq 130 ] && return 1
-  fi
-  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
-    && { { [ "$tool" = "auto" ] && pnix_ui_use_tool_capture fzf; } \
-      || { [ "$tool" != "auto" ] && pnix_ui_tool fzf > /dev/null; }; }; then
-    fzf="$(pnix_ui_tool fzf)" || return 1
-    args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
-    args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
-    args+=(--bind 'shift-up:preview-up' --bind 'shift-down:preview-down'
-      --bind 'shift-page-up:preview-page-up' --bind 'shift-page-down:preview-page-down')
-    # Terminals often keep Shift+arrows for scrollback; these always reach fzf.
-    args+=(--bind 'ctrl-u:preview-half-page-up' --bind 'ctrl-d:preview-half-page-down'
-      --bind 'alt-up:preview-up' --bind 'alt-down:preview-down')
-    if [ "$multi" -eq 1 ]; then
-      args+=(--multi --marker='✓ ' --pointer='▶'
-        --bind "${PNIX_UI_KEY_TOGGLE}:toggle+down"
-        --bind "${PNIX_UI_KEY_SELECT_ALL//+/-}:select-all")
-    fi
-    fzf_header="$header"
-    if [ -n "$instruction" ]; then
-      if [ -n "$fzf_header" ]; then
-        fzf_header="${instruction}"$'\n'"${fzf_header}"
-      else
-        fzf_header="$instruction"
-      fi
-    fi
-    [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
-    [ -n "$fzf_header" ] && args+=(--header "$fzf_header")
-    [ -n "$hint" ] && args+=(--border-label "$hint")
-    [ -n "$query" ] && args+=(--query "$query")
-    [ -n "$delimiter" ] && args+=(--delimiter "$delimiter")
-    [ -n "$with_nth" ] && args+=(--with-nth "$with_nth")
-    [ -n "$preview" ] && args+=(--preview "$preview" --preview-window 'right:60%:wrap' --preview-label "$(pnix_msg msg.ui_pick_preview_scroll)")
-    if out="$(printf '%s\n' "${lines[@]}" | "$fzf" "${args[@]}")"; then
+  gum_header="$(_pnix_ui_join_lines "$instruction" "$hint" "$header")"
+  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
+    if [ "$tool" = "gum" ]; then
       rc=0
-    else
-      rc=$?
+      _pnix_ui_run_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}" || rc=$?
+      [ "$rc" -eq 0 ] && return 0
+      [ "$rc" -eq 1 ] && return 1
     fi
-    [ "$rc" -eq 0 ] || return 1
-    [ -n "$out" ] || return 1
-    printf '%s\n' "$out"
-    return 0
-  fi
-  if [ "$plain" -eq 0 ] && [ "$tool" = "fzf" ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ]; then
-    if out="$(_pnix_ui_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}")"; then
-      printf '%s\n' "$out"
-      return 0
-    else
-      rc=$?
+    if { [ "$tool" = "auto" ] && pnix_ui_use_tool_capture fzf; } \
+      || { [ "$tool" != "auto" ] && pnix_ui_tool fzf > /dev/null; }; then
+      fzf="$(pnix_ui_tool fzf)" || return 1
+      args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
+      args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
+      args+=(--bind 'shift-up:preview-up' --bind 'shift-down:preview-down'
+        --bind 'shift-page-up:preview-page-up' --bind 'shift-page-down:preview-page-down')
+      # Terminals often keep Shift+arrows for scrollback; these always reach fzf.
+      args+=(--bind 'ctrl-u:preview-half-page-up' --bind 'ctrl-d:preview-half-page-down'
+        --bind 'alt-up:preview-up' --bind 'alt-down:preview-down')
+      if [ "$multi" -eq 1 ]; then
+        args+=(--multi --marker='✓ ' --pointer='▶'
+          --bind "${PNIX_UI_KEY_TOGGLE}:toggle+down"
+          --bind "${PNIX_UI_KEY_SELECT_ALL//+/-}:select-all")
+      fi
+      fzf_header="$(_pnix_ui_join_lines "$instruction" "$header")"
+      [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
+      [ -n "$fzf_header" ] && args+=(--header "$fzf_header")
+      [ -n "$hint" ] && args+=(--border-label "$hint")
+      [ -n "$query" ] && args+=(--query "$query")
+      [ -n "$delimiter" ] && args+=(--delimiter "$delimiter")
+      [ -n "$with_nth" ] && args+=(--with-nth "$with_nth")
+      [ -n "$preview" ] && args+=(--preview "$preview" --preview-window 'right:60%:wrap' --preview-label "$(pnix_msg msg.ui_pick_preview_scroll)")
+      printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}"
+      return $?
     fi
-    [ "$rc" -eq 130 ] && return 1
+    if [ "$tool" = "fzf" ]; then
+      rc=0
+      _pnix_ui_run_gum_choose "$multi" "$gum_header" "$height" "${lines[@]}" || rc=$?
+      [ "$rc" -eq 0 ] && return 0
+      [ "$rc" -eq 1 ] && return 1
+    fi
   fi
   [ "$multi" -eq 1 ] && menu_args+=(--multi)
   [ -n "$header" ] && menu_args+=(--header "$header")
@@ -522,7 +486,7 @@ pnix_ui_pick() {
 
 pnix_ui_menu() {
   local multi=0 header="" height="" plain=0 tool=gum
-  local line i item answer mode fzf out rc
+  local line i item answer mode fzf rc=0
   local -a lines=() args=() tokens=() picked=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -566,24 +530,17 @@ pnix_ui_menu() {
   [ "$mode" = "fzf" ] && tool=fzf
   if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] && [ "$mode" != "plain" ]; then
     if [ "$tool" != "fzf" ]; then
-      if out="$(_pnix_ui_gum_choose "$multi" "$header" "$height" "${lines[@]}")"; then
-        printf '%s\n' "$out"
-        return 0
-      else
-        rc=$?
-      fi
-      [ "$rc" -eq 130 ] && return 1
+      rc=0
+      _pnix_ui_run_gum_choose "$multi" "$header" "$height" "${lines[@]}" || rc=$?
+      [ "$rc" -eq 0 ] && return 0
+      [ "$rc" -eq 1 ] && return 1
     fi
     if fzf="$(pnix_ui_tool fzf)"; then
       args=(--height "${height:-$(pnix_ui_height)}" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
       [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
       [ -n "$header" ] && args+=(--header "$header")
-      if out="$(printf '%s\n' "${lines[@]}" | "$fzf" "${args[@]}")"; then
-        [ -n "$out" ] || return 1
-        printf '%s\n' "$out"
-        return 0
-      fi
-      return 1
+      printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}"
+      return $?
     fi
   fi
   i=1
@@ -802,20 +759,16 @@ pnix_ui_run() {
 }
 
 pnix_ui_spin() {
-  local title="" log="" tail="" plain=0
+  local title=""
   local -a args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --log)
-        log="${2:-}"
-        shift 2
-        ;;
-      --tail)
-        tail="${2:-}"
+      --log | --tail)
+        args+=("$1" "${2:-}")
         shift 2
         ;;
       --plain)
-        plain=1
+        args+=("$1")
         shift
         ;;
       --)
@@ -830,37 +783,5 @@ pnix_ui_spin() {
   done
   [ "$#" -gt 0 ] || return 1
   [ -n "$title" ] && args+=(--title "$title")
-  [ -n "$log" ] && args+=(--log "$log")
-  [ -n "$tail" ] && args+=(--tail "$tail")
-  [ "$plain" -eq 1 ] && args+=(--plain)
-  args+=(-- "$@")
-  pnix_ui_run "${args[@]}"
-}
-
-pnix_ui_flow_begin() {
-  pnix_ui_banner "${1:-}" "${2:-}"
-}
-
-pnix_ui_flow_select() {
-  pnix_ui_pick "$@"
-}
-
-pnix_ui_flow_action() {
-  pnix_ui_menu "$@"
-}
-
-pnix_ui_flow_confirm() {
-  pnix_ui_confirm "$@"
-}
-
-pnix_ui_flow_run() {
-  pnix_ui_spin "$@"
-}
-
-pnix_ui_flow_done() {
-  pnix_ui_ok "${1:-}"
-}
-
-pnix_ui_flow_fail() {
-  pnix_ui_err "${1:-}"
+  pnix_ui_run "${args[@]}" -- "$@"
 }

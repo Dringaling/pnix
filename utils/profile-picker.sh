@@ -281,7 +281,7 @@ pnix_pick_profiles() {
   [ -n "$header" ] && pick_args+=(--header "$header")
   pick_args+=(--preview "${PNIX_ROOT}/bin/pnix-list.sh --preview-pick {}")
 
-  if ! selected="$(printf '%s\n' "$display" | pnix_ui_flow_select "${pick_args[@]}")"; then
+  if ! selected="$(printf '%s\n' "$display" | pnix_ui_pick "${pick_args[@]}")"; then
     _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
     return 2
   fi

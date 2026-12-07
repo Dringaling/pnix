@@ -400,7 +400,7 @@ if [ -z "$CHOSEN_ACTION" ]; then
   [ "${#LOCAL_ARCHIVE_NAMES[@]}" -gt 0 ] && menu_items+=("$act_remove_unused")
   [ "${#OLD_TOKENS[@]}" -gt 0 ] && menu_items+=("$act_gc")
   menu_items+=("$act_cancel")
-  choice="$(pnix_ui_flow_action \
+  choice="$(pnix_ui_menu \
     --header "$(pnix_msg msg.list_action_header "${#PRINT_NAMES[@]}")" \
     -- "${menu_items[@]}")" || exit 0
   case "$choice" in
@@ -462,7 +462,7 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
   if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.list_reinstall_confirm "$reinstall_total")" || exit 0
   fi
   remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
@@ -489,9 +489,9 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
     fi
   done
   if [ "$fail" -eq 0 ]; then
-    pnix_ui_flow_done "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+    pnix_ui_ok "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
   else
-    pnix_ui_flow_fail "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+    pnix_ui_err "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
   fi
   for name in "${failed[@]}"; do
     log_err_t msg.search_install_failed "$name"
@@ -504,7 +504,7 @@ if [ "$CHOSEN_ACTION" = "update" ]; then
   require_names "${#CONF_NAMES[@]}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
   if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.search_install_profiles "${#CONF_NAMES[@]}")" || exit 1
   fi
   rc=0
@@ -526,7 +526,7 @@ if [ "$CHOSEN_ACTION" = "edit" ]; then
     done
     if [ "$rc" -eq 0 ] && pnix_is_interactive; then
       if [ "$ASSUME_YES" -eq 1 ] \
-        || pnix_ui_flow_confirm --default no \
+        || pnix_ui_confirm --default no \
           --prompt "$(pnix_msg msg.search_install_profiles "${#CONF_NAMES[@]}")"; then
         pnix_search_install_profiles 1 "${CONF_NAMES[@]}" || rc=$?
       fi
@@ -601,12 +601,12 @@ if [ "$ARCHIVE_LOCAL" -eq 1 ]; then
     log_info_t msg.list_archive_upstream_kept "$upstream_csv"
   fi
   if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.list_remove_unused_confirm "${#LOCAL_ARCHIVE_NAMES[@]}")" || exit 0
   fi
 else
   if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_flow_confirm --default no \
+    pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.list_remove_confirm "${#REMOVE_NAMES[@]}")" || exit 0
   fi
 fi
@@ -641,9 +641,9 @@ if [ "$ARCHIVE_LOCAL" -eq 1 ]; then
 fi
 
 if [ "$fail" -eq 0 ]; then
-  pnix_ui_flow_done "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
+  pnix_ui_ok "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
 else
-  pnix_ui_flow_fail "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
+  pnix_ui_err "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
 fi
 for name in "${failed[@]}"; do
   log_err_t msg.list_remove_failed "$name"
@@ -652,7 +652,7 @@ done
 if [ "$ok" -gt 0 ] && [ "${PNIX_SKIP_GC:-0}" != "1" ]; then
   [ "$ARCHIVE_LOCAL" -eq 1 ] && log_info_t msg.list_gc_after_unused_hint
   if [ "$ASSUME_YES" -eq 1 ] \
-    || pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.list_run_gc_confirm)"; then
+    || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.list_run_gc_confirm)"; then
     gc_bin="${PNIX_GC_BIN:-${PNIX_ROOT}/bin/pnix-gc.sh}"
     if [ -x "$gc_bin" ]; then
       "$gc_bin" || true

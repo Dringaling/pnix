@@ -87,7 +87,7 @@ case "$CMD" in
         log_err_t msg.cart_clear_needs_yes
         exit 1
       fi
-      pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.cart_clear_confirm)" || exit 0
+      pnix_ui_confirm --default no --prompt "$(pnix_msg msg.cart_clear_confirm)" || exit 0
     fi
     pnix_cart_clear_target "$file"
     ;;

@@ -206,7 +206,7 @@ if [ "$TSV" -eq 1 ]; then
   exit 0
 fi
 if [ "$SELECT" -eq 1 ]; then
-  printf '%s\n' "$ROWS" | pnix_ui_flow_select --multi \
+  printf '%s\n' "$ROWS" | pnix_ui_pick --multi \
     --header "$(pnix_msg msg.recommend_select_header)" \
     --instruction "$(pnix_msg msg.recommend_select_instruction)" || exit 0
   exit 0

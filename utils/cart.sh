@@ -345,7 +345,7 @@ pnix_cart_resume() {
   if [ ! -s "$cleaned" ]; then
     rm -f "$cleaned" "$installed_cache"
     log_info_t msg.cart_all_installed
-    if pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.cart_clear_installed)"; then
+    if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.cart_clear_installed)"; then
       pnix_cart_clear_target "$target"
     fi
     return 0
@@ -355,7 +355,7 @@ pnix_cart_resume() {
     [ -n "$name" ] && printf '  - %s\n' "$name"
   done < "$cleaned"
   while true; do
-    choice="$(pnix_ui_flow_action -- \
+    choice="$(pnix_ui_menu -- \
       "$(pnix_msg msg.cart_reuse)" \
       "$(pnix_msg msg.cart_reset)" \
       "$(pnix_msg msg.cart_details)" \
@@ -377,7 +377,7 @@ pnix_cart_resume() {
         return 0
         ;;
       "$(pnix_msg msg.cart_reset)")
-        pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.cart_reset_confirm)" || continue
+        pnix_ui_confirm --default no --prompt "$(pnix_msg msg.cart_reset_confirm)" || continue
         pnix_cart_clear_target "$target"
         rm -f "$cleaned" "$installed_cache"
         return 0

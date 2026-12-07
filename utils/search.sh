@@ -285,7 +285,7 @@ pnix_search_install_profiles() {
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
   if [ "$assume_yes" -ne 1 ]; then
-    pnix_ui_flow_confirm --default no --prompt "$(pnix_msg msg.search_install_profiles "$#")" || return 1
+    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_install_profiles "$#")" || return 1
   fi
   for name in "$@"; do
     if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$name"; then
@@ -296,9 +296,9 @@ pnix_search_install_profiles() {
     fi
   done
   if [ "$fail" -eq 0 ]; then
-    pnix_ui_flow_done "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+    pnix_ui_ok "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
   else
-    pnix_ui_flow_fail "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
+    pnix_ui_err "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
   fi
   for name in "${failed[@]}"; do
     log_err_t msg.search_install_failed "$name"
@@ -384,13 +384,13 @@ pnix_search_pick_interactive() {
   if [ "$show_banner" -eq 1 ]; then
     count="$(printf '%s\n' "$merged" | wc -l | tr -d ' ')"
     sources="$(printf '%s\n' "$merged" | cut -f1 | sed 's/+.*//' | sort -u | paste -sd, -)"
-    pnix_ui_flow_begin "$title" \
+    pnix_ui_banner "$title" \
       "$(pnix_msg msg.ui_banner_subtitle "$query" "$count" "$sources")"
   fi
   picker="$(pnix_search_choose_picker)" || return 2
   [ -n "$picker" ] || return 2
   display="$(pnix_search_pick_rows < "$PNIX_SEARCH_ROWS_FILE")"
-  selected="$(printf '%s\n' "$display" | pnix_ui_flow_select --multi --tool "$picker" \
+  selected="$(printf '%s\n' "$display" | pnix_ui_pick --multi --tool "$picker" \
     --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
     --header "$(pnix_msg msg.search_header)" \
     --preview "${PNIX_ROOT}/bin/pnix-search.sh --preview-pick {}")" || return 2

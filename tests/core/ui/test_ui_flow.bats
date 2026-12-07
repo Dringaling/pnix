@@ -81,12 +81,12 @@ teardown() {
 @test "flow: helpers run in banner, select, action, confirm, run, result order" {
 	run bash -c '
 		source "$1/utils/common.sh"
-		pnix_ui_flow_begin "pnix-search" "pdf"
-		printf "a\nb\n" | pnix_ui_flow_select --tool gum
-		pnix_ui_flow_action -- one two
-		pnix_ui_flow_confirm --default no --prompt "Proceed?"
-		pnix_ui_flow_run "Working" -- sh -c "true"
-		pnix_ui_flow_done "Finished"
+		pnix_ui_banner "pnix-search" "pdf"
+		printf "a\nb\n" | pnix_ui_pick --tool gum
+		pnix_ui_menu -- one two
+		pnix_ui_confirm --default no --prompt "Proceed?"
+		pnix_ui_spin "Working" -- sh -c "true"
+		pnix_ui_ok "Finished"
 	' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "$(cut -d' ' -f1 "$MOCK_GUM_LOG" | paste -sd, -)" = "style,choose,choose,confirm,spin,style" ]
@@ -94,25 +94,25 @@ teardown() {
 
 @test "flow: cancelling select returns failure" {
 	export MOCK_GUM_CHOOSE_MODE=cancel
-	run bash -c 'source "$1/utils/common.sh"; printf "a\n" | pnix_ui_flow_select --tool gum' _ "$PNIX_ROOT"
+	run bash -c 'source "$1/utils/common.sh"; printf "a\n" | pnix_ui_pick --tool gum' _ "$PNIX_ROOT"
 	[ "$status" -eq 1 ]
 }
 
 @test "flow: refusing confirm returns failure" {
 	export MOCK_GUM_CONFIRM_RC=1
-	run pnix_ui_flow_confirm --default no --prompt "Proceed?"
+	run pnix_ui_confirm --default no --prompt "Proceed?"
 	[ "$status" -eq 1 ]
 }
 
 @test "flow: a failing run keeps the status and prints the log" {
-	run bash -c 'source "$1/utils/common.sh"; pnix_ui_flow_run "Working" -- sh -c "echo boom; exit 3"' _ "$PNIX_ROOT"
+	run bash -c 'source "$1/utils/common.sh"; pnix_ui_spin "Working" -- sh -c "echo boom; exit 3"' _ "$PNIX_ROOT"
 	[ "$status" -eq 3 ]
 	[[ "$output" == *"boom"* ]]
 	[[ "$output" == *"Full log"* ]]
 }
 
 @test "flow: plain mode prints text and never calls gum" {
-	run bash -c 'source "$1/utils/common.sh"; export PNIX_UI=plain; pnix_ui_flow_begin "pnix-search" "sub"; pnix_ui_flow_done "done"' _ "$PNIX_ROOT"
+	run bash -c 'source "$1/utils/common.sh"; export PNIX_UI=plain; pnix_ui_banner "pnix-search" "sub"; pnix_ui_ok "done"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "${lines[0]}" = "pnix-search: sub" ]
 	[ "${lines[1]}" = "[OK] done" ]
@@ -121,7 +121,7 @@ teardown() {
 
 @test "flow: missing gum falls back to text" {
 	unset PNIX_GUM_BIN
-	run bash -c 'source "$1/utils/common.sh"; pnix_ui_flow_begin "pnix-search" "sub"; pnix_ui_flow_fail "bad"' _ "$PNIX_ROOT"
+	run bash -c 'source "$1/utils/common.sh"; pnix_ui_banner "pnix-search" "sub"; pnix_ui_err "bad"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "${lines[0]}" = "pnix-search: sub" ]
 	[ "${lines[1]}" = "[ERROR] bad" ]
@@ -129,7 +129,7 @@ teardown() {
 
 @test "flow: action works without gum and fzf" {
 	unset PNIX_GUM_BIN PNIX_FZF_BIN
-	run --separate-stderr bash -c 'source "$1/utils/common.sh"; printf "1\n" | pnix_ui_flow_action -- a b' _ "$PNIX_ROOT"
+	run --separate-stderr bash -c 'source "$1/utils/common.sh"; printf "1\n" | pnix_ui_menu -- a b' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
 }
