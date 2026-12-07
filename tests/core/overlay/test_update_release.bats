@@ -117,6 +117,7 @@ teardown() {
 @test "update-release: version_cmp compares SemVer numerically" {
 	run bash -c '
 		source "$PNIX_ROOT/utils/common.sh"
+		source "$PNIX_ROOT/utils/update-release.sh"
 		pnix_release_version_cmp 0.1.0 0.2.0; r1=$?
 		pnix_release_version_cmp 0.1.9 0.1.10; r2=$?
 		pnix_release_version_cmp 0.2.0 0.2.0; r3=$?
@@ -255,7 +256,7 @@ teardown() {
 	export PNIX_SELF_UPDATE_CHECK=1
 	export PNIX_SELF_UPDATE_PROMPT=0
 	export PNIX_NO_PROMPT=1
-	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"0.1.0 -> 0.2.0"* ]]
 	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
@@ -267,7 +268,7 @@ teardown() {
 	export PNIX_NO_PROMPT=1
 	mkdir -p "$XDG_CACHE_HOME/pnix"
 	date +%s >"$XDG_CACHE_HOME/pnix/update-check"
-	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
@@ -277,7 +278,7 @@ teardown() {
 	export PNIX_SELF_UPDATE_PROMPT=0
 	export PNIX_NO_PROMPT=1
 	export PNIX_RELEASE_API_URL="file://${BATS_TEST_TMPDIR}/does-not-exist.json"
-	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run env PNIX_GIT_BIN=/nonexistent bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
 }

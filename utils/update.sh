@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/update.sh - self-update helpers for pnix-cores and pnix-profiles.
 
+[ -n "${_PNIX_UPDATE_LOADED:-}" ] && return 0
+_PNIX_UPDATE_LOADED=1
+
 pnix_self_update_cache_dir() {
   printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/pnix"
 }
@@ -182,9 +185,14 @@ pnix_self_update_autocheck() {
     mode[$key]="none"
     if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "${dir[$key]}"; then
       mode[$key]="git"
-    elif [ ! -e "${dir[$key]}/.git" ] && pnix_release_is_tarball "${dir[$key]}"; then
-      mode[$key]="release"
-      has_rel=1
+    elif [ ! -e "${dir[$key]}/.git" ] && [ -r "${dir[$key]}/MANIFEST" ]; then
+      # Lazy-load release helpers only when a tarball MANIFEST is present.
+      # shellcheck source=update-release.sh
+      . "${BASH_SOURCE[0]%/*}/update-release.sh"
+      if pnix_release_is_tarball "${dir[$key]}"; then
+        mode[$key]="release"
+        has_rel=1
+      fi
     fi
   done
 

@@ -11,6 +11,8 @@ export PNIX_ROOT
 # shellcheck source=../utils/bootstrap.sh
 . "${PNIX_ROOT}/utils/bootstrap.sh"
 pnix_bootstrap_frontend
+# shellcheck source=../utils/update-release.sh
+. "${PNIX_ROOT}/utils/update-release.sh"
 # shellcheck source=../utils/profile.sh
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/contribute.sh

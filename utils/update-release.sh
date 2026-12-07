@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/update-release.sh - release-tarball self-update helpers for pnix.
 
+[ -n "${_PNIX_UPDATE_RELEASE_LOADED:-}" ] && return 0
+_PNIX_UPDATE_RELEASE_LOADED=1
+
 pnix_release_manifest_get() {
   local dir="${1:-}" key="${2:-}" file line k v
   [ -n "$dir" ] && [ -n "$key" ] || return 1

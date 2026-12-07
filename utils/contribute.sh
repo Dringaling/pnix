@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/contribute.sh - helpers for pnix-contribute.
 
+# shellcheck source=update.sh
+. "${BASH_SOURCE[0]%/*}/update.sh"
+
 pnix_contribute_gh() {
   printf '%s\n' "${PNIX_GH_BIN:-gh}"
 }

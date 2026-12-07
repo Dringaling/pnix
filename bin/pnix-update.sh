@@ -17,6 +17,8 @@ export PNIX_ROOT
 # shellcheck source=../utils/bootstrap.sh
 . "${PNIX_ROOT}/utils/bootstrap.sh"
 pnix_bootstrap_frontend
+# shellcheck source=../utils/update-release.sh
+. "${PNIX_ROOT}/utils/update-release.sh"
 
 pnix_header_show "$@"
 pnix_require_nonroot || exit 1

@@ -13,6 +13,8 @@ pnix_bootstrap_frontend() {
   . "${PNIX_ROOT}/utils/detect.sh"
   # shellcheck source=common.sh
   . "${PNIX_ROOT}/utils/common.sh"
+  # shellcheck source=update.sh
+  . "${PNIX_ROOT}/utils/update.sh"
   pnix_detect_env
   pnix_trap_errors
 }

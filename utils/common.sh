@@ -13,10 +13,6 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/cli.sh"
 # shellcheck source=header.sh
 . "${_pnix_common_dir}/header.sh"
-# shellcheck source=update-release.sh
-. "${_pnix_common_dir}/update-release.sh"
-# shellcheck source=update.sh
-. "${_pnix_common_dir}/update.sh"
 # shellcheck source=workspace.sh
 . "${_pnix_common_dir}/workspace.sh"
 # shellcheck source=state.sh

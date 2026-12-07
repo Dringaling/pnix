@@ -206,7 +206,7 @@ teardown() {
 @test "update: autocheck is disabled by config" {
 	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
 	export PNIX_SELF_UPDATE_CHECK=0
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[ ! -e "$XDG_CACHE_HOME/pnix/update-check" ]
 }
@@ -217,7 +217,7 @@ teardown() {
 	export PNIX_SELF_UPDATE_PROMPT=0
 	export PNIX_NO_PROMPT=1
 	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Updates available"* ]]
 	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
@@ -230,7 +230,7 @@ teardown() {
 	mkdir -p "$XDG_CACHE_HOME/pnix"
 	date +%s >"$XDG_CACHE_HOME/pnix/update-check"
 	advance_remote "$BATS_TEST_TMPDIR/cores.git" "$BATS_TEST_TMPDIR/corework" update-marker.txt new
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Updates available"* ]]
 }
@@ -242,7 +242,7 @@ teardown() {
 	export PNIX_NO_PROMPT=1
 	unset GIT_TERMINAL_PROMPT GIT_ASKPASS GIT_SSH_COMMAND
 	write_git_mock
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'prompt=0'
 	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'askpass= '
@@ -258,7 +258,7 @@ teardown() {
 	export GIT_SSH_COMMAND="ssh -i custom"
 	unset GIT_TERMINAL_PROMPT GIT_ASKPASS
 	write_git_mock
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'ssh=ssh -i custom'
 	! grep 'argv=-C .* fetch ' "$GIT_LOG" | grep -q 'BatchMode'
@@ -271,7 +271,7 @@ teardown() {
 	export PNIX_NO_PROMPT=1
 	export GIT_FETCH_STATUS=1
 	write_git_mock
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Username for"* ]]
 	[ -f "$XDG_CACHE_HOME/pnix/update-check" ]
@@ -284,9 +284,9 @@ teardown() {
 	export PNIX_NO_PROMPT=1
 	export GIT_FETCH_STATUS=1
 	write_git_mock
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	: >"$GIT_LOG"
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[ ! -s "$GIT_LOG" ]
 }
@@ -295,7 +295,7 @@ teardown() {
 	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
 	export PNIX_SELF_UPDATE_CHECK=0
 	write_git_mock
-	run bash -c '. "$PNIX_ROOT/utils/common.sh"; pnix_self_update_autocheck'
+	run bash -c '. "$PNIX_ROOT/utils/common.sh"; . "$PNIX_ROOT/utils/update.sh"; pnix_self_update_autocheck'
 	[ "$status" -eq 0 ]
 	[ ! -s "$GIT_LOG" ]
 }
