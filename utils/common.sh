@@ -904,6 +904,28 @@ pnix_profile_link() {
   ln -sfn "$(pnix_profile_symlink_rel "$target")" "$entry"
 }
 
+# Move a non-symlink profile entry from profiles/ into cached_profiles/<stem>/.
+# Prints the destination directory on success.
+# Returns 2 when cached_profiles/<stem> already exists, or 1 on error.
+# Usage: pnix_profile_normalize_entry <src> [cached_dir]
+pnix_profile_normalize_entry() {
+  local src="${1:-}" cached_dir="${2:-}" stem dest
+  [ -e "$src" ] && [ ! -L "$src" ] || return 1
+  [ -n "$cached_dir" ] || cached_dir="$(pnix_local_cached_dir)" || return 1
+  stem="$(pnix_conf_stem "$src")" || return 1
+  dest="${cached_dir}/${stem}"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    return 2
+  fi
+  if [ -d "$src" ]; then
+    mv "$src" "$dest" || return 1
+  else
+    mkdir -p "$dest" || return 1
+    mv "$src" "${dest}/${stem}.conf" || return 1
+  fi
+  printf '%s\n' "$dest"
+}
+
 # Print the .conf path for a profiles/cached entry (directory or flat file).
 # Returns 1 when the entry is missing or a broken symlink.
 pnix_entry_conf() {

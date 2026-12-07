@@ -102,32 +102,25 @@ declare -A INSTALLED_TOK=() INSTALLED_MULTI=() INSTALLED_ALL=()
 
 # Collect installed own/legacy pnix packages (A, F, B, E; always excludes C/D).
 collect_installed_profiles() {
-  local cur_tok pkg name tok status
+  local cur_tok i name tok
   cur_tok="${EXPLICIT_TOKEN:-$(pnix_token 2> /dev/null || true)}"
+  # Uses pnix_ownership_inventory instead of pnix-list.sh --installed --pkg-names.
+  pnix_ownership_inventory "" "$cur_tok"
 
-  if [ -n "$cur_tok" ]; then
-    while IFS= read -r pkg; do
-      [ -n "$pkg" ] || continue
-      case "$pkg" in
-        "pnix-${cur_tok}-"*)
-          name="${pkg#"pnix-${cur_tok}-"}"
-          [ -n "$name" ] || continue
-          INSTALLED_TOK["$name"]="$cur_tok"
-          INSTALLED_ALL["$name"]=1
-          ;;
-      esac
-    done < <(PNIX_TOKEN="$cur_tok" "$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)
-  fi
+  for i in "${!PNIX_INV_AF_PROFS[@]}"; do
+    name="${PNIX_INV_AF_PROFS[$i]}"
+    tok="${PNIX_INV_AF_TOKS[$i]}"
+    [ -n "$name" ] && [ -n "$tok" ] && [ "$tok" != "-" ] || continue
+    INSTALLED_TOK["$name"]="$tok"
+    INSTALLED_ALL["$name"]=1
+  done
 
   [ -z "$EXPLICIT_TOKEN" ] || return 0
 
-  while IFS=$'\t' read -r _ status _ name tok _ _ _ _ _ _ _; do
-    [ -n "$name" ] || continue
-    case "$status" in
-      old-token | legacy-token) ;;
-      *) continue ;;
-    esac
-    [ -n "$tok" ] && [ "$tok" != "-" ] || continue
+  for i in "${!PNIX_INV_BE_PROFS[@]}"; do
+    name="${PNIX_INV_BE_PROFS[$i]}"
+    tok="${PNIX_INV_BE_TOKS[$i]}"
+    [ -n "$name" ] && [ -n "$tok" ] && [ "$tok" != "-" ] || continue
     # Current-token packages (A/F) take priority over B/E sharing the same name.
     if [ -n "${INSTALLED_TOK[$name]:-}" ] && [ "${INSTALLED_TOK[$name]}" = "$cur_tok" ]; then
       continue
@@ -141,29 +134,26 @@ collect_installed_profiles() {
         *) INSTALLED_MULTI["$name"]="${INSTALLED_MULTI[$name]:-${INSTALLED_TOK[$name]}} $tok" ;;
       esac
     fi
-  done < <(pnix_list_unified_rows "$PNIX_DISTRO" "available" "0" "" "installed" 2> /dev/null || true)
+  done
 }
 
 # Print installed snapshot names that fail validation.
 broken_snapshot_names() {
-  local root dir
+  local root dir name
   root="$(pnix_state_distro_dir 2> /dev/null || true)/installed"
   [ -d "$root" ] || return 0
   for dir in "$root"/*; do
     [ -d "$dir" ] || continue
-    pnix_snapshot_validate "$dir" > /dev/null 2>&1 || basename "$dir"
+    name="$(basename "$dir")"
+    [ "$(pnix_snapshot_status "$name")" = "valid" ] || printf '%s\n' "$name"
   done
 }
 
 # Print installed profile names whose snapshot is missing or invalid.
 invalid_installed_names() {
-  local name installed
+  local name
   for name in "${!INSTALLED_ALL[@]}"; do
-    installed="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
-    if [ -z "$installed" ] || [ ! -d "$installed" ] \
-      || ! pnix_snapshot_validate "$installed" > /dev/null 2>&1; then
-      printf '%s\n' "$name"
-    fi
+    [ "$(pnix_snapshot_status "$name")" = "valid" ] || printf '%s\n' "$name"
   done
 }
 
@@ -250,9 +240,9 @@ report_missing_definition() {
 
 # Rebuild one snapshot from the current profile definition.
 recover_one() {
-  local name="$1" conf installed broken_root pkg pkg_tok
+  local name="$1" conf installed pkg pkg_tok
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
-  if [ -d "$installed" ] && pnix_snapshot_validate "$installed" > /dev/null 2>&1; then
+  if [ "$(pnix_snapshot_status "$name")" = "valid" ]; then
     log_info_t msg.recover_skip_valid "$name"
     return 0
   fi
@@ -295,11 +285,8 @@ recover_one() {
     fi
   fi
   if [ -d "$installed" ]; then
-    broken_root="$(pnix_snapshot_broken_root)" || return 1
-    mkdir -p "$broken_root" || return 1
-    chmod -R u+w "$installed" 2> /dev/null || true
-    mv "$installed" "${broken_root}/${name}.$(date +%s)" || return 1
-    log_info_t msg.recover_quarantined "$name" "$broken_root"
+    pnix_snapshot_quarantine "$name" > /dev/null || return 1
+    log_info_t msg.recover_quarantined "$name" "$(pnix_snapshot_broken_root)"
   fi
   pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1 || {
     log_err_t msg.snapshot_failed "$name"

@@ -96,6 +96,76 @@ pnix_pkg_classify_case() {
   fi
 }
 
+# Classify all installed pnix packages into ownership buckets A/F, B/E, and C/D.
+# Reuses pnix_pkg_classify_case over pnix_list_installed_tsv.
+# Usage: pnix_ownership_inventory [target_name] [cur_tok] [cur_uid]
+# Populates PNIX_INV_{AF,BE,CD}_{PKGS,PROFS,TOKS}.
+pnix_ownership_inventory() {
+  local target_name="${1:-}" cur_tok="${2:-}" cur_uid="${3:-}"
+  local ipkg iprof itok ist p_prof p_tok pkg_case
+  PNIX_INV_AF_PKGS=()
+  PNIX_INV_AF_PROFS=()
+  PNIX_INV_AF_TOKS=()
+  PNIX_INV_BE_PKGS=()
+  PNIX_INV_BE_PROFS=()
+  PNIX_INV_BE_TOKS=()
+  PNIX_INV_CD_PKGS=()
+  PNIX_INV_CD_PROFS=()
+  PNIX_INV_CD_TOKS=()
+
+  if ! declare -F pnix_list_installed_tsv > /dev/null 2>&1; then
+    if [ -n "${PNIX_ROOT:-}" ] && [ -f "${PNIX_ROOT}/utils/list.sh" ]; then
+      # shellcheck source=./list.sh
+      . "${PNIX_ROOT}/utils/list.sh"
+    else
+      return 1
+    fi
+  fi
+
+  if [ -z "$cur_tok" ] && [ "$#" -lt 2 ]; then
+    cur_tok="$(pnix_token 2> /dev/null || true)"
+  fi
+  if [ -z "$cur_uid" ]; then
+    cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+  fi
+
+  while IFS=$'\t' read -r ipkg iprof itok _ _ ist; do
+    [ -n "$ipkg" ] && [ -n "$ist" ] || continue
+    p_prof="$iprof"
+    if [ -z "$p_prof" ] || [ "$p_prof" = "-" ]; then
+      p_prof="$(pnix_pkg_profile_from_name "$ipkg" 2> /dev/null || true)"
+    fi
+    [ -n "$p_prof" ] || continue
+    if [ -n "$target_name" ] && [ "$p_prof" != "$target_name" ]; then
+      continue
+    fi
+    p_tok="$itok"
+    if [ -z "$p_tok" ] || [ "$p_tok" = "-" ]; then
+      p_tok="$(pnix_pkg_token_from_name "$ipkg" 2> /dev/null || true)"
+    fi
+    [ -n "$p_tok" ] || p_tok="-"
+
+    pkg_case="$(pnix_pkg_classify_case "$ipkg" "$cur_tok" "$cur_uid" 2> /dev/null || true)"
+    case "$pkg_case" in
+      A | F)
+        PNIX_INV_AF_PKGS+=("$ipkg")
+        PNIX_INV_AF_PROFS+=("$p_prof")
+        PNIX_INV_AF_TOKS+=("$p_tok")
+        ;;
+      B | E)
+        PNIX_INV_BE_PKGS+=("$ipkg")
+        PNIX_INV_BE_PROFS+=("$p_prof")
+        PNIX_INV_BE_TOKS+=("$p_tok")
+        ;;
+      C | D)
+        PNIX_INV_CD_PKGS+=("$ipkg")
+        PNIX_INV_CD_PROFS+=("$p_prof")
+        PNIX_INV_CD_TOKS+=("$p_tok")
+        ;;
+    esac
+  done < <(pnix_list_installed_tsv || true)
+}
+
 # Log the localized backend-native root command hint (falling back to neutral).
 _pnix_log_other_user_native_hint() {
   local pkg="${1:-}" key

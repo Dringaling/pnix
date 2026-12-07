@@ -177,6 +177,48 @@ pnix_snapshot_validate() {
   return 0
 }
 
+# Print the status of an installed snapshot:
+#   missing, token-mismatch, valid, struct-ok, or corrupted.
+# Usage: pnix_snapshot_status <name> [tok] [allow_struct]
+pnix_snapshot_status() {
+  local name="${1:-}" tok="${2:-}" allow_struct="${3:-0}" dir snap_tok
+  dir="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
+  if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+    printf 'missing\n'
+    return 0
+  fi
+  if [ -n "$tok" ]; then
+    snap_tok="$(pnix_snapshot_meta "$dir" TOKEN 2> /dev/null || true)"
+    if [ -n "$snap_tok" ] && [ "$snap_tok" != "$tok" ]; then
+      printf 'token-mismatch\n'
+      return 0
+    fi
+  fi
+  if pnix_snapshot_validate "$dir" > /dev/null 2>&1; then
+    printf 'valid\n'
+  elif [ "$allow_struct" = "1" ] \
+    && pnix_snapshot_validate_structure "$dir" > /dev/null 2>&1; then
+    printf 'struct-ok\n'
+  else
+    printf 'corrupted\n'
+  fi
+}
+
+# Move a broken installed snapshot into broken/<name>.<timestamp>.
+# Usage: pnix_snapshot_quarantine <name>
+pnix_snapshot_quarantine() {
+  local name="${1:-}" installed broken_root dest
+  [ -n "$name" ] || return 1
+  installed="$(pnix_snapshot_installed_dir "$name")" || return 1
+  [ -d "$installed" ] || return 0
+  broken_root="$(pnix_snapshot_broken_root)" || return 1
+  mkdir -p "$broken_root" || return 1
+  chmod -R u+w "$installed" 2> /dev/null || true
+  dest="${broken_root}/${name}.$(date +%s)"
+  mv "$installed" "$dest" || return 1
+  printf '%s\n' "$dest"
+}
+
 # Print the OWNED_PATHS declared by the snapshot's conf.
 pnix_snapshot_owned_paths() {
   local dir="${1:-}" stem

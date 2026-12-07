@@ -162,21 +162,21 @@ if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
   for real in "${REAL_ENTRIES[@]}"; do
     stem="$(pnix_conf_stem "$real")"
     dest="${CACHED_DIR}/${stem}"
-    if [ -e "$dest" ] || [ -L "$dest" ]; then
+    if [ "$DRY_RUN" = true ]; then
+      if [ -e "$dest" ] || [ -L "$dest" ]; then
+        log_warn_t msg.skipping_already_present_in "${stem}" "${CACHED_DIR}" "${real}"
+      else
+        pnix_msg msg.dry_run_would_move_into_and "${stem}" "${dest}"
+      fi
+      continue
+    fi
+    rc=0
+    dest="$(pnix_profile_normalize_entry "$real" "$CACHED_DIR")" || rc=$?
+    if [ "$rc" -eq 2 ]; then
       log_warn_t msg.skipping_already_present_in "${stem}" "${CACHED_DIR}" "${real}"
       continue
-    fi
-    if [ "$DRY_RUN" = true ]; then
-      pnix_msg msg.dry_run_would_move_into_and "${stem}" "${dest}"
+    elif [ "$rc" -ne 0 ]; then
       continue
-    fi
-    mkdir -p "$dest"
-    if [ -d "$real" ]; then
-      # A real directory: merge its conf/hooks into the cached profile dir.
-      cp -a "$real"/. "$dest"/
-      rm -rf "$real"
-    else
-      mv "$real" "${dest}/${stem}.conf"
     fi
     pnix_profile_link "$stem" "$dest"
     pnix_msg msg.normalized_symlink "${stem}" "$dest"
@@ -242,36 +242,26 @@ fi
 MANAGED_FOREIGN_LIST=""
 if [ "$FORCE" = true ] || [ -n "$TARGET_TOKEN" ]; then
   CUR_UID_NOW="$(pnix_current_uid 2> /dev/null || true)"
-  declare -A _GC_CUR_AF_PROFILES=() _GC_BE_BY_PKG=() _GC_MANAGED_MAP=()
-  while IFS=$'\t' read -r _ipkg _iprof _itok _iuid _ _; do
-    [ -n "$_ipkg" ] && [ -n "$_itok" ] && [ "$_itok" != "-" ] || continue
-    pnix_uid_is_other_user "$_iuid" "$CUR_UID_NOW" && continue
-    _p_name="${_iprof:--}"
-    if [ "$_p_name" = "-" ]; then
-      _p_name="$(pnix_pkg_profile_from_name "$_ipkg" 2> /dev/null || true)"
-    fi
-    [ -n "$_p_name" ] || continue
-    if [ "$_itok" = "$PNIX_TOKEN" ]; then
-      _GC_CUR_AF_PROFILES["$_p_name"]=1
-    else
-      _GC_BE_BY_PKG["$_ipkg"]="${_p_name}"$'\t'"${_itok}"
-    fi
-  done < <(pnix_list_installed_tsv || true)
+  pnix_ownership_inventory "" "$PNIX_TOKEN" "$CUR_UID_NOW"
+  declare -A _GC_CUR_AF_PROFILES=() _GC_MANAGED_MAP=()
+  for _p_name in "${PNIX_INV_AF_PROFS[@]}"; do
+    [ -n "$_p_name" ] && _GC_CUR_AF_PROFILES["$_p_name"]=1
+  done
 
-  for _bepkg in "${!_GC_BE_BY_PKG[@]}"; do
-    IFS=$'\t' read -r _beprof _betok <<< "${_GC_BE_BY_PKG[$_bepkg]}"
+  for _i in "${!PNIX_INV_BE_PKGS[@]}"; do
+    _bepkg="${PNIX_INV_BE_PKGS[$_i]}"
+    _beprof="${PNIX_INV_BE_PROFS[$_i]}"
+    _betok="${PNIX_INV_BE_TOKS[$_i]}"
+    [ "$_betok" != "-" ] || continue
     [ -z "$TARGET_TOKEN" ] || [ "$_betok" = "$TARGET_TOKEN" ] || continue
     _has_af="${_GC_CUR_AF_PROFILES[$_beprof]:-}"
-    _snap_dir="${SNAPSHOT_INSTALLED_ROOT}/${_beprof}"
-    if [ -n "${SNAPSHOT_INSTALLED_ROOT}" ] && [ -d "$_snap_dir" ]; then
-      _snap_tok="$(pnix_snapshot_meta "$_snap_dir" TOKEN 2> /dev/null || true)"
-      if pnix_snapshot_validate "$_snap_dir" > /dev/null 2>&1 && [ "$_snap_tok" = "$_betok" ]; then
-        _GC_MANAGED_MAP["$_bepkg"]=1
-        continue
-      elif [ -z "$_has_af" ] && { [ "$_snap_tok" = "$_betok" ] || [ -z "$_snap_tok" ]; }; then
-        _GC_MANAGED_MAP["$_bepkg"]=1
-        continue
-      fi
+    _snap_st="$(pnix_snapshot_status "$_beprof" "$_betok")"
+    if [ "$_snap_st" = "valid" ]; then
+      _GC_MANAGED_MAP["$_bepkg"]=1
+      continue
+    elif [ -z "$_has_af" ] && [ "$_snap_st" != "missing" ] && [ "$_snap_st" != "token-mismatch" ]; then
+      _GC_MANAGED_MAP["$_bepkg"]=1
+      continue
     fi
     if [ -z "$_has_af" ] && { [ -e "${PROFILES_DIR}/${_beprof}" ] || [ -L "${PROFILES_DIR}/${_beprof}" ]; }; then
       _GC_MANAGED_MAP["$_bepkg"]=1
@@ -286,8 +276,7 @@ fi
 # Clean up snapshots that no longer match an owned installed, enabled profile.
 pnix_gc_snapshots() {
   local root installed_root staging_root broken_root name dir pkg token
-  local enabled definition installed_list cur_uid
-  local _row_pkg _row_uid
+  local enabled definition cur_uid _row_pkg
   local -A owned_installed=()
   local -a remove_args=()
   root="$(pnix_state_distro_dir)" || return 0
@@ -295,26 +284,20 @@ pnix_gc_snapshots() {
   staging_root="${root}/staging"
   broken_root="${root}/broken"
   cur_uid="$(pnix_current_uid 2> /dev/null || true)"
-  installed_list="$("$PNIX_ROOT/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)"
-  while IFS= read -r _row_pkg; do
+  # Uses pnix_ownership_inventory instead of pnix-list.sh --installed --pkg-names.
+  pnix_ownership_inventory "" "" "$cur_uid"
+  for _row_pkg in "${PNIX_INV_AF_PKGS[@]}" "${PNIX_INV_BE_PKGS[@]}"; do
     [ -n "$_row_pkg" ] && owned_installed["$_row_pkg"]=1
-  done <<< "$installed_list"
-  while IFS=$'\t' read -r _row_pkg _ _ _row_uid _ _; do
-    [ -n "$_row_pkg" ] || continue
-    pnix_uid_is_other_user "$_row_uid" "$cur_uid" && continue
-    owned_installed["$_row_pkg"]=1
-  done < <(pnix_list_installed_tsv || true)
+  done
 
   if [ -d "$installed_root" ]; then
     for dir in "$installed_root"/*; do
       [ -d "$dir" ] || continue
       name="$(basename "$dir")"
-      if ! pnix_snapshot_validate "$dir"; then
+      if [ "$(pnix_snapshot_status "$name")" != "valid" ]; then
         pnix_msg msg.gc_snapshot_invalid "$name"
         if [ "$PRUNE" = true ] && [ "$DRY_RUN" != true ]; then
-          mkdir -p "$broken_root" || continue
-          chmod -R u+w "$dir" 2> /dev/null || true
-          mv "$dir" "${broken_root}/${name}.$(date +%s)" 2> /dev/null || true
+          pnix_snapshot_quarantine "$name" > /dev/null 2>&1 || true
         fi
         continue
       fi

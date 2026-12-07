@@ -257,11 +257,14 @@ import_profile() {
   # any extra files survive and profiles/ keeps only symlinks. A name collision
   # with cached_profiles/ is reported instead of overwritten.
   if [ "$move_source" -eq 1 ] && [ "$src_dir" = "${PROFILES_DIR}/${stem}" ] && [ ! -L "$src_dir" ]; then
-    if [ -e "$dir" ] || [ -L "$dir" ]; then
+    local rc=0
+    pnix_profile_normalize_entry "$src_dir" "$CACHED_DIR" > /dev/null || rc=$?
+    if [ "$rc" -eq 2 ]; then
       log_err_t msg.cached_profile_already_exists_at_with "$stem" "$dir"
       return 1
+    elif [ "$rc" -ne 0 ]; then
+      return 1
     fi
-    mv "$src_dir" "$dir" || return 1
     IMPORTED_DIR="$dir"
     IMPORTED_CONF="${dir}/${stem}.conf"
     IMPORTED_HOOKS=""
@@ -518,12 +521,13 @@ install_one() {
     [ -n "$check_name" ] || check_name="$stem"
     check_pkg="$(pnix_pkg_name "$check_name" "$cur_tok" 2> /dev/null || true)"
     if [ -n "$check_pkg" ] && pnix_pkg_is_other_user "$check_pkg"; then
-      while IFS=$'\t' read -r inst_pkg _; do
+      pnix_ownership_inventory "$check_name" "$cur_tok"
+      for inst_pkg in "${PNIX_INV_CD_PKGS[@]}"; do
         if [ "$inst_pkg" = "$check_pkg" ]; then
           pnix_log_case_d_conflict "$check_name" "$check_pkg" "$cur_tok"
           return 1
         fi
-      done < <(pnix_list_installed_tsv || true)
+      done
     fi
   fi
 

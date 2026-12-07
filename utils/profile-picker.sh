@@ -34,7 +34,7 @@ _pnix_pick_installed_names() {
 # Rows with a matching valid snapshot appear first; missing-snapshot rows are
 # sorted last so the user clearly distinguishes them before confirming removal.
 _pnix_pick_installed_remove_rows() {
-  local src status name tok snap_dir snap_tok has_snap group badge count=0
+  local src status name tok has_snap group badge count=0
   local -a raw_rows=()
 
   while IFS=$'\t' read -r src status _ name tok _ _ _ _ _ _ _; do
@@ -44,13 +44,8 @@ _pnix_pick_installed_remove_rows() {
       *) continue ;;
     esac
     has_snap=0
-    snap_dir="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
-    if [ -n "$snap_dir" ] && [ -d "$snap_dir" ] \
-      && pnix_snapshot_validate "$snap_dir" > /dev/null 2>&1; then
-      snap_tok="$(pnix_snapshot_meta "$snap_dir" TOKEN 2> /dev/null || true)"
-      if [ "$snap_tok" = "$tok" ]; then
-        has_snap=1
-      fi
+    if [ "$(pnix_snapshot_status "$name" "$tok")" = "valid" ]; then
+      has_snap=1
     fi
     if [ "$has_snap" -eq 1 ]; then
       group=0
