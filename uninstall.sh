@@ -61,28 +61,9 @@ Options:
 EOF
 }
 
-_interactive() {
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    return 1
-  fi
-  if [ "${PNIX_ASSUME_TTY:-0}" = "1" ]; then
-    return 0
-  fi
-  [ -t 0 ]
-}
-
-_confirm_default_no() {
-  local prompt="$1" ans
-  if pnix_ui_enabled; then
-    pnix_ui_confirm --default no --prompt "$prompt"
-    return $?
-  fi
-  printf '\n[?] %s [y/N] ' "$prompt"
-  read -r ans || ans=""
-  case "$ans" in
-    y | Y | yes | YES) return 0 ;;
-    *) return 1 ;;
-  esac
+_join_csv() {
+  local IFS=','
+  printf '%s' "$*"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -233,16 +214,10 @@ _inspect_installed_state
 _print_package_guidance() {
   local pkg_csv miss_csv foreign_csv
   if [ "${#INSTALLED_PROFILES[@]}" -gt 0 ]; then
-    pkg_csv="$(
-      IFS=', '
-      printf '%s' "${INSTALLED_PROFILES[*]}"
-    )"
+    pkg_csv="$(_join_csv "${INSTALLED_PROFILES[@]}")"
     log_warn_t msg.uninstall_found_packages "${#INSTALLED_PROFILES[@]}" "$pkg_csv"
     if [ "$STATE_STATUS" = "missing_snapshot" ]; then
-      miss_csv="$(
-        IFS=', '
-        printf '%s' "${MISSING_SNAPSHOTS[*]}"
-      )"
+      miss_csv="$(_join_csv "${MISSING_SNAPSHOTS[@]}")"
       log_warn_t msg.uninstall_missing_snapshots "${#MISSING_SNAPSHOTS[@]}" "$miss_csv"
       pnix_msg msg.uninstall_guide_1a_header
       pnix_msg msg.uninstall_guide_1a_step1
@@ -256,10 +231,7 @@ _print_package_guidance() {
     fi
   fi
   if [ "${#FOREIGN_BE_PACKAGES[@]}" -gt 0 ]; then
-    foreign_csv="$(
-      IFS=', '
-      printf '%s' "${FOREIGN_BE_PACKAGES[*]}"
-    )"
+    foreign_csv="$(_join_csv "${FOREIGN_BE_PACKAGES[@]}")"
     log_warn_t msg.uninstall_found_foreign_packages "${#FOREIGN_BE_PACKAGES[@]}" "$foreign_csv"
     pnix_msg msg.uninstall_guide_be_header
     pnix_msg msg.uninstall_guide_be_step1
@@ -273,25 +245,12 @@ _prompt_package_action() {
   opt2="$(pnix_msg msg.uninstall_menu_opt2)"
   opt3="$(pnix_msg msg.uninstall_menu_opt3)"
 
-  if pnix_ui_enabled; then
-    selected="$(pnix_ui_menu --header "$(pnix_msg msg.uninstall_menu_header)" -- "$opt1" "$opt2" "$opt3" || true)"
-    case "$selected" in
-      "$opt2") choice="2" ;;
-      "$opt3") choice="3" ;;
-      *) choice="1" ;;
-    esac
-  else
-    printf '\n==> %s\n' "$(pnix_msg msg.uninstall_menu_header)"
-    printf '  1) %s\n' "$opt1"
-    printf '  2) %s\n' "$opt2"
-    printf '  3) %s\n' "$opt3"
-    printf '[Enter = 1, 1/2/3]: '
-    read -r choice || choice=""
-    case "$choice" in
-      2 | 3) ;;
-      *) choice="1" ;;
-    esac
-  fi
+  selected="$(pnix_ui_menu --header "$(pnix_msg msg.uninstall_menu_header)" -- "$opt1" "$opt2" "$opt3" || true)"
+  case "$selected" in
+    "$opt2") choice="2" ;;
+    "$opt3") choice="3" ;;
+    *) choice="1" ;;
+  esac
 
   case "$choice" in
     1)
@@ -303,7 +262,7 @@ _prompt_package_action() {
       ;;
     3)
       log_warn_t msg.uninstall_purge_warn "$USER_STATE_DIR" "$USER_CONFIG_DIR"
-      if _confirm_default_no "$(pnix_msg msg.uninstall_purge_confirm_again)"; then
+      if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.uninstall_purge_confirm_again)"; then
         PURGE_DATA=1
       else
         log_info_t msg.uninstall_purge_downgraded
@@ -318,7 +277,7 @@ _prompt_package_action() {
 # ------------------------------------------------------------------------------
 if [ "$STATE_STATUS" != "clean" ]; then
   _print_package_guidance
-  if _interactive && [ "$PURGE_GIVEN" -eq 0 ]; then
+  if pnix_is_interactive && [ "$PURGE_GIVEN" -eq 0 ]; then
     _prompt_package_action
   elif [ "$PURGE_DATA" -eq 1 ] && [ "$ASSUME_YES" -ne 1 ]; then
     log_err_t msg.uninstall_purge_needs_yes
@@ -334,8 +293,8 @@ if [ -d "$FONT_DIR" ]; then
     remove) REMOVE_FONTS=1 ;;
     keep) REMOVE_FONTS=0 ;;
     *)
-      if _interactive; then
-        if _confirm_default_no "$(pnix_msg msg.uninstall_fonts_prompt "$FONT_DIR")"; then
+      if pnix_is_interactive; then
+        if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.uninstall_fonts_prompt "$FONT_DIR")"; then
           REMOVE_FONTS=1
         fi
       fi
@@ -350,23 +309,18 @@ _list_custom_local_profiles() {
     [ -n "$entry" ] && found+=("$entry")
   done < <(find "${root}/cached_profiles" -mindepth 2 -maxdepth 2 -type d -printf '%f\n' 2> /dev/null | LC_ALL=C sort)
   if [ "${#found[@]}" -gt 0 ]; then
-    local csv
-    csv="$(
-      IFS=', '
-      printf '%s' "${found[*]}"
-    )"
-    log_warn_t msg.uninstall_custom_profiles_warn "${root}/cached_profiles" "$csv"
+    log_warn_t msg.uninstall_custom_profiles_warn "${root}/cached_profiles" "$(_join_csv "${found[@]}")"
   fi
 }
 
-if [ "$STATE_STATUS" = "clean" ] && [ "$PURGE_GIVEN" -eq 0 ] && _interactive; then
+if [ "$STATE_STATUS" = "clean" ] && [ "$PURGE_GIVEN" -eq 0 ] && pnix_is_interactive; then
   if [ -e "$USER_CONFIG_DIR" ] || [ -L "$USER_LOCAL_DIR" ] \
     || [ -e "$USER_STATE_DIR" ] || [ -e "$USER_CACHE_DIR" ]; then
     _list_custom_local_profiles
     if [ -L "$USER_LOCAL_DIR" ]; then
       log_info_t msg.uninstall_local_symlink_note "$USER_LOCAL_DIR"
     fi
-    if _confirm_default_no "$(pnix_msg msg.uninstall_purge_data_prompt "$USER_CONFIG_DIR" "$USER_STATE_DIR" "$USER_CACHE_DIR")"; then
+    if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.uninstall_purge_data_prompt "$USER_CONFIG_DIR" "$USER_STATE_DIR" "$USER_CACHE_DIR")"; then
       PURGE_DATA=1
     fi
   fi
@@ -389,39 +343,36 @@ _remove_links() {
     targets+=("${bindir}/pnix-${s}")
   done
   for target in "${targets[@]}"; do
+    local can_remove=0
     if [ -L "$target" ]; then
       resolved="$(readlink -f "$target" 2> /dev/null || true)"
       case "$resolved" in
         "$REPO_DIR"/bin/pnix-*.sh | "$REPO_DIR"/bin/pnix.sh | \
           "$INSTALL_CORES"/bin/pnix-*.sh | "$INSTALL_CORES"/bin/pnix.sh)
-          rm -f "$target"
-          log_info_t msg.uninstall_removed "$target"
-          removed=1
+          can_remove=1
           ;;
         *)
           if [ -n "$real_install_cores" ] \
             && { [ "$resolved" = "${real_install_cores}/bin/pnix.sh" ] \
               || [[ "$resolved" == "${real_install_cores}"/bin/pnix-*.sh ]]; }; then
-            rm -f "$target"
-            log_info_t msg.uninstall_removed "$target"
-            removed=1
+            can_remove=1
           elif [ "$FORCE" -eq 1 ]; then
-            rm -f "$target"
-            log_info_t msg.uninstall_removed "$target"
-            removed=1
-          else
-            log_warn_t msg.uninstall_skipped_foreign "$target"
+            can_remove=1
           fi
           ;;
       esac
     elif [ -e "$target" ]; then
-      if [ "$FORCE" -eq 1 ]; then
-        rm -f "$target"
-        log_info_t msg.uninstall_removed "$target"
-        removed=1
-      else
-        log_warn_t msg.uninstall_skipped_foreign "$target"
-      fi
+      [ "$FORCE" -eq 1 ] && can_remove=1
+    else
+      continue
+    fi
+
+    if [ "$can_remove" -eq 1 ]; then
+      rm -f "$target"
+      log_info_t msg.uninstall_removed "$target"
+      removed=1
+    else
+      log_warn_t msg.uninstall_skipped_foreign "$target"
     fi
   done
   if [ "$removed" -eq 0 ]; then
@@ -468,7 +419,7 @@ if [ "$PURGE_DATA" -eq 1 ]; then
   log_info_t msg.uninstall_purged_data
 else
   log_info_t msg.uninstall_kept_data "$USER_CONFIG_DIR" "$USER_STATE_DIR"
-  if ! _interactive; then
+  if ! pnix_is_interactive; then
     log_info_t msg.uninstall_non_tty_hints
   fi
 fi

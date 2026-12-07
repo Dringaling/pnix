@@ -63,16 +63,6 @@ Options:
 EOF
 }
 
-_interactive() {
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    return 1
-  fi
-  if [ "${PNIX_ASSUME_TTY:-0}" = "1" ]; then
-    return 0
-  fi
-  [ -t 0 ]
-}
-
 _expand_tilde() {
   local raw="${1:-}"
   # shellcheck disable=SC2088 # intentional literal tilde prefix match
@@ -229,7 +219,7 @@ _resolve_profiles_source() {
   done
 
   log_warn_t msg.install_profiles_missing "${REPO_DIR}/pnix-profiles" "${REPO_DIR}/../pnix-profiles"
-  if ! _interactive; then
+  if ! pnix_is_interactive; then
     return 0
   fi
 
@@ -305,7 +295,7 @@ fi
 
 if [ "$IN_PLACE" -eq 0 ]; then
   if [ -z "$INSTALL_MODE" ]; then
-    if _interactive; then
+    if pnix_is_interactive; then
       _prompt_mode
     else
       INSTALL_MODE="copy"
@@ -376,7 +366,7 @@ _setup_local_dir() {
 
   if [ -n "$LOCAL_DIR_ARG" ]; then
     chosen="$LOCAL_DIR_ARG"
-  elif [ ! -e "$default_local" ] && [ ! -L "$default_local" ] && _interactive; then
+  elif [ ! -e "$default_local" ] && [ ! -L "$default_local" ] && pnix_is_interactive; then
     printf '\n[?] %s ' "$(pnix_msg msg.install_local_prompt "$default_local")"
     read -r chosen || chosen=""
   fi
@@ -432,7 +422,7 @@ else
 fi
 
 _install_bundled_fonts() {
-  local font_dest ans
+  local font_dest
   local -a bundled_fonts=() font_args=()
   shopt -s nullglob
   bundled_fonts=("${ACTIVE_CORES}/vendor/fonts"/*.ttf "${ACTIVE_CORES}/vendor/fonts"/*.otf)
@@ -453,20 +443,15 @@ _install_bundled_fonts() {
       ;;
   esac
 
-  if ! _interactive; then
+  if ! pnix_is_interactive; then
     return 0
   fi
 
-  printf '\n[?] %s [y/N] ' "$(pnix_msg msg.install_fonts_prompt "$font_dest")"
-  read -r ans || ans=""
-  case "$ans" in
-    y | Y | yes | YES)
-      PNIX_ROOT="$ACTIVE_CORES" bash "${ACTIVE_CORES}/scripts/install-fonts.sh" "${font_args[@]}"
-      ;;
-    *)
-      log_info_t msg.install_fonts_skipped
-      ;;
-  esac
+  if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.install_fonts_prompt "$font_dest")"; then
+    PNIX_ROOT="$ACTIVE_CORES" bash "${ACTIVE_CORES}/scripts/install-fonts.sh" "${font_args[@]}"
+  else
+    log_info_t msg.install_fonts_skipped
+  fi
 }
 
 _install_bundled_fonts

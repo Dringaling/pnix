@@ -21,7 +21,6 @@ LANG_OVERRIDE=""
 EDITOR_OVERRIDE=""
 LANG_GIVEN=0
 EDITOR_GIVEN=0
-ASSUME_TTY="${PNIX_ASSUME_TTY:-0}"
 
 usage() {
   cat << 'EOF'
@@ -67,7 +66,7 @@ while [ "$#" -gt 0 ]; do
       exit 0
       ;;
     -n | --no-prompt)
-      PNIX_NO_PROMPT=1
+      export PNIX_NO_PROMPT=1
       shift
       ;;
     -h | --help)
@@ -83,16 +82,6 @@ while [ "$#" -gt 0 ]; do
 done
 
 pnix_config_ensure
-
-_interactive() {
-  if [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    return 1
-  fi
-  if [ "$ASSUME_TTY" = "1" ]; then
-    return 0
-  fi
-  [ -t 0 ]
-}
 
 _valid_lang_code() {
   [[ "${1:-}" =~ ^[A-Za-z]{2,3}([_-][A-Za-z0-9]+)?$ ]]
@@ -139,39 +128,62 @@ set_editor() {
   log_info_t msg.pnix_editor "${choice:-auto}"
 }
 
-prompt_language() {
-  local code label current choice i=0
-  local -a codes=() labels=()
-  current="$(_current_lang)"
+_PROMPT_VAL=""
 
-  printf '\n==> Display language / Ngôn ngữ hiển thị\n'
-  while IFS='|' read -r code label; do
-    i=$((i + 1))
-    codes+=("$code")
-    labels+=("$label")
-    printf '  %2d) %s (%s)\n' "$i" "$label" "$code"
-  done < <(pnix_languages)
-  printf 'Current: %s. Enter keeps it, or type a code.\n> ' "$current"
+# Print a numbered menu, read user input, and resolve numeric indices against
+# the provided values. Sets _PROMPT_VAL and returns 0 when a selection is made;
+# returns 1 when the user presses Enter or enters an out-of-range number.
+_prompt_numbered_choice() {
+  local header="$1" prompt_line="$2" current="$3" count="$4"
+  shift 4
+  local -a displays=("${@:1:count}")
+  local -a values=("${@:count+1:count}")
+  local i choice
+
+  printf '\n==> %s\n' "$header"
+  for ((i = 0; i < count; i++)); do
+    printf '  %2d) %s\n' "$((i + 1))" "${displays[$i]}"
+  done
+  printf '%s\n> ' "$prompt_line"
   read -r choice || choice=""
-  [ -n "$choice" ] || return 0
+  [ -n "$choice" ] || return 1
 
   case "$choice" in
     *[!0-9]*)
-      set_language "$choice" || true
+      _PROMPT_VAL="$choice"
+      return 0
       ;;
     *)
-      if [ "$choice" -ge 1 ] && [ "$choice" -le "${#codes[@]}" ]; then
-        set_language "${codes[$((choice - 1))]}" || true
-      else
-        log_warn_t msg.invalid_choice_keeping "$choice" "$current"
+      if [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ]; then
+        _PROMPT_VAL="${values[$((choice - 1))]}"
+        return 0
       fi
+      log_warn_t msg.invalid_choice_keeping "$choice" "$current"
+      return 1
       ;;
   esac
 }
 
+prompt_language() {
+  local code label current
+  local -a codes=() displays=()
+  current="$(_current_lang)"
+
+  while IFS='|' read -r code label; do
+    codes+=("$code")
+    displays+=("${label} (${code})")
+  done < <(pnix_languages)
+
+  _prompt_numbered_choice \
+    "Display language / Ngôn ngữ hiển thị" \
+    "Current: ${current}. Enter keeps it, or type a code." \
+    "$current" "${#codes[@]}" "${displays[@]}" "${codes[@]}" || return 0
+  set_language "$_PROMPT_VAL" || true
+}
+
 prompt_editor() {
-  local cmd label note current choice selection bundled i=0
-  local -a values=() labels=() notes=()
+  local cmd label note current bundled i
+  local -a values=() labels=() notes=() displays=()
   current="$(_current_editor)"
   bundled="$(pnix_bundled_micro || true)"
 
@@ -191,33 +203,17 @@ prompt_editor() {
   labels+=("Auto: micro, nano or vi")
   notes+=("config stays empty")
 
-  printf '\n==> Default editor for pnix-edit / Editor mặc định\n'
-  i=0
-  for label in "${labels[@]}"; do
-    i=$((i + 1))
-    printf '  %2d) %s - %s\n' "$i" "$label" "${notes[$((i - 1))]}"
+  for ((i = 0; i < ${#labels[@]}; i++)); do
+    displays+=("${labels[$i]} - ${notes[$i]}")
   done
-  printf 'Current: %s. Enter keeps it.\n> ' "$current"
-  read -r choice || choice=""
-  [ -n "$choice" ] || return 0
-
-  case "$choice" in
-    a | A | auto)
-      selection=""
-      ;;
-    *[!0-9]*)
-      selection="$choice"
-      ;;
-    *)
-      if [ "$choice" -ge 1 ] && [ "$choice" -le "${#values[@]}" ]; then
-        selection="${values[$((choice - 1))]}"
-      else
-        log_warn_t msg.invalid_choice_keeping "$choice" "$current"
-        return 0
-      fi
-      ;;
+  _prompt_numbered_choice \
+    "Default editor for pnix-edit / Editor mặc định" \
+    "Current: ${current}. Enter keeps it." \
+    "$current" "${#values[@]}" "${displays[@]}" "${values[@]}" || return 0
+  case "$_PROMPT_VAL" in
+    a | A | auto) _PROMPT_VAL="" ;;
   esac
-  set_editor "$selection" || true
+  set_editor "$_PROMPT_VAL" || true
 }
 
 handled=0
@@ -231,7 +227,7 @@ if [ "$EDITOR_GIVEN" -eq 1 ]; then
 fi
 
 if [ "$handled" -eq 0 ]; then
-  if _interactive; then
+  if pnix_is_interactive; then
     prompt_language
     prompt_editor
   else

@@ -294,64 +294,95 @@ case "$cmd" in
     ;;
   check)
     [ "${#POSITIONAL[@]}" -eq 0 ] || die msg.tool.unknown_command "${POSITIONAL[0]}"
-    declare -A seen=() placeholder=()
     mapfile -t langs < <(language_dirs)
     [ "${#langs[@]}" -gt 0 ] || die msg.tool.no_languages
-    total_keys=0
-    for dir in "${langs[@]}"; do
-      lang="$(basename "$dir")"
-      while IFS= read -r file; do
-        [ -f "$file" ] || continue
-        line_no=0
-        # shellcheck disable=SC2094
-        while IFS= read -r line || [ -n "$line" ]; do
-          line_no=$((line_no + 1))
-          case "$line" in
-            '' | '#'*) continue ;;
-          esac
-          case "$line" in
-            *'|'*) ;;
-            *) die msg.tool.check_malformed "$file" "$line_no" ;;
-          esac
-          key="${line%%|*}"
-          text="${line#*|}"
-          valid_key "$key" || die msg.tool.check_malformed "$file" "$line_no"
-          if [ -n "${seen["$lang|$key"]:-}" ]; then
-            die msg.tool.check_duplicate "$key" "$lang"
-          fi
-          seen["$lang|$key"]=1
-          count=0
-          left="$text"
-          while [[ "$left" == *'%s'* ]]; do
-            count=$((count + 1))
-            left="${left#*%s}"
-          done
-          placeholder["$lang|$key"]="$count"
-        done < "$file"
-      done < <(lang_log_files "$dir")
-    done
     reference="en"
     [ -d "$(catalog_root)/en" ] || reference="$(basename "${langs[0]}")"
-    for entry in "${!seen[@]}"; do
-      lang="${entry%%|*}"
-      key="${entry#*|}"
-      [ "$lang" = "$reference" ] || continue
-      total_keys=$((total_keys + 1))
-      for dir in "${langs[@]}"; do
-        other="$(basename "$dir")"
-        [ "$other" = "$reference" ] && continue
-        [ -n "${seen["$other|$key"]:-}" ] || die msg.tool.check_missing "$key" "$other"
-        [ "${placeholder["$other|$key"]}" = "${placeholder["$reference|$key"]}" ] \
-          || die msg.tool.check_placeholder "$key" "$reference ${placeholder["$reference|$key"]} != $other ${placeholder["$other|$key"]}"
-      done
+    lang_csv=""
+    log_files=()
+    for dir in "${langs[@]}"; do
+      lang="$(basename "$dir")"
+      lang_csv="${lang_csv:+${lang_csv},}${lang}"
+      while IFS= read -r file; do
+        [ -f "$file" ] && log_files+=("$file")
+      done < <(lang_log_files "$dir")
     done
-    # Keys that exist only outside the reference language.
-    for entry in "${!seen[@]}"; do
-      lang="${entry%%|*}"
-      key="${entry#*|}"
-      [ "$lang" = "$reference" ] && continue
-      [ -n "${seen["$reference|$key"]:-}" ] || die msg.tool.check_extra "$key" "$lang"
-    done
+    [ "${#log_files[@]}" -gt 0 ] || log_files=(/dev/null)
+    awk_out="$(
+      awk -v root="$(catalog_root)/" -v ref="$reference" -v lang_csv="$lang_csv" '
+        BEGIN {
+          n_langs = split(lang_csv, langs, ",")
+          root_len = length(root)
+          had_err = 0
+        }
+        FNR == 1 {
+          rel = substr(FILENAME, root_len + 1)
+          slash = index(rel, "/")
+          lang = (slash > 0) ? substr(rel, 1, slash - 1) : ""
+        }
+        $0 == "" || $0 ~ /^#/ { next }
+        {
+          bar = index($0, "|")
+          if (bar == 0) {
+            printf "ERR\tmsg.tool.check_malformed\t%s\t%d\n", FILENAME, FNR
+            had_err = 1
+            exit 1
+          }
+          key = substr($0, 1, bar - 1)
+          text = substr($0, bar + 1)
+          if (key !~ /^msg\.[a-z0-9][a-z0-9_.-]*$/) {
+            printf "ERR\tmsg.tool.check_malformed\t%s\t%d\n", FILENAME, FNR
+            had_err = 1
+            exit 1
+          }
+          if ((lang SUBSEP key) in seen) {
+            printf "ERR\tmsg.tool.check_duplicate\t%s\t%s\n", key, lang
+            had_err = 1
+            exit 1
+          }
+          seen[lang, key] = 1
+          if (lang == ref) {
+            ref_keys[++n_ref] = key
+          } else {
+            other_langs[++n_other] = lang
+            other_keys[n_other] = key
+          }
+          placeholder[lang, key] = gsub(/%s/, "&", text)
+        }
+        END {
+          if (had_err) exit 1
+          for (i = 1; i <= n_ref; i++) {
+            key = ref_keys[i]
+            for (j = 1; j <= n_langs; j++) {
+              other = langs[j]
+              if (other == ref) continue
+              if (!((other, key) in seen)) {
+                printf "ERR\tmsg.tool.check_missing\t%s\t%s\n", key, other
+                exit 1
+              }
+              if (placeholder[other, key] != placeholder[ref, key]) {
+                printf "ERR\tmsg.tool.check_placeholder\t%s\t%s %d != %s %d\n", \
+                  key, ref, placeholder[ref, key], other, placeholder[other, key]
+                exit 1
+              }
+            }
+          }
+          for (i = 1; i <= n_other; i++) {
+            if (!((ref, other_keys[i]) in seen)) {
+              printf "ERR\tmsg.tool.check_extra\t%s\t%s\n", other_keys[i], other_langs[i]
+              exit 1
+            }
+          }
+          printf "OK\t%d\n", n_ref + 0
+        }
+      ' "${log_files[@]}"
+    )" || true
+    IFS=$'\t' read -r check_status check_a1 check_a2 check_a3 <<< "$awk_out"
+    if [ "$check_status" = "ERR" ]; then
+      die "$check_a1" "$check_a2" "$check_a3"
+    fi
+    [ "$check_status" = "OK" ] || exit 1
+    total_keys="${check_a1:-0}"
     # Reject stray *.help files left under bin/ or drivers/.
     for stray_root in "${PNIX_ROOT}/bin" "${PNIX_ROOT}/drivers"; do
       [ -d "$stray_root" ] || continue

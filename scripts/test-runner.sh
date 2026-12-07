@@ -9,6 +9,8 @@ export PNIX_ROOT
 
 # shellcheck source=../utils/detect.sh
 . "$PNIX_ROOT/utils/detect.sh"
+# shellcheck source=../utils/common.sh
+. "$PNIX_ROOT/utils/common.sh"
 
 TESTS_DIR="${PNIX_TESTS_DIR:-$PNIX_ROOT/tests}"
 CORE_DIR="${TESTS_DIR}/core"
@@ -20,34 +22,21 @@ SUPPORTED_DISTROS=(void debian ubuntu mint linuxmint antix arch artix)
 
 BATS_BIN="${PNIX_BATS_BIN:-bats}"
 DRY_RUN="${PNIX_TEST_RUNNER_DRY:-0}"
+_NG_STACK=()
 
-_resolve_profiles_root() {
-  local cand data_home
-  if [ -n "${PNIX_PROFILES_ROOT:-}" ]; then
-    printf '%s\n' "$PNIX_PROFILES_ROOT"
-    return 0
-  fi
-  data_home="${XDG_DATA_HOME:-}"
-  if [ -z "$data_home" ] && [ -n "${HOME:-}" ]; then
-    data_home="${HOME}/.local/share"
-  fi
-  for cand in \
-    "$PNIX_ROOT" \
-    "$PNIX_ROOT/pnix-profiles" \
-    "$PNIX_ROOT/../pnix-profiles" \
-    "${data_home:+${data_home}/pnix/pnix-profiles}"; do
-    [ -n "$cand" ] || continue
-    if [ -d "$cand/profiles" ] || [ -d "$cand/cached_profiles" ] || [ -d "$cand/templates" ]; then
-      (cd "$cand" && pwd -P)
-      return 0
-    fi
-  done
-  printf '%s\n' "$PNIX_ROOT"
+PROFILES_ROOT="$PNIX_PROFILES_ROOT"
+LOCAL_PROFILES_ROOT="${PNIX_LOCAL_PROFILES_ROOT:-${XDG_CONFIG_HOME:-${HOME:-}/.config}/pnix/local}"
+
+_nullglob_push() {
+  _NG_STACK+=("$(shopt -q nullglob && printf 1 || printf 0)")
+  shopt -s nullglob
 }
 
-PROFILES_ROOT="$(_resolve_profiles_root)"
-export PNIX_PROFILES_ROOT
-LOCAL_PROFILES_ROOT="${PNIX_LOCAL_PROFILES_ROOT:-${XDG_CONFIG_HOME:-${HOME:-}/.config}/pnix/local}"
+_nullglob_pop() {
+  local prev="${_NG_STACK[-1]:-0}"
+  unset '_NG_STACK[-1]'
+  [ "$prev" -eq 1 ] || shopt -u nullglob
+}
 
 _print_core_help() {
   printf 'Available core groups: %s\n' "${CORE_GROUPS[*]}" >&2
@@ -170,7 +159,7 @@ _resolve_core_target() {
     fi
   fi
 
-  shopt -s nullglob
+  _nullglob_push
   for cand in \
     "$CORE_DIR"/*/"$target" \
     "$CORE_DIR"/*/"${target}.bats" \
@@ -178,7 +167,7 @@ _resolve_core_target() {
     [ -f "$cand" ] || continue
     matches+=("$cand")
   done
-  shopt -u nullglob
+  _nullglob_pop
 
   if [ "${#matches[@]}" -eq 0 ]; then
     return 1
@@ -197,20 +186,19 @@ _is_valid_driver() {
 }
 
 _distro_has_profiles_data() {
-  local distro="$1" base had_ng=0
+  local distro="$1" base
   local -a roots=("$PROFILES_ROOT" "$PROFILES_ROOT/local" "$LOCAL_PROFILES_ROOT")
   [ -f "$PROFILES_ROOT/catalog/${distro}-catalog.tsv" ] && return 0
-  shopt -q nullglob && had_ng=1
-  shopt -s nullglob
+  _nullglob_push
   for base in "${roots[@]}"; do
     [ -n "$base" ] || continue
     local -a hits=("$base/cached_profiles/$distro"/* "$base/profiles/$distro"/*)
     if [ "${#hits[@]}" -gt 0 ]; then
-      [ "$had_ng" -eq 1 ] || shopt -u nullglob
+      _nullglob_pop
       return 0
     fi
   done
-  [ "$had_ng" -eq 1 ] || shopt -u nullglob
+  _nullglob_pop
   return 1
 }
 
@@ -227,12 +215,11 @@ _is_supported_distro() {
 }
 
 _distro_has_bats() {
-  local distro="$1" had_ng=0
+  local distro="$1"
   [ -d "$PROFILES_TEST_DIR/$distro" ] || return 1
-  shopt -q nullglob && had_ng=1
-  shopt -s nullglob
+  _nullglob_push
   local -a files=("$PROFILES_TEST_DIR/$distro"/*/*.bats "$PROFILES_TEST_DIR/$distro"/*.bats)
-  [ "$had_ng" -eq 1 ] || shopt -u nullglob
+  _nullglob_pop
   [ "${#files[@]}" -gt 0 ]
 }
 
@@ -300,38 +287,60 @@ cmd_core() {
   _run_bats -r "${resolved[@]}"
 }
 
-_resolve_driver_targets() {
+_resolve_targets() {
+  local kind="$1" tok d env_val=""
+  shift
   local -a raw=()
-  local tok d
-  local -A seen_drv_map=()
+  local -A seen_map=()
+
+  if [ "$kind" = "driver" ]; then
+    env_val="${DRIVER:-}"
+  else
+    env_val="${DISTRO:-}"
+  fi
 
   if [ "$#" -gt 0 ]; then
     raw=("$@")
   elif [ "${ALL:-0}" = "1" ]; then
     raw=("all")
-  elif [ -n "${DRIVER:-}" ]; then
-    read -r -a raw <<< "$DRIVER"
+  elif [ -n "$env_val" ]; then
+    read -r -a raw <<< "$env_val"
   else
-    raw=("$(_detect_host_env driver)") || return 1
+    raw=("$(_detect_host_env "$kind")") || return 1
   fi
 
   for tok in "${raw[@]}"; do
     if [ "$tok" = "all" ]; then
-      for d in "${VALID_DRIVERS[@]}"; do
-        if [ -z "${seen_drv_map[$d]:-}" ]; then
-          seen_drv_map["$d"]=1
-          printf '%s\n' "$d"
-        fi
-      done
-    elif _is_valid_driver "$tok"; then
-      if [ -z "${seen_drv_map[$tok]:-}" ]; then
-        seen_drv_map["$tok"]=1
-        printf '%s\n' "$tok"
+      if [ "$kind" = "driver" ]; then
+        for d in "${VALID_DRIVERS[@]}"; do
+          if [ -z "${seen_map[$d]:-}" ]; then
+            seen_map["$d"]=1
+            printf '%s\n' "$d"
+          fi
+        done
+        continue
       fi
-    else
-      printf 'Error: unknown driver "%s".\n' "$tok" >&2
-      _print_driver_help
+      printf 'all\n'
+      return 0
+    fi
+
+    if [ "$kind" = "driver" ]; then
+      if ! _is_valid_driver "$tok"; then
+        printf 'Error: unknown driver "%s".\n' "$tok" >&2
+        _print_driver_help
+        return 1
+      fi
+    elif ! _is_supported_distro "$tok"; then
+      printf 'Error: unknown distro "%s".\n' "$tok" >&2
+      _list_tested_distros
+      printf 'Supported distros: %s\n' "${SUPPORTED_DISTROS[*]}" >&2
+      printf 'Run full profile validation with: make test-profiles all\n' >&2
       return 1
+    fi
+
+    if [ -z "${seen_map[$tok]:-}" ]; then
+      seen_map["$tok"]=1
+      printf '%s\n' "$tok"
     fi
   done
 }
@@ -339,7 +348,7 @@ _resolve_driver_targets() {
 cmd_drivers() {
   local drv resolved_out
   local -a dirs=()
-  resolved_out="$(_resolve_driver_targets "$@")" || return 1
+  resolved_out="$(_resolve_targets driver "$@")" || return 1
   while IFS= read -r drv; do
     [ -n "$drv" ] || continue
     if [ ! -d "$DRIVERS_DIR/$drv" ]; then
@@ -376,45 +385,11 @@ cmd_driver() {
   cmd_drivers "${raw[@]}"
 }
 
-_resolve_distro_targets() {
-  local -a raw=()
-  local tok
-  local -A seen_distro_map=()
-
-  if [ "$#" -gt 0 ]; then
-    raw=("$@")
-  elif [ "${ALL:-0}" = "1" ]; then
-    raw=("all")
-  elif [ -n "${DISTRO:-}" ]; then
-    read -r -a raw <<< "$DISTRO"
-  else
-    raw=("$(_detect_host_env distro)") || return 1
-  fi
-
-  for tok in "${raw[@]}"; do
-    if [ "$tok" = "all" ]; then
-      printf 'all\n'
-      return 0
-    fi
-    if ! _is_supported_distro "$tok"; then
-      printf 'Error: unknown distro "%s".\n' "$tok" >&2
-      _list_tested_distros
-      printf 'Supported distros: %s\n' "${SUPPORTED_DISTROS[*]}" >&2
-      printf 'Run full profile validation with: make test-profiles all\n' >&2
-      return 1
-    fi
-    if [ -z "${seen_distro_map[$tok]:-}" ]; then
-      seen_distro_map["$tok"]=1
-      printf '%s\n' "$tok"
-    fi
-  done
-}
-
 cmd_profiles() {
   local d resolved_out
   local -a targets=() bats_dirs=()
 
-  resolved_out="$(_resolve_distro_targets "$@")" || return 1
+  resolved_out="$(_resolve_targets distro "$@")" || return 1
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     targets+=("$d")
@@ -513,9 +488,9 @@ cmd_profile() {
       name="$arg"
     fi
 
-    shopt -s nullglob
+    _nullglob_push
     local -a files=("$PROFILES_TEST_DIR/$distro/$name"/*.bats)
-    shopt -u nullglob
+    _nullglob_pop
     if [ "${#files[@]}" -gt 0 ]; then
       for file in "${files[@]}"; do
         suites+=("$file")
