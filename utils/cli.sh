@@ -80,3 +80,32 @@ pnix_cli_collect_packages() {
   fi
   return 0
 }
+
+# Parse --token <HEX> or --token=<HEX> and validate the token value.
+# Usage: pnix_cli_parse_token <out_var> <shift_var> <needs_msg> <bad_msg> <arg1> [arg2]
+pnix_cli_parse_token() {
+  local out_name="${1:-}" shift_name="${2:-}" needs_msg="${3:-}" bad_msg="${4:-}"
+  local arg1="${5:-}" arg2="${6:-}" val="" shift_n=1
+  case "$arg1" in
+    --token)
+      if [ "$#" -lt 6 ]; then
+        log_err_t "$needs_msg"
+        return 1
+      fi
+      val="$arg2"
+      shift_n=2
+      ;;
+    --token=*)
+      val="${arg1#--token=}"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  if ! pnix_token_is_valid "$val"; then
+    log_err_t "$bad_msg" "$val"
+    return 1
+  fi
+  printf -v "$out_name" '%s' "$val"
+  printf -v "$shift_name" '%s' "$shift_n"
+}

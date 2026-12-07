@@ -5,15 +5,7 @@
 # under the user's XDG fonts directory.
 set -Eeuo pipefail
 
-if [ -z "${PNIX_ROOT:-}" ]; then
-  SOURCE="${BASH_SOURCE[0]}"
-  while [ -L "$SOURCE" ]; do
-    DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-    SOURCE="$(readlink "$SOURCE")"
-    [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-  done
-  PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
-fi
+PNIX_ROOT="${PNIX_ROOT:-$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)}"
 export PNIX_ROOT
 
 # shellcheck source=../utils/common.sh

@@ -4,28 +4,18 @@
 # scripts/catalog-check.sh - Validate pnix catalog data files.
 set -Eeuo pipefail
 
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
-# shellcheck source=../utils/detect.sh
-. "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../utils/common.sh
-. "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/bootstrap.sh
+. "${PNIX_ROOT}/utils/bootstrap.sh"
+pnix_bootstrap_frontend
 # shellcheck source=../utils/catalog.sh
 . "${PNIX_ROOT}/utils/catalog.sh"
 # shellcheck source=../utils/keyword.sh
 . "${PNIX_ROOT}/utils/keyword.sh"
 # shellcheck source=../utils/recommend.sh
 . "${PNIX_ROOT}/utils/recommend.sh"
-
-pnix_detect_env
-pnix_trap_errors
 
 usage() {
   cat << 'HELP'

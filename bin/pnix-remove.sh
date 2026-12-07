@@ -6,22 +6,15 @@ set -Eeuo pipefail
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT (resolve symlinks)
 # ------------------------------------------------------------------------------
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
-# shellcheck source=../utils/detect.sh
-. "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../utils/common.sh
-. "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/bootstrap.sh
+. "${PNIX_ROOT}/utils/bootstrap.sh"
+pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
 # shellcheck source=../utils/profile-picker.sh
@@ -30,19 +23,9 @@ export PNIX_ROOT
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
 # ------------------------------------------------------------------------------
-pnix_detect_env
-pnix_trap_errors
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 pnix_require_nonroot || exit 1
-
-# ------------------------------------------------------------------------------
-# 4. HELP
-# ------------------------------------------------------------------------------
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-remove"
-  exit 0
-fi
 
 PROFILES_DIR="$(pnix_local_profiles_dir)"
 CACHED_DIR="$(pnix_local_cached_dir)"
@@ -99,25 +82,10 @@ while [[ $# -gt 0 ]]; do
       FORCE_SNAPSHOT=true
       shift
       ;;
-    --token)
-      [ "$#" -ge 2 ] || {
-        log_err_t msg.recover_token_needs_value
-        exit 1
-      }
-      pnix_token_is_valid "$2" || {
-        log_err_t msg.recover_bad_token "$2"
-        exit 1
-      }
-      OPT_TOKEN="$2"
-      shift 2
-      ;;
-    --token=*)
-      OPT_TOKEN="${1#--token=}"
-      pnix_token_is_valid "$OPT_TOKEN" || {
-        log_err_t msg.recover_bad_token "$OPT_TOKEN"
-        exit 1
-      }
-      shift
+    --token | --token=*)
+      _token_shift=0
+      pnix_cli_parse_token OPT_TOKEN _token_shift msg.recover_token_needs_value msg.recover_bad_token "$@" || exit 1
+      shift "$_token_shift"
       ;;
     --)
       shift

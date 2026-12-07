@@ -835,3 +835,11 @@ second"
 	pnix_config_ensure
 	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
 }
+
+@test "bootstrap: external symlink outside PNIX_ROOT resolves PNIX_ROOT accurately" {
+	mkdir -p "$BATS_TEST_TMPDIR/ext-bin"
+	ln -s "$PNIX_ROOT/bin/pnix-list.sh" "$BATS_TEST_TMPDIR/ext-bin/pnix-list"
+	run env -u PNIX_ROOT "$BATS_TEST_TMPDIR/ext-bin/pnix-list" --help
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Usage:"* || "$output" == *"pnix-list"* ]]
+}

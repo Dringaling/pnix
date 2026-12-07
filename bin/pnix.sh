@@ -8,13 +8,7 @@ set -Eeuo pipefail
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT (resolve symlinks)
 # ------------------------------------------------------------------------------
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # ------------------------------------------------------------------------------

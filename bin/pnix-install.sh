@@ -6,22 +6,15 @@ set -Eeuo pipefail
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT ROOT (resolve symlinks)
 # ------------------------------------------------------------------------------
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
-# shellcheck source=../utils/detect.sh
-. "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=../utils/common.sh
-. "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/bootstrap.sh
+. "${PNIX_ROOT}/utils/bootstrap.sh"
+pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
 # shellcheck source=../utils/profile-picker.sh
@@ -30,29 +23,12 @@ export PNIX_ROOT
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
 # ------------------------------------------------------------------------------
-pnix_detect_env
-pnix_trap_errors
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 pnix_require_nonroot || exit 1
 
 # ------------------------------------------------------------------------------
-# 4. HELP
-# ------------------------------------------------------------------------------
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  show_help "$(basename "$0")" "" "${PNIX_BACKEND}ix-install"
-  exit 0
-fi
-
-PROFILES_DIR="$(pnix_local_profiles_dir)"
-CACHED_DIR="$(pnix_local_cached_dir)"
-UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
-DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
-
-mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
-
-# ------------------------------------------------------------------------------
-# 5. ARGUMENT PARSING
+# 4. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
 DO_ALL=false
 DO_LINK=false
@@ -117,6 +93,13 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+PROFILES_DIR="$(pnix_local_profiles_dir)"
+CACHED_DIR="$(pnix_local_cached_dir)"
+UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
+DRIVER="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
+
+mkdir -p "$PROFILES_DIR" "$CACHED_DIR"
 
 pnix_workspace_ensure || exit 1
 pnix_state_lock || exit 1

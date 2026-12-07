@@ -6,27 +6,18 @@ set -Eeuo pipefail
 # ------------------------------------------------------------------------------
 # 1. LOCATE PROJECT DIRECTORY
 # ------------------------------------------------------------------------------
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-  DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
-  SOURCE="$(readlink "$SOURCE")"
-  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
-done
-PNIX_ROOT="$(cd -P "$(dirname "$SOURCE")/.." > /dev/null 2>&1 && pwd)"
+PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
 export PNIX_ROOT
 
 # ------------------------------------------------------------------------------
 # 2. LOAD SHARED LIBRARIES
 # ------------------------------------------------------------------------------
-# shellcheck source=/dev/null
-. "${PNIX_ROOT}/utils/detect.sh"
-# shellcheck source=/dev/null
-. "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/bootstrap.sh
+. "${PNIX_ROOT}/utils/bootstrap.sh"
+pnix_bootstrap_frontend
 # shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/list.sh"
 
-pnix_detect_env
-pnix_trap_errors
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 pnix_require_nonroot || exit 1
@@ -58,17 +49,10 @@ while [ "$#" -gt 0 ]; do
       PASSTHRU_ARGS+=("$1")
       shift
       ;;
-    --token)
-      [ "$#" -ge 2 ] || {
-        log_err_t msg.gc_token_needs_value
-        exit 1
-      }
-      TARGET_TOKEN="$2"
-      shift 2
-      ;;
-    --token=*)
-      TARGET_TOKEN="${1#--token=}"
-      shift
+    --token | --token=*)
+      _token_shift=0
+      pnix_cli_parse_token TARGET_TOKEN _token_shift msg.gc_token_needs_value msg.gc_invalid_token "$@" || exit 1
+      shift "$_token_shift"
       ;;
     -y | --yes | --assume-yes | --no-confirm | --assume-no)
       PASSTHRU_ARGS+=("$1")
@@ -102,10 +86,6 @@ done
 if [ -n "$TARGET_TOKEN" ]; then
   if [ "$FORCE" = true ]; then
     log_err_t msg.gc_force_token_conflict
-    exit 1
-  fi
-  if ! pnix_token_is_valid "$TARGET_TOKEN"; then
-    log_err_t msg.gc_invalid_token "$TARGET_TOKEN"
     exit 1
   fi
   PASSTHRU_ARGS+=("--token=${TARGET_TOKEN}")
