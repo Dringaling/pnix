@@ -415,6 +415,50 @@ if [ -z "$CHOSEN_ACTION" ]; then
   esac
 fi
 
+_batch_ok=0
+_batch_fail=0
+_batch_failed=()
+
+run_batch_step() {
+  local label="$1"
+  shift
+  if "$@"; then
+    _batch_ok=$((_batch_ok + 1))
+  else
+    _batch_fail=$((_batch_fail + 1))
+    _batch_failed+=("$label")
+  fi
+}
+
+print_batch_summary() {
+  local summary_key="$1" fail_key="$2" item
+  if [ "$_batch_fail" -eq 0 ]; then
+    pnix_ui_ok "$(pnix_msg "$summary_key" "$_batch_ok" "$_batch_fail")"
+  else
+    pnix_ui_err "$(pnix_msg "$summary_key" "$_batch_ok" "$_batch_fail")"
+  fi
+  for item in "${_batch_failed[@]}"; do
+    log_err_t "$fail_key" "$item"
+  done
+}
+
+_reinstall_migrate_one() {
+  local mtok="$1" mname="$2"
+  PNIX_TOKEN="$mtok" PNIX_SKIP_GC=1 "$remove_bin" --no-hooks --no-cleanup -y "$mname" \
+    && "$install_bin" --force -y "$mname"
+}
+
+_remove_one() {
+  local name="$1"
+  shift
+  PNIX_SKIP_GC=1 "$remove_bin" "$@" "$name"
+}
+
+_archive_local_one() {
+  local name="$1" unit
+  unit="$(pnix_list_local_unit "$name")" && pnix_list_archive_local "$unit"
+}
+
 require_names() {
   # Usage: require_names <count>; exits 0 with a notice when the set is empty.
   if [ "${1:-0}" -eq 0 ]; then
@@ -435,27 +479,23 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
     log_warn_t msg.list_reinstall_skip_no_conf "$pkg"
   done
   declare -A MIGRATED_MAP=()
+  REINSTALL_NAMES=()
   for entry in "${MIGRATE_ENTRIES[@]}"; do
     IFS=$'\t' read -r _ mname _ <<< "$entry"
     MIGRATED_MAP["$mname"]=1
+    REINSTALL_NAMES+=("$mname")
   done
   REMAINING_CONF=()
   for name in "${CONF_NAMES[@]}"; do
     [ -z "${MIGRATED_MAP[$name]:-}" ] && REMAINING_CONF+=("$name")
   done
-  reinstall_total=$((${#MIGRATE_ENTRIES[@]} + ${#REMAINING_CONF[@]}))
+  REINSTALL_NAMES+=("${REMAINING_CONF[@]}")
+  reinstall_total="${#REINSTALL_NAMES[@]}"
   if [ "$reinstall_total" -eq 0 ]; then
     [ "${#MIGRATE_SKIPPED_PKGS[@]}" -gt 0 ] || log_info_t msg.list_action_nothing
     exit 0
   fi
-  for entry in "${MIGRATE_ENTRIES[@]}"; do
-    IFS=$'\t' read -r _ mname _ <<< "$entry"
-    conf="$(pnix_resolve_conf "$mname" 2> /dev/null || true)"
-    [ -n "$conf" ] || continue
-    warning="$(pnix_list_field "$conf" WARNING || true)"
-    [ -n "$warning" ] && pnix_print_warning "$warning"
-  done
-  for name in "${REMAINING_CONF[@]}"; do
+  for name in "${REINSTALL_NAMES[@]}"; do
     conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
     [ -n "$conf" ] || continue
     warning="$(pnix_list_field "$conf" WARNING || true)"
@@ -467,36 +507,15 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
   fi
   remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
-  ok=0
-  fail=0
-  failed=()
   for entry in "${MIGRATE_ENTRIES[@]}"; do
     IFS=$'\t' read -r mtok mname mpkg <<< "$entry"
-    if PNIX_TOKEN="$mtok" PNIX_SKIP_GC=1 "$remove_bin" --no-hooks --no-cleanup -y "$mname" \
-      && "$install_bin" --force -y "$mname"; then
-      ok=$((ok + 1))
-    else
-      fail=$((fail + 1))
-      failed+=("$mpkg")
-    fi
+    run_batch_step "$mpkg" _reinstall_migrate_one "$mtok" "$mname"
   done
   for name in "${REMAINING_CONF[@]}"; do
-    if "$install_bin" --force -y "$name"; then
-      ok=$((ok + 1))
-    else
-      fail=$((fail + 1))
-      failed+=("$name")
-    fi
+    run_batch_step "$name" "$install_bin" --force -y "$name"
   done
-  if [ "$fail" -eq 0 ]; then
-    pnix_ui_ok "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
-  else
-    pnix_ui_err "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
-  fi
-  for name in "${failed[@]}"; do
-    log_err_t msg.search_install_failed "$name"
-  done
-  [ "$fail" -eq 0 ]
+  print_batch_summary msg.search_install_summary msg.search_install_failed
+  [ "$_batch_fail" -eq 0 ]
   exit $?
 fi
 
@@ -574,11 +593,10 @@ if [ "$CHOSEN_ACTION" = "remove-unused" ]; then
   fi
 fi
 
-REMOVE_NAMES=()
 LOCAL_UNENABLED_NAMES=()
 for name in "${OWN_NAMES[@]}"; do
   if [ -n "${ENABLED_MAP[$name]:-}" ] || [ -n "${INSTALLED_MAP[$name]:-}" ]; then
-    REMOVE_NAMES+=("$name")
+    continue
   elif [ "$ARCHIVE_LOCAL" -eq 1 ] && [ -n "${LOCAL_MAP[$name]:-}" ]; then
     LOCAL_UNENABLED_NAMES+=("$name")
   else
@@ -612,44 +630,24 @@ else
 fi
 
 remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
-ok=0
-fail=0
-failed=()
 for name in "${REMOVE_NAMES[@]}"; do
   rargs=()
   [ "$ASSUME_YES" -eq 1 ] && rargs+=(-y)
   if [ "$ARCHIVE_LOCAL" -eq 1 ] && [ -n "${LOCAL_MAP[$name]:-}" ]; then
     rargs+=(-u)
   fi
-  if PNIX_SKIP_GC=1 "$remove_bin" "${rargs[@]}" "$name"; then
-    ok=$((ok + 1))
-  else
-    fail=$((fail + 1))
-    failed+=("$name")
-  fi
+  run_batch_step "$name" _remove_one "$name" "${rargs[@]}"
 done
 
 if [ "$ARCHIVE_LOCAL" -eq 1 ]; then
   for name in "${LOCAL_UNENABLED_NAMES[@]}"; do
-    if unit="$(pnix_list_local_unit "$name")" && pnix_list_archive_local "$unit"; then
-      ok=$((ok + 1))
-    else
-      fail=$((fail + 1))
-      failed+=("$name")
-    fi
+    run_batch_step "$name" _archive_local_one "$name"
   done
 fi
 
-if [ "$fail" -eq 0 ]; then
-  pnix_ui_ok "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
-else
-  pnix_ui_err "$(pnix_msg msg.list_remove_summary "$ok" "$fail")"
-fi
-for name in "${failed[@]}"; do
-  log_err_t msg.list_remove_failed "$name"
-done
+print_batch_summary msg.list_remove_summary msg.list_remove_failed
 
-if [ "$ok" -gt 0 ] && [ "${PNIX_SKIP_GC:-0}" != "1" ]; then
+if [ "$_batch_ok" -gt 0 ] && [ "${PNIX_SKIP_GC:-0}" != "1" ]; then
   [ "$ARCHIVE_LOCAL" -eq 1 ] && log_info_t msg.list_gc_after_unused_hint
   if [ "$ASSUME_YES" -eq 1 ] \
     || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.list_run_gc_confirm)"; then
@@ -660,4 +658,4 @@ if [ "$ok" -gt 0 ] && [ "${PNIX_SKIP_GC:-0}" != "1" ]; then
   fi
 fi
 
-[ "$fail" -eq 0 ]
+[ "$_batch_fail" -eq 0 ]

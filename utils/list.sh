@@ -82,18 +82,22 @@ pnix_list_dep_count() {
 }
 
 pnix_list_matches() {
-  local name="$1" path="$2" conf="$3" query="$4" word lower_name lower_query
+  local text="$1" path="$2" conf="$3" query="$4" word lower_text lower_path lower_query
   [ -n "$query" ] || return 0
-  lower_name="${name,,}"
+  lower_text="${text,,}"
+  lower_path="${path,,}"
   for word in $query; do
     lower_query="${word,,}"
-    case "$lower_name" in
+    case "$lower_text" in
       *"$lower_query"*) continue ;;
     esac
-    case "${path,,}" in
+    case "$lower_path" in
       *"$lower_query"*) continue ;;
     esac
-    grep -Fqi -- "$word" "$conf" 2> /dev/null && continue
+    if [ -n "$conf" ] && [ "$conf" != "-" ] && [ -f "$conf" ] \
+      && grep -Fqi -- "$word" "$conf" 2> /dev/null; then
+      continue
+    fi
     return 1
   done
   return 0
@@ -141,37 +145,27 @@ pnix_list_entries() {
     rows+=("${rank}"$'\t'"${src}"$'\t'"${row_name}"$'\t'"${entry_path}"$'\t'"${conf_path}")
   }
 
+  scan_dir() {
+    local src="$1" dir="$2"
+    for entry in "$dir"/*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
+      name="$(pnix_conf_stem "$conf")"
+      add_row "$src" "$entry" "$conf" "$name"
+    done
+  }
+
   shopt -s nullglob
-  for entry in "$profiles"/*; do
-    [ -e "$entry" ] || [ -L "$entry" ] || continue
-    conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
-    name="$(pnix_conf_stem "$conf")"
-    add_row enabled "$entry" "$conf" "$name"
-  done
-  for entry in "$cached_local"/*; do
-    [ -e "$entry" ] || [ -L "$entry" ] || continue
-    conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
-    name="$(pnix_conf_stem "$conf")"
-    add_row local "$entry" "$conf" "$name"
-  done
-  for entry in "$cached_upstream"/*; do
-    [ -e "$entry" ] || [ -L "$entry" ] || continue
-    conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
-    name="$(pnix_conf_stem "$conf")"
-    add_row cached "$entry" "$conf" "$name"
-  done
+  scan_dir enabled "$profiles"
+  scan_dir local "$cached_local"
+  scan_dir cached "$cached_upstream"
   for entry in "$templates"/*.conf.template; do
     [ -f "$entry" ] || continue
     name="$(basename "$entry")"
     name="${name%.conf.template}"
     add_row template "$entry" "$entry" "$name"
   done
-  for entry in "$unused"/*; do
-    [ -e "$entry" ] || [ -L "$entry" ] || continue
-    conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
-    name="$(pnix_conf_stem "$conf")"
-    add_row unused "$entry" "$conf" "$name"
-  done
+  scan_dir unused "$unused"
   shopt -u nullglob
 
   if [ ${#rows[@]} -gt 0 ]; then
@@ -320,6 +314,14 @@ pnix_list_details() {
   fi
 
   IFS=$'\t' read -r source name path conf <<< "${rows[0]}"
+  _pnix_list_render_details "$source" "$name" "$conf"
+}
+
+# Render the full detail view for an already-resolved profile entry.
+# Never executes the profile/hooks.
+_pnix_list_render_details() {
+  local source="$1" name="$2" conf="$3"
+  local line version desc warning config_paths notes
   version="$(pnix_list_field "$conf" VERSION || true)"
   desc="$(pnix_list_field "$conf" DESC || true)"
 
@@ -400,19 +402,16 @@ pnix_list_details() {
     fi
     printf '  %-15s %s\n' "$hook" "$state"
   done
-  if [ -f "$hooks" ]; then
+  if [ -f "$hooks" ] || pnix_conf_has_inline_hooks "$conf"; then
     printf '  %s\n' "$(pnix_msg msg.list_hook_install)"
     printf '  %s\n' "$(pnix_msg msg.list_hook_remove)"
-    printf '  --- %s ---\n' "$hooks"
-    sed 's/^/  /' "$hooks"
-    printf '  --- end hooks ---\n'
-    printf '\n'
-    pnix_msg msg.list_hooks_safety
-  elif pnix_conf_has_inline_hooks "$conf"; then
-    printf '  %s\n' "$(pnix_msg msg.list_hook_install)"
-    printf '  %s\n' "$(pnix_msg msg.list_hook_remove)"
-    printf '  --- inline hooks in %s ---\n' "$conf"
-    pnix_list_inline_hooks "$conf" | sed 's/^/  /'
+    if [ -f "$hooks" ]; then
+      printf '  --- %s ---\n' "$hooks"
+      sed 's/^/  /' "$hooks"
+    else
+      printf '  --- inline hooks in %s ---\n' "$conf"
+      pnix_list_inline_hooks "$conf" | sed 's/^/  /'
+    fi
     printf '  --- end hooks ---\n'
     printf '\n'
     pnix_msg msg.list_hooks_safety
@@ -446,32 +445,6 @@ pnix_list_snapshot_state() {
   else
     printf 'corrupted\n'
   fi
-}
-
-# Return 0 when an installed package's .meta records a different UID than the
-# current user (Cases C and D in the ownership matrix).
-_pnix_list_pkg_is_other_user() {
-  pnix_uid_is_other_user "${1:-}" "${2:-}"
-}
-
-# Match a multi-word case-insensitive query against an installed package row
-# (profile name, full package name, token, status, or readable .conf file).
-_pnix_list_pkg_matches_query() {
-  local query="$1" haystack="$2" conf="${3:-}" word lower_hay lower_word
-  [ -n "$query" ] || return 0
-  lower_hay="${haystack,,}"
-  for word in $query; do
-    lower_word="${word,,}"
-    case "$lower_hay" in
-      *"$lower_word"*) continue ;;
-    esac
-    if [ -n "$conf" ] && [ "$conf" != "-" ] && [ -f "$conf" ] \
-      && grep -Fqi -- "$word" "$conf" 2> /dev/null; then
-      continue
-    fi
-    return 1
-  done
-  return 0
 }
 
 # Print the registration state of a row based on .meta and snapshot validity:
@@ -543,7 +516,7 @@ pnix_list_unified_rows() {
   # Count only other-user packages (Cases C and D) hidden from default/--installed.
   PNIX_LIST_FOREIGN_COUNT=0
   for pkg in "${inst_list[@]}"; do
-    if _pnix_list_pkg_is_other_user "${inst_uid[$pkg]:--}" "$cur_uid"; then
+    if pnix_uid_is_other_user "${inst_uid[$pkg]:--}" "$cur_uid"; then
       PNIX_LIST_FOREIGN_COUNT=$((PNIX_LIST_FOREIGN_COUNT + 1))
     fi
   done
@@ -563,7 +536,7 @@ pnix_list_unified_rows() {
     user="-"
     if [ -n "$cur_tok" ] && exp="$(pnix_pkg_name "$name" "$cur_tok" 2> /dev/null)" \
       && [ -n "${inst_st[$exp]:-}" ] \
-      && ! _pnix_list_pkg_is_other_user "${inst_uid[$exp]:--}" "$cur_uid"; then
+      && ! pnix_uid_is_other_user "${inst_uid[$exp]:--}" "$cur_uid"; then
       pkg="$exp"
       status="${inst_st[$exp]}"
       token="$cur_tok"
@@ -609,7 +582,7 @@ pnix_list_unified_rows() {
       desc="-"
       deps="-"
 
-      if _pnix_list_pkg_is_other_user "$uid" "$cur_uid"; then
+      if pnix_uid_is_other_user "$uid" "$cur_uid"; then
         [ "$mode" = "all-tokens" ] || continue
         group=3
         status="other-user:${user}(${uid})"
@@ -650,7 +623,7 @@ pnix_list_unified_rows() {
       fi
 
       reg="$(pnix_list_registered_state "$pkg" "$profile" "$status" "$uid")"
-      if ! _pnix_list_pkg_matches_query "$query" "$profile $pkg $tok $status $reg $row_src" "$conf"; then
+      if ! pnix_list_matches "$profile $pkg $tok $status $reg $row_src" "" "$conf" "$query"; then
         continue
       fi
       lname="${profile,,}"
@@ -678,7 +651,7 @@ pnix_list_format_table() {
     {
       n = NR
       for (c = 1; c <= ncol; c++) {
-        v = (c == 9) ? $9 : $c
+        v = $c
         if (v == "") v = "-"
         R[n, c] = v
         if (length(v) > W[c]) W[c] = length(v)
@@ -708,9 +681,9 @@ pnix_list_format_table() {
 # Render the unified three-part preview for one row of PNIX_LIST_ROWS_FILE.
 # Usage: pnix_list_preview_row <index>
 pnix_list_preview_row() {
-  local idx="${1:-}" file="${PNIX_LIST_ROWS_FILE:-}" row rule filter
+  local idx="${1:-}" file="${PNIX_LIST_ROWS_FILE:-}" row rule
   local src status reg name tok version deps desc conf pkg uid user
-  local cur_tok state created installed_at distro meta_uid meta_user
+  local cur_tok state created installed_at distro meta_uid meta_user meta_file line
   case "$idx" in '' | *[!0-9]*) return 1 ;; esac
   [ -f "$file" ] || return 1
   row="$(sed -n "${idx}p" "$file")"
@@ -736,18 +709,31 @@ pnix_list_preview_row() {
     pnix_msg msg.list_installed_preview_token "$tok" "$state"
   fi
   if [ "$pkg" != "-" ]; then
-    meta_uid="$(pnix_pkg_meta_get "$pkg" OWNER_UID 2> /dev/null || true)"
-    meta_user="$(pnix_pkg_meta_get "$pkg" OWNER_USER 2> /dev/null || true)"
+    meta_uid=""
+    meta_user=""
+    created=""
+    installed_at=""
+    distro=""
+    meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+    if [ -n "$meta_file" ] && [ -f "$meta_file" ] && [ -r "$meta_file" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        case "$line" in
+          OWNER_UID=*) [ -z "$meta_uid" ] && meta_uid="${line#OWNER_UID=}" ;;
+          OWNER_USER=*) [ -z "$meta_user" ] && meta_user="${line#OWNER_USER=}" ;;
+          TOKEN_CREATED=*) [ -z "$created" ] && created="${line#TOKEN_CREATED=}" ;;
+          INSTALLED_AT=*) [ -z "$installed_at" ] && installed_at="${line#INSTALLED_AT=}" ;;
+          DISTRO=*) [ -z "$distro" ] && distro="${line#DISTRO=}" ;;
+        esac
+      done < "$meta_file"
+    fi
     if [ -n "$meta_uid" ]; then
       pnix_msg msg.list_installed_preview_owner "${meta_user:-?}" "$meta_uid"
     else
       pnix_msg msg.list_installed_preview_owner_missing
     fi
-    created="$(pnix_pkg_meta_get "$pkg" TOKEN_CREATED 2> /dev/null || true)"
     [ -n "$created" ] && pnix_msg msg.list_installed_preview_created "$created"
-    installed_at="$(pnix_pkg_meta_get "$pkg" INSTALLED_AT 2> /dev/null || true)"
     [ -n "$installed_at" ] && pnix_msg msg.list_installed_preview_installed_at "$installed_at"
-    distro="$(pnix_pkg_meta_get "$pkg" DISTRO 2> /dev/null || true)"
     [ -n "$distro" ] && pnix_msg msg.list_installed_preview_distro "$distro"
     case "$status" in
       other-user:*) ;;
@@ -756,11 +742,9 @@ pnix_list_preview_row() {
   fi
 
   # Part 2: summary, dependencies and hooks.
-  if [ "$src" != "orphan" ] && [ "$conf" != "-" ]; then
+  if [ "$src" != "orphan" ] && [ "$conf" != "-" ] && [ -f "$conf" ]; then
     printf '\n%s\n' "$rule"
-    filter="available"
-    case "$src" in template | unused) filter="$src" ;; esac
-    pnix_list_details "${PNIX_DISTRO:-}" "$name" "$filter" 0 2> /dev/null || true
+    _pnix_list_render_details "$src" "$name" "$conf" 2> /dev/null || true
   fi
 
   # Part 3: raw profile file.
