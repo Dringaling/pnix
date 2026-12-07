@@ -434,3 +434,27 @@ EOF
 	[ "$l_main" -lt "$l_r2" ]
 	[ "$l_r2" -lt "$l_r1" ]
 }
+
+@test "apt gc: --dry-run lists orphans without mutating" {
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-stale"
+	export MOCK_ORPHANS="libfoo libbar"
+
+	run "$PNIX_ROOT/drivers/apt/aptix-gc.sh" --dry-run
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"pnix-deadbeef00-stale"* ]]
+	[[ "$output" == *"- libfoo"* ]]
+	[[ "$output" == *"- libbar"* ]]
+	! grep -q 'apt-get purge' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'apt-get autoremove --purge' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'apt-get clean' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "apt gc: removes stale metapackage with forwarded flags, cleans orphans and cache" {
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-stale"
+
+	run "$PNIX_ROOT/drivers/apt/aptix-gc.sh" -- --simulate
+	[ "$status" -eq 0 ]
+	grep -q 'apt-get purge -y --simulate pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'apt-get autoremove --purge -y$' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'apt-get clean$' "$BATS_TEST_TMPDIR/backend-args"
+}

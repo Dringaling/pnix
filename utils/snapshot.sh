@@ -7,20 +7,21 @@
 # built in staging/ and moved to installed/ only after the backend and hooks
 # succeed, so remove/gc can clean up even when the profile definition is gone.
 
-# Print the installed snapshot directory for a profile.
-pnix_snapshot_installed_dir() {
-  local root name="${1:-}"
+_pnix_snapshot_dir() {
+  local sub="$1" name="${2:-}" root
   [ -n "$name" ] || return 1
   root="$(pnix_state_distro_dir)" || return 1
-  printf '%s/installed/%s\n' "$root" "$name"
+  printf '%s/%s/%s\n' "$root" "$sub" "$name"
+}
+
+# Print the installed snapshot directory for a profile.
+pnix_snapshot_installed_dir() {
+  _pnix_snapshot_dir installed "${1:-}"
 }
 
 # Print the staging snapshot directory for a profile.
 pnix_snapshot_staging_dir() {
-  local root name="${1:-}"
-  [ -n "$name" ] || return 1
-  root="$(pnix_state_distro_dir)" || return 1
-  printf '%s/staging/%s\n' "$root" "$name"
+  _pnix_snapshot_dir staging "${1:-}"
 }
 
 # Print the quarantine directory for a broken snapshot.
@@ -32,40 +33,14 @@ pnix_snapshot_broken_root() {
 
 # Read one KEY=VALUE field from a snapshot meta file without sourcing it.
 pnix_snapshot_meta() {
-  local dir="${1:-}" key="${2:-}" file line field value
+  local dir="${1:-}" key="${2:-}"
   [ -n "$dir" ] && [ -n "$key" ] || return 1
-  file="${dir}/meta"
-  [ -f "$file" ] || return 1
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-      '' | '#'*) continue ;;
-    esac
-    case "$line" in
-      *=*) ;;
-      *) continue ;;
-    esac
-    field="${line%%=*}"
-    value="${line#*=}"
-    if [ "$field" = "$key" ]; then
-      printf '%s\n' "$value"
-      return 0
-    fi
-  done < "$file"
-  return 1
+  pnix_kv_get "${dir}/meta" "$key"
 }
 
 # Hash every snapshot file except meta.
 pnix_snapshot_hash() {
-  local dir="${1:-}" file rel
-  [ -d "$dir" ] || return 1
-  {
-    while IFS= read -r -d '' file; do
-      rel="${file#"$dir"/}"
-      [ "$rel" = "meta" ] && continue
-      printf 'file %s\n' "$rel"
-      cat -- "$file" || return 1
-    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
-  } | _pnix_sha256_stdin
+  _pnix_dir_digest "${1:-}" file meta
 }
 
 # Copy one text file into a snapshot, rejecting symlinks and binaries.
@@ -90,10 +65,10 @@ pnix_snapshot_write() {
   mkdir -p "$staging" || return 1
   chmod 700 "$staging" 2> /dev/null || true
 
+  _pnix_snapshot_copy_text "$conf" "$staging/${stem}.conf" || return 1
   layout="flat"
   if [ "$(basename "$dir")" = "$stem" ]; then
     layout="dir"
-    _pnix_snapshot_copy_text "$conf" "$staging/${stem}.conf" || return 1
     if [ -e "${dir}/${stem}-hooks.sh" ]; then
       _pnix_snapshot_copy_text "${dir}/${stem}-hooks.sh" \
         "$staging/${stem}-hooks.sh" || return 1
@@ -111,8 +86,6 @@ pnix_snapshot_write() {
         _pnix_snapshot_copy_text "$file" "$staging/$rel" || return 1
       done < <(find "${dir}/assets" -type f -print0 | LC_ALL=C sort -z)
     fi
-  else
-    _pnix_snapshot_copy_text "$conf" "$staging/${stem}.conf" || return 1
   fi
 
   digest="$(pnix_profile_digest "$conf")" || return 1
@@ -184,7 +157,6 @@ pnix_snapshot_validate_structure() {
     return 1
   fi
   while IFS= read -r -d '' file; do
-    [ -f "$file" ] || return 1
     pnix_file_is_text "$file" || return 1
   done < <(find "$dir" -type f -print0)
   stem="$(basename "$dir")"
@@ -216,20 +188,24 @@ pnix_snapshot_owned_paths() {
 # Print the first OWNED_PATHS entry that another installed snapshot also declares.
 pnix_snapshot_duplicate_owned() {
   local conf="${1:-}" name="${2:-}" root dir path
+  local -A want=()
   [ -f "$conf" ] || return 1
   root="$(pnix_state_distro_dir)/installed"
   [ -d "$root" ] || return 1
   while IFS= read -r path; do
-    [ -n "$path" ] || continue
-    for dir in "$root"/*; do
-      [ -d "$dir" ] || continue
-      [ "$(basename "$dir")" = "$name" ] && continue
-      if pnix_snapshot_owned_paths "$dir" 2> /dev/null | grep -Fxq -- "$path"; then
+    [ -n "$path" ] && want["$path"]=1
+  done < <(pnix_owned_paths "$conf")
+  [ ${#want[@]} -gt 0 ] || return 1
+  for dir in "$root"/*; do
+    [ -d "$dir" ] || continue
+    [ "$(basename "$dir")" = "$name" ] && continue
+    while IFS= read -r path; do
+      if [ -n "$path" ] && [[ -v want["$path"] ]]; then
         printf '%s\n' "$path"
         return 0
       fi
-    done
-  done < <(pnix_owned_paths "$conf")
+    done < <(pnix_snapshot_owned_paths "$dir" 2> /dev/null || true)
+  done
   return 1
 }
 
@@ -237,7 +213,7 @@ pnix_snapshot_duplicate_owned() {
 # Paths still owned by CONFIG_PATHS or another snapshot are kept.
 pnix_snapshot_prune_paths() {
   local old_dir="${1:-}" new_conf="${2:-}" name="${3:-}"
-  local path dir
+  local path dir installed_root
   local -A keep=()
   [ -d "$old_dir" ] && [ -f "$new_conf" ] || return 0
   while IFS= read -r path; do
@@ -246,13 +222,16 @@ pnix_snapshot_prune_paths() {
   while IFS= read -r path; do
     [ -n "$path" ] && keep["$path"]=1
   done < <(pnix_config_paths "$new_conf")
-  while IFS= read -r dir; do
-    [ -d "$dir" ] || continue
-    [ "$(basename "$dir")" = "$name" ] && continue
-    while IFS= read -r path; do
-      [ -n "$path" ] && keep["$path"]=1
-    done < <(pnix_snapshot_owned_paths "$dir")
-  done < <(find "$(pnix_state_distro_dir)/installed" -mindepth 1 -maxdepth 1 -type d 2> /dev/null)
+  installed_root="$(pnix_state_distro_dir)/installed"
+  if [ -d "$installed_root" ]; then
+    for dir in "$installed_root"/*; do
+      [ -d "$dir" ] || continue
+      [ "$(basename "$dir")" = "$name" ] && continue
+      while IFS= read -r path; do
+        [ -n "$path" ] && keep["$path"]=1
+      done < <(pnix_snapshot_owned_paths "$dir")
+    done
+  fi
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     [ -n "${keep[$path]:-}" ] && continue

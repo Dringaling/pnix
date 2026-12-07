@@ -5,6 +5,10 @@
 
 # shellcheck disable=SC2034
 PNIX_RECURSIVE_FLAG_GLOBS=("--autoremove*" "--auto-remove*")
+# shellcheck disable=SC2034
+PNIX_GC_DRY_ORPHAN_MSG="msg.dry_run_orphan_packages_that_apt"
+# shellcheck disable=SC2034
+PNIX_GC_DRY_CACHE_MSG="msg.dry_run_would_clean_the_apt"
 
 [ -n "${_PNIX_ADAPTER_APT_LOADED:-}" ] && return 0
 _PNIX_ADAPTER_APT_LOADED=1
@@ -42,4 +46,21 @@ backend_pkg_is_installed() {
 
 backend_remove_pkgs() {
   elevate apt-get purge -y "$@"
+}
+
+backend_gc_remove_pkgs() {
+  elevate apt-get purge -y "$@"
+}
+
+backend_gc_list_orphans() {
+  apt-get -s autoremove 2> /dev/null | awk '/^Remv /{print $2}' || true
+}
+
+backend_gc_clean() {
+  elevate apt-get autoremove --purge -y
+  elevate apt-get clean
+}
+
+backend_gc_src_cleanup() {
+  return 0
 }

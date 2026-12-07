@@ -418,3 +418,36 @@ EOF
 	[ "$l_main" -lt "$l_r2" ]
 	[ "$l_r2" -lt "$l_r1" ]
 }
+
+@test "pacman gc: --dry-run lists orphans without mutating" {
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-stale"
+	export MOCK_ORPHANS="libfoo libbar"
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh" --dry-run
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"pnix-deadbeef00-stale"* ]]
+	[[ "$output" == *"- libfoo"* ]]
+	[[ "$output" == *"- libbar"* ]]
+	! grep -q 'pacman -Rns' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pacman -Sc' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "pacman gc: forwards backend flags, handles empty vs non-empty orphans, and cleans cache" {
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-stale"
+	export MOCK_ORPHANS=""
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh" -- --debug
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rns --noconfirm --debug pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
+	! grep -q 'pacman -Rns --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pacman -Sc --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"
+
+	: >"$BATS_TEST_TMPDIR/backend-args"
+	export MOCK_EXPLICIT_PKGS=""
+	export MOCK_ORPHANS="libfoo libbar"
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh"
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rns --noconfirm libfoo libbar$' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'pacman -Sc --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"
+}

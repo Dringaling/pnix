@@ -103,10 +103,12 @@ teardown() {
 }
 
 @test "drivers: xbps still elevates the package-manager calls" {
-	for driver in xbpsix-install.sh xbpsix-gc.sh xbpsix-src.sh; do
+	for driver in xbpsix-install.sh xbpsix-src.sh; do
 		grep -q 'elevate xbps-' "$PNIX_ROOT/drivers/xbps/$driver"
 	done
-	grep -q 'drivers/xbps/adapter.sh' "$PNIX_ROOT/drivers/xbps/xbpsix-remove.sh"
+	for driver in xbpsix-remove.sh xbpsix-gc.sh; do
+		grep -q 'drivers/xbps/adapter.sh' "$PNIX_ROOT/drivers/xbps/$driver"
+	done
 	grep -q 'elevate xbps-remove' "$PNIX_ROOT/drivers/xbps/adapter.sh"
 }
 

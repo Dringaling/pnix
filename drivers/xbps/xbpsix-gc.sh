@@ -3,9 +3,6 @@
 # SPDX-License-Identifier: MPL-2.0
 set -Eeuo pipefail
 
-# ------------------------------------------------------------------------------
-# 1. LOCATE PROJECT DIRECTORY & LOAD LIBRARIES
-# ------------------------------------------------------------------------------
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" > /dev/null 2>&1 && pwd)"
@@ -17,106 +14,16 @@ export PNIX_ROOT
 
 . "${PNIX_ROOT}/utils/detect.sh"
 . "${PNIX_ROOT}/utils/common.sh"
-. "${PNIX_ROOT}/utils/gc-common.sh"
 
 pnix_detect_env
 pnix_trap_errors
+pnix_mark_backend_called "$(basename "$0" .sh)"
 
-# Test hook: record the arguments this driver was invoked with so tests can
-# assert on what pnix-gc forwarded (mirrors the xbps-remove mock behavior).
 if [ -n "${BATS_TEST_TMPDIR:-}" ]; then
   printf 'xbpsix-gc %s\n' "$*" >> "${BATS_TEST_TMPDIR}/backend-args"
 fi
 
-# ------------------------------------------------------------------------------
-# 2. PARSE & VALIDATE ARGUMENTS
-# ------------------------------------------------------------------------------
-pnix_gc_driver_parse_args "$(basename "$0")" "$@"
+. "${PNIX_ROOT}/drivers/xbps/adapter.sh"
+. "${PNIX_ROOT}/utils/gc-common.sh"
 
-if [ "$DRY_RUN" = true ]; then
-  echo "======================================================================"
-  pnix_msg msg.dry_run_backend_simulation "${PNIX_BACKEND}"
-  echo "======================================================================"
-fi
-
-# ------------------------------------------------------------------------------
-# 3. COMPARE AND CLEAN STALE / TARGETED METAPACKAGES
-# ------------------------------------------------------------------------------
-# One database pass: list manual pkgvers once, strip every version once.
-mapfile -t MANUAL_PKGVER < <(xbps-query -m 2> /dev/null || true)
-MANUAL_NAMES=()
-if [ ${#MANUAL_PKGVER[@]} -gt 0 ]; then
-  mapfile -t MANUAL_NAMES < <(xbps-uhelper getpkgname "${MANUAL_PKGVER[@]}" 2> /dev/null || true)
-fi
-
-_xbps_gc_remove() {
-  elevate xbps-remove -y "${BACKEND_FLAGS[@]}" "$@"
-}
-
-if [ ${#MANUAL_NAMES[@]} -gt 0 ]; then
-  pnix_gc_driver_run _xbps_gc_remove "${MANUAL_NAMES[@]}"
-else
-  pnix_gc_driver_run _xbps_gc_remove
-fi
-
-# ------------------------------------------------------------------------------
-# 4. SCAN AND CLEAN ORPHAN LIBRARIES & CACHE
-# ------------------------------------------------------------------------------
-pnix_msg msg.2_2_checking_orphaned_packages_and_2
-if [ "$DRY_RUN" = true ]; then
-  mapfile -t CURRENT_ORPHANS < <(xbps-query -oO 2> /dev/null || true)
-  if [ ${#CURRENT_ORPHANS[@]} -gt 0 ]; then
-    pnix_msg msg.dry_run_current_orphan_packages_that
-    for orph in "${CURRENT_ORPHANS[@]}"; do
-      echo "    - $orph"
-    done
-  else
-    pnix_msg msg.dry_run_no_orphaned_packages_currently
-  fi
-
-  if [ "$PNIX_GC_REMOVED_COUNT" -gt 0 ]; then
-    pnix_msg msg.dry_run_note_after_the_metapackage "$PNIX_GC_REMOVED_COUNT"
-    pnix_msg msg.dry_run_orphan_dependencies_note
-  fi
-  pnix_msg msg.dry_run_would_clean_the_download
-else
-  pnix_msg msg.cleaning_orphaned_packages_and_the_package
-  elevate xbps-remove -yoO
-fi
-
-# ------------------------------------------------------------------------------
-# 5. CLEAN THE XBPS-SRC WORKSPACE (ask unless -y/--assume-no)
-# ------------------------------------------------------------------------------
-SRC_DIR="$(pnix_setting PNIX_SRC_DIR "$HOME/void-packages")"
-if [ -x "${SRC_DIR}/xbps-src" ]; then
-  if [ "$DRY_RUN" = true ]; then
-    pnix_msg msg.3_3_workspace_xbps_src "${SRC_DIR}" "$(du -sh "$SRC_DIR" 2> /dev/null | awk '{print $1}')"
-    pnix_msg msg.dry_run_prompt_default_no_clean
-    pnix_msg msg.dry_run_prompt_default_no_remove
-  else
-    do_clean=false
-    do_purge=false
-    if pnix_gc_confirm "$(pnix_msg msg.ui_gc_clean_src "$SRC_DIR")"; then
-      do_clean=true
-    fi
-    if pnix_gc_confirm "$(pnix_msg msg.ui_gc_purge_src "$SRC_DIR")"; then
-      do_purge=true
-    fi
-    if [ "$do_purge" = true ]; then
-      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" purge --binpkgs || log_warn_t msg.xbps_src_purge_failed
-    elif [ "$do_clean" = true ]; then
-      "${PNIX_ROOT}/drivers/xbps/xbpsix-src.sh" clean || log_warn_t msg.xbps_src_clean_failed
-    else
-      pnix_msg msg.skipping_xbps_src_workspace_cleanup
-    fi
-  fi
-else
-  pnix_msg msg.no_xbps_src_at_skipping_workspace "${SRC_DIR}"
-fi
-
-echo ""
-if [ "$DRY_RUN" = true ]; then
-  pnix_msg msg.backend_ix_gc_simulation_complete "${PNIX_BACKEND}"
-else
-  pnix_msg msg.backend_ix_gc_complete "${PNIX_BACKEND}"
-fi
+pnix_gc_driver_main "$(basename "$0")" "$@"

@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: MPL-2.0
 # Mock apt-get for tests.
 echo "apt-get $*" >>"${BATS_TEST_TMPDIR:-/tmp}/backend-args"
+if [ "$1" = "-s" ] && [ "${2:-}" = "autoremove" ] && [ -n "${MOCK_ORPHANS:-}" ]; then
+	for p in ${MOCK_ORPHANS}; do
+		printf 'Remv %s [1.0]\n' "$p"
+	done
+fi
 if [ -n "${MOCK_FAIL_MATCH:-}" ] && [[ "$*" == *"$MOCK_FAIL_MATCH"* ]]; then
 	exit 1
 fi

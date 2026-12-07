@@ -109,11 +109,13 @@ pnix_gc_driver_parse_args() {
   declare -gA ACTIVE_PACKAGES=()
   local pkg
   for pkg in $ACTIVE_LIST; do
+    # shellcheck disable=SC2034 # accessed via nameref in _pnix_gc_in_set
     ACTIVE_PACKAGES["$pkg"]=1
   done
 
   declare -gA MANAGED_FOREIGN_PACKAGES=()
   for pkg in $MANAGED_FOREIGN_LIST; do
+    # shellcheck disable=SC2034 # accessed via nameref in _pnix_gc_in_set
     MANAGED_FOREIGN_PACKAGES["$pkg"]=1
   done
 }
@@ -133,18 +135,85 @@ pnix_gc_confirm() {
   pnix_ui_confirm --default no --prompt "$prompt"
 }
 
-# Return 0 when <pkg> or its stage parent is protected by --managed-foreign-list.
-pnix_gc_is_managed_foreign() {
-  local pkg="${1:-}" parent=""
+# Return 0 when <pkg> or its stage parent is present in the named associative array.
+_pnix_gc_in_set() {
+  local -n _set="$1"
+  local pkg="${2:-}" parent=""
   [ -n "$pkg" ] || return 1
-  if [[ -v MANAGED_FOREIGN_PACKAGES["$pkg"] ]]; then
+  if [[ -v _set["$pkg"] ]]; then
     return 0
   fi
   parent="$(pnix_stage_parent "$pkg" 2> /dev/null || true)"
-  if [ -n "$parent" ] && [[ -v MANAGED_FOREIGN_PACKAGES["$parent"] ]]; then
+  [ -n "$parent" ] && [[ -v _set["$parent"] ]]
+}
+
+# Return 0 when <pkg> or its stage parent is protected by --managed-foreign-list.
+pnix_gc_is_managed_foreign() {
+  _pnix_gc_in_set MANAGED_FOREIGN_PACKAGES "${1:-}"
+}
+
+# Populate owner_uid, owner_user, and created from <pkg>'s .meta (or its stage
+# parent's .meta) in a single pass.
+_pnix_gc_read_owner_meta() {
+  local pkg="$1" file parent line key val
+  owner_uid=""
+  owner_user=""
+  created=""
+  file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+  if [ ! -f "$file" ]; then
+    parent="$(pnix_stage_parent "$pkg" 2> /dev/null || true)"
+    [ -n "$parent" ] && file="$(pnix_pkg_meta_file "$parent" 2> /dev/null || true)"
+  fi
+  [ -f "$file" ] && [ -r "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      *=*)
+        key="${line%%=*}"
+        val="${line#*=}"
+        case "$key" in
+          OWNER_UID) [ -z "$owner_uid" ] && owner_uid="$val" ;;
+          OWNER_USER) [ -z "$owner_user" ] && owner_user="$val" ;;
+          TOKEN_CREATED) [ -z "$created" ] && created="$val" ;;
+        esac
+        ;;
+    esac
+  done < "$file"
+}
+
+# Preview or remove a list of packages, updating records and PNIX_GC_REMOVED_COUNT.
+# Usage: _pnix_gc_apply_removal <cb> <dry_banner> <removing_banner> <confirm_prompt> <skip_msg> [pkg...]
+_pnix_gc_apply_removal() {
+  local remove_cb="$1" dry_banner="$2" removing_banner="$3" confirm_prompt="$4" skip_msg="$5"
+  shift 5
+  local -a pkgs=("$@")
+  local pkg
+
+  if [ "$DRY_RUN" = true ]; then
+    printf '%s\n' "$dry_banner"
+    for pkg in "${pkgs[@]}"; do
+      echo "    - $pkg"
+    done
+    PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#pkgs[@]}))
     return 0
   fi
-  return 1
+
+  if [ -n "$confirm_prompt" ]; then
+    for pkg in "${pkgs[@]}"; do
+      echo "    - $pkg"
+    done
+    if ! pnix_gc_confirm "$confirm_prompt"; then
+      printf '%s\n' "$skip_msg"
+      return 0
+    fi
+  fi
+
+  printf '%s\n' "$removing_banner"
+  "$remove_cb" "${pkgs[@]}"
+  for pkg in "${pkgs[@]}"; do
+    pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
+  done
+  PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#pkgs[@]}))
 }
 
 # Print grouped summary lines of skipped foreign-token packages.
@@ -168,7 +237,7 @@ pnix_gc_driver_run() {
   local remove_cb="$1"
   shift
   local -a manual_pkgs=("$@")
-  local pkg ftok owner_uid owner_user created parent active
+  local pkg ftok owner_uid owner_user created
   local token_total=0 same_cnt=0 same_created="?" legacy_cnt=0
   local -a TARGET_TO_REMOVE=() TO_REMOVE=() SAME_USER_FOREIGN=() summary_lines=()
   local -A F_COUNT=() F_INFO=()
@@ -227,25 +296,15 @@ pnix_gc_driver_run() {
     fi
 
     if [ "$DRY_RUN" = true ]; then
-      pnix_msg msg.gc_token_target_dry_run "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN"
-      for pkg in "${TARGET_TO_REMOVE[@]}"; do
-        echo "    - $pkg"
-      done
-      PNIX_GC_REMOVED_COUNT=${#TARGET_TO_REMOVE[@]}
+      _pnix_gc_apply_removal "$remove_cb" \
+        "$(pnix_msg msg.gc_token_target_dry_run "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN")" \
+        "" "" "" "${TARGET_TO_REMOVE[@]}"
     else
-      for pkg in "${TARGET_TO_REMOVE[@]}"; do
-        echo "    - $pkg"
-      done
-      if pnix_gc_confirm "$(pnix_msg msg.gc_token_target_confirm "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN")"; then
-        pnix_msg msg.gc_token_target_removing "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN"
-        "$remove_cb" "${TARGET_TO_REMOVE[@]}"
-        for pkg in "${TARGET_TO_REMOVE[@]}"; do
-          pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
-        done
-        PNIX_GC_REMOVED_COUNT=${#TARGET_TO_REMOVE[@]}
-      else
-        pnix_msg msg.gc_token_target_skipped "$TARGET_TOKEN"
-      fi
+      _pnix_gc_apply_removal "$remove_cb" "" \
+        "$(pnix_msg msg.gc_token_target_removing "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN")" \
+        "$(pnix_msg msg.gc_token_target_confirm "${#TARGET_TO_REMOVE[@]}" "$TARGET_TOKEN")" \
+        "$(pnix_msg msg.gc_token_target_skipped "$TARGET_TOKEN")" \
+        "${TARGET_TO_REMOVE[@]}"
     fi
     return 0
   fi
@@ -263,16 +322,7 @@ pnix_gc_driver_run() {
       fi
 
       # Pre-requisite helpers (-rN) stay active while their parent profile is active.
-      active=0
-      if [[ -v ACTIVE_PACKAGES["$pkg"] ]]; then
-        active=1
-      else
-        parent="$(pnix_stage_parent "$pkg" 2> /dev/null || true)"
-        if [ -n "$parent" ] && [[ -v ACTIVE_PACKAGES["$parent"] ]]; then
-          active=1
-        fi
-      fi
-      if [ "$active" -eq 0 ]; then
+      if ! _pnix_gc_in_set ACTIVE_PACKAGES "$pkg"; then
         TO_REMOVE+=("$pkg")
       fi
       continue
@@ -281,9 +331,7 @@ pnix_gc_driver_run() {
     if pnix_pkg_name_matches "$pkg" any; then
       ftok="$(pnix_pkg_token_from_name "$pkg" 2> /dev/null || true)"
       [ -n "$ftok" ] || continue
-      owner_uid="$(pnix_pkg_meta_get_with_parent "$pkg" OWNER_UID 2> /dev/null || true)"
-      owner_user="$(pnix_pkg_meta_get_with_parent "$pkg" OWNER_USER 2> /dev/null || true)"
-      created="$(pnix_pkg_meta_get_with_parent "$pkg" TOKEN_CREATED 2> /dev/null || true)"
+      _pnix_gc_read_owner_meta "$pkg"
       [ -n "$created" ] || created="?"
 
       if [ "$FORCE" = true ] && [ -n "$owner_uid" ] && [ "$owner_uid" = "$CURRENT_UID" ]; then
@@ -328,20 +376,10 @@ pnix_gc_driver_run() {
   done
 
   if [ ${#TO_REMOVE[@]} -gt 0 ]; then
-    if [ "$DRY_RUN" = true ]; then
-      pnix_msg msg.dry_run_would_remove_stale_metapackage_2 "${#TO_REMOVE[@]}"
-      for pkg in "${TO_REMOVE[@]}"; do
-        echo "    - $pkg"
-      done
-      PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#TO_REMOVE[@]}))
-    else
-      pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}"
-      "$remove_cb" "${TO_REMOVE[@]}"
-      for pkg in "${TO_REMOVE[@]}"; do
-        pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
-      done
-      PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#TO_REMOVE[@]}))
-    fi
+    _pnix_gc_apply_removal "$remove_cb" \
+      "$(pnix_msg msg.dry_run_would_remove_stale_metapackage_2 "${#TO_REMOVE[@]}")" \
+      "$(pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}")" \
+      "" "" "${TO_REMOVE[@]}"
   else
     pnix_msg msg.system_is_in_sync_no_stale
   fi
@@ -349,26 +387,16 @@ pnix_gc_driver_run() {
   if [ "$FORCE" = true ]; then
     if [ ${#SAME_USER_FOREIGN[@]} -gt 0 ]; then
       if [ "$DRY_RUN" = true ]; then
-        pnix_msg msg.gc_force_same_user_dry_run "${#SAME_USER_FOREIGN[@]}"
-        for pkg in "${SAME_USER_FOREIGN[@]}"; do
-          echo "    - $pkg"
-        done
-        PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#SAME_USER_FOREIGN[@]}))
+        _pnix_gc_apply_removal "$remove_cb" \
+          "$(pnix_msg msg.gc_force_same_user_dry_run "${#SAME_USER_FOREIGN[@]}")" \
+          "" "" "" "${SAME_USER_FOREIGN[@]}"
       else
         log_info_t msg.gc_force_same_user_header "${#SAME_USER_FOREIGN[@]}"
-        for pkg in "${SAME_USER_FOREIGN[@]}"; do
-          echo "    - $pkg"
-        done
-        if pnix_gc_confirm "$(pnix_msg msg.gc_force_same_user_confirm "${#SAME_USER_FOREIGN[@]}")"; then
-          pnix_msg msg.removing_unmanaged_metapackage_s "${#SAME_USER_FOREIGN[@]}"
-          "$remove_cb" "${SAME_USER_FOREIGN[@]}"
-          for pkg in "${SAME_USER_FOREIGN[@]}"; do
-            pnix_record_del "$pkg" || log_warn_t msg.cannot_drop_the_build_record_for "$pkg"
-          done
-          PNIX_GC_REMOVED_COUNT=$((PNIX_GC_REMOVED_COUNT + ${#SAME_USER_FOREIGN[@]}))
-        else
-          pnix_msg msg.gc_force_same_user_skipped
-        fi
+        _pnix_gc_apply_removal "$remove_cb" "" \
+          "$(pnix_msg msg.removing_unmanaged_metapackage_s "${#SAME_USER_FOREIGN[@]}")" \
+          "$(pnix_msg msg.gc_force_same_user_confirm "${#SAME_USER_FOREIGN[@]}")" \
+          "$(pnix_msg msg.gc_force_same_user_skipped)" \
+          "${SAME_USER_FOREIGN[@]}"
       fi
     fi
 
@@ -380,5 +408,64 @@ pnix_gc_driver_run() {
     log_warn_t msg.gc_foreign_summary_header "$foreign_total"
     _pnix_gc_print_foreign_summary "${summary_lines[@]}"
     log_info_t msg.gc_foreign_clean_hint
+  fi
+}
+
+_pnix_gc_remove_cb() {
+  backend_gc_remove_pkgs "${BACKEND_FLAGS[@]}" "$@"
+}
+
+# Shared entry point for backend *-gc.sh drivers (requires backend adapter loaded).
+# Usage: pnix_gc_driver_main <driver_basename> [args...]
+pnix_gc_driver_main() {
+  local driver_name="$1"
+  shift
+  local -a manual_names=() current_orphans=()
+  local orph
+
+  pnix_gc_driver_parse_args "$driver_name" "$@"
+
+  if [ "$DRY_RUN" = true ]; then
+    echo "======================================================================"
+    pnix_msg msg.dry_run_backend_simulation "${PNIX_BACKEND}"
+    echo "======================================================================"
+  fi
+
+  mapfile -t manual_names < <(backend_manual_pkg_names)
+  if [ ${#manual_names[@]} -gt 0 ]; then
+    pnix_gc_driver_run _pnix_gc_remove_cb "${manual_names[@]}"
+  else
+    pnix_gc_driver_run _pnix_gc_remove_cb
+  fi
+
+  pnix_msg msg.2_2_checking_orphaned_packages_and
+  if [ "$DRY_RUN" = true ]; then
+    mapfile -t current_orphans < <(backend_gc_list_orphans)
+    if [ ${#current_orphans[@]} -gt 0 ]; then
+      pnix_msg "$PNIX_GC_DRY_ORPHAN_MSG"
+      for orph in "${current_orphans[@]}"; do
+        echo "    - $orph"
+      done
+    else
+      pnix_msg msg.dry_run_no_orphaned_packages_currently
+    fi
+
+    if [ "$PNIX_GC_REMOVED_COUNT" -gt 0 ]; then
+      pnix_msg msg.dry_run_note_after_removing_metapackage "$PNIX_GC_REMOVED_COUNT"
+      pnix_msg msg.dry_run_orphan_dependencies_note
+    fi
+    pnix_msg "$PNIX_GC_DRY_CACHE_MSG"
+  else
+    pnix_msg msg.removing_orphaned_packages_and_cleaning_cache
+    backend_gc_clean
+  fi
+
+  backend_gc_src_cleanup
+
+  echo ""
+  if [ "$DRY_RUN" = true ]; then
+    pnix_msg msg.backend_ix_gc_simulation_complete "${PNIX_BACKEND}"
+  else
+    pnix_msg msg.backend_ix_gc_complete "${PNIX_BACKEND}"
   fi
 }
