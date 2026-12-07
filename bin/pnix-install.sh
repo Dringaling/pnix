@@ -17,6 +17,8 @@ export PNIX_ROOT
 pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
+# shellcheck source=../utils/profile.sh
+. "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/profile-picker.sh
 . "${PNIX_ROOT}/utils/profile-picker.sh"
 
@@ -164,33 +166,6 @@ fi
 # ------------------------------------------------------------------------------
 # 6. HELPERS
 # ------------------------------------------------------------------------------
-# Validate that a .conf defines the required fields and a valid NAME.
-# Returns 0 when valid, 1 when fields are missing/unreadable or the file is not
-# valid bash, 2 when NAME is invalid (bad charset, reserved command name, or too
-# long once prefixed).
-conf_is_valid() {
-  local file="$1" name stem
-  [ -f "$file" ] || return 1
-  pnix_file_is_text "$file" || return 1
-  pnix_bash_syntax_ok "$file" || return 1
-  name="$(
-    . "$file" > /dev/null 2>&1 || exit 1
-    for v in NAME VERSION DESC DEPS; do
-      [ -n "${!v+x}" ] || exit 1
-    done
-    printf '%s\n' "$NAME"
-  )" || return 1
-  conf_name_is_valid "$name" || return 2
-  stem="$(pnix_conf_stem "$file")"
-  [ "$name" = "$stem" ] || return 3
-  return 0
-}
-
-# Resolve a user-supplied profile argument to its real .conf path.
-resolve_conf() {
-  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
-}
-
 # Import an external .conf into cached_profiles/<distro>/<stem>/.
 # Copies the .conf and a sibling <stem>-hooks.sh (when present); the caller's
 # files are never modified. Re-running with identical content reuses the cached
@@ -213,17 +188,23 @@ pnix_import_overwrite_ok() {
   pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_overwrite_cached "$dir")"
 }
 
-# Copy regular files from <src>/assets into <dest>, skipping symlinks.
-pnix_copy_assets() {
-  local src="${1:-}" dest="${2:-}" file rel
-  [ -d "$src" ] || return 0
-  mkdir -p "$dest" || return 1
-  while IFS= read -r -d '' file; do
-    rel="${file#"$src"/}"
-    pnix_file_is_text "$file" || return 1
-    mkdir -p "${dest}/$(dirname "$rel")" || return 1
-    cp --preserve=mode,timestamps -- "$file" "${dest}/${rel}" || return 1
-  done < <(find "$src" -type f -print0 | LC_ALL=C sort -z)
+# Stage a profile directory (.conf, optional -hooks.sh, optional text assets/)
+# into <stage_root>/<stem> so callers can swap it atomically.
+_pnix_stage_profile_dir() {
+  local stage_root="$1" conf="$2" stem="$3" src_hooks="$4" src_assets="$5"
+  local stage="${stage_root}/${stem}" asset_file
+  mkdir -p "$stage" || return 1
+  cp --preserve=mode,timestamps "$conf" "${stage}/${stem}.conf" || return 1
+  if [ -f "$src_hooks" ]; then
+    cp --preserve=mode,timestamps "$src_hooks" "${stage}/${stem}-hooks.sh" || return 1
+  fi
+  if [ -d "$src_assets" ]; then
+    _pnix_profile_copy_unit "$src_assets" "${stage}/assets" || return 1
+    while IFS= read -r -d '' asset_file; do
+      pnix_file_is_text "$asset_file" || return 1
+    done < <(find "${stage}/assets" -type f -print0)
+  fi
+  return 0
 }
 
 # Return 0 when both asset directories hold the same regular files.
@@ -240,7 +221,7 @@ pnix_assets_match() {
 
 import_profile() {
   local conf="$1" stem dir src_dir src_hooks cached_hooks move_source=0
-  local tmp_conf tmp_hooks src_assets cached_assets tmp_assets old_assets
+  local src_assets cached_assets stage_root stage backup
   # Files already inside profiles/ are pnix-managed entries: move them.
   # External caller files are only copied and must stay untouched.
   case "$conf" in
@@ -268,11 +249,13 @@ import_profile() {
     IMPORTED_DIR="$dir"
     IMPORTED_CONF="${dir}/${stem}.conf"
     IMPORTED_HOOKS=""
-    [ ! -f "${dir}/${stem}-hooks.sh" ] || IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
+    [ ! -f "$cached_hooks" ] || IMPORTED_HOOKS="$cached_hooks"
     IMPORTED_NEW=0
     log_info_t msg.imported_profile_into_moved_from "$dir" "$PROFILES_DIR"
     return 0
   fi
+
+  local is_overwrite=0
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     if [ -f "${dir}/${stem}.conf" ] && cmp -s "$conf" "${dir}/${stem}.conf" \
       && { [ ! -f "$src_hooks" ] || { [ -f "$cached_hooks" ] && cmp -s "$src_hooks" "$cached_hooks"; }; } \
@@ -288,101 +271,64 @@ import_profile() {
       log_err_t msg.source_left_unchanged_answer_y_or
       return 1
     fi
-    tmp_conf="${dir}/.${stem}.conf.new.$$"
-    tmp_hooks="${dir}/.${stem}-hooks.sh.new.$$"
-    if ! cp --preserve=mode,timestamps "$conf" "$tmp_conf"; then
-      rm -f "$tmp_conf"
-      return 1
-    fi
-    if [ -f "$src_hooks" ] && ! cp --preserve=mode,timestamps "$src_hooks" "$tmp_hooks"; then
-      rm -f "$tmp_conf" "$tmp_hooks"
-      return 1
-    fi
-    if ! mv -f "$tmp_conf" "${dir}/${stem}.conf"; then
-      rm -f "$tmp_conf" "$tmp_hooks"
-      return 1
-    fi
-    if [ -f "$src_hooks" ]; then
-      if ! mv -f "$tmp_hooks" "$cached_hooks"; then
-        return 1
-      fi
-      IMPORTED_HOOKS="$cached_hooks"
-      log_info_t msg.overwrote_hooks_file_source_left_unchanged "${cached_hooks}"
-    else
-      rm -f "$cached_hooks"
-      IMPORTED_HOOKS=""
-    fi
-    old_assets=""
-    if [ -d "$cached_assets" ]; then
-      old_assets="${dir}/.assets.old.$$"
-      if ! mv "$cached_assets" "$old_assets"; then
-        return 1
-      fi
-    fi
-    if [ -d "$src_assets" ]; then
-      tmp_assets="${dir}/.assets.new.$$"
-      if ! pnix_copy_assets "$src_assets" "$tmp_assets"; then
-        rm -rf "$tmp_assets"
-        [ -z "$old_assets" ] || mv "$old_assets" "$cached_assets" || true
-        return 1
-      fi
-      if ! mv "$tmp_assets" "$cached_assets"; then
-        rm -rf "$tmp_assets"
-        [ -z "$old_assets" ] || mv "$old_assets" "$cached_assets" || true
-        return 1
-      fi
-    fi
-    [ -z "$old_assets" ] || rm -rf "$old_assets"
-    if [ "$move_source" -eq 1 ]; then
-      rm -f "$conf"
-      [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
-    fi
-    IMPORTED_DIR="$dir"
-    IMPORTED_CONF="${dir}/${stem}.conf"
-    IMPORTED_NEW=0
-    log_info_t msg.overwrote_cached_profile_at_source_left "${dir}"
-    return 0
-  fi
-  if [ -e "${CACHED_DIR}/${stem}.conf" ] || [ -L "${CACHED_DIR}/${stem}.conf" ]; then
+    is_overwrite=1
+  elif [ -e "${CACHED_DIR}/${stem}.conf" ] || [ -L "${CACHED_DIR}/${stem}.conf" ]; then
     log_err_t msg.a_flat_cached_profile_already_exists "${CACHED_DIR}" "${stem}"
     return 1
   fi
-  mkdir -p "$dir" || return 1
-  if ! cp --preserve=mode,timestamps "$conf" "${dir}/${stem}.conf"; then
-    rm -f "${dir}/${stem}.conf"
-    rmdir "$dir" 2> /dev/null || true
+
+  stage_root="$(mktemp -d "${CACHED_DIR}/.${stem}.stage.XXXXXX")" || return 1
+  stage="${stage_root}/${stem}"
+  if ! _pnix_stage_profile_dir "$stage_root" "$conf" "$stem" "$src_hooks" "$src_assets"; then
+    rm -rf "$stage_root"
     return 1
   fi
-  IMPORTED_DIR="$dir"
-  IMPORTED_CONF="${dir}/${stem}.conf"
-  IMPORTED_NEW=1
-  if [ -f "$src_hooks" ]; then
-    if ! cp --preserve=mode,timestamps "$src_hooks" "${dir}/${stem}-hooks.sh"; then
-      rm -f "${dir}/${stem}-hooks.sh" "${dir}/${stem}.conf"
-      rmdir "$dir" 2> /dev/null || true
-      IMPORTED_DIR=""
-      IMPORTED_CONF=""
-      IMPORTED_NEW=0
+
+  if [ "$is_overwrite" -eq 1 ]; then
+    backup="${CACHED_DIR}/.${stem}.old.$$"
+    if ! mv "$dir" "$backup"; then
+      rm -rf "$stage_root"
       return 1
     fi
-    IMPORTED_HOOKS="${dir}/${stem}-hooks.sh"
-    log_info_t msg.copied_hooks_file_hooks_sh_source "${dir}" "${stem}"
-  fi
-  if [ -d "$src_assets" ] && ! pnix_copy_assets "$src_assets" "${dir}/assets"; then
-    rm -rf "${dir}/assets" "${dir}/${stem}-hooks.sh" "${dir}/${stem}.conf"
-    rmdir "$dir" 2> /dev/null || true
-    IMPORTED_DIR=""
-    IMPORTED_CONF=""
-    IMPORTED_HOOKS=""
+    if ! mv "$stage" "$dir"; then
+      mv "$backup" "$dir" || true
+      rm -rf "$stage_root"
+      return 1
+    fi
+    rm -rf "$backup" "$stage_root"
     IMPORTED_NEW=0
-    return 1
+  else
+    if ! mv "$stage" "$dir"; then
+      rm -rf "$stage_root"
+      return 1
+    fi
+    rm -rf "$stage_root"
+    IMPORTED_NEW=1
   fi
+
+  IMPORTED_DIR="$dir"
+  IMPORTED_CONF="${dir}/${stem}.conf"
+  if [ -f "$src_hooks" ]; then
+    IMPORTED_HOOKS="$cached_hooks"
+    if [ "$is_overwrite" -eq 1 ]; then
+      log_info_t msg.overwrote_hooks_file_source_left_unchanged "$cached_hooks"
+    else
+      log_info_t msg.copied_hooks_file_hooks_sh_source "$dir" "$stem"
+    fi
+  else
+    IMPORTED_HOOKS=""
+  fi
+
   if [ "$move_source" -eq 1 ]; then
     rm -f "$conf"
     [ ! -f "$src_hooks" ] || rm -f "$src_hooks"
-    log_info_t msg.imported_profile_into_moved_from "${dir}" "${PROFILES_DIR}"
+  fi
+  if [ "$is_overwrite" -eq 1 ]; then
+    log_info_t msg.overwrote_cached_profile_at_source_left "$dir"
+  elif [ "$move_source" -eq 1 ]; then
+    log_info_t msg.imported_profile_into_moved_from "$dir" "$PROFILES_DIR"
   else
-    log_info_t msg.imported_profile_into_source_left_unchanged "${dir}"
+    log_info_t msg.imported_profile_into_source_left_unchanged "$dir"
   fi
   return 0
 }
@@ -487,9 +433,12 @@ pnix_confirm_profile_warning() {
   return 1
 }
 
+CUR_TOKEN="$(pnix_token 2> /dev/null || true)"
+OWNERSHIP_INV_LOADED=0
+
 # Install a single profile. Returns the backend's exit code.
 install_one() {
-  local conf="$1" stem hooks warning rc=0 snap_pkg="" snap_token=""
+  local conf="$1" stem hooks warning rc=0 pkg="" inst_pkg=""
   local old_snapshot="" old_digest="" new_digest="" conflict=""
   stem="$(pnix_conf_stem "$conf")"
   unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
@@ -502,7 +451,7 @@ install_one() {
   REGISTERED_CONF="$conf"
   REGISTERED_ENTRY=""
 
-  conf_is_valid "$conf" || rc=$?
+  pnix_conf_validate --require-fields "$conf" || rc=$?
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 2 ]; then
       log_err_t msg.conf_has_an_invalid_name_use "${stem}"
@@ -514,17 +463,16 @@ install_one() {
     return 1
   fi
 
-  local cur_tok="" check_name="" check_pkg="" inst_pkg=""
-  cur_tok="$(pnix_token 2> /dev/null || true)"
-  if [ -n "$cur_tok" ]; then
-    check_name="$(pnix_conf_field "$conf" NAME || true)"
-    [ -n "$check_name" ] || check_name="$stem"
-    check_pkg="$(pnix_pkg_name "$check_name" "$cur_tok" 2> /dev/null || true)"
-    if [ -n "$check_pkg" ] && pnix_pkg_is_other_user "$check_pkg"; then
-      pnix_ownership_inventory "$check_name" "$cur_tok"
+  if [ -n "$CUR_TOKEN" ]; then
+    pkg="$(pnix_pkg_name "$stem" "$CUR_TOKEN" 2> /dev/null || true)"
+    if [ -n "$pkg" ] && pnix_pkg_is_other_user "$pkg"; then
+      if [ "$OWNERSHIP_INV_LOADED" -eq 0 ]; then
+        pnix_ownership_inventory "" "$CUR_TOKEN"
+        OWNERSHIP_INV_LOADED=1
+      fi
       for inst_pkg in "${PNIX_INV_CD_PKGS[@]}"; do
-        if [ "$inst_pkg" = "$check_pkg" ]; then
-          pnix_log_case_d_conflict "$check_name" "$check_pkg" "$cur_tok"
+        if [ "$inst_pkg" = "$pkg" ]; then
+          pnix_log_case_d_conflict "$stem" "$pkg" "$CUR_TOKEN"
           return 1
         fi
       done
@@ -572,10 +520,8 @@ install_one() {
     return 1
   fi
 
-  snap_pkg="$(pnix_pkg_name "$stem" 2> /dev/null || true)"
-  snap_token="$(pnix_token 2> /dev/null || true)"
-  if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
-    if ! pnix_snapshot_prepare "$REGISTERED_CONF" "$stem" "$snap_pkg" "$snap_token"; then
+  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ]; then
+    if ! pnix_snapshot_prepare "$REGISTERED_CONF" "$stem" "$pkg" "$CUR_TOKEN"; then
       rollback_profile
       return 1
     fi
@@ -602,23 +548,21 @@ install_one() {
     return 1
   fi
 
-  if [ -n "${PNIX_OLD_PROFILE_DIR:-}" ] && [ -n "$snap_pkg" ]; then
+  if [ -n "${PNIX_OLD_PROFILE_DIR:-}" ] && [ -n "$pkg" ]; then
     pnix_snapshot_prune_paths "$PNIX_OLD_PROFILE_DIR" \
       "$(pnix_snapshot_staging_dir "$stem")/${stem}.conf" "$stem"
   fi
   unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
 
-  if [ -n "$snap_pkg" ] && [ -n "$snap_token" ]; then
+  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ]; then
     pnix_snapshot_finalize "$stem" || log_warn_t msg.snapshot_failed "$stem"
   fi
 
-  local summary_pkg summary_rec
-  summary_pkg="$(pnix_pkg_name "$stem" 2> /dev/null || true)"
-  summary_rec=""
-  if [ -n "$summary_pkg" ]; then
-    summary_rec="$(pnix_record_get "$summary_pkg" || true)"
+  local summary_rec=""
+  if [ -n "$pkg" ]; then
+    summary_rec="$(pnix_record_get "$pkg" || true)"
   fi
-  pnix_print_install_summary "$REGISTERED_CONF" "$summary_pkg" "${summary_rec#* }"
+  pnix_print_install_summary "$REGISTERED_CONF" "$pkg" "${summary_rec#* }"
 
   if [ "$DO_ALL" != true ] && [ "${#POSITIONAL[@]}" -eq 1 ] && pnix_ui_enabled; then
     log_info_t msg.recommend_hint "$stem"
@@ -667,7 +611,7 @@ if [ "$DO_ALL" = true ]; then
   done
 else
   for target_arg in "${POSITIONAL[@]}"; do
-    if ! CONF_FILE="$(resolve_conf "$target_arg")"; then
+    if ! CONF_FILE="$(pnix_resolve_conf "$target_arg" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR")"; then
       log_err_t msg.profile_not_found "$target_arg"
       EXIT_CODE=1
       continue

@@ -1054,14 +1054,33 @@ pnix_file_is_text() {
 }
 
 # Validate a profile .conf as an import source or a flat file.
-# Checks text, bash syntax, and NAME matching the file stem.
+# Usage: pnix_conf_validate [--require-fields] <conf>
+# Returns 0 when valid, 1 on missing/non-text/syntax/field errors,
+# 2 when NAME is invalid (with --require-fields), 3 when NAME != stem.
 pnix_conf_validate() {
-  local conf="${1:-}" stem name
+  local require_fields=0 conf stem name
+  if [ "${1:-}" = "--require-fields" ]; then
+    require_fields=1
+    shift
+  fi
+  conf="${1:-}"
   [ -f "$conf" ] || return 1
   [ -L "$conf" ] && return 1
   pnix_file_is_text "$conf" || return 1
   pnix_bash_syntax_ok "$conf" || return 1
   stem="$(pnix_conf_stem "$conf")" || return 1
+  if [ "$require_fields" -eq 1 ]; then
+    name="$(
+      . "$conf" > /dev/null 2>&1 || exit 1
+      for v in NAME VERSION DESC DEPS; do
+        [ -n "${!v+x}" ] || exit 1
+      done
+      printf '%s\n' "$NAME"
+    )" || return 1
+    conf_name_is_valid "$name" || return 2
+    [ "$name" = "$stem" ] || return 3
+    return 0
+  fi
   name="$(pnix_conf_field "$conf" NAME || true)"
   [ "$name" = "$stem" ] || return 1
   return 0

@@ -6,11 +6,12 @@
 # Paths are metadata, not hook code. They are read with pnix_conf_field (a
 # subshell) and only moved to the user's trash, never deleted in place.
 
-# Print the safe CONFIG_PATHS entries, one per line, with ~ expanded.
-pnix_config_paths() {
-  local conf="${1:-}" raw line path
+# Read a newline-separated path field, expand ~, and filter with a validator.
+_pnix_read_paths() {
+  local conf="${1:-}" field="${2:-}" validator="${3:-}" dedup="${4:-0}"
+  local raw line path seen=$'\n'
   [ -n "$conf" ] || return 1
-  raw="$(pnix_conf_field "$conf" CONFIG_PATHS || true)"
+  raw="$(pnix_conf_field "$conf" "$field" || true)"
   [ -n "$raw" ] || return 0
   while IFS= read -r line; do
     line="${line%%#*}"
@@ -24,13 +25,24 @@ pnix_config_paths() {
     else
       path="$line"
     fi
-    pnix_config_path_ok "$path" || continue
+    "$validator" "$path" || continue
+    if [ "$dedup" -eq 1 ]; then
+      case "$seen" in
+        *$'\n'"$path"$'\n'*) continue ;;
+      esac
+      seen+="$path"$'\n'
+    fi
     printf '%s\n' "$path"
   done <<< "$raw"
 }
 
-# Return 0 when a path is safe to move to the trash.
-pnix_config_path_ok() {
+# Print the safe CONFIG_PATHS entries, one per line, with ~ expanded.
+pnix_config_paths() {
+  _pnix_read_paths "${1:-}" CONFIG_PATHS pnix_config_path_ok 0
+}
+
+# Common path-safety checks: non-empty, strictly under $HOME, no globs/..
+_pnix_home_path_safe() {
   local path="${1:-}"
   [ -n "$path" ] || return 1
   [ -n "${HOME:-}" ] || return 1
@@ -44,6 +56,12 @@ pnix_config_path_ok() {
   case "$path" in
     *..* | *\** | *\?* | *\[* | *$'\n'*) return 1 ;;
   esac
+}
+
+# Return 0 when a path is safe to move to the trash.
+pnix_config_path_ok() {
+  local path="${1:-}"
+  _pnix_home_path_safe "$path" || return 1
   [ -L "$path" ] && return 1
   return 0
 }
@@ -52,18 +70,7 @@ pnix_config_path_ok() {
 # Files and symlinks under $HOME only; real directories are rejected.
 pnix_owned_path_ok() {
   local path="${1:-}"
-  [ -n "$path" ] || return 1
-  [ -n "${HOME:-}" ] || return 1
-  case "$path" in
-    / | "$HOME") return 1 ;;
-  esac
-  case "$path" in
-    "$HOME"/*) ;;
-    *) return 1 ;;
-  esac
-  case "$path" in
-    *..* | *\** | *\?* | *\[* | *$'\n'*) return 1 ;;
-  esac
+  _pnix_home_path_safe "$path" || return 1
   [ -d "$path" ] && [ ! -L "$path" ] && return 1
   if [ -e "$path" ] && [ ! -f "$path" ] && [ ! -L "$path" ]; then
     return 1
@@ -73,29 +80,7 @@ pnix_owned_path_ok() {
 
 # Print safe OWNED_PATHS entries, one per line, with ~ expanded.
 pnix_owned_paths() {
-  local conf="${1:-}" raw line path seen=$'\n'
-  [ -n "$conf" ] || return 1
-  raw="$(pnix_conf_field "$conf" OWNED_PATHS || true)"
-  [ -n "$raw" ] || return 0
-  while IFS= read -r line; do
-    line="${line%%#*}"
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%"${line##*[![:space:]]}"}"
-    [ -n "$line" ] || continue
-    if [ "$line" = "~" ]; then
-      path="$HOME"
-    elif [ "${line#\~/}" != "$line" ]; then
-      path="$HOME/${line#\~/}"
-    else
-      path="$line"
-    fi
-    pnix_owned_path_ok "$path" || continue
-    case "$seen" in
-      *$'\n'"$path"$'\n'*) continue ;;
-    esac
-    seen+="$path"$'\n'
-    printf '%s\n' "$path"
-  done <<< "$raw"
+  _pnix_read_paths "${1:-}" OWNED_PATHS pnix_owned_path_ok 1
 }
 
 # Delete or trash pnix-owned files according to the remove policy.
@@ -113,8 +98,7 @@ pnix_remove_owned_paths() {
     action="delete"
   elif [ "$(pnix_conf_field "$conf" REMOVE_OWNED_PROMPT || true)" = "false" ]; then
     action="trash"
-  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
-    || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+  elif ! pnix_is_interactive; then
     action="trash"
   else
     header="$(pnix_msg msg.hook_remove_owned "$name")"
@@ -264,8 +248,7 @@ pnix_prompt_remove_config() {
   [ "${ASSUME_NO:-false}" = "true" ] && return 0
   if [ "${ASSUME_YES:-false}" = "true" ]; then
     assume_yes=1
-  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
-    || { [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; }; then
+  elif ! pnix_is_interactive; then
     return 0
   fi
   if [ "$assume_yes" -eq 0 ]; then

@@ -205,6 +205,34 @@ EOF
 	[ ! -L "$WORK/myapp-hooks.sh" ]
 }
 
+@test "install: --overwrite failure in assets preserves existing cached profile" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	printf 'post_install() { :; }\n' >"$WORK/myapp/myapp-hooks.sh"
+	printf 'original\n' >"$WORK/myapp/assets/tool.sh"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -eq 0 ]
+
+	printf '\nDESC="updated"\n' >>"$WORK/myapp/myapp.conf"
+	printf 'post_install() { :; }\n# updated\n' >"$WORK/myapp/myapp-hooks.sh"
+	printf '\x00\x01\x02\x03' >"$WORK/myapp/assets/bin.dat"
+	run "$PNIX_ROOT/bin/pnix-install.sh" --overwrite "$WORK/myapp/myapp.conf"
+	[ "$status" -ne 0 ]
+	[ "$(cat "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh")" = "original" ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp/assets/bin.dat" ]
+}
+
+@test "install: fresh import failure in assets leaves no cached dir or symlink" {
+	mkdir -p "$WORK/badapp/assets"
+	make_conf "$WORK/badapp/badapp.conf"
+	printf 'post_install() { :; }\n' >"$WORK/badapp/badapp-hooks.sh"
+	printf '\x00\x01\x02\x03' >"$WORK/badapp/assets/bin.dat"
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/badapp/badapp.conf"
+	[ "$status" -ne 0 ]
+	[ ! -e "$PNIX_ROOT/cached_profiles/void/badapp" ]
+	[ ! -L "$PNIX_ROOT/profiles/void/badapp" ]
+}
+
 @test "install: flat symlink in profiles is upgraded to a directory entry" {
 	make_conf "$WORK/myapp.conf"
 	ln -s "$WORK/myapp.conf" "$PNIX_ROOT/profiles/void/myapp.conf"

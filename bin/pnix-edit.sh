@@ -91,13 +91,8 @@ if [ -z "$TARGET_ARG" ]; then
   fi
 fi
 
-# Read a setting from the environment, then .pnix.local.config, then the default.
-pnix_edit_cfg() {
-  pnix_setting "${1:-}" "${2:-}"
-}
-
-KEYMAP_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HELP 1)"
-HOOKS_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HOOKS 1)"
+KEYMAP_ENABLED="$(pnix_setting PNIX_EDIT_HELP 1)"
+HOOKS_ENABLED="$(pnix_setting PNIX_EDIT_HOOKS 1)"
 [ "$SHOW_KEYMAP" = true ] || KEYMAP_ENABLED=0
 
 # ------------------------------------------------------------------------------
@@ -106,38 +101,36 @@ HOOKS_ENABLED="$(pnix_edit_cfg PNIX_EDIT_HOOKS 1)"
 TARGET=""
 MODE="conf"
 
-resolve_target() {
-  pnix_resolve_conf "${1:-}" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR"
-}
-
-if conf="$(resolve_target "$TARGET_ARG" 2> /dev/null)"; then
+# Fork an upstream profile into local/cached_profiles before editing.
+# Sets FORKED_CONF to the writable .conf path.
+fork_if_upstream() {
+  local conf="$1" err_arg="$2" stem
   if pnix_profile_is_upstream "$conf"; then
     stem="$(pnix_conf_stem "$conf")"
     if ! conf="$(pnix_profile_fork "$stem")"; then
-      log_err_t msg.profile_not_writable "$TARGET_ARG"
-      exit 1
+      log_err_t msg.profile_not_writable "$err_arg"
+      return 1
     fi
     log_info_t msg.profile_forked "$stem" "$(dirname "$conf")"
   fi
-  TARGET="$conf"
+  FORKED_CONF="$conf"
+}
+
+if conf="$(pnix_resolve_conf "$TARGET_ARG" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR" 2> /dev/null)"; then
+  fork_if_upstream "$conf" "$TARGET_ARG" || exit 1
+  TARGET="$FORKED_CONF"
   MODE="conf"
 else
   case "$TARGET_ARG" in
     *-hooks | *-hooks.sh)
       base="${TARGET_ARG%.sh}"
       base="${base%-hooks}"
-      if ! conf="$(resolve_target "$base" 2> /dev/null)"; then
+      if ! conf="$(pnix_resolve_conf "$base" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR" 2> /dev/null)"; then
         log_err_t msg.profile_not_found_cannot_create_or "$base"
         exit 1
       fi
-      if pnix_profile_is_upstream "$conf"; then
-        stem="$(pnix_conf_stem "$conf")"
-        if ! conf="$(pnix_profile_fork "$stem")"; then
-          log_err_t msg.profile_not_writable "$base"
-          exit 1
-        fi
-        log_info_t msg.profile_forked "$stem" "$(dirname "$conf")"
-      fi
+      fork_if_upstream "$conf" "$base" || exit 1
+      conf="$FORKED_CONF"
       TARGET="$(pnix_conf_hooks "$conf")"
       MODE="hooks"
       if [ ! -f "$TARGET" ]; then
@@ -156,9 +149,9 @@ fi
 # 6. EDITOR SELECTION
 # ------------------------------------------------------------------------------
 choose_editor() {
-  local candidate arch
+  local candidate
   candidate="${PNIX_EDITOR:-}"
-  [ -n "$candidate" ] || candidate="$(pnix_edit_cfg PNIX_EDITOR "")"
+  [ -n "$candidate" ] || candidate="$(pnix_setting PNIX_EDITOR "")"
   if [ "$candidate" = "@bundled" ]; then
     candidate="$(pnix_bundled_micro)" || return 1
     printf '%s\n' "$candidate"
@@ -176,18 +169,15 @@ choose_editor() {
     printf '%s\n' "$EDITOR"
     return 0
   fi
-  candidate="$(pnix_edit_cfg PNIX_MICRO_BIN "")"
+  candidate="$(pnix_setting PNIX_MICRO_BIN "")"
   if [ -n "$candidate" ] && [ -x "$candidate" ]; then
     printf '%s\n' "$candidate"
     return 0
   fi
-  arch="$(uname -m)"
-  for candidate in "${PNIX_ROOT}/vendor/micro/${arch}/micro" "${PNIX_ROOT}/vendor/micro/micro"; do
-    if [ -x "$candidate" ] && "$candidate" --version > /dev/null 2>&1; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
+  if candidate="$(pnix_bundled_micro)" && "$candidate" --version > /dev/null 2>&1; then
+    printf '%s\n' "$candidate"
+    return 0
+  fi
   for candidate in micro nano vi; do
     if command -v "$candidate" > /dev/null 2>&1; then
       printf '%s\n' "$candidate"
