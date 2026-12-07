@@ -236,6 +236,51 @@ EOF
 	[[ "$output" == *"Active"* ]]
 }
 
+@test "why backend: pacman reports PRE_DEPS stage and not-found" {
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	cat >"$PNIX_ROOT/profiles/arch/staged.conf" <<'EOF'
+NAME=staged
+VERSION="1.0"
+DESC="staged profile"
+DEPS="main-pkg"
+PRE_DEPS="
+  stage-one-pkg
+"
+EOF
+	export MOCK_INSTALLED="pnix-deadbeef00-staged"
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-why.sh" stage-one-pkg
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Profile : staged"* ]]
+	[[ "$output" == *"Stage   : 1"* ]]
+	[[ "$output" == *"Active"* ]]
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-why.sh" nonexistent-pkg-xyz
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"No profile declares package 'nonexistent-pkg-xyz'."* ]]
+}
+
+@test "list backend: pacman rejects unknown option and prints --all-tokens table" {
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-list.sh" --bad-opt
+	[ "$status" -ne 0 ]
+
+	mkdir -p "$PNIX_ROOT/profiles/arch"
+	make_conf "$PNIX_ROOT/profiles/arch/foo.conf" foo "a b"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-foo.meta" \
+		pnix-deadbeef00-foo foo deadbeef00 1000 usera \
+		"2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "arch"
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-list.sh" --all-tokens
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"NAME"* ]]
+	[[ "$output" == *"OWNER"* ]]
+	[[ "$output" == *"TOKEN"* ]]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"usera(1000)"* ]]
+	[[ "$output" == *"deadbeef00"* ]]
+	[[ "$output" == *"Active"* ]]
+}
+
 @test "init arch: missing template fails without creating a profile" {
 	rm -rf "$PNIX_ROOT/templates/arch"
 	run "$PNIX_ROOT/drivers/pacman/pacmanix-init.sh" -o myapp.conf

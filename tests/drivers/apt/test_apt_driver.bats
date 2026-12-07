@@ -240,6 +240,51 @@ EOF
 	[[ "$output" == *"Active"* ]]
 }
 
+@test "why backend: apt reports PRE_DEPS stage and not-found" {
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	cat >"$PNIX_ROOT/profiles/debian/staged.conf" <<'EOF'
+NAME=staged
+VERSION="1.0"
+DESC="staged profile"
+DEPS="main-pkg"
+PRE_DEPS="
+  stage-one-pkg
+"
+EOF
+	export MOCK_INSTALLED="pnix-deadbeef00-staged"
+	run "$PNIX_ROOT/drivers/apt/aptix-why.sh" stage-one-pkg
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Profile : staged"* ]]
+	[[ "$output" == *"Stage   : 1"* ]]
+	[[ "$output" == *"Active"* ]]
+
+	run "$PNIX_ROOT/drivers/apt/aptix-why.sh" nonexistent-pkg-xyz
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"No profile declares package 'nonexistent-pkg-xyz'."* ]]
+}
+
+@test "list backend: apt rejects unknown option and prints --all-tokens table" {
+	run "$PNIX_ROOT/drivers/apt/aptix-list.sh" --bad-opt
+	[ "$status" -ne 0 ]
+
+	mkdir -p "$PNIX_ROOT/profiles/debian"
+	make_conf "$PNIX_ROOT/profiles/debian/foo.conf" foo "a b"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-foo.meta" \
+		pnix-deadbeef00-foo foo deadbeef00 1000 usera \
+		"2026-01-01T00:00:00Z" "2026-01-01T00:00:00Z" "debian"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo"
+	export MOCK_INSTALLED="pnix-deadbeef00-foo"
+	run "$PNIX_ROOT/drivers/apt/aptix-list.sh" --all-tokens
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"NAME"* ]]
+	[[ "$output" == *"OWNER"* ]]
+	[[ "$output" == *"TOKEN"* ]]
+	[[ "$output" == *"pnix-deadbeef00-foo"* ]]
+	[[ "$output" == *"usera(1000)"* ]]
+	[[ "$output" == *"deadbeef00"* ]]
+	[[ "$output" == *"Active"* ]]
+}
+
 @test "init debian: missing template fails without creating a profile" {
 	rm -rf "$PNIX_ROOT/templates/debian"
 	run "$PNIX_ROOT/drivers/apt/aptix-init.sh" -o myapp.conf
