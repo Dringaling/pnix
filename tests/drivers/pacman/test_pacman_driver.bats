@@ -373,3 +373,48 @@ EOF
 	! grep -q 'pnix-a1b2c3d4e5-their' "$BATS_TEST_TMPDIR/backend-args"
 	[[ "$output" == *"pacman -Rn --noconfirm pnix-a1b2c3d4e5-their"* ]]
 }
+
+@test "pacman remove: happy-path removes metapackage and runs pre_remove/post_remove hooks" {
+	cat >"$WORK/app.conf" <<EOF
+NAME=app
+VERSION="1.0"
+DESC="test profile"
+DEPS="curl"
+pre_remove() { touch "$BATS_TEST_TMPDIR/pac_pre_rm"; }
+post_remove() { touch "$BATS_TEST_TMPDIR/pac_post_rm"; }
+EOF
+	export MOCK_INSTALLED="pnix-deadbeef00-app"
+	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-app"
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-remove.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	grep -q 'pacman -Rn --noconfirm pnix-deadbeef00-app$' "$BATS_TEST_TMPDIR/backend-args"
+	[ -f "$BATS_TEST_TMPDIR/pac_pre_rm" ]
+	[ -f "$BATS_TEST_TMPDIR/pac_post_rm" ]
+}
+
+@test "pacman remove: skips removal when metapackage is not installed" {
+	make_conf "$WORK/app.conf"
+	export MOCK_INSTALLED=""
+	export MOCK_EXPLICIT_PKGS=""
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-remove.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	! grep -q 'pacman -Rn' "$BATS_TEST_TMPDIR/backend-args"
+}
+
+@test "pacman remove: removes PRE_DEPS helpers in reverse order" {
+	make_conf "$WORK/app.conf"
+	export MOCK_INSTALLED="pnix-deadbeef00-app pnix-deadbeef00-app-r1 pnix-deadbeef00-app-r2"
+	export MOCK_EXPLICIT_PKGS="$MOCK_INSTALLED"
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-remove.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local l_main l_r2 l_r1
+	l_main=$(grep -n 'pacman -Rn --noconfirm pnix-deadbeef00-app$' "$BATS_TEST_TMPDIR/backend-args" | cut -d: -f1)
+	l_r2=$(grep -n 'pacman -Rn --noconfirm pnix-deadbeef00-app-r2$' "$BATS_TEST_TMPDIR/backend-args" | cut -d: -f1)
+	l_r1=$(grep -n 'pacman -Rn --noconfirm pnix-deadbeef00-app-r1$' "$BATS_TEST_TMPDIR/backend-args" | cut -d: -f1)
+	[ -n "$l_main" ] && [ -n "$l_r2" ] && [ -n "$l_r1" ]
+	[ "$l_main" -lt "$l_r2" ]
+	[ "$l_r2" -lt "$l_r1" ]
+}

@@ -151,17 +151,31 @@ pnix_require_nonroot() {
 
 # Refuse recursive/dependency removal flags forwarded by the user.
 # pnix-remove may only remove its own metapackage and helpers; orphan cleanup is
-# pnix-gc's job. The backend-specific flag table lives in
-# drivers/<backend>/remove-guards.sh so this shared file stays neutral.
+# pnix-gc's job. The backend-specific flag globs live in
+# drivers/<backend>/adapter.sh (PNIX_RECURSIVE_FLAG_GLOBS) so this shared file
+# stays neutral.
 # Usage: pnix_reject_recursive_flags <backend> [flags...]
 pnix_reject_recursive_flags() {
-  local backend="${1:-}" guard
+  local backend="${1:-}" adapter flag glob
   shift || true
-  guard="${PNIX_ROOT:-}/drivers/${backend}/remove-guards.sh"
-  [ -r "$guard" ] || return 0
+  adapter="${PNIX_ROOT:-}/drivers/${backend}/adapter.sh"
+  [ -r "$adapter" ] || return 0
+  PNIX_RECURSIVE_FLAG_GLOBS=()
   # shellcheck source=/dev/null
-  . "$guard"
-  pnix_backend_reject_recursive_flags "$@"
+  . "$adapter"
+  for flag in "$@"; do
+    for glob in "${PNIX_RECURSIVE_FLAG_GLOBS[@]}"; do
+      # shellcheck disable=SC2254
+      case "$flag" in
+        $glob)
+          log_err_t msg.refusing_recursive_dependency_removal_flag "$flag"
+          log_err_t msg.pnix_remove_only_removes_its_own
+          return 1
+          ;;
+      esac
+    done
+  done
+  return 0
 }
 
 # ------------------------------------------------------------------------------

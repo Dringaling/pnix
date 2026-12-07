@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # xbps backend adapter functions for shared driver helpers.
 
+# shellcheck disable=SC2034
+PNIX_RECURSIVE_FLAG_GLOBS=("-R*" "--recursive*")
+
 [ -n "${_PNIX_ADAPTER_XBPS_LOADED:-}" ] && return 0
 _PNIX_ADAPTER_XBPS_LOADED=1
 
@@ -42,4 +45,12 @@ backend_why_rdeps() {
   if [ ${#rdep_pkgvers[@]} -gt 0 ]; then
     xbps-uhelper getpkgname "${rdep_pkgvers[@]}" 2> /dev/null || true
   fi
+}
+
+backend_pkg_is_installed() {
+  xbps-query "$1" > /dev/null 2>&1
+}
+
+backend_remove_pkgs() {
+  elevate xbps-remove -y "$@"
 }
