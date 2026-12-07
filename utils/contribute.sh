@@ -3,16 +3,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/contribute.sh - helpers for pnix-contribute.
 
-pnix_contribute_git() {
-  printf '%s\n' "${PNIX_GIT_BIN:-git}"
-}
-
 pnix_contribute_gh() {
   printf '%s\n' "${PNIX_GH_BIN:-gh}"
-}
-
-pnix_contribute_cache_root() {
-  pnix_setting PNIX_CONTRIBUTE_CACHE "${XDG_CACHE_HOME:-$HOME/.cache}/pnix"
 }
 
 pnix_contribute_gh_ready() {
@@ -25,7 +17,7 @@ pnix_contribute_gh_ready() {
 pnix_contribute_remote_url() {
   local repo="${1:-}" name="${2:-}" git
   [ -n "$repo" ] && [ -n "$name" ] || return 1
-  git="$(pnix_contribute_git)"
+  git="$(pnix_self_update_git)"
   "$git" -C "$repo" remote get-url "$name" 2> /dev/null
 }
 
@@ -35,7 +27,7 @@ pnix_contribute_resolve_remote() {
   case "$value" in
     *://* | git@* | /*) printf '%s\n' "$value" ;;
     *)
-      git="$(pnix_contribute_git)"
+      git="$(pnix_self_update_git)"
       "$git" -C "$repo" remote get-url "$value" 2> /dev/null
       ;;
   esac
@@ -85,9 +77,10 @@ pnix_contribute_detect_gh_fork() {
 
 _pnix_contribute_summarize_names() {
   local strip_prefix="${1:-}" csv="${2:-}" item out="" count=0 extra=0
-  local -a parts=()
+  local -a raw_parts=() parts=()
   [ -n "$csv" ] || return 0
-  while IFS= read -r item; do
+  IFS=',' read -ra raw_parts <<< "$csv"
+  for item in "${raw_parts[@]}"; do
     item="${item#"${item%%[![:space:]]*}"}"
     item="${item%"${item##*[![:space:]]}"}"
     [ -n "$item" ] || continue
@@ -95,7 +88,7 @@ _pnix_contribute_summarize_names() {
       item="${item#"$strip_prefix"}"
     fi
     parts+=("$item")
-  done < <(printf '%s\n' "$csv" | tr ',' '\n')
+  done
   count="${#parts[@]}"
   [ "$count" -gt 0 ] || return 0
   local limit="$count" i=0
@@ -133,18 +126,10 @@ pnix_contribute_default_message() {
   fi
 }
 
-pnix_contribute_default_base() {
-  local upstream="${1:-}" base
-  [ -n "$upstream" ] || return 1
-  base="$(pnix_setting PNIX_CONTRIBUTE_BASE contrib/review)"
-  [ -n "$base" ] || return 1
-  printf '%s\n' "$base"
-}
-
 pnix_contribute_branch_valid() {
   local branch="${1:-}" git base="${2:-}"
   [ -n "$branch" ] || return 1
-  git="$(pnix_contribute_git)"
+  git="$(pnix_self_update_git)"
   "$git" check-ref-format --branch "$branch" > /dev/null 2>&1 || return 1
   case "$branch" in
     main | master | "$base") return 1 ;;
@@ -155,7 +140,7 @@ pnix_contribute_branch_valid() {
 pnix_contribute_branch_sha() {
   local fork="${1:-}" branch="${2:-}" git
   [ -n "$fork" ] && [ -n "$branch" ] || return 1
-  git="$(pnix_contribute_git)"
+  git="$(pnix_self_update_git)"
   "$git" ls-remote "$fork" "refs/heads/$branch" 2> /dev/null | awk '{ print $1; exit }'
 }
 
@@ -172,26 +157,17 @@ pnix_contribute_pr_info() {
 
 pnix_contribute_workspace() {
   local cache
-  cache="$(pnix_contribute_cache_root)"
+  cache="$(pnix_setting PNIX_CONTRIBUTE_CACHE "${XDG_CACHE_HOME:-$HOME/.cache}/pnix")"
   mkdir -p "$cache" || return 1
   mktemp -d "$cache/contribute-XXXXXX"
 }
 
 pnix_contribute_copy_profile() {
-  local src="${1:-}" dest="${2:-}" file rel
+  local src="${1:-}" dest="${2:-}"
   [ -d "$src" ] || return 1
   rm -rf -- "$dest" || return 1
-  mkdir -p "$dest" || return 1
-  while IFS= read -r -d '' file; do
-    rel="${file#"$src"/}"
-    case "$rel" in
-      .pnix-origin | .git/* | */.git/* | .DS_Store | *.bak | *.swp) continue ;;
-    esac
-    [ -L "$file" ] && continue
-    [ -f "$file" ] || continue
-    mkdir -p "${dest}/$(dirname "$rel")" || return 1
-    cp -p -- "$file" "${dest}/${rel}" || return 1
-  done < <(find "$src" -type f -print0 | LC_ALL=C sort -z)
+  _pnix_profile_copy_unit "$src" "$dest" || return 1
+  find "$dest" -depth \( -name '.git' -o -name '.DS_Store' -o -name '*.bak' -o -name '*.swp' \) -exec rm -rf -- {} +
 }
 
 pnix_contribute_warn_secrets() {
@@ -223,7 +199,7 @@ pnix_contribute_validate_profile() {
 pnix_contribute_set_identity() {
   local repo="${1:-}" name email git
   [ -n "$repo" ] || return 1
-  git="$(pnix_contribute_git)"
+  git="$(pnix_self_update_git)"
   name="$("$git" -C "$PNIX_PROFILES_ROOT" config user.name 2> /dev/null || "$git" config --global user.name 2> /dev/null || true)"
   email="$("$git" -C "$PNIX_PROFILES_ROOT" config user.email 2> /dev/null || "$git" config --global user.email 2> /dev/null || true)"
   [ -n "$name" ] && [ -n "$email" ] || return 1

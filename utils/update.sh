@@ -71,36 +71,34 @@ pnix_self_update_branch() {
   "$git" -C "$dir" symbolic-ref --quiet --short HEAD 2> /dev/null
 }
 
-pnix_self_update_fetch() {
-  local dir="${1:-}" remote="${2:-}" branch="${3:-}" git
+_pnix_self_update_fetch() {
+  local no_prompt="$1" dir="$2" remote="$3" branch="$4" git ssh_command=""
+  local -a cmd=()
   [ -n "$dir" ] && [ -n "$remote" ] && [ -n "$branch" ] || return 1
   git="$(pnix_self_update_git)"
-  if command -v timeout > /dev/null 2>&1; then
-    timeout 15 "$git" -C "$dir" fetch --quiet "$remote" "$branch"
+  command -v timeout > /dev/null 2>&1 && cmd+=(timeout 15)
+  cmd+=("$git" -C "$dir" fetch --quiet "$remote" "$branch")
+  if [ "$no_prompt" -eq 1 ]; then
+    # An empty GIT_ASKPASS also disables SSH_ASKPASS, so no GUI prompt appears.
+    ssh_command="${GIT_SSH_COMMAND:-}"
+    if [ -z "$ssh_command" ]; then
+      ssh_command="$("$git" -C "$dir" config --get core.sshCommand 2> /dev/null || true)"
+    fi
+    [ -n "$ssh_command" ] || ssh_command="ssh -o BatchMode=yes"
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GIT_SSH_COMMAND="$ssh_command" "${cmd[@]}" < /dev/null
   else
-    "$git" -C "$dir" fetch --quiet "$remote" "$branch"
+    "${cmd[@]}"
   fi
+}
+
+pnix_self_update_fetch() {
+  _pnix_self_update_fetch 0 "${1:-}" "${2:-}" "${3:-}"
 }
 
 # Fetch one repository without allowing any credential or SSH prompt.
 # Input: dir, remote, branch. Output: none; returns git's exit status.
 pnix_self_update_fetch_no_prompt() {
-  local dir="${1:-}" remote="${2:-}" branch="${3:-}" git ssh_command
-  [ -n "$dir" ] && [ -n "$remote" ] && [ -n "$branch" ] || return 1
-  git="$(pnix_self_update_git)"
-  # An empty GIT_ASKPASS also disables SSH_ASKPASS, so no GUI prompt appears.
-  ssh_command="${GIT_SSH_COMMAND:-}"
-  if [ -z "$ssh_command" ]; then
-    ssh_command="$("$git" -C "$dir" config --get core.sshCommand 2> /dev/null || true)"
-  fi
-  [ -n "$ssh_command" ] || ssh_command="ssh -o BatchMode=yes"
-  if command -v timeout > /dev/null 2>&1; then
-    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GIT_SSH_COMMAND="$ssh_command" \
-      timeout 15 "$git" -C "$dir" fetch --quiet "$remote" "$branch" < /dev/null
-  else
-    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GIT_SSH_COMMAND="$ssh_command" \
-      "$git" -C "$dir" fetch --quiet "$remote" "$branch" < /dev/null
-  fi
+  _pnix_self_update_fetch 1 "${1:-}" "${2:-}" "${3:-}"
 }
 
 pnix_self_update_counts() {
@@ -151,11 +149,9 @@ pnix_self_update_reexec() {
 # Never pulls without confirmation; re-execs once when cores changed.
 pnix_self_update_autocheck() {
   local arg assume_no=0 assume_yes=0 interval now last
-  local cores profiles cores_counts profiles_counts
-  local cores_behind=0 profiles_behind=0 changed_cores=0
-  local cores_is_git=0 profiles_is_git=0 cores_is_rel=0 profiles_is_rel=0
-  local has_git=0 latest_tag="" latest_ver="" cur_cores_ver="" cur_prof_ver=""
-  local cores_rel_new=0 profiles_rel_new=0 cur_display="" rc=0
+  local key counts b rc has_git=0 has_rel=0 any_behind=0 any_rel_new=0
+  local latest_tag="" latest_ver="" cur_display="" changed_cores=0
+  local -A dir=() mode=() behind=() cur_ver=() rel_new=()
 
   [ "${PNIX_SELF_UPDATE_REEXEC:-0}" = "1" ] && return 0
   [ "${PNIX_NO_SELF_UPDATE_CHECK:-0}" = "1" ] && return 0
@@ -180,70 +176,53 @@ pnix_self_update_autocheck() {
     return 0
   fi
 
-  cores="$(pnix_self_update_repo_path cores)"
-  profiles="$(pnix_self_update_repo_path profiles)"
-  if command -v "$(pnix_self_update_git)" > /dev/null 2>&1; then
-    has_git=1
-  fi
-  if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "$cores"; then
-    cores_is_git=1
-  elif [ ! -e "${cores}/.git" ] && pnix_release_is_tarball "$cores"; then
-    cores_is_rel=1
-  fi
-  if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "$profiles"; then
-    profiles_is_git=1
-  elif [ ! -e "${profiles}/.git" ] && pnix_release_is_tarball "$profiles"; then
-    profiles_is_rel=1
-  fi
+  command -v "$(pnix_self_update_git)" > /dev/null 2>&1 && has_git=1
+  for key in cores profiles; do
+    dir[$key]="$(pnix_self_update_repo_path "$key")"
+    mode[$key]="none"
+    if [ "$has_git" -eq 1 ] && pnix_self_update_is_git_repo "${dir[$key]}"; then
+      mode[$key]="git"
+    elif [ ! -e "${dir[$key]}/.git" ] && pnix_release_is_tarball "${dir[$key]}"; then
+      mode[$key]="release"
+      has_rel=1
+    fi
+  done
 
-  if [ "$cores_is_git" -eq 0 ] && [ "$profiles_is_git" -eq 0 ] \
-    && [ "$cores_is_rel" -eq 0 ] && [ "$profiles_is_rel" -eq 0 ]; then
+  if [ "${mode[cores]}" = "none" ] && [ "${mode[profiles]}" = "none" ]; then
     return 0
   fi
 
-  if [ "$cores_is_git" -eq 1 ]; then
-    cores_counts="$(pnix_self_update_status "$cores" 2> /dev/null || true)"
-  fi
-  if [ "$profiles_is_git" -eq 1 ]; then
-    profiles_counts="$(pnix_self_update_status "$profiles" 2> /dev/null || true)"
-  fi
-  if [ "$cores_is_rel" -eq 1 ] || [ "$profiles_is_rel" -eq 1 ]; then
+  if [ "$has_rel" -eq 1 ]; then
     latest_tag="$(pnix_release_latest_tag 2> /dev/null || true)"
     latest_ver="${latest_tag#v}"
   fi
+  for key in cores profiles; do
+    behind[$key]=0
+    rel_new[$key]=0
+    if [ "${mode[$key]}" = "git" ]; then
+      counts="$(pnix_self_update_status "${dir[$key]}" 2> /dev/null || true)"
+      if [ -n "$counts" ]; then
+        read -r _ b <<< "$counts"
+        behind[$key]="${b:-0}"
+        [ "${behind[$key]}" -gt 0 ] && any_behind=1
+      fi
+    elif [ "${mode[$key]}" = "release" ] && [ -n "$latest_ver" ]; then
+      cur_ver[$key]="$(pnix_release_manifest_get "${dir[$key]}" version 2> /dev/null || true)"
+      rc=0
+      pnix_release_version_cmp "${cur_ver[$key]}" "$latest_ver" || rc=$?
+      if [ "$rc" -eq 0 ]; then
+        rel_new[$key]=1
+        any_rel_new=1
+        [ -n "$cur_display" ] || cur_display="${cur_ver[$key]}"
+      fi
+    fi
+  done
   pnix_self_update_mark_checked || true
 
-  if [ -n "${cores_counts:-}" ]; then
-    read -r _ cores_behind <<< "$cores_counts"
-  fi
-  if [ -n "${profiles_counts:-}" ]; then
-    read -r _ profiles_behind <<< "$profiles_counts"
-  fi
-  if [ -n "$latest_ver" ]; then
-    if [ "$cores_is_rel" -eq 1 ]; then
-      cur_cores_ver="$(pnix_release_manifest_get "$cores" version 2> /dev/null || true)"
-      rc=0
-      pnix_release_version_cmp "$cur_cores_ver" "$latest_ver" || rc=$?
-      [ "$rc" -eq 0 ] && cores_rel_new=1
-    fi
-    if [ "$profiles_is_rel" -eq 1 ]; then
-      cur_prof_ver="$(pnix_release_manifest_get "$profiles" version 2> /dev/null || true)"
-      rc=0
-      pnix_release_version_cmp "$cur_prof_ver" "$latest_ver" || rc=$?
-      [ "$rc" -eq 0 ] && profiles_rel_new=1
-    fi
-  fi
+  [ "$any_behind" -eq 0 ] && [ "$any_rel_new" -eq 0 ] && return 0
 
-  [ "${cores_behind:-0}" -eq 0 ] && [ "${profiles_behind:-0}" -eq 0 ] \
-    && [ "$cores_rel_new" -eq 0 ] && [ "$profiles_rel_new" -eq 0 ] && return 0
-
-  if [ "${cores_behind:-0}" -gt 0 ] || [ "${profiles_behind:-0}" -gt 0 ]; then
-    log_info_t msg.self_update_autocheck_notice "${cores_behind:-0}" "${profiles_behind:-0}"
-  fi
-  if [ "$cores_rel_new" -eq 1 ] || [ "$profiles_rel_new" -eq 1 ]; then
-    cur_display="${cur_cores_ver:-$cur_prof_ver}"
-    log_info_t msg.self_update_autocheck_release_notice "$cur_display" "$latest_ver"
-  fi
+  [ "$any_behind" -eq 1 ] && log_info_t msg.self_update_autocheck_notice "${behind[cores]}" "${behind[profiles]}"
+  [ "$any_rel_new" -eq 1 ] && log_info_t msg.self_update_autocheck_release_notice "$cur_display" "$latest_ver"
 
   if [ "$(pnix_setting PNIX_SELF_UPDATE_PROMPT 1)" = "0" ] \
     || [ "${PNIX_NO_PROMPT:-0}" = "1" ] \
@@ -254,26 +233,21 @@ pnix_self_update_autocheck() {
     pnix_ui_confirm --default no --prompt "$(pnix_msg msg.self_update_autocheck_confirm)" || return 0
   fi
 
-  if [ "${profiles_behind:-0}" -gt 0 ]; then
-    pnix_self_update_pull "$profiles" \
-      || log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label profiles)"
-  elif [ "$profiles_rel_new" -eq 1 ]; then
-    pnix_release_apply_profiles "$latest_tag" \
-      || log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label profiles)"
-  fi
-  if [ "${cores_behind:-0}" -gt 0 ]; then
-    if pnix_self_update_pull "$cores"; then
-      changed_cores=1
-    else
-      log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label cores)"
+  for key in profiles cores; do
+    if [ "${behind[$key]}" -gt 0 ]; then
+      if pnix_self_update_pull "${dir[$key]}"; then
+        [ "$key" = "cores" ] && changed_cores=1
+      else
+        log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label "$key")"
+      fi
+    elif [ "${rel_new[$key]}" -eq 1 ]; then
+      if _pnix_release_apply_target "$key" "$latest_tag"; then
+        [ "$key" = "cores" ] && changed_cores=1
+      else
+        log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label "$key")"
+      fi
     fi
-  elif [ "$cores_rel_new" -eq 1 ]; then
-    if pnix_release_apply_cores "$latest_tag"; then
-      changed_cores=1
-    else
-      log_err_t msg.self_update_pull_failed "$(pnix_self_update_repo_label cores)"
-    fi
-  fi
+  done
   if [ "$changed_cores" -eq 1 ]; then
     log_info_t msg.self_update_autocheck_done
     pnix_self_update_reexec "$@" || log_err_t msg.self_update_reexec_failed

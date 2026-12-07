@@ -106,11 +106,7 @@ process_release_repo() {
     return 0
   fi
   UPDATES=1
-  if [ "$CHECK" -eq 1 ]; then
-    log_info_t msg.self_update_release_available "$label" "$cur_ver" "$latest_ver"
-    return 0
-  fi
-  if [ "$DRY_RUN" -eq 1 ]; then
+  if [ "$CHECK" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
     log_info_t msg.self_update_release_available "$label" "$cur_ver" "$latest_ver"
     return 0
   fi
@@ -126,20 +122,12 @@ process_release_repo() {
     }
   fi
   log_info_t msg.self_update_pulling "$label"
-  if [ "$key" = "cores" ]; then
-    if ! pnix_release_apply_cores "$RELEASE_TAG_CACHED"; then
-      log_err_t msg.self_update_pull_failed "$label"
-      ERRORS=1
-      return 0
-    fi
-  else
-    if ! pnix_release_apply_profiles "$RELEASE_TAG_CACHED"; then
-      log_err_t msg.self_update_pull_failed "$label"
-      ERRORS=1
-      return 0
-    fi
-    PROFILES_CHANGED=1
+  if ! _pnix_release_apply_target "$key" "$RELEASE_TAG_CACHED"; then
+    log_err_t msg.self_update_pull_failed "$label"
+    ERRORS=1
+    return 0
   fi
+  [ "$key" = "profiles" ] && PROFILES_CHANGED=1
   log_info_t msg.self_update_release_updated "$label" "$latest_ver"
   return 0
 }

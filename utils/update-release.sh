@@ -129,22 +129,31 @@ pnix_release_check_writable() {
   return 0
 }
 
-pnix_release_apply_cores() {
-  local tag="${1:-}" ver arch repo base_url dl_base tar_name
-  local tmp_dl tar_file sum_file parent stage_dir stage_cores prev_dir
-  local -a install_args=()
+_pnix_release_apply_target() {
+  local target="${1:-}" tag="${2:-}" dest_dir ver arch repo base_url dl_base tar_name prefix
+  local tmp_dl tar_file sum_file parent stage_dir stage_target prev_dir
 
   [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
-  pnix_release_check_writable "$PNIX_ROOT" || return 1
-
   ver="${tag#v}"
-  arch="$(pnix_release_manifest_get "$PNIX_ROOT" arch 2> /dev/null || uname -m)"
+  prefix="pnix-${target}-${ver}"
+  if [ "$target" = "cores" ]; then
+    dest_dir="$PNIX_ROOT"
+    arch="$(pnix_release_manifest_get "$dest_dir" arch 2> /dev/null || uname -m)"
+    tar_name="pnix-cores-${ver}-${arch}.tar.gz"
+    prev_dir="$(dirname "$dest_dir")/cores.prev"
+  else
+    dest_dir="$PNIX_PROFILES_ROOT"
+    tar_name="pnix-profiles-${ver}.tar.gz"
+    prev_dir="$(dirname "$dest_dir")/pnix-profiles.prev"
+  fi
+
+  pnix_release_check_writable "$dest_dir" || return 1
+
   repo="$(pnix_release_repo)"
   base_url="${PNIX_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
   dl_base="${base_url%/}/${tag}"
-  tar_name="pnix-cores-${ver}-${arch}.tar.gz"
 
-  tmp_dl="$(mktemp -d "${TMPDIR:-/tmp}/pnix-update-cores.XXXXXX")" || return 1
+  tmp_dl="$(mktemp -d "${TMPDIR:-/tmp}/pnix-update-${target}.XXXXXX")" || return 1
   tar_file="${tmp_dl}/${tar_name}"
   sum_file="${tmp_dl}/${tar_name}.sha256"
 
@@ -159,14 +168,14 @@ pnix_release_apply_cores() {
     rm -rf "$tmp_dl"
     return 1
   fi
-  if ! pnix_release_verify_tar_prefix "$tar_file" "pnix-cores-${ver}"; then
+  if ! pnix_release_verify_tar_prefix "$tar_file" "$prefix"; then
     log_err_t msg.self_update_release_archive_invalid "$tar_name"
     rm -rf "$tmp_dl"
     return 1
   fi
 
-  parent="$(dirname "$PNIX_ROOT")"
-  stage_dir="$(mktemp -d "${parent}/.staging-cores.XXXXXX")" || {
+  parent="$(dirname "$dest_dir")"
+  stage_dir="$(mktemp -d "${parent}/.staging-${target}.XXXXXX")" || {
     rm -rf "$tmp_dl"
     return 1
   }
@@ -177,98 +186,42 @@ pnix_release_apply_cores() {
   fi
   rm -rf "$tmp_dl"
 
-  stage_cores="${stage_dir}/pnix-cores-${ver}"
-  if [ ! -f "${stage_cores}/install.sh" ]; then
+  stage_target="${stage_dir}/${prefix}"
+  if [ ! -d "$stage_target" ] \
+    || { [ "$target" = "cores" ] && [ ! -f "${stage_target}/install.sh" ]; }; then
     log_err_t msg.self_update_release_archive_invalid "$tar_name"
     rm -rf "$stage_dir"
     return 1
   fi
 
-  chmod -R u+rwX "$stage_cores" 2> /dev/null || true
+  chmod -R u+rwX "$stage_target" 2> /dev/null || true
 
-  prev_dir="${parent}/cores.prev"
   rm -rf "$prev_dir"
-  mv "$PNIX_ROOT" "$prev_dir"
-  if ! mv "$stage_cores" "$PNIX_ROOT"; then
-    mv "$prev_dir" "$PNIX_ROOT" 2> /dev/null || true
+  mv "$dest_dir" "$prev_dir"
+  if ! mv "$stage_target" "$dest_dir"; then
+    mv "$prev_dir" "$dest_dir" 2> /dev/null || true
     rm -rf "$stage_dir"
     return 1
   fi
   rm -rf "$stage_dir"
 
-  install_args=(--no-rc --no-configure --no-fonts --no-prompt)
-
-  if ! PNIX_INSTALL_ROOT="$parent" PNIX_NO_PROMPT=1 \
-    bash "${PNIX_ROOT}/install.sh" "${install_args[@]}" < /dev/null; then
-    rm -rf "$PNIX_ROOT"
-    mv "$prev_dir" "$PNIX_ROOT" 2> /dev/null || true
-    return 1
+  if [ "$target" = "cores" ]; then
+    if ! PNIX_INSTALL_ROOT="$parent" PNIX_NO_PROMPT=1 \
+      bash "${dest_dir}/install.sh" --no-rc --no-configure --no-fonts --no-prompt < /dev/null; then
+      rm -rf "$dest_dir"
+      mv "$prev_dir" "$dest_dir" 2> /dev/null || true
+      return 1
+    fi
+  else
+    rm -rf "$prev_dir"
   fi
   return 0
 }
 
+pnix_release_apply_cores() {
+  _pnix_release_apply_target cores "${1:-}"
+}
+
 pnix_release_apply_profiles() {
-  local tag="${1:-}" ver repo base_url dl_base tar_name
-  local tmp_dl tar_file sum_file parent stage_dir stage_profiles prev_dir
-
-  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
-  pnix_release_check_writable "$PNIX_PROFILES_ROOT" || return 1
-
-  ver="${tag#v}"
-  repo="$(pnix_release_repo)"
-  base_url="${PNIX_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-  dl_base="${base_url%/}/${tag}"
-  tar_name="pnix-profiles-${ver}.tar.gz"
-
-  tmp_dl="$(mktemp -d "${TMPDIR:-/tmp}/pnix-update-profiles.XXXXXX")" || return 1
-  tar_file="${tmp_dl}/${tar_name}"
-  sum_file="${tmp_dl}/${tar_name}.sha256"
-
-  if ! pnix_release_fetch_url "${dl_base}/${tar_name}" "$tar_file" \
-    || ! pnix_release_fetch_url "${dl_base}/${tar_name}.sha256" "$sum_file"; then
-    log_err_t msg.self_update_release_download_failed "$tar_name"
-    rm -rf "$tmp_dl"
-    return 1
-  fi
-  if ! pnix_release_verify_sha256 "$tar_file" "$sum_file"; then
-    log_err_t msg.self_update_release_checksum_failed "$tar_name"
-    rm -rf "$tmp_dl"
-    return 1
-  fi
-  if ! pnix_release_verify_tar_prefix "$tar_file" "pnix-profiles-${ver}"; then
-    log_err_t msg.self_update_release_archive_invalid "$tar_name"
-    rm -rf "$tmp_dl"
-    return 1
-  fi
-
-  parent="$(dirname "$PNIX_PROFILES_ROOT")"
-  stage_dir="$(mktemp -d "${parent}/.staging-profiles.XXXXXX")" || {
-    rm -rf "$tmp_dl"
-    return 1
-  }
-  if ! tar -xzf "$tar_file" -C "$stage_dir"; then
-    log_err_t msg.self_update_release_archive_invalid "$tar_name"
-    rm -rf "$stage_dir" "$tmp_dl"
-    return 1
-  fi
-  rm -rf "$tmp_dl"
-
-  stage_profiles="${stage_dir}/pnix-profiles-${ver}"
-  if [ ! -d "$stage_profiles" ]; then
-    log_err_t msg.self_update_release_archive_invalid "$tar_name"
-    rm -rf "$stage_dir"
-    return 1
-  fi
-  chmod -R u+rwX "$stage_profiles" 2> /dev/null || true
-
-  prev_dir="${parent}/pnix-profiles.prev"
-  rm -rf "$prev_dir"
-  mv "$PNIX_PROFILES_ROOT" "$prev_dir"
-  if ! mv "$stage_profiles" "$PNIX_PROFILES_ROOT"; then
-    mv "$prev_dir" "$PNIX_PROFILES_ROOT" 2> /dev/null || true
-    rm -rf "$stage_dir"
-    return 1
-  fi
-  rm -rf "$stage_dir" "$prev_dir"
-  return 0
+  _pnix_release_apply_target profiles "${1:-}"
 }
