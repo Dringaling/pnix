@@ -6,6 +6,15 @@
 # This file is sourced by bin/pnix-list.sh. It only reads files: it must not
 # source a profile (a community .conf is Bash and can run arbitrary code).
 
+# shellcheck source=ownership.sh
+. "${BASH_SOURCE[0]%/*}/ownership.sh"
+# shellcheck source=snapshot.sh
+. "${BASH_SOURCE[0]%/*}/snapshot.sh"
+# shellcheck source=notify.sh
+. "${BASH_SOURCE[0]%/*}/notify.sh"
+# shellcheck source=hook.sh
+. "${BASH_SOURCE[0]%/*}/hook.sh"
+
 pnix_list_trim() {
   local value="$1"
   value="${value#"${value%%[![:space:]]*}"}"

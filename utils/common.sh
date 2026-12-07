@@ -13,19 +13,12 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/cli.sh"
 # shellcheck source=header.sh
 . "${_pnix_common_dir}/header.sh"
-# shellcheck source=hook.sh
-. "${_pnix_common_dir}/hook.sh"
-# shellcheck source=notify.sh
-. "${_pnix_common_dir}/notify.sh"
-. "${_pnix_common_dir}/snapshot.sh"
 # shellcheck source=update-release.sh
 . "${_pnix_common_dir}/update-release.sh"
 # shellcheck source=update.sh
 . "${_pnix_common_dir}/update.sh"
 # shellcheck source=workspace.sh
 . "${_pnix_common_dir}/workspace.sh"
-# shellcheck source=ownership.sh
-. "${_pnix_common_dir}/ownership.sh"
 # shellcheck source=state.sh
 . "${_pnix_common_dir}/state.sh"
 # shellcheck source=config.sh

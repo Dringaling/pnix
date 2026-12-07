@@ -6,6 +6,9 @@
 # Provides common option parsing, per-package Case C/D ownership guards,
 # managed-foreign protection checks, --force/--token filtering, and summaries.
 
+# shellcheck source=ownership.sh
+. "${BASH_SOURCE[0]%/*}/ownership.sh"
+
 # Parse standard GC driver options and populate shared globals:
 #   ACTIVE_LIST, MANAGED_FOREIGN_LIST, DRY_RUN, FORCE, TARGET_TOKEN,
 #   ASSUME_YES, ASSUME_NO, BACKEND_FLAGS, TOKEN, CURRENT_UID,

@@ -16,6 +16,8 @@ setup() {
 	pnix_test_setup
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	unset PNIX_NO_PROMPT
 	unset PNIX_ASSUME_TTY
 	export PNIX_UI=plain
@@ -97,9 +99,9 @@ EOF
 @test "hook api: confirm reads plain stdin" {
 	unset PNIX_NO_PROMPT
 	export PNIX_ASSUME_TTY=1
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'y\n' | pnix_hook_confirm 'Continue?'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'y\n' | pnix_hook_confirm 'Continue?'"
 	[ "$status" -eq 0 ]
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf '\n' | pnix_hook_confirm 'Continue?'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf '\n' | pnix_hook_confirm 'Continue?'"
 	[ "$status" -eq 1 ]
 }
 
@@ -161,50 +163,50 @@ EOF
 }
 
 @test "hook api: banner falls back to plain text" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_UI=plain pnix_hook_banner 'Title' 'Sub'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_UI=plain pnix_hook_banner 'Title' 'Sub'"
 	[ "$status" -eq 0 ]
 	[ "$output" = "Title: Sub" ]
 }
 
 @test "hook api: banner is silent when prompts are disabled" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_NO_PROMPT=1 pnix_hook_banner 'Title'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_NO_PROMPT=1 pnix_hook_banner 'Title'"
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
 
 @test "hook api: ok and err fall back to text" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_UI=plain pnix_hook_ok 'Done'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_UI=plain pnix_hook_ok 'Done'"
 	[ "$output" = "[OK] Done" ]
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_UI=plain pnix_hook_err 'Failed'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_UI=plain pnix_hook_err 'Failed'"
 	[[ "$output" == *"[ERROR] Failed"* ]]
 }
 
 @test "hook api: err returns zero" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_UI=plain pnix_hook_err 'Failed'; echo rc=\$?"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_UI=plain pnix_hook_err 'Failed'; echo rc=\$?"
 	[[ "$output" == *"rc=0"* ]]
 }
 
 @test "hook api: ok is visible with PNIX_NO_PROMPT" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_NO_PROMPT=1 pnix_hook_ok 'Done'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_NO_PROMPT=1 pnix_hook_ok 'Done'"
 	[ "$output" = "[OK] Done" ]
 }
 
 @test "hook api: menu uses gum when enabled" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_ASSUME_TTY=1 pnix_hook_menu"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_ASSUME_TTY=1 pnix_hook_menu"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
 	[ -s "$MOCK_GUM_LOG" ]
 }
 
 @test "hook api: pick uses fzf by default" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'a\nb\n' | PNIX_UI=auto PNIX_UI_PICKER=fzf PNIX_ASSUME_TTY=1 pnix_hook_pick"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'a\nb\n' | PNIX_UI=auto PNIX_UI_PICKER=fzf PNIX_ASSUME_TTY=1 pnix_hook_pick"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
 	[ -s "$MOCK_FZF_LOG" ]
 }
 
 @test "hook api: pick ignores PNIX_UI_PICKER=gum and uses fzf" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_UI_PICKER=gum PNIX_ASSUME_TTY=1 pnix_hook_pick"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_UI_PICKER=gum PNIX_ASSUME_TTY=1 pnix_hook_pick"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
 	[ -s "$MOCK_FZF_LOG" ]
@@ -220,12 +222,12 @@ EOF
 }
 
 @test "hook api: spin runs a plain command and keeps the status" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; PNIX_UI=plain pnix_hook_spin 'x' -- sh -c 'exit 7'"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; PNIX_UI=plain pnix_hook_spin 'x' -- sh -c 'exit 7'"
 	[ "$status" -eq 7 ]
 }
 
 @test "hook api: spin does not use gum for elevate" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; elevate() { \"\$@\"; }; PNIX_UI=gum PNIX_ASSUME_TTY=1 pnix_hook_spin 'x' -- elevate true"
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; elevate() { \"\$@\"; }; PNIX_UI=gum PNIX_ASSUME_TTY=1 pnix_hook_spin 'x' -- elevate true"
 	[ "$status" -eq 0 ]
 	[ ! -s "$MOCK_GUM_LOG" ]
 }

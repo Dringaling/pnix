@@ -35,6 +35,10 @@ setup() {
 	# source utils
 	# shellcheck source=../../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../../utils/ownership.sh
+	source "$PNIX_ROOT/utils/ownership.sh"
+	# shellcheck source=../../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 }
 
 teardown() {

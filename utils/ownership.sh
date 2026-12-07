@@ -5,6 +5,9 @@
 #
 # Shared across frontends and backend drivers. Strictly backend-neutral.
 
+[ -n "${_PNIX_OWNERSHIP_LOADED:-}" ] && return 0
+_PNIX_OWNERSHIP_LOADED=1
+
 # Read one KEY from a package .meta file without sourcing it, falling back from
 # a "-rN" pre-requisite helper package to its parent package .meta when needed.
 # Usage: pnix_pkg_meta_get_with_parent <pkg> <KEY>

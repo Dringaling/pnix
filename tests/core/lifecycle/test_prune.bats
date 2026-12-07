@@ -22,6 +22,8 @@ setup() {
 	export PNIX_STATE_DIR="$BATS_TEST_TMPDIR/state"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 }
 
 teardown() {

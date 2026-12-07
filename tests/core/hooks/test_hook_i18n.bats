@@ -14,6 +14,8 @@ setup() {
 	pnix_test_setup
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	export PNIX_UI=plain
 	export PROFILE_DIR="$PNIX_ROOT/cached_profiles/void/myapp"
 	export PNIX_CONF_FILE="$PROFILE_DIR/myapp.conf"

@@ -31,6 +31,8 @@ setup() {
 	unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 }
 
 teardown() {

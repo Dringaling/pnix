@@ -17,6 +17,10 @@ export PNIX_ROOT
 pnix_bootstrap_frontend
 # shellcheck source=/dev/null
 . "${PNIX_ROOT}/utils/list.sh"
+# shellcheck source=../utils/ownership.sh
+. "${PNIX_ROOT}/utils/ownership.sh"
+# shellcheck source=../utils/snapshot.sh
+. "${PNIX_ROOT}/utils/snapshot.sh"
 
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"

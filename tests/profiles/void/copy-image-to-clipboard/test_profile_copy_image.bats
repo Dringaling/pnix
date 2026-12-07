@@ -26,6 +26,8 @@ setup() {
 	export MOCK_NOTIFY_LOG="$BATS_TEST_TMPDIR/notify.log"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 }
 
 teardown() {

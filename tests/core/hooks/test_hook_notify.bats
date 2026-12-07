@@ -14,6 +14,8 @@ setup() {
 	pnix_test_setup
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/notify.sh
+	source "$PNIX_ROOT/utils/notify.sh"
 	export PNIX_UI=plain
 	export HOME="$BATS_TEST_TMPDIR/home"
 	export XDG_DATA_HOME="$HOME/.local/share"

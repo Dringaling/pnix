@@ -189,6 +189,8 @@ trash_path() {
 	export PNIX_PROFILE_DIR="$dir"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	# shellcheck source=/dev/null
 	source "$dir/recent-folders-hooks.sh"
 	mkdir -p "$HOME/.local/bin" "$HOME/.config/autostart"

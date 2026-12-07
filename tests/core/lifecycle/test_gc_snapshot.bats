@@ -23,6 +23,8 @@ setup() {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-myapp"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 }
 
 teardown() {

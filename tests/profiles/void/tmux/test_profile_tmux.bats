@@ -31,6 +31,8 @@ setup() {
 
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	# shellcheck source=/dev/null
 	source "$PNIX_PROFILE_DIR/tmux-hooks.sh"
 

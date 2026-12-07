@@ -22,6 +22,10 @@ setup() {
 	export PNIX_NO_PROMPT=1
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/notify.sh
+	source "$PNIX_ROOT/utils/notify.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	# shellcheck source=/dev/null
 	source "$PROFILE_DIR/recent-folders-hooks.sh"
 }

@@ -7,6 +7,12 @@
 # built in staging/ and moved to installed/ only after the backend and hooks
 # succeed, so remove/gc can clean up even when the profile definition is gone.
 
+[ -n "${_PNIX_SNAPSHOT_LOADED:-}" ] && return 0
+_PNIX_SNAPSHOT_LOADED=1
+
+# shellcheck source=notify.sh
+. "${BASH_SOURCE[0]%/*}/notify.sh"
+
 _pnix_snapshot_dir() {
   local sub="$1" name="${2:-}" root
   [ -n "$name" ] || return 1

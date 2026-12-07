@@ -6,6 +6,11 @@
 [ -n "${_PNIX_DRIVER_REMOVE_LOADED:-}" ] && return 0
 _PNIX_DRIVER_REMOVE_LOADED=1
 
+# shellcheck source=ownership.sh
+. "${BASH_SOURCE[0]%/*}/ownership.sh"
+# shellcheck source=hook.sh
+. "${BASH_SOURCE[0]%/*}/hook.sh"
+
 # Block Case C/D before running hooks or touching system state.
 _pnix_check_other_user_remove() {
   local pkg=""

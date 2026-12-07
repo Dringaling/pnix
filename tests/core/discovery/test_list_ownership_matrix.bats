@@ -26,6 +26,8 @@ setup() {
 	export PNIX_NO_SELF_UPDATE_CHECK=1
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 
 	STUB="$BATS_TEST_TMPDIR/stub-bin"
 	mkdir -p "$STUB"

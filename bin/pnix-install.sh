@@ -21,6 +21,12 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/profile-picker.sh
 . "${PNIX_ROOT}/utils/profile-picker.sh"
+# shellcheck source=../utils/ownership.sh
+. "${PNIX_ROOT}/utils/ownership.sh"
+# shellcheck source=../utils/snapshot.sh
+. "${PNIX_ROOT}/utils/snapshot.sh"
+# shellcheck source=../utils/notify.sh
+. "${PNIX_ROOT}/utils/notify.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT

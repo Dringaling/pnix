@@ -37,6 +37,8 @@ setup() {
 	export PNIX_CONF_FILE="$PROFILE_DIR/sys-utilities.conf"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	# shellcheck source=/dev/null
 	source "$PROFILE_DIR/sys-utilities-hooks.sh"
 }

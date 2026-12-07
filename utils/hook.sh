@@ -7,6 +7,9 @@
 # pnix_ui_* or log_*_t directly; this file is the only supported surface.
 # The UI wrappers inherit PNIX_UI and PNIX_NO_PROMPT.
 
+[ -n "${_PNIX_HOOK_LOADED:-}" ] && return 0
+_PNIX_HOOK_LOADED=1
+
 # Per-profile hook catalogue: <name>-hooks.<lang>.log next to the hooks file.
 declare -gA PNIX_HOOK_MSG_CUR=()
 declare -gA PNIX_HOOK_MSG_EN=()

@@ -24,6 +24,8 @@ setup() {
 	export PNIX_PROFILE_DIR="$PROFILES_ROOT/cached_profiles/void/dev-tools"
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/hook.sh
+	source "$PNIX_ROOT/utils/hook.sh"
 	# shellcheck source=/dev/null
 	source "$PNIX_PROFILE_DIR/dev-tools-hooks.sh"
 }

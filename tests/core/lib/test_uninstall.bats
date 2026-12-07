@@ -27,6 +27,8 @@ setup() {
 	cp "$REAL_ROOT/.pnix.config" "$PNIX_ROOT/" 2>/dev/null || true
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 
 	# Stub fc-cache so font uninstall never touches host font cache
 	STUB="$BATS_TEST_TMPDIR/stub-bin"

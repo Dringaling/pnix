@@ -11,6 +11,8 @@ export PNIX_ROOT
 
 . "${PNIX_ROOT}/utils/detect.sh"
 . "${PNIX_ROOT}/utils/common.sh"
+. "${PNIX_ROOT}/utils/ownership.sh"
+. "${PNIX_ROOT}/utils/hook.sh"
 
 pnix_detect_env
 pnix_trap_errors

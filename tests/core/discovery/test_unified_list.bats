@@ -25,6 +25,8 @@ setup() {
 	export PNIX_FAKE_USER=usera
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/ownership.sh
+	source "$PNIX_ROOT/utils/ownership.sh"
 	STUB="$BATS_TEST_TMPDIR/stub-bin"
 	mkdir -p "$STUB"
 

@@ -6,6 +6,9 @@
 # Paths are metadata, not hook code. They are read with pnix_conf_field (a
 # subshell) and only moved to the user's trash, never deleted in place.
 
+[ -n "${_PNIX_NOTIFY_LOADED:-}" ] && return 0
+_PNIX_NOTIFY_LOADED=1
+
 # Read a newline-separated path field, expand ~, and filter with a validator.
 _pnix_read_paths() {
   local conf="${1:-}" field="${2:-}" validator="${3:-}" dedup="${4:-0}"

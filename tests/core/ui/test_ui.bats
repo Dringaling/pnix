@@ -15,6 +15,8 @@ setup() {
 	pnix_test_setup
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
+	# shellcheck source=../utils/snapshot.sh
+	source "$PNIX_ROOT/utils/snapshot.sh"
 	unset PNIX_NO_PROMPT
 	export PNIX_UI=plain
 	STUB_DIR="$BATS_TEST_TMPDIR/bin"

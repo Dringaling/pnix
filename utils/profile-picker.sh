@@ -11,6 +11,8 @@ if ! declare -F pnix_search_pick_rows > /dev/null 2>&1; then
   # shellcheck source=./search.sh
   . "$(dirname "${BASH_SOURCE[0]}")/search.sh"
 fi
+# shellcheck source=./snapshot.sh
+. "$(dirname "${BASH_SOURCE[0]}")/snapshot.sh"
 
 # Print names of currently installed pnix profiles (one per line).
 _pnix_pick_installed_names() {

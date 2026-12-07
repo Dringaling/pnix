@@ -18,6 +18,8 @@ export PNIX_WORKSPACE_READONLY
 . "${REPO_DIR}/utils/detect.sh"
 # shellcheck source=utils/common.sh
 . "${REPO_DIR}/utils/common.sh"
+# shellcheck source=utils/snapshot.sh
+. "${REPO_DIR}/utils/snapshot.sh"
 if [ -f "${REPO_DIR}/utils/list.sh" ]; then
   # shellcheck source=utils/list.sh
   . "${REPO_DIR}/utils/list.sh"
