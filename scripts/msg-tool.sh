@@ -288,7 +288,7 @@ case "$cmd" in
     lang="$(active_lang)"
     (
       export PNIX_LANG="$lang"
-      pnix_msg_get "$key"
+      pnix_msg "$key"
     )
     ;;
   list)

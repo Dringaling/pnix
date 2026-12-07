@@ -296,24 +296,37 @@ pnix_state_lock() {
   return 0
 }
 
+# Read the first matching KEY=VALUE line from a plain key=value file without sourcing it.
+# Usage: pnix_kv_get <file> <KEY>
+pnix_kv_get() {
+  local file="${1:-}" key="${2:-}" line
+  [ -n "$file" ] && [ -n "$key" ] || return 1
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      "${key}="*)
+        printf '%s\n' "${line#"${key}="}"
+        return 0
+        ;;
+    esac
+  done < "$file"
+  return 1
+}
+
 # Print the ownership token if it exists. Returns 1 when missing.
 # PNIX_TOKEN overrides the stored token (tests or manual control).
 pnix_token() {
-  local file line
+  local file val
   if [ -n "${PNIX_TOKEN:-}" ]; then
     printf '%s\n' "$PNIX_TOKEN"
     return 0
   fi
   pnix_state_prepare || return 1
   file="$(pnix_state_file)"
-  if [ -r "$file" ]; then
-    line="$(sed -n 's/^PNIX_TOKEN=//p' "$file" | head -n 1)"
-    if [ -n "$line" ]; then
-      printf '%s\n' "$line"
-      return 0
-    fi
-  fi
-  return 1
+  val="$(pnix_kv_get "$file" PNIX_TOKEN)" || return 1
+  [ -n "$val" ] || return 1
+  printf '%s\n' "$val"
 }
 
 # UTC ISO-8601 timestamp. Uses PNIX_BUILD_EPOCH when set for deterministic tests.
@@ -327,17 +340,12 @@ pnix_iso_now() {
 
 # Print the UTC timestamp recorded when the ownership token was created.
 pnix_token_created() {
-  local file line
+  local file val
   pnix_state_prepare || return 1
   file="$(pnix_state_file)"
-  if [ -r "$file" ]; then
-    line="$(sed -n 's/^PNIX_TOKEN_CREATED=//p' "$file" | head -n 1)"
-    if [ -n "$line" ]; then
-      printf '%s\n' "$line"
-      return 0
-    fi
-  fi
-  return 1
+  val="$(pnix_kv_get "$file" PNIX_TOKEN_CREATED)" || return 1
+  [ -n "$val" ] || return 1
+  printf '%s\n' "$val"
 }
 
 # Print the ownership token, creating it (and PNIX_TOKEN_CREATED) on first use.
@@ -366,13 +374,7 @@ pnix_conf_digest() {
   local file
   file="$(readlink -f "${1:-}")"
   [ -f "$file" ] || return 1
-  if command -v sha256sum > /dev/null 2>&1; then
-    sha256sum -- "$file" | awk '{print $1}'
-  elif command -v shasum > /dev/null 2>&1; then
-    shasum -a 256 -- "$file" | awk '{print $1}'
-  else
-    return 1
-  fi
+  _pnix_sha256_stdin < "$file"
 }
 
 # Print the assets/ directory for a directory-layout profile.
@@ -388,18 +390,25 @@ pnix_profile_assets_dir() {
   printf '%s\n' "$assets"
 }
 
-# Digest of a profile assets/ directory. Only regular files are hashed;
-# symlinks are skipped so an asset cannot pull in files outside the profile.
-pnix_assets_digest() {
-  local dir="${1:-}" file rel
+# Deterministic SHA-256 over regular files under <dir>, sorted by path.
+# Symlinks are skipped so a directory cannot pull in files outside itself.
+# Usage: _pnix_dir_digest <dir> <label> [exclude_rel]
+_pnix_dir_digest() {
+  local dir="${1:-}" label="${2:-file}" exclude="${3:-}" file rel
   [ -d "$dir" ] || return 1
   {
     while IFS= read -r -d '' file; do
       rel="${file#"$dir"/}"
-      printf 'asset %s\n' "$rel"
+      [ -n "$exclude" ] && [ "$rel" = "$exclude" ] && continue
+      printf '%s %s\n' "$label" "$rel"
       cat -- "$file" || return 1
     done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
   } | _pnix_sha256_stdin
+}
+
+# Digest of a profile assets/ directory.
+pnix_assets_digest() {
+  _pnix_dir_digest "${1:-}" asset
 }
 
 # Digest of a whole profile: <name>.conf, <name>-hooks.sh and assets/ when
@@ -469,13 +478,16 @@ _pnix_record_get_kind() {
   printf '%s\n' "${line#"${kind} ${pkg} "}"
 }
 
-# Replace the record of <pkg> with "<KIND> <pkg> <rest>", preserving the token
-# and the records of other packages. Rewrites the state file atomically.
-_pnix_record_set_kind() {
+# Rewrite the state file atomically, dropping "<KIND> <pkg> *" and optionally
+# appending "<KIND> <pkg> <rest>".
+_pnix_record_rewrite_kind() {
   pnix_state_prepare > /dev/null 2>&1 || true
-  local kind="$1" pkg="$2" rest="$3" file tmp line
-  [ -n "$pkg" ] && [ -n "$rest" ] || return 1
+  local kind="$1" pkg="$2" rest="${3:-}" file tmp line
+  [ -n "$pkg" ] || return 1
   file="$(pnix_state_file)"
+  if [ -z "$rest" ] && [ ! -r "$file" ]; then
+    return 0
+  fi
   tmp="${file}.$$"
   : > "$tmp" || return 1
   if [ -r "$file" ]; then
@@ -486,26 +498,23 @@ _pnix_record_set_kind() {
       printf '%s\n' "$line" >> "$tmp"
     done < "$file"
   fi
-  printf '%s %s %s\n' "$kind" "$pkg" "$rest" >> "$tmp"
+  if [ -n "$rest" ]; then
+    printf '%s %s %s\n' "$kind" "$pkg" "$rest" >> "$tmp"
+  fi
   mv -f "$tmp" "$file"
+}
+
+# Replace the record of <pkg> with "<KIND> <pkg> <rest>", preserving the token
+# and the records of other packages. Rewrites the state file atomically.
+_pnix_record_set_kind() {
+  local kind="$1" pkg="$2" rest="$3"
+  [ -n "$pkg" ] && [ -n "$rest" ] || return 1
+  _pnix_record_rewrite_kind "$kind" "$pkg" "$rest"
 }
 
 # Drop the record of <pkg>, preserving the token and other records.
 _pnix_record_del_kind() {
-  pnix_state_prepare > /dev/null 2>&1 || true
-  local kind="$1" pkg="$2" file tmp line
-  [ -n "$pkg" ] || return 1
-  file="$(pnix_state_file)"
-  [ -r "$file" ] || return 0
-  tmp="${file}.$$"
-  : > "$tmp" || return 1
-  while IFS= read -r line; do
-    case "$line" in
-      "${kind} ${pkg} "*) continue ;;
-    esac
-    printf '%s\n' "$line" >> "$tmp"
-  done < "$file"
-  mv -f "$tmp" "$file"
+  _pnix_record_rewrite_kind "$1" "$2"
 }
 
 # Print "<digest> <version>" recorded for a package, or fail when unknown.
@@ -626,20 +635,10 @@ pnix_pkg_meta_write() {
 # Read one KEY from a package .meta file without sourcing it.
 # Usage: pnix_pkg_meta_get <pkg> <KEY>
 pnix_pkg_meta_get() {
-  local pkg="${1:-}" key="${2:-}" file line
+  local pkg="${1:-}" key="${2:-}" file
   [ -n "$pkg" ] && [ -n "$key" ] || return 1
   file="$(pnix_pkg_meta_file "$pkg")" || return 1
-  [ -f "$file" ] && [ -r "$file" ] || return 1
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%$'\r'}"
-    case "$line" in
-      "${key}="*)
-        printf '%s\n' "${line#"${key}="}"
-        return 0
-        ;;
-    esac
-  done < "$file"
-  return 1
+  pnix_kv_get "$file" "$key"
 }
 
 # Map a profile NAME to its package name: "pnix-<token>-<NAME>".
@@ -1062,18 +1061,30 @@ pnix_profile_validate() {
 # Deterministic SHA-256 digest over every file in a profile directory,
 # excluding .pnix-origin metadata. Used for git-free 3-way profile sync.
 pnix_profile_tree_digest() {
-  local dir="${1:-}" file rel
-  [ -d "$dir" ] || return 1
-  {
-    while IFS= read -r -d '' file; do
-      rel="${file#"$dir"/}"
-      case "$rel" in
-        .pnix-origin) continue ;;
-      esac
-      printf 'file %s\n' "$rel"
-      cat -- "$file" || return 1
-    done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
-  } | _pnix_sha256_stdin
+  _pnix_dir_digest "${1:-}" file .pnix-origin
+}
+
+# Validate .pnix-origin fields and print normalized key=value lines.
+_pnix_profile_origin_format() {
+  local commit="${1:-}" path="${2:-}" digest="${3:-}"
+  [ -n "$commit" ] || [ -n "$digest" ] || return 1
+  if [ -n "$commit" ]; then
+    # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
+    [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  fi
+  if [ -n "$digest" ]; then
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+  fi
+  case "$path" in
+    cached_profiles/*) ;;
+    *) return 1 ;;
+  esac
+  case "/${path}/" in
+    */../*) return 1 ;;
+  esac
+  [ -z "$commit" ] || printf 'commit=%s\n' "$commit"
+  printf 'path=%s\n' "$path"
+  [ -z "$digest" ] || printf 'digest=%s\n' "$digest"
 }
 
 # Read and validate .pnix-origin. Prints commit= (optional), path=, digest= (optional).
@@ -1102,59 +1113,18 @@ pnix_profile_origin_read() {
       digest) digest="$value" ;;
     esac
   done < "$file"
-  [ -n "$commit" ] || [ -n "$digest" ] || return 1
-  if [ -n "$commit" ]; then
-    # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
-    [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
-  fi
-  if [ -n "$digest" ]; then
-    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
-  fi
-  case "$path" in
-    cached_profiles/*) ;;
-    *) return 1 ;;
-  esac
-  case "/${path}/" in
-    */../*) return 1 ;;
-  esac
-  if [ -n "$commit" ]; then
-    printf 'commit=%s\n' "$commit"
-  fi
-  printf 'path=%s\n' "$path"
-  if [ -n "$digest" ]; then
-    printf 'digest=%s\n' "$digest"
-  fi
-  return 0
+  _pnix_profile_origin_format "$commit" "$path" "$digest"
 }
 
 # Write .pnix-origin atomically.
 # Usage: pnix_profile_origin_write <dir> <commit_or_empty> <path> [digest]
 pnix_profile_origin_write() {
-  local dir="${1:-}" commit="${2:-}" path="${3:-}" digest="${4:-}" tmp
+  local dir="${1:-}" commit="${2:-}" path="${3:-}" digest="${4:-}" formatted tmp
   [ -n "$dir" ] && [ -n "$path" ] || return 1
-  [ -n "$commit" ] || [ -n "$digest" ] || return 1
-  if [ -n "$commit" ]; then
-    # Accept short hashes (>= 7 hex), SHA-1 (40), and SHA-256 (64).
-    [[ "$commit" =~ ^[0-9a-f]{7,64}$ ]] || return 1
-  fi
-  if [ -n "$digest" ]; then
-    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
-  fi
-  case "$path" in
-    cached_profiles/*) ;;
-    *) return 1 ;;
-  esac
+  formatted="$(_pnix_profile_origin_format "$commit" "$path" "$digest")" || return 1
   mkdir -p "$dir" || return 1
   tmp="${dir}/.pnix-origin.$$"
-  {
-    if [ -n "$commit" ]; then
-      printf 'commit=%s\n' "$commit"
-    fi
-    printf 'path=%s\n' "$path"
-    if [ -n "$digest" ]; then
-      printf 'digest=%s\n' "$digest"
-    fi
-  } > "$tmp" || return 1
+  printf '%s\n' "$formatted" > "$tmp" || return 1
   mv -f "$tmp" "${dir}/.pnix-origin"
 }
 
@@ -1227,10 +1197,7 @@ pnix_update_requested() {
     1 | true | yes) return 0 ;;
     0 | false | no) return 1 ;;
   esac
-  [ "${PNIX_NO_PROMPT:-0}" = "1" ] && return 1
-  if [ "${PNIX_ASSUME_TTY:-0}" != "1" ] && [ ! -t 0 ]; then
-    return 1
-  fi
+  pnix_is_interactive || return 1
   pnix_ui_confirm --default yes --prompt "$(pnix_msg msg.update_installed_packages_for "$name")"
 }
 
@@ -1333,10 +1300,11 @@ _pnix_config_read() {
       *) continue ;;
     esac
     name="${line%%=*}"
-    name="$(printf '%s\n' "$name" | tr -d '[:space:]')"
+    name="${name//[[:space:]]/}"
     [ "$name" = "$key" ] || continue
     value="${line#*=}"
-    value="$(printf '%s\n' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
     value="${value%\"}"
     value="${value#\"}"
     value="${value%\'}"

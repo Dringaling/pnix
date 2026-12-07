@@ -109,9 +109,7 @@ _pnix_msg_ensure() {
     PNIX_MSG_EN_LOADED=1
   fi
   PNIX_MSG_CUR=()
-  if [ "$lang" = "en" ]; then
-    _pnix_msg_load_into PNIX_MSG_CUR en "$backend" || true
-  else
+  if [ "$lang" != "en" ]; then
     _pnix_msg_load_into PNIX_MSG_CUR "$lang" "$backend" || true
   fi
   PNIX_MSG_LANG="$lang"
@@ -137,12 +135,6 @@ pnix_msg() {
   # shellcheck disable=SC2059
   printf -v out -- "$text" "$@"
   printf '%s\n' "$out"
-}
-
-# Print the resolved message for a key, useful for tests and diagnostics.
-# Usage: pnix_msg_get <key>
-pnix_msg_get() {
-  pnix_msg "${1:-}"
 }
 
 _pnix_log_t() {
