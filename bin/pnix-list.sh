@@ -28,8 +28,6 @@ export PNIX_ROOT
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/search.sh
 . "${PNIX_ROOT}/utils/search.sh"
-# shellcheck source=../utils/profile-picker.sh
-. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -119,7 +117,7 @@ while [ "$#" -gt 0 ]; do
       ACTION="$2"
       shift 2
       ;;
-    --preview-row | --preview-pick | --preview-installed)
+    --preview-row | --preview-pick)
       need_value "$@"
       PREVIEW_ROW="$2"
       shift 2

@@ -645,10 +645,6 @@ pnix_ui_ask() {
         plain=1
         shift
         ;;
-      --tool)
-        tool="${2:-auto}"
-        shift 2
-        ;;
       --)
         shift
         break
@@ -705,10 +701,6 @@ pnix_ui_confirm() {
       --plain)
         plain=1
         shift
-        ;;
-      --tool)
-        tool="${2:-auto}"
-        shift 2
         ;;
       --)
         shift
@@ -774,10 +766,6 @@ pnix_ui_run() {
       --plain)
         plain=1
         shift
-        ;;
-      --tool)
-        tool="${2:-auto}"
-        shift 2
         ;;
       --)
         shift

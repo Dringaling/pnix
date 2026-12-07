@@ -421,34 +421,6 @@ pnix_list_details() {
   fi
 }
 
-pnix_list_table() {
-  local distro="$1" source_filter="$2" include_all="$3" query="$4" long="$5" names="$6"
-  local source name path conf version deps desc count=0
-  while IFS=$'\t' read -r source name path conf; do
-    [ -n "$name" ] || continue
-    count=$((count + 1))
-    if [ "$names" -eq 1 ]; then
-      printf '%s\n' "$name"
-      continue
-    fi
-    IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-    deps="$(pnix_list_dep_count "$conf")"
-    if [ "$long" -eq 1 ]; then
-      printf '%-24s %-10s %-10s %-6s %-40s %s\n' \
-        "$name" "$source" "${version:--}" "${deps:--}" "${desc:--}" "$conf"
-    else
-      printf '%-24s %-10s %-10s %-6s %-40s\n' \
-        "$name" "$source" "${version:--}" "${deps:--}" "${desc:--}"
-    fi
-  done < <(pnix_list_entries "$distro" "$source_filter" "$include_all" "$query")
-
-  if [ "$count" -eq 0 ] && [ -n "$query" ]; then
-    log_err_t msg.list_no_results "$query"
-    return 1
-  fi
-  return 0
-}
-
 # ------------------------------------------------------------------------------
 # Unified rows (profiles + installed packages) shared by every pnix-list mode.
 # ------------------------------------------------------------------------------

@@ -44,7 +44,6 @@ Options:
   --lang CODE       Set PNIX_LANG without asking (e.g. en, vi, zh).
   --editor CMD      Set PNIX_EDITOR without asking. Use @bundled for the
                     bundled micro, "auto" to clear the key, or a command name.
-  --list-editors    Print installed editors as command|label|note.
   --list-languages  Print the offered languages as code|label.
   -n, --no-prompt   Do not ask; keep the current settings.
   -h, --help        Show this help.
@@ -70,10 +69,6 @@ while [ "$#" -gt 0 ]; do
       EDITOR_OVERRIDE="$2"
       EDITOR_GIVEN=1
       shift 2
-      ;;
-    --list-editors)
-      pnix_detect_editors
-      exit $?
       ;;
     --list-languages)
       pnix_languages
@@ -233,15 +228,6 @@ prompt_editor() {
   set_editor "$selection" || true
 }
 
-# When install runs through sudo, the config file would stay owned by root.
-_give_back_config() {
-  [ "$(id -u)" -eq 0 ] || return 0
-  [ -n "${SUDO_USER:-}" ] || return 0
-  [ -f "$CONFIG_FILE" ] || return 0
-  chown "${SUDO_USER}:" "$CONFIG_FILE" 2> /dev/null \
-    || log_warn_t msg.could_not_give_back_to "$CONFIG_FILE" "${SUDO_USER}"
-}
-
 handled=0
 if [ "$LANG_GIVEN" -eq 1 ]; then
   handled=1
@@ -261,5 +247,3 @@ if [ "$handled" -eq 0 ]; then
     log_info_t msg.run_make_configure_later_to_change
   fi
 fi
-
-_give_back_config

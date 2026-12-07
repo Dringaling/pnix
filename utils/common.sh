@@ -281,7 +281,6 @@ pnix_state_prepare() {
 }
 
 # Take the per-distro state lock; PNIX_STATE_LOCK_WAIT tunes the wait in seconds.
-PNIX_STATE_LOCK_FD=""
 pnix_state_lock() {
   local dir lock wait="${PNIX_STATE_LOCK_WAIT:-10}"
   [ "${PNIX_STATE_LOCK_HELD:-0}" = "1" ] && return 0
@@ -294,16 +293,7 @@ pnix_state_lock() {
     log_err_t msg.state_lock_busy "$lock"
     return 1
   fi
-  PNIX_STATE_LOCK_FD=9
   return 0
-}
-
-# Release the state lock (the fd also closes on process exit).
-pnix_state_unlock() {
-  [ "${PNIX_STATE_LOCK_FD:-}" = "9" ] || return 0
-  flock -u 9 2> /dev/null || true
-  exec 9>&- 2> /dev/null || true
-  PNIX_STATE_LOCK_FD=""
 }
 
 # Print the ownership token if it exists. Returns 1 when missing.
@@ -809,19 +799,6 @@ pnix_local_unused_dir() {
 
 pnix_upstream_cached_dir() {
   printf '%s/cached_profiles/%s\n' "${PNIX_PROFILES_ROOT}" "${PNIX_DISTRO:-}"
-}
-
-# Print local cached then upstream cached, skipping missing/duplicate dirs.
-pnix_profile_cached_dirs() {
-  local dir
-  local -A seen=()
-  for dir in "$(pnix_local_cached_dir)" "$(pnix_upstream_cached_dir)"; do
-    [ -n "$dir" ] || continue
-    [ -d "$dir" ] || continue
-    [ -n "${seen[$dir]:-}" ] && continue
-    seen["$dir"]=1
-    printf '%s\n' "$dir"
-  done
 }
 
 # Print the profile definition directory (local first, then upstream), or fail.

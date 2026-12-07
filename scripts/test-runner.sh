@@ -7,8 +7,6 @@ set -Eeuo pipefail
 PNIX_ROOT="${PNIX_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)}"
 export PNIX_ROOT
 
-# shellcheck source=../utils/msg.sh
-. "$PNIX_ROOT/utils/msg.sh"
 # shellcheck source=../utils/detect.sh
 . "$PNIX_ROOT/utils/detect.sh"
 

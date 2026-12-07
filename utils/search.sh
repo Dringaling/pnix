@@ -239,15 +239,6 @@ pnix_search_merge() {
   done | sort -t $'\t' -k1,1n -k3,3 | cut -f2-
 }
 
-pnix_search_format_rows() {
-  local row source
-  while IFS= read -r row; do
-    [ -n "$row" ] || continue
-    source="${row%%$'\t'*}"
-    printf '[%s]\t%s\n' "$source" "${row#*$'\t'}"
-  done
-}
-
 pnix_search_display_plain() {
   local row source name desc tags installed extra group=""
   printf '%-10s %-24s %-40s %-20s %s\n' \

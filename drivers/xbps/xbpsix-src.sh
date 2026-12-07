@@ -49,10 +49,6 @@ SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN build)}"
 SRC_FORCE="$(pnix_setting PNIX_SRC_FORCE 0)"
 MIN_FREE_MB="$(pnix_setting PNIX_SRC_MIN_FREE_MB 5120)"
 
-src_info() { printf '[INFO][pnix:src] %s\n' "$*"; }
-src_warn() { printf '[WARN][pnix:src] %s\n' "$*" >&2; }
-src_err() { printf '[ERROR][pnix:src] %s\n' "$*" >&2; }
-
 CONF_PNIX="${SRC_DIR}/etc/conf.pnix"
 CONF_BAK="${CONF_PNIX}.pnix-bak"
 LOCK_PATH="${SRC_DIR}.pnix-lock"
