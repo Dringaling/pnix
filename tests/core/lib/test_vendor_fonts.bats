@@ -117,6 +117,38 @@ teardown() {
 	grep -q -- "-f $FAKE_HOME/.local/share/fonts" "$FC_CACHE_LOG"
 }
 
+@test "vendor-fonts: install-fonts.sh honors XDG_DATA_HOME when --target-home matches HOME" {
+	local xdg_data="$BATS_TEST_TMPDIR/xdg-data"
+	export XDG_DATA_HOME="${xdg_data}/"
+
+	run bash "$PNIX_ROOT/scripts/install-fonts.sh" --user --target-home "${FAKE_HOME}/"
+	[ "$status" -eq 0 ]
+	[ -f "${xdg_data}/fonts/pnix/NotoSansMono-Regular.ttf" ]
+	[ -f "${xdg_data}/fonts/pnix/NotoSansCJKsc-Regular.otf" ]
+	[ ! -d "$FAKE_HOME/.local/share/fonts/pnix" ]
+
+	run bash "$PNIX_ROOT/scripts/install-fonts.sh" --user --target-home "$FAKE_HOME" --uninstall
+	[ "$status" -eq 0 ]
+	[ ! -d "${xdg_data}/fonts/pnix" ]
+}
+
+@test "vendor-fonts: install-fonts.sh falls back to target-home when --target-home differs from HOME" {
+	local xdg_data="$BATS_TEST_TMPDIR/xdg-data"
+	local other_home="$BATS_TEST_TMPDIR/other-home"
+	mkdir -p "$other_home"
+	export XDG_DATA_HOME="$xdg_data"
+
+	run bash "$PNIX_ROOT/scripts/install-fonts.sh" --user --target-home "${other_home}/"
+	[ "$status" -eq 0 ]
+	[ -f "${other_home}/.local/share/fonts/pnix/NotoSansMono-Regular.ttf" ]
+	[ -f "${other_home}/.local/share/fonts/pnix/NotoSansCJKsc-Regular.otf" ]
+	[ ! -d "${xdg_data}/fonts/pnix" ]
+
+	run bash "$PNIX_ROOT/scripts/install-fonts.sh" --user --target-home "$other_home" --uninstall
+	[ "$status" -eq 0 ]
+	[ ! -d "${other_home}/.local/share/fonts/pnix" ]
+}
+
 @test "vendor-fonts: real downloaded fonts match vendor/SHA256SUMS and vendor-lock.tsv" {
 	local mono="$REAL_ROOT/vendor/fonts/NotoSansMono-Regular.ttf"
 	local cjk="$REAL_ROOT/vendor/fonts/NotoSansCJKsc-Regular.otf"

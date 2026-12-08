@@ -89,10 +89,15 @@ if ! HOME_DIR="$(_resolve_user_home)"; then
   exit 1
 fi
 
-if [ -n "$TARGET_HOME" ]; then
-  FONT_DEST="${HOME_DIR}/.local/share/fonts/pnix"
+HOME_DIR="${HOME_DIR%/}"
+TARGET_HOME="${TARGET_HOME%/}"
+ENV_HOME="${HOME:+${HOME%/}}"
+
+if [ -z "$TARGET_HOME" ] || { [ -n "$ENV_HOME" ] && [ "$TARGET_HOME" = "$ENV_HOME" ]; }; then
+  DATA_HOME="${XDG_DATA_HOME:-${HOME_DIR}/.local/share}"
+  FONT_DEST="${DATA_HOME%/}/fonts/pnix"
 else
-  FONT_DEST="${XDG_DATA_HOME:-${HOME_DIR}/.local/share}/fonts/pnix"
+  FONT_DEST="${HOME_DIR}/.local/share/fonts/pnix"
 fi
 
 if [ "$UNINSTALL" -eq 1 ]; then
