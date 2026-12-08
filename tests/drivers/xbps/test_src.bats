@@ -348,3 +348,16 @@ SRC_UPDATE=true'
 	[ -z "$(find "$SRC/hostdir/binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
 	grep -q 'xbps-rindex -c' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "src: _find_binpkg_match succeeds when hostdir/binpkgs does not yet exist" {
+	make_checkout "$SRC"
+	rm -rf "$SRC/hostdir/binpkgs"
+	run bash -Eeuo pipefail -c '
+		SRC_DIR="$1"
+		eval "$(sed -n "/^_find_binpkg_match()/,/^}/p; /^_find_binpkg()/,/^}/p" "$2")"
+		_find_binpkg_match "brave-bin-1.2.3_1.*.xbps"
+		_find_binpkg brave-bin 1.2.3_1
+	' _ "$SRC" "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}

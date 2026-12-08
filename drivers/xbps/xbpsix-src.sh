@@ -203,6 +203,7 @@ _installed_version() {
 }
 
 _find_binpkg_match() {
+  [ -d "$SRC_DIR/hostdir/binpkgs" ] || return 0
   find "$SRC_DIR/hostdir/binpkgs" -maxdepth 2 -type f -name "$1" 2> /dev/null | sort | head -n 1
 }
 
