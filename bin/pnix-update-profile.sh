@@ -15,10 +15,10 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/profile.sh"
 
 PROFILE_MODE="${PNIX_PROFILE_MODE:-}"
-unset PNIX_PROFILE_MODE
 
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
+unset PNIX_PROFILE_MODE
 
 REPLACE=0
 PACKAGES=""

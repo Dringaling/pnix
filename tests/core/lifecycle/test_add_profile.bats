@@ -66,3 +66,31 @@ teardown() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"pnix-add-profile"* ]]
 }
+
+@test "add: preserves PNIX_PROFILE_MODE=add during autocheck and unsets afterward" {
+	local trace="$BATS_TEST_TMPDIR/env.trace"
+	local mock_git="$BATS_TEST_TMPDIR/mock-git"
+	cat >"$mock_git" <<EOF
+#!/usr/bin/env bash
+printf 'autocheck:%s\n' "\${PNIX_PROFILE_MODE-<unset>}" >> "$trace"
+exit 1
+EOF
+	chmod +x "$mock_git"
+
+	cat >"$PNIX_ROOT/bin/pnix-install.sh" <<EOF
+#!/usr/bin/env bash
+printf 'after:%s\n' "\${PNIX_PROFILE_MODE-<unset>}" >> "$trace"
+exit 0
+EOF
+	chmod +x "$PNIX_ROOT/bin/pnix-install.sh"
+
+	export PNIX_SELF_UPDATE_CHECK=1
+	export PNIX_NO_SELF_UPDATE_CHECK=0
+	export PNIX_GIT_BIN="$mock_git"
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+
+	run "$PNIX_ROOT/bin/pnix-add-profile.sh" --yes office vim
+	[ "$status" -eq 0 ]
+	grep -qx 'autocheck:add' "$trace"
+	grep -qx 'after:<unset>' "$trace"
+}
