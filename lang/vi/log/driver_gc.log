@@ -17,10 +17,7 @@ msg.backend_ix_gc_simulation_complete|==> Backend %six-gc: mô phỏng hoàn t�
 msg.backend_ix_gc_complete|==> Backend %six-gc: hoàn tất.
 msg.1_2_comparing_metapackages_pnix_with|==> [1/2] Đối chiếu metapackage 'pnix-%s-*' với danh sách profile đang kích hoạt...
 msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Sẽ gỡ bỏ %s metapackage thừa khỏi hệ thống:
-msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Kiểm tra thư viện mồ côi (orphans) và cache gói...
-msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Lưu ý: Sau khi %s metapackage ở bước [1/2] thực sự bị gỡ,
 msg.dry_run_orphan_dependencies_note|            các dependency độc quyền của chúng sẽ xuất hiện thêm trong danh sách orphan này.
-msg.cleaning_orphaned_packages_and_the_package|--> Đang dọn thư viện mồ côi và làm sạch cache gói...
 msg.dry_run_backend_simulation| [CHẾ ĐỘ DRY-RUN] Backend %six-gc: chỉ mô phỏng
 msg.gc_foreign_summary_header|Bỏ qua %s gói thuộc token khác:
 msg.gc_foreign_same_user_item|  - token cũ của chính bạn %s (tạo lúc %s): %s gói — khôi phục bằng 'pnix-recover'/'pnix-remove', hoặc dọn gói không còn quản lý bằng 'pnix-gc --force' / 'pnix-gc --token <HEX>'

@@ -24,7 +24,6 @@ msg.invalid_source_package_name|Tên gói source không hợp lệ: %s
 msg.preparing_package|Đang chuẩn bị gói: %s
 msg.no_template_for_in|Không có template cho '%s' trong %s.
 msg.tip_check_the_package_name_or|Gợi ý: kiểm tra tên gói hoặc xem: %s/srcpkgs/%s/template
-msg.cannot_read_the_version_from_the|Không đọc được version từ template của '%s'.
 msg.source_package_is_up_to_date|Gói source '%s' đã up to date (%s); bỏ qua.
 msg.is_installed_from_the_repository_pnix|'%s' %s đã được cài từ repo; pnix sẽ build %s từ source.
 msg.building_package|Đang build gói: %s (%s)...

@@ -17,10 +17,7 @@ msg.backend_ix_gc_simulation_complete|==> Backend %six-gc: simulation complete.
 msg.backend_ix_gc_complete|==> Backend %six-gc: complete.
 msg.1_2_comparing_metapackages_pnix_with|==> [1/2] Comparing metapackages 'pnix-%s-*' with the active profile list...
 msg.dry_run_would_remove_stale_metapackage_2|  [DRY-RUN] Would remove %s stale metapackage(s) from the system:
-msg.2_2_checking_orphaned_packages_and_2|==> [2/2] Checking orphaned packages and the package cache...
-msg.dry_run_note_after_the_metapackage|  [DRY-RUN] Note: after the %s metapackage(s) from step [1/2] are actually removed,
 msg.dry_run_orphan_dependencies_note|            their exclusive dependencies will also appear in this orphan list.
-msg.cleaning_orphaned_packages_and_the_package|--> Cleaning orphaned packages and the package cache...
 msg.dry_run_backend_simulation| [DRY-RUN] Backend %six-gc: simulation only
 msg.gc_foreign_summary_header|Skipping %s package(s) belonging to other token(s):
 msg.gc_foreign_same_user_item|  - your old token %s (created %s): %s package(s) — recover with 'pnix-recover' / 'pnix-remove', or clean unmanaged ones with 'pnix-gc --force' / 'pnix-gc --token <HEX>'

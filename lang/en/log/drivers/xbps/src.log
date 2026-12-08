@@ -24,7 +24,6 @@ msg.invalid_source_package_name|Invalid source package name: %s
 msg.preparing_package|Preparing package: %s
 msg.no_template_for_in|No template for '%s' in %s.
 msg.tip_check_the_package_name_or|Tip: check the package name or inspect: %s/srcpkgs/%s/template
-msg.cannot_read_the_version_from_the|Cannot read the version from the template for '%s'.
 msg.source_package_is_up_to_date|Source package '%s' is up to date (%s); skipping.
 msg.is_installed_from_the_repository_pnix|'%s' %s is installed from the repository; pnix will build %s from source.
 msg.building_package|Building package: %s (%s)...
