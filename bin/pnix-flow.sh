@@ -177,7 +177,9 @@ pnix_flow_after_draft_action() {
   pnix_draft_clear
   pnix_ui_ok "$(pnix_msg "$msg_key" "$name")"
   pnix_flow_persist
-  [ "$NO_RECOMMEND" -eq 0 ] && pnix_flow_maybe_recommend_for "$name"
+  if [ "$NO_RECOMMEND" -eq 0 ]; then
+    pnix_flow_maybe_recommend_for "$name"
+  fi
 }
 
 pnix_flow_create_from_draft() {

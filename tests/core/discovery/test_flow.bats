@@ -220,3 +220,19 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q '^oldprofile' "$PNIX_CART_FILE"
 }
+
+@test "flow: pnix_flow_after_draft_action returns 0 when NO_RECOMMEND=1" {
+	run bash -c '
+		set -Eeuo pipefail
+		source "$1/utils/common.sh"
+		pnix_cart_add() { return 0; }
+		pnix_draft_clear() { return 0; }
+		pnix_ui_ok() { return 0; }
+		pnix_flow_persist() { return 0; }
+		pnix_flow_maybe_recommend_for() { return 99; }
+		NO_RECOMMEND=1
+		eval "$(sed -n "/^pnix_flow_after_draft_action()/,/^}/p" "$1/bin/pnix-flow.sh")"
+		pnix_flow_after_draft_action onlyoffice create msg.flow_created
+	' _ "$PNIX_ROOT"
+	[ "$status" -eq 0 ]
+}
