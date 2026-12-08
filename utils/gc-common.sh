@@ -155,33 +155,13 @@ pnix_gc_is_managed_foreign() {
   _pnix_gc_in_set MANAGED_FOREIGN_PACKAGES "${1:-}"
 }
 
-# Populate owner_uid, owner_user, and created from <pkg>'s .meta (or its stage
-# parent's .meta) in a single pass.
+# Populate owner_uid, owner_user, and created from <pkg>'s .meta, falling back
+# per key to its stage parent's .meta when a key is missing.
 _pnix_gc_read_owner_meta() {
-  local pkg="$1" file parent line key val
-  owner_uid=""
-  owner_user=""
-  created=""
-  file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
-  if [ ! -f "$file" ]; then
-    parent="$(pnix_stage_parent "$pkg" 2> /dev/null || true)"
-    [ -n "$parent" ] && file="$(pnix_pkg_meta_file "$parent" 2> /dev/null || true)"
-  fi
-  [ -f "$file" ] && [ -r "$file" ] || return 0
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%$'\r'}"
-    case "$line" in
-      *=*)
-        key="${line%%=*}"
-        val="${line#*=}"
-        case "$key" in
-          OWNER_UID) [ -z "$owner_uid" ] && owner_uid="$val" ;;
-          OWNER_USER) [ -z "$owner_user" ] && owner_user="$val" ;;
-          TOKEN_CREATED) [ -z "$created" ] && created="$val" ;;
-        esac
-        ;;
-    esac
-  done < "$file"
+  local pkg="$1"
+  owner_uid="$(pnix_pkg_meta_get_with_parent "$pkg" OWNER_UID 2> /dev/null || true)"
+  owner_user="$(pnix_pkg_meta_get_with_parent "$pkg" OWNER_USER 2> /dev/null || true)"
+  created="$(pnix_pkg_meta_get_with_parent "$pkg" TOKEN_CREATED 2> /dev/null || true)"
 }
 
 # Preview or remove a list of packages, updating records and PNIX_GC_REMOVED_COUNT.

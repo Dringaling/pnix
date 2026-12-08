@@ -203,3 +203,19 @@ write_meta() {
 	[ -d "$(pnix_snapshot_installed_dir oldkept)" ]
 	[[ "$output" == *"pnix-remove --token 1111111111 oldkept"* ]]
 }
+
+@test "gc meta: _pnix_gc_read_owner_meta falls back per key from partial -r1.meta to parent .meta" {
+	# shellcheck source=../../utils/gc-common.sh
+	source "$PNIX_ROOT/utils/gc-common.sh"
+
+	mkdir -p "$PNIX_PKG_META_DIR"
+	write_meta pnix-deadbeef00-stageapp stageapp deadbeef00 1001 userb
+	printf 'OWNER_USER=userb\n' >"$PNIX_PKG_META_DIR/pnix-deadbeef00-stageapp-r1.meta"
+
+	local owner_uid="" owner_user="" created=""
+	_pnix_gc_read_owner_meta pnix-deadbeef00-stageapp-r1
+
+	[ "$owner_uid" = "1001" ]
+	[ "$owner_user" = "userb" ]
+	[ "$created" = "2026-01-01T00:00:00Z" ]
+}
