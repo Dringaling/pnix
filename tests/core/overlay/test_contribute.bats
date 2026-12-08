@@ -208,3 +208,24 @@ EOF
 @test "contribute: install.sh includes the new command" {
 	grep -q 'SCRIPTS=.*contribute' "$REAL_ROOT/install.sh"
 }
+
+@test "contribute: pnix_contribute_copy_profile works standalone and cleans exclusions" {
+	local src="$BATS_TEST_TMPDIR/copy-src"
+	local dest="$BATS_TEST_TMPDIR/copy-dest"
+	mkdir -p "$src/.git" "$src/assets/only-junk"
+	make_conf "$src/copytest.conf" copytest
+	printf '[core]\n' >"$src/.git/config"
+	printf 'junk\n' >"$src/assets/only-junk/foo.bak"
+	printf 'keep\n' >"$src/assets/keep.txt"
+	printf 'ds\n' >"$src/.DS_Store"
+	printf 'swp\n' >"$src/foo.swp"
+
+	run bash -c '. "$1/utils/contribute.sh" && pnix_contribute_copy_profile "$2" "$3"' _ "$PNIX_ROOT" "$src" "$dest"
+	[ "$status" -eq 0 ]
+	[ ! -e "$dest/.git" ]
+	[ ! -e "$dest/.DS_Store" ]
+	[ ! -e "$dest/assets/only-junk/foo.bak" ]
+	[ ! -e "$dest/foo.swp" ]
+	[ ! -e "$dest/assets/only-junk" ]
+	[ -f "$dest/assets/keep.txt" ]
+}

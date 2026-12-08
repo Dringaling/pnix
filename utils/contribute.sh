@@ -5,6 +5,10 @@
 
 # shellcheck source=update.sh
 . "${BASH_SOURCE[0]%/*}/update.sh"
+if ! declare -F _pnix_profile_copy_unit > /dev/null 2>&1; then
+  # shellcheck source=profile.sh
+  . "${BASH_SOURCE[0]%/*}/profile.sh"
+fi
 
 pnix_contribute_gh() {
   printf '%s\n' "${PNIX_GH_BIN:-gh}"
@@ -170,7 +174,8 @@ pnix_contribute_copy_profile() {
   [ -d "$src" ] || return 1
   rm -rf -- "$dest" || return 1
   _pnix_profile_copy_unit "$src" "$dest" || return 1
-  find "$dest" -depth \( -name '.git' -o -name '.DS_Store' -o -name '*.bak' -o -name '*.swp' \) -exec rm -rf -- {} +
+  find "$dest" -mindepth 1 -depth \( -name '.git' -o -name '.DS_Store' -o -name '*.bak' -o -name '*.swp' \) -exec rm -rf -- {} +
+  find "$dest" -mindepth 1 -type d -empty -delete
 }
 
 pnix_contribute_warn_secrets() {
