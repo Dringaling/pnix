@@ -59,44 +59,52 @@ NAMES=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --distro)
+      pnix_cli_require_arg "$@"
       DISTRO_ARG="${2:-}"
       shift 2
       continue
       ;;
     --upstream)
+      pnix_cli_require_arg "$@"
       UPSTREAM_ARG="${2:-}"
       shift 2
       continue
       ;;
     --fork)
+      pnix_cli_require_arg "$@"
       FORK_ARG="${2:-}"
       shift 2
       continue
       ;;
     --create-fork) CREATE_FORK=1 ;;
     --branch)
+      pnix_cli_require_arg "$@"
       BRANCH_ARG="${2:-}"
       shift 2
       continue
       ;;
     --base)
+      pnix_cli_require_arg "$@"
       BASE_ARG="${2:-}"
       shift 2
       continue
       ;;
     --title)
+      pnix_cli_require_arg "$@"
       TITLE="${2:-}"
       TITLE_GIVEN=1
       shift 2
       continue
       ;;
     --body)
+      pnix_cli_require_arg "$@"
       BODY="${2:-}"
       BODY_GIVEN=1
       shift 2
       continue
       ;;
     --message)
+      pnix_cli_require_arg "$@"
       MESSAGE="${2:-}"
       MESSAGE_GIVEN=1
       shift 2

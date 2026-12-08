@@ -49,10 +49,12 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --packages)
+      pnix_cli_require_arg "$@"
       PACKAGES="${2:-}"
       shift 2
       ;;
     --from-file)
+      pnix_cli_require_arg "$@"
       FROM_FILE="${2:-}"
       shift 2
       ;;

@@ -245,3 +245,45 @@ EOF
 	leftovers="$(find "$TMPDIR" -maxdepth 1 -name 'pnix-remove-*' | wc -l | tr -d ' ')"
 	[ "$leftovers" -eq 0 ]
 }
+
+@test "cli-flags: trailing value options without arguments exit 1 cleanly and allow empty strings" {
+	local -a cases=(
+		"pnix-contribute.sh --distro"
+		"pnix-contribute.sh --upstream"
+		"pnix-contribute.sh --fork"
+		"pnix-contribute.sh --branch"
+		"pnix-contribute.sh --base"
+		"pnix-contribute.sh --title"
+		"pnix-contribute.sh --body"
+		"pnix-contribute.sh --message"
+		"pnix-create-profile.sh --desc"
+		"pnix-create-profile.sh --tags"
+		"pnix-create-profile.sh --packages"
+		"pnix-create-profile.sh --from-file"
+		"pnix-create-profile.sh --template"
+		"pnix-create-profile.sh --hooks-template"
+		"pnix-create-profile.sh --local-link"
+		"pnix-search.sh --source"
+		"pnix-search.sh --limit"
+		"pnix-search.sh --map-file"
+		"pnix-search.sh --preview-row"
+		"pnix-search.sh --preview-pick"
+		"pnix-update-profile.sh --packages"
+		"pnix-update-profile.sh --from-file"
+		"pnix-select.sh --source"
+	)
+	local spec script flag
+	for spec in "${cases[@]}"; do
+		script="${spec%% *}"
+		flag="${spec#* }"
+		run "$PNIX_ROOT/bin/$script" "$flag"
+		[ "$status" -eq 1 ]
+		[[ "$output" == *"needs a value"* ]]
+		[[ "$output" != *"shift"* ]]
+		[[ "$output" != *"Command failed"* ]]
+	done
+
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-empty --packages pkg1 --tags "" --desc "" -y -q --no-install --no-enable
+	[ "$status" -eq 0 ]
+	[ -f "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/demo-empty/demo-empty.conf" ]
+}

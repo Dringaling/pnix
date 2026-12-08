@@ -69,10 +69,12 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --source)
+      pnix_cli_require_arg "$@"
       SRC_FILTER="${2:-}"
       shift 2
       ;;
     --limit)
+      pnix_cli_require_arg "$@"
       LIMIT="${2:-}"
       shift 2
       ;;
@@ -85,6 +87,7 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --map-file)
+      pnix_cli_require_arg "$@"
       export PNIX_KEYWORD_MAP_FILE="${2:-}"
       shift 2
       ;;
@@ -105,10 +108,12 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --preview-row)
+      pnix_cli_require_arg "$@"
       PREVIEW_ROW="${2:-}"
       shift 2
       ;;
     --preview-pick)
+      pnix_cli_require_arg "$@"
       PREVIEW_PICK="${2:-}"
       shift 2
       ;;

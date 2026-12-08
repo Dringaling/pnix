@@ -33,6 +33,7 @@ while [ "$#" -gt 0 ]; do
       exit 0
       ;;
     --source)
+      pnix_cli_require_arg "$@"
       SRC_FILTER="${2:-}"
       shift 2
       ;;

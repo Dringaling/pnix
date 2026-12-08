@@ -109,3 +109,12 @@ pnix_cli_parse_token() {
   printf -v "$out_name" '%s' "$val"
   printf -v "$shift_name" '%s' "$shift_n"
 }
+
+# Ensure a value-taking CLI option has a following argument (empty string allowed).
+# Usage: pnix_cli_require_arg "$@"
+pnix_cli_require_arg() {
+  [ "$#" -ge 2 ] || {
+    log_err_t msg.list_missing_value "${1:-}"
+    exit 1
+  }
+}

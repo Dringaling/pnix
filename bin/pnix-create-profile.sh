@@ -41,26 +41,32 @@ while [ "$#" -gt 0 ]; do
       exit 0
       ;;
     --desc)
+      pnix_cli_require_arg "$@"
       DESC="${2:-}"
       shift 2
       ;;
     --tags)
+      pnix_cli_require_arg "$@"
       TAGS="${2:-}"
       shift 2
       ;;
     --packages)
+      pnix_cli_require_arg "$@"
       PACKAGES="${2:-}"
       shift 2
       ;;
     --from-file)
+      pnix_cli_require_arg "$@"
       FROM_FILE="${2:-}"
       shift 2
       ;;
     --template)
+      pnix_cli_require_arg "$@"
       TEMPLATE="${2:-}"
       shift 2
       ;;
     --hooks-template)
+      pnix_cli_require_arg "$@"
       HOOKS_TEMPLATE="${2:-}"
       shift 2
       ;;
@@ -77,6 +83,7 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --local-link)
+      pnix_cli_require_arg "$@"
       LOCAL_LINK="${2:-}"
       shift 2
       ;;
