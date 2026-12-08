@@ -42,7 +42,7 @@ pnix_driver_remove_main() {
 
   if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     show_help "$(basename "$0")"
-    return 0
+    exit 0
   fi
 
   CONF_FILE=""
@@ -52,7 +52,7 @@ pnix_driver_remove_main() {
     case "$1" in
       -h | --help)
         show_help "$(basename "$0")"
-        return 0
+        exit 0
         ;;
       --no-hooks)
         export PNIX_NO_HOOKS=1
@@ -80,15 +80,15 @@ pnix_driver_remove_main() {
 
   if [ -z "$CONF_FILE" ]; then
     log_err_t msg.no_profile_given
-    return 1
+    exit 1
   fi
 
   if [ ! -f "$CONF_FILE" ]; then
     log_err_t msg.profile_not_found_2 "$CONF_FILE"
-    return 1
+    exit 1
   fi
 
-  pnix_reject_recursive_flags "$backend" "${BACKEND_FLAGS[@]}" || return 1
+  pnix_reject_recursive_flags "$backend" "${BACKEND_FLAGS[@]}" || exit 1
 
   unset -f post_remove 2> /dev/null || true
 
@@ -121,16 +121,16 @@ pnix_driver_remove_main() {
 
   if [ -z "${NAME:-}" ]; then
     log_err_t msg.is_missing_name "$CONF_FILE"
-    return 1
+    exit 1
   fi
 
   PKG_TOKEN="$(pnix_token)" || {
     log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
-    return 1
+    exit 1
   }
   PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
     log_err_t msg.has_an_invalid_name_use_lowercase "$CONF_FILE"
-    return 1
+    exit 1
   }
 
   _pnix_check_other_user_remove
@@ -146,7 +146,7 @@ pnix_driver_remove_main() {
   # Test hook: simulate a backend failure.
   if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
     log_err_t msg.simulated_backend_failure_mock_backend_fail
-    return 1
+    exit 1
   fi
 
   if backend_pkg_is_installed "$PKG_NAME"; then
@@ -164,12 +164,12 @@ pnix_driver_remove_main() {
     [ -n "$helper" ] || continue
     if pnix_pkg_is_other_user "$helper"; then
       pnix_log_other_user_refusal "$helper"
-      return 1
+      exit 1
     fi
     log_info_t msg.removing_pre_requisite_metapackage "$helper"
     backend_remove_pkgs "${BACKEND_FLAGS[@]}" "$helper" || {
       log_err_t msg.failed_to_remove_pre_requisite_metapackage "$helper"
-      return 1
+      exit 1
     }
     pnix_record_del "$helper" || log_warn_t msg.cannot_drop_the_build_record_for "$helper"
   done < <(

@@ -478,3 +478,20 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Command failed"* ]]
 }
+
+@test "apt list/why/remove: handled user errors exit 1 without ERR stack trace" {
+	run "$PNIX_ROOT/drivers/apt/aptix-list.sh" --unknown-opt
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/apt/aptix-why.sh"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/apt/aptix-remove.sh" "$WORK/missing.conf"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+}

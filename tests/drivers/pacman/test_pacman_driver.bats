@@ -451,3 +451,20 @@ EOF
 	grep -q 'pacman -Rns --noconfirm libfoo libbar$' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'pacman -Sc --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "pacman list/why/remove: handled user errors exit 1 without ERR stack trace" {
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-list.sh" --unknown-opt
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-why.sh"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-remove.sh" "$WORK/missing.conf"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+}

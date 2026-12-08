@@ -283,3 +283,20 @@ EOF
 	[[ "$output" == *"other-user:usera(1000)"* ]]
 	[[ "$output" == *"xbps-remove -y pnix-deadbeef00-shared"* ]]
 }
+
+@test "xbps list/why/remove: handled user errors exit 1 without ERR stack trace" {
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-list.sh" --unknown-opt
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-why.sh"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-remove.sh" "$WORK/missing.conf"
+	[ "$status" -eq 1 ]
+	[[ "$output" != *"Command failed"* ]]
+	[[ "$output" != *"Aborting"* ]]
+}

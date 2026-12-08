@@ -17,7 +17,7 @@ pnix_driver_list_main() {
     case "$arg" in
       -h | --help)
         show_help "$(basename "$0")"
-        return 0
+        exit 0
         ;;
       --all-tokens)
         all_tokens=1
@@ -29,7 +29,7 @@ pnix_driver_list_main() {
         ;;
       *)
         log_err_t msg.unknown_option "$arg"
-        return 1
+        exit 1
         ;;
     esac
   done
@@ -40,7 +40,7 @@ pnix_driver_list_main() {
   else
     cur_token="$(pnix_token)" || {
       log_err_t msg.no_ownership_token_in_run_pnix "$(pnix_state_file)"
-      return 1
+      exit 1
     }
   fi
 

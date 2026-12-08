@@ -12,13 +12,13 @@ pnix_driver_why_main() {
 
   if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     show_help "$(basename "$0")"
-    return 0
+    exit 0
   fi
 
   target="${1:-}"
   if [ -z "$target" ]; then
     log_err_t msg.missing_package_name
-    return 1
+    exit 1
   fi
 
   pnix_msg msg.tracing_package "$target"
