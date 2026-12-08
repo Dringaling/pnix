@@ -220,6 +220,8 @@ EOF
 	[ "$status" -ne 0 ]
 	[ "$(cat "$PNIX_ROOT/cached_profiles/void/myapp/assets/tool.sh")" = "original" ]
 	[ ! -e "$PNIX_ROOT/cached_profiles/void/myapp/assets/bin.dat" ]
+	! grep -q 'updated' "$PNIX_ROOT/cached_profiles/void/myapp/myapp.conf"
+	! grep -q '# updated' "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh"
 }
 
 @test "install: fresh import failure in assets leaves no cached dir or symlink" {
