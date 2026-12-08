@@ -355,8 +355,9 @@ _pnix_ui_run_gum_choose() {
   if out="$(_pnix_ui_gum_choose "$@")"; then
     printf '%s\n' "$out"
     return 0
+  else
+    rc=$?
   fi
-  rc=$?
   [ "$rc" -eq 130 ] && return 1
   return 2
 }
