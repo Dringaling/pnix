@@ -178,7 +178,6 @@ fi
 # copy; different content asks before replacing it (Enter = no).
 IMPORTED_DIR=""
 IMPORTED_CONF=""
-IMPORTED_HOOKS=""
 IMPORTED_NEW=0
 # Ask before replacing an existing cached profile whose content differs.
 # Enter (and any answer other than y/yes) keeps the cached copy.
@@ -254,8 +253,6 @@ import_profile() {
     fi
     IMPORTED_DIR="$dir"
     IMPORTED_CONF="${dir}/${stem}.conf"
-    IMPORTED_HOOKS=""
-    [ ! -f "$cached_hooks" ] || IMPORTED_HOOKS="$cached_hooks"
     IMPORTED_NEW=0
     log_info_t msg.imported_profile_into_moved_from "$dir" "$PROFILES_DIR"
     return 0
@@ -297,7 +294,10 @@ import_profile() {
       return 1
     fi
     if ! mv "$stage" "$dir"; then
-      mv "$backup" "$dir" || true
+      local err=""
+      if ! err="$(mv "$backup" "$dir" 2>&1)"; then
+        log_warn_t msg.rollback_failed "$dir" "${err:-restore backup failed}"
+      fi
       rm -rf "$stage_root"
       return 1
     fi
@@ -315,14 +315,11 @@ import_profile() {
   IMPORTED_DIR="$dir"
   IMPORTED_CONF="${dir}/${stem}.conf"
   if [ -f "$src_hooks" ]; then
-    IMPORTED_HOOKS="$cached_hooks"
     if [ "$is_overwrite" -eq 1 ]; then
       log_info_t msg.overwrote_hooks_file_source_left_unchanged "$cached_hooks"
     else
       log_info_t msg.copied_hooks_file_hooks_sh_source "$dir" "$stem"
     fi
-  else
-    IMPORTED_HOOKS=""
   fi
 
   if [ "$move_source" -eq 1 ]; then
@@ -398,19 +395,42 @@ register_profile() {
 }
 
 rollback_profile() {
-  local entry="${REGISTERED_ENTRY:-}"
+  local entry="${REGISTERED_ENTRY:-}" cached_base="" rel="" err=""
   if [ "$CREATED_SYMLINK" -eq 1 ] && [ -L "$entry" ]; then
     rm -f "$entry"
     log_warn_t msg.rolled_back_symlink "$entry"
   fi
-  # Only remove files this run copied; a reused cached profile is left alone.
+  # Only remove directories this run copied; a reused cached profile is left alone.
   if [ "$IMPORTED_NEW" -eq 1 ] && [ -n "$IMPORTED_DIR" ]; then
-    if [ -n "$IMPORTED_HOOKS" ]; then
-      rm -f "$IMPORTED_HOOKS"
+    cached_base="${CACHED_DIR:-}"
+    cached_base="${cached_base%/}"
+    if [ -z "$cached_base" ]; then
+      log_warn_t msg.rollback_failed "$IMPORTED_DIR" "unsafe path: CACHED_DIR is empty"
+      return 0
     fi
-    [ -z "$IMPORTED_CONF" ] || rm -f "$IMPORTED_CONF"
-    rmdir "$IMPORTED_DIR" 2> /dev/null || true
+    case "$IMPORTED_DIR" in
+      "${cached_base}/"*)
+        rel="${IMPORTED_DIR#"${cached_base}/"}"
+        ;;
+      *)
+        log_warn_t msg.rollback_failed "$IMPORTED_DIR" "unsafe path: outside CACHED_DIR"
+        return 0
+        ;;
+    esac
+    if [ -z "$rel" ] || [ "$rel" = "." ] || [ "$rel" = ".." ] \
+      || [[ "$rel" == */* ]] || [[ "$IMPORTED_DIR" == *"/.."* ]]; then
+      log_warn_t msg.rollback_failed "$IMPORTED_DIR" "unsafe path: not a direct child of CACHED_DIR"
+      return 0
+    fi
+    if [ -L "$IMPORTED_DIR" ] || [ ! -d "$IMPORTED_DIR" ]; then
+      log_warn_t msg.rollback_failed "$IMPORTED_DIR" "unsafe path: not a non-symlink directory"
+      return 0
+    fi
+    if ! err="$(rm -rf -- "$IMPORTED_DIR" 2>&1)"; then
+      log_warn_t msg.rollback_failed "$IMPORTED_DIR" "${err:-rm failed}"
+    fi
   fi
+  return 0
 }
 
 # Print a profile WARNING and ask before installing. Enter keeps the default
@@ -452,7 +472,6 @@ install_one() {
   CREATED_SYMLINK=0
   IMPORTED_DIR=""
   IMPORTED_CONF=""
-  IMPORTED_HOOKS=""
   IMPORTED_NEW=0
   REGISTERED_CONF="$conf"
   REGISTERED_ENTRY=""

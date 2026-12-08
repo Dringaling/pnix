@@ -15,6 +15,7 @@ msg.imported_profile_into_source_left_unchanged|Imported profile into %s (source
 msg.replaced_single_file_entry_with_the|Replaced single-file entry '%s' with the profile directory.
 msg.cannot_register_already_exists_and_is|Cannot register '%s': '%s' already exists and is not a symlink (run pnix-gc).
 msg.rolled_back_symlink|Rolled back symlink: %s
+msg.rollback_failed|Rollback failed for %s (%s); please inspect and clean up manually.
 msg.profile_declares_a_warning_refusing_to|Profile '%s' declares a WARNING; refusing to install (--assume-no).
 msg.profile_declares_a_warning_not_installing|Profile '%s' declares a WARNING; not installing (default answer is no).
 msg.review_it_and_re_run_with|Review it and re-run with -y (or --yes) to accept.

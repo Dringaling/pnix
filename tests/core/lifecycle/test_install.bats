@@ -777,3 +777,42 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"Hooks disabled"* ]]
 }
+
+@test "install: backend failure rolls back full imported dir including assets" {
+	mkdir -p "$WORK/myapp/assets"
+	make_conf "$WORK/myapp/myapp.conf"
+	cat >"$WORK/myapp/myapp-hooks.sh" <<'EOF'
+post_install() { :; }
+EOF
+	printf '#!/bin/sh\necho tool\n' >"$WORK/myapp/assets/tool.sh"
+	chmod +x "$WORK/myapp/assets/tool.sh"
+	export MOCK_BACKEND_FAIL=1
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp/myapp.conf"
+	[ "$status" -ne 0 ]
+	[ ! -L "$PNIX_ROOT/profiles/void/myapp" ]
+	[ ! -e "$PNIX_ROOT/local/cached_profiles/void/myapp" ]
+}
+
+@test "install: rollback rm failure emits warning and preserves exit code" {
+	make_conf "$WORK/myapp.conf"
+	mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+	cat >"$BATS_TEST_TMPDIR/fakebin/rm" <<'EOF'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    */cached_profiles/void/myapp)
+      echo "rm: cannot remove '$arg': Permission denied" >&2
+      exit 1
+      ;;
+  esac
+done
+exec /bin/rm "$@"
+EOF
+	chmod +x "$BATS_TEST_TMPDIR/fakebin/rm"
+	export PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+	export MOCK_BACKEND_FAIL=1
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"Rollback failed for "*"cached_profiles/void/myapp"* ]]
+	[[ "$output" == *"Permission denied"* ]]
+}

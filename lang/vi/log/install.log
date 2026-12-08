@@ -15,6 +15,7 @@ msg.imported_profile_into_source_left_unchanged|Đã import profile vào %s (ngu
 msg.replaced_single_file_entry_with_the|Đã thay entry một file '%s' bằng thư mục profile.
 msg.cannot_register_already_exists_and_is|Không thể đăng ký '%s': '%s' đã tồn tại và không phải symlink (chạy pnix-gc).
 msg.rolled_back_symlink|Đã rollback symlink: %s
+msg.rollback_failed|Rollback thất bại cho %s (%s); vui lòng kiểm tra và dọn thủ công.
 msg.profile_declares_a_warning_refusing_to|Profile '%s' có WARNING; từ chối cài (--assume-no).
 msg.profile_declares_a_warning_not_installing|Profile '%s' có WARNING; không cài (câu trả lời mặc định là không).
 msg.review_it_and_re_run_with|Hãy đọc cảnh báo và chạy lại với -y (hoặc --yes) để chấp nhận.
