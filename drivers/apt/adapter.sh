@@ -17,7 +17,7 @@ backend_installed_pkg_names() {
   local name state
   while IFS=$'\t' read -r name state; do
     state="${state// /}"
-    [ "$state" = "ii" ] && [ -n "$name" ] && printf '%s\n' "$name"
+    if [ "$state" = "ii" ] && [ -n "$name" ]; then printf '%s\n' "$name"; fi
   done < <(dpkg-query -W -f='${Package}\t${db:Status-Abbrev}\n' 2> /dev/null || true)
 }
 

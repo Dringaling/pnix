@@ -458,3 +458,23 @@ EOF
 	grep -q 'apt-get autoremove --purge -y$' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'apt-get clean$' "$BATS_TEST_TMPDIR/backend-args"
 }
+
+@test "apt list & remove: trailing non-ii dpkg-query row does not fail" {
+	make_conf "$WORK/app.conf"
+	local stub="$BATS_TEST_TMPDIR/qbin"
+	mkdir -p "$stub"
+	cat >"$stub/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+printf 'pnix-deadbeef00-app\tii \n'
+printf 'residual-pkg\trc \n'
+EOF
+	chmod +x "$stub/dpkg-query"
+
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/apt/aptix-list.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Command failed"* ]]
+
+	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/apt/aptix-remove.sh" "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"Command failed"* ]]
+}
