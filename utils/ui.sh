@@ -515,14 +515,15 @@ pnix_ui_menu() {
   [ ${#lines[@]} -gt 0 ] || return 1
   mode="$(pnix_ui_mode)"
   [ "$mode" = "fzf" ] && tool=fzf
-  if [ "$plain" -eq 0 ] && [ "${PNIX_NO_PROMPT:-0}" != "1" ] && [ "$mode" != "plain" ]; then
-    if [ "$tool" != "fzf" ]; then
+  if [ "$plain" -eq 0 ] && pnix_ui_capture_enabled; then
+    if [ "$tool" != "fzf" ] && pnix_ui_use_tool_capture gum; then
       rc=0
       _pnix_ui_run_gum_choose "$multi" "$header" "$height" "${lines[@]}" || rc=$?
       [ "$rc" -eq 0 ] && return 0
       [ "$rc" -eq 1 ] && return 1
     fi
-    if fzf="$(pnix_ui_tool fzf)"; then
+    if pnix_ui_use_tool_capture fzf; then
+      fzf="$(pnix_ui_tool fzf)"
       args=(--height "${height:-$(pnix_ui_height)}" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
       [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
       [ -n "$header" ] && args+=(--header "$header")
@@ -530,6 +531,7 @@ pnix_ui_menu() {
       return $?
     fi
   fi
+  [ -n "$header" ] && printf '\n==> %s\n' "$header" >&2
   i=1
   for item in "${lines[@]}"; do
     printf '  %2d) %s\n' "$i" "$item" >&2

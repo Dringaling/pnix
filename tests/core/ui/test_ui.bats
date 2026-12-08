@@ -302,6 +302,29 @@ EOF
 	grep -q 'choose' "$MOCK_GUM_LOG"
 }
 
+@test "ui: plain menu writes header to stderr only and keeps stdout clean" {
+	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; printf '1\n' | pnix_ui_menu --plain --header 'Pick action' -- A B"
+	[ "$status" -eq 0 ]
+	[ "$output" = "A" ]
+	[[ "$stderr" == *"Pick action"* ]]
+	[[ "$stderr" == *"1) A"* ]]
+	[[ "$stderr" == *"2) B"* ]]
+}
+
+@test "ui: piped menu without TTY skips gum/fzf in auto mode and uses plain menu" {
+	export PNIX_UI=auto PNIX_GUM_BIN="$STUB_DIR/gum" PNIX_FZF_BIN="$STUB_DIR/fzf"
+	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
+	unset PNIX_ASSUME_TTY
+	run --separate-stderr setsid -w bash -c "source '$PNIX_ROOT/utils/common.sh'; printf '2\n' | pnix_ui_menu --header 'Pick action' -- A B" </dev/null
+	[ "$status" -eq 0 ]
+	[ "$output" = "B" ]
+	[ ! -s "$MOCK_GUM_LOG" ]
+	[ ! -s "$MOCK_FZF_LOG" ]
+	[[ "$stderr" == *"Pick action"* ]]
+	[[ "$stderr" == *"1) A"* ]]
+	[[ "$stderr" == *"2) B"* ]]
+}
+
 @test "ui: ask returns input, default and handles EOF" {
 	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_NO_PROMPT; export PNIX_UI=plain; printf 'myapp\n' | pnix_ui_ask --prompt Name"
 	[ "$status" -eq 0 ]

@@ -678,7 +678,6 @@ _prompt_missing_snapshot_choice() {
   if pnix_ui_tool gum > /dev/null 2>&1; then
     menu_args+=(--tool gum)
   else
-    printf '\n==> %s\n' "$(pnix_msg msg.ui_remove_missing_snap_header)" >&2
     menu_args+=(--plain)
   fi
   selected="$(pnix_ui_menu "${menu_args[@]}" -- "$opt_a" "$opt_b" "$opt_c" || true)"

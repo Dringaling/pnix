@@ -273,3 +273,19 @@ make_valid_snapshot() {
 	[ "$status" -eq 0 ]
 	[ ! -L "$HOME/.local/bin/pnix" ]
 }
+
+@test "uninstall: piped non-TTY run with auto UI skips gum/fzf without breaking" {
+	make_valid_snapshot "goodprof"
+	export MOCK_INSTALLED="pnix-deadbeef00-goodprof"
+	export MOCK_MANUAL_PKGS="pnix-deadbeef00-goodprof-1.0_1"
+	printf '#!/usr/bin/env bash\necho "$*" >>"%s/gum.log"\nexit 1\n' "$BATS_TEST_TMPDIR" >"$STUB/gum"
+	printf '#!/usr/bin/env bash\necho "$*" >>"%s/fzf.log"\nexit 1\n' "$BATS_TEST_TMPDIR" >"$STUB/fzf"
+	chmod +x "$STUB/gum" "$STUB/fzf"
+
+	run env -u PNIX_NO_PROMPT -u PNIX_ASSUME_TTY PNIX_UI=auto PNIX_GUM_BIN="$STUB/gum" PNIX_FZF_BIN="$STUB/fzf" \
+		setsid -w bash -c 'printf "2\nn\n" | bash "$1/uninstall.sh" --no-rc' _ "$PNIX_ROOT" </dev/null
+	[ "$status" -eq 0 ]
+	[ ! -s "$BATS_TEST_TMPDIR/gum.log" ]
+	[ ! -s "$BATS_TEST_TMPDIR/fzf.log" ]
+	[ -f "$HOME/.local/state/pnix/void/state" ]
+}
