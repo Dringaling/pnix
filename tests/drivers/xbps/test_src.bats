@@ -361,3 +361,33 @@ SRC_UPDATE=true'
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
+
+@test "src: conf-restore restores conf.pnix.pnix-bak into conf.pnix on disk" {
+	make_checkout "$SRC"
+	printf 'USER_CUSTOM=1\n' >"$SRC/etc/conf.pnix.pnix-bak"
+	printf 'XBPS_ALLOW_RESTRICTED=yes\n' >"$SRC/etc/conf.pnix"
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" conf-restore
+	[ "$status" -eq 0 ]
+	[ ! -e "$SRC/etc/conf.pnix.pnix-bak" ]
+	[ -f "$SRC/etc/conf.pnix" ]
+	[ "$(cat "$SRC/etc/conf.pnix")" = "USER_CUSTOM=1" ]
+}
+
+@test "src: conf-restore removes stale conf.pnix when no backup exists" {
+	make_checkout "$SRC"
+	printf 'XBPS_ALLOW_RESTRICTED=yes\n' >"$SRC/etc/conf.pnix"
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" conf-restore
+	[ "$status" -eq 0 ]
+	[ ! -e "$SRC/etc/conf.pnix" ]
+}
+
+@test "src: SRC_ALLOW_RESTRICTED=false leaves pre-existing conf.pnix untouched on trap exit" {
+	make_checkout "$SRC"
+	printf 'USER_CUSTOM=1\n' >"$SRC/etc/conf.pnix"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
+SRC_ALLOW_RESTRICTED=false'
+	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
+	[ "$status" -eq 0 ]
+	[ -f "$SRC/etc/conf.pnix" ]
+	[ "$(cat "$SRC/etc/conf.pnix")" = "USER_CUSTOM=1" ]
+}

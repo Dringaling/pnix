@@ -389,7 +389,12 @@ case "$cmd" in
     rm -f "$CONF_PNIX" "$CONF_BAK"
     ;;
   conf-restore)
-    _pnix_src_conf_restore
+    if [ -f "$CONF_BAK" ]; then
+      mv -f "$CONF_BAK" "$CONF_PNIX"
+      src_info_t msg.restored_to_its_original_state "${CONF_PNIX}"
+    elif [ -f "$CONF_PNIX" ]; then
+      rm -f "$CONF_PNIX"
+    fi
     ;;
   *)
     src_err_t msg.invalid_command "$cmd"
