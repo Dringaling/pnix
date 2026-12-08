@@ -335,7 +335,7 @@ EOF
 	! grep -q 'pnix-1111111111-beta' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pnix-deadbeef00-nofile' "$BATS_TEST_TMPDIR/backend-args"
 
-	# 2) Choice (b) Recover & remove: beta recovers & runs hook; nofile fails recover, confirm "y" runs pkg-only
+	# 2) Choice 2 (Recover & remove): beta recovers & runs hook; nofile fails recover, confirm "y" runs pkg-only
 	: >"$BATS_TEST_TMPDIR/backend-args"
 	export MOCK_INSTALLED="pnix-1111111111-beta pnix-1111111111-beta-r1 pnix-deadbeef00-nofile"
 	export MOCK_MANUAL_PKGS="pnix-1111111111-beta-1.0_1 pnix-1111111111-beta-r1-1.0_1 pnix-deadbeef00-nofile-1.0_1"
@@ -349,7 +349,7 @@ EOF
 	grep -q 'xbps-remove -y pnix-deadbeef00-nofile$' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "picker remove: choice (c) removes package + -r1 without running hooks or deleting OWNED_PATHS" {
+@test "picker remove: choice 3 removes package + -r1 without running hooks or deleting OWNED_PATHS" {
 	make_profile beta 'OWNED_PATHS="~/beta_keep"' 'post_remove() { touch "'"$BATS_TEST_TMPDIR"'/beta_c_hook"; }' >/dev/null
 	printf 'keep\n' >"$HOME/beta_keep"
 
