@@ -218,7 +218,7 @@ pnix_pick_profiles() {
 
   # Mode 4: rich static-preview picker (pnix-list, available/local/cached pickers).
   local rows_file prev_rows_file picker display selected selected_tsv
-  local src name path conf version desc tags deps row_count=0
+  local src name path conf version desc deps row_count=0
   local -a display_rows=()
 
   rows_file="$(mktemp "${TMPDIR:-/tmp}/pnix-list-rows.XXXXXX")"
@@ -237,13 +237,11 @@ pnix_pick_profiles() {
     fi
     row_count=$((row_count + 1))
     IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-    tags="$(pnix_list_field "$conf" TAGS || true)"
     deps="$(pnix_list_dep_count "$conf")"
     version="${version//$'\t'/ }"
     desc="${desc//$'\t'/ }"
-    tags="${tags//$'\t'/ }"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$src" "$name" "${desc:--}" "${tags:--}" "${version:--}" "$conf" \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$src" "-" "-" "$name" "-" "${version:--}" "${deps:-0}" "${desc:--}" "$conf" "-" "-" "-" \
       >> "$rows_file"
     display_rows+=("[${src}]"$'\t'"${name}"$'\t'"${version:--}"$'\t'"${deps:-0}"$'\t'"${desc:--}")
   done < <(pnix_list_entries "$PNIX_DISTRO" "$source" "$all_distros" "$query")
@@ -276,7 +274,7 @@ pnix_pick_profiles() {
   fi
   [ -n "$prompt" ] && pick_args+=(--instruction "$prompt")
   [ -n "$header" ] && pick_args+=(--header "$header")
-  pick_args+=(--preview "${PNIX_ROOT}/bin/pnix-list.sh --preview-pick {}")
+  pick_args+=(--preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --preview-pick {}")
 
   if ! selected="$(printf '%s\n' "$display" | pnix_ui_pick "${pick_args[@]}")"; then
     _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
@@ -294,7 +292,7 @@ pnix_pick_profiles() {
 
   local out_names=""
   if [ -n "$selected_tsv" ]; then
-    out_names="$(printf '%s\n' "$selected_tsv" | awk -F'\t' '$2 != "" && !seen[$2]++ { print $2 }')"
+    out_names="$(printf '%s\n' "$selected_tsv" | awk -F'\t' '$4 != "" && !seen[$4]++ { print $4 }')"
   elif [ -n "$selected" ]; then
     out_names="$(printf '%s\n' "$selected" | awk -F'\t' '$1 != "" && !seen[$1]++ { print $1 }')"
   fi

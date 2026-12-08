@@ -31,6 +31,19 @@ setup() {
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >"${FZF_LOG:?}"
+if [ -n "${FZF_PREVIEW_LOG:-}" ]; then
+  prev_next=0
+  for arg in "$@"; do
+    if [ "$prev_next" -eq 1 ]; then
+      printf '%s\n' "$arg" >"$FZF_PREVIEW_LOG"
+      break
+    fi
+    [ "$arg" = "--preview" ] && prev_next=1
+  done
+fi
+if [ -n "${FZF_ROWS_COPY:-}" ] && [ -n "${PNIX_LIST_ROWS_FILE:-}" ] && [ -f "$PNIX_LIST_ROWS_FILE" ]; then
+  cp "$PNIX_LIST_ROWS_FILE" "$FZF_ROWS_COPY"
+fi
 cat >"${FZF_INPUT:?}"
 if [ "${MOCK_FZF_CANCEL:-0}" = "1" ]; then
   exit 130
@@ -242,4 +255,65 @@ EOF
     [ ! -e "$d" ]
   '
 	[ "$status" -eq 0 ]
+}
+
+@test "picker: Mode 4 --source available writes 12-col TSV and preview renders selected conf" {
+	make_profile_unit "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/alpha" alpha "Local alpha desc"
+	export FZF_PREVIEW_LOG="$BATS_TEST_TMPDIR/fzf.preview"
+	export FZF_ROWS_COPY="$BATS_TEST_TMPDIR/rows.tsv"
+
+	run bash -c '
+    . "$PNIX_ROOT/utils/detect.sh"
+    . "$PNIX_ROOT/utils/common.sh"
+    . "$PNIX_ROOT/utils/profile-picker.sh"
+    pnix_detect_env
+    pnix_pick_profiles --source available --single
+  '
+	[ "$status" -eq 0 ]
+	[ "$output" = "alpha" ]
+	[ -s "$FZF_PREVIEW_LOG" ]
+	[ -s "$FZF_ROWS_COPY" ]
+
+	local col_count
+	col_count="$(head -n 1 "$FZF_ROWS_COPY" | awk -F'\t' '{ print NF }')"
+	[ "$col_count" -eq 12 ]
+
+	local preview_cmd row1 cmd
+	preview_cmd="$(cat "$FZF_PREVIEW_LOG")"
+	row1="$(head -n 1 "$FZF_INPUT")"
+	cmd="${preview_cmd//\{\}/\"$row1\"}"
+
+	PNIX_LIST_ROWS_FILE="$FZF_ROWS_COPY" run bash -c "$cmd"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'DESC="Local alpha desc"'* ]]
+	[[ "$output" == *'DEPS="git"'* ]]
+	[[ "$output" == *'NAME="alpha"'* ]]
+}
+
+@test "picker: Mode 4 --preview quotes PNIX_ROOT containing spaces" {
+	make_profile_unit "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/alpha" alpha "Spaced root desc"
+	local spaced_root="$BATS_TEST_TMPDIR/pnix with spaces"
+	ln -s "$PNIX_ROOT" "$spaced_root"
+	export FZF_PREVIEW_LOG="$BATS_TEST_TMPDIR/fzf.preview"
+	export FZF_ROWS_COPY="$BATS_TEST_TMPDIR/rows.tsv"
+
+	PNIX_ROOT="$spaced_root" run bash -c '
+    . "$PNIX_ROOT/utils/detect.sh"
+    . "$PNIX_ROOT/utils/common.sh"
+    . "$PNIX_ROOT/utils/profile-picker.sh"
+    pnix_detect_env
+    pnix_pick_profiles --source available --single
+  '
+	[ "$status" -eq 0 ]
+	[ "$output" = "alpha" ]
+
+	local preview_cmd row1 cmd
+	preview_cmd="$(cat "$FZF_PREVIEW_LOG")"
+	row1="$(head -n 1 "$FZF_INPUT")"
+	cmd="${preview_cmd//\{\}/\"$row1\"}"
+
+	PNIX_ROOT="$spaced_root" PNIX_LIST_ROWS_FILE="$FZF_ROWS_COPY" run bash -c "$cmd"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'DESC="Spaced root desc"'* ]]
+	[[ "$output" == *'DEPS="git"'* ]]
 }
