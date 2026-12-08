@@ -134,7 +134,7 @@ EOF
 	[ "$status" -eq 0 ]
 	local before
 	before="$(grep -c '^\(makepkg\|pacman -U\)' "$BATS_TEST_TMPDIR/backend-args")"
-	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000-1"
 	run_pacman "$WORK/app.conf"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"up to date"* ]]
@@ -188,7 +188,7 @@ EOF
 	make_conf "$WORK/app.conf" app "dep-a dep-b"
 	run_pacman "$WORK/app.conf"
 	[ "$status" -eq 0 ]
-	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000-1"
 	local before after
 	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
 	PNIX_UPDATE=1 run "$PNIX_ROOT/drivers/pacman/pacmanix-install.sh" "$WORK/app.conf"
@@ -467,4 +467,73 @@ EOF
 	[ "$status" -eq 1 ]
 	[[ "$output" != *"Command failed"* ]]
 	[[ "$output" != *"Aborting"* ]]
+}
+
+@test "pacman: modifying hooks or assets invalidates digest and triggers rebuild" {
+	mkdir -p "$WORK/app/assets"
+	make_conf "$WORK/app/app.conf" app "dep-a"
+	cat >"$WORK/app/app-hooks.sh" <<'EOF'
+post_install() { :; }
+EOF
+	printf 'v1\n' >"$WORK/app/assets/file.txt"
+
+	run_pacman "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000-1"
+
+	local before after
+	before="$(grep -c '^makepkg ' "$BATS_TEST_TMPDIR/backend-args")"
+	run_pacman "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	[ "$(grep -c '^makepkg ' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+
+	printf 'post_install() { echo changed; }\n' >"$WORK/app/app-hooks.sh"
+	run_pacman "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	after="$(grep -c '^makepkg ' "$BATS_TEST_TMPDIR/backend-args")"
+	[ "$after" -gt "$before" ]
+
+	before="$after"
+	printf 'v2\n' >"$WORK/app/assets/file.txt"
+	run_pacman "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	after="$(grep -c '^makepkg ' "$BATS_TEST_TMPDIR/backend-args")"
+	[ "$after" -gt "$before" ]
+}
+
+@test "pacman: embeds 0644 .meta in PKGBUILD without colliding /usr/share/pnix files across profiles" {
+	make_conf "$WORK/app1.conf" app1 "dep-a"
+	make_conf "$WORK/app2.conf" app2 "dep-b"
+	run_pacman "$WORK/app1.conf"
+	[ "$status" -eq 0 ]
+	run_pacman "$WORK/app2.conf"
+	[ "$status" -eq 0 ]
+
+	local p
+	for p in app1 app2; do
+		local pkg="pnix-deadbeef00-${p}"
+		local pkgbuild="$BATS_TEST_TMPDIR/PKGBUILD.${pkg}"
+		local meta="$BATS_TEST_TMPDIR/pacman-meta.${pkg}"
+		[ -f "$pkgbuild" ]
+		[ -f "$meta" ]
+		grep -q "^source=(\"${pkg}\\.meta\")$" "$pkgbuild"
+		grep -q "^sha256sums=('SKIP')$" "$pkgbuild"
+		grep -q "install -Dm644 \"\${srcdir}/${pkg}\\.meta\" \"\$pkgdir/usr/share/pnix/packages/${pkg}\\.meta\"" "$pkgbuild"
+		! grep -q '/usr/share/pnix/metapackage' "$pkgbuild"
+		! grep -q '/usr/share/pnix/description' "$pkgbuild"
+		[ "$(stat -c '%a' "$meta")" = "644" ]
+		grep -q '^OWNER_UID=' "$meta"
+		grep -q '^TOKEN=deadbeef00$' "$meta"
+		grep -q "^PROFILE=${p}$" "$meta"
+		grep -q '^DISTRO=arch$' "$meta"
+	done
+}
+
+@test "pacman: records pkgver-1 for pacman -Q idempotency" {
+	make_conf "$WORK/app.conf"
+	run_pacman "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local rec
+	rec="$(pnix_record_get "pnix-deadbeef00-app")"
+	[ "${rec#* }" = "1.0.1700000000-1" ]
 }

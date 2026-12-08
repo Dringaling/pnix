@@ -13,5 +13,6 @@ ver="$(sed -n 's/^Version: //p' "$control" | head -n 1)"
 [ -n "$pkg" ] && [ -n "$ver" ] || exit 1
 
 cp "$control" "${BATS_TEST_TMPDIR:-/tmp}/apt-control.${pkg}"
+[ -f "${pkg}.meta" ] && cp -p "${pkg}.meta" "${BATS_TEST_TMPDIR:-/tmp}/apt-meta.${pkg}"
 : >"${pkg}_${ver}_all.deb"
 exit 0

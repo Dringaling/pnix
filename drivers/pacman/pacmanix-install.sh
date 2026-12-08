@@ -189,7 +189,7 @@ check_case_d_conflict() {
 
 check_case_d_conflict
 
-DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
+DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1
 }
@@ -231,6 +231,7 @@ if [ "${FORCE:-false}" != "true" ]; then
 fi
 
 PKG_VERSION="$(pnix_build_version "$VERSION")"
+PKG_FULL_VERSION="${PKG_VERSION}-1"
 
 # Pre-hooks: a fresh install runs pre_install; an existing package runs
 # pre_upgrade. FORCE reinstall at the same version keeps the reason explicit.
@@ -275,12 +276,28 @@ normalize_deps() {
 }
 
 # Build one metapackage (PKGBUILD) and install it.
-# Args: name, version, description, normalized deps, long description.
+# Args: name, version, description, normalized deps.
 build_and_install() {
-  local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
+  local pkg="$1" ver="$2" desc="$3" deps="$4"
   local build_dir="${TMP_DIR}/build-${pkg}" pkgfile
+  local meta_file="${build_dir}/${pkg}.meta"
+  local owner_uid owner_user token_created installed_at
+  local stage="" parent=""
 
   mkdir -p "$build_dir"
+  owner_uid="$(pnix_current_uid)"
+  owner_user="$(pnix_current_user)"
+  token_created="$(pnix_token_created 2> /dev/null || true)"
+  installed_at="$(pnix_iso_now)"
+  if parent="$(pnix_stage_parent "$pkg" 2> /dev/null)"; then
+    stage="${pkg##*-r}"
+  else
+    parent=""
+  fi
+  pnix_pkg_meta_write "$meta_file" "$pkg" "$NAME" "$PKG_TOKEN" \
+    "$owner_uid" "$owner_user" "$token_created" "$installed_at" "$PNIX_DISTRO" \
+    "$stage" "$parent"
+
   {
     echo "pkgname=${pkg}"
     echo "pkgver=${ver}"
@@ -297,14 +314,11 @@ build_and_install() {
     [ -n "${PROVIDES:-}" ] && echo "provides=(${PROVIDES})"
     [ -n "${REPLACES:-}" ] && echo "replaces=(${REPLACES})"
     echo "options=('!strip' '!buildenv')"
+    echo "source=(\"${pkg}.meta\")"
+    echo "sha256sums=('SKIP')"
     echo ""
     echo "package() {"
-    echo "  mkdir -p \"\$pkgdir/usr/share/pnix\""
-    echo "  echo \"${pkg}\" > \"\$pkgdir/usr/share/pnix/metapackage\""
-    if [ -n "$long_desc" ]; then
-      printf '  printf %%s\\\\n %s > "$pkgdir/usr/share/pnix/description"\n' \
-        "\"${long_desc}\""
-    fi
+    echo "  install -Dm644 \"\${srcdir}/${pkg}.meta\" \"\$pkgdir/usr/share/pnix/packages/${pkg}.meta\""
     echo "}"
   } > "${build_dir}/PKGBUILD"
 
@@ -357,5 +371,5 @@ else
   pnix_hook_run post_install install fresh
 fi
 
-pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_VERSION" || log_warn_t msg.cannot_record_the_build_digest_in "$(pnix_state_file)"
+pnix_record_set "$PKG_NAME" "$DIGEST" "$PKG_FULL_VERSION" || log_warn_t msg.cannot_record_the_build_digest_in "$(pnix_state_file)"
 log_info_t msg.profile_installed_successfully "${PKG_NAME}"

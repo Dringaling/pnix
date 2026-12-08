@@ -495,3 +495,51 @@ EOF
 	[[ "$output" != *"Command failed"* ]]
 	[[ "$output" != *"Aborting"* ]]
 }
+
+@test "apt: modifying hooks or assets invalidates digest and triggers rebuild" {
+	mkdir -p "$WORK/app/assets"
+	make_conf "$WORK/app/app.conf" app "dep-a"
+	cat >"$WORK/app/app-hooks.sh" <<'EOF'
+post_install() { :; }
+EOF
+	printf 'v1\n' >"$WORK/app/assets/file.txt"
+
+	run_apt "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	export MOCK_PKG_INSTALLED=1 MOCK_PKG_VERSION="1.0.1700000000"
+
+	local before after
+	before="$(grep -c '^equivs-build ' "$BATS_TEST_TMPDIR/backend-args")"
+	run_apt "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	[ "$(grep -c '^equivs-build ' "$BATS_TEST_TMPDIR/backend-args")" -eq "$before" ]
+
+	printf 'post_install() { echo changed; }\n' >"$WORK/app/app-hooks.sh"
+	run_apt "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	after="$(grep -c '^equivs-build ' "$BATS_TEST_TMPDIR/backend-args")"
+	[ "$after" -gt "$before" ]
+
+	before="$after"
+	printf 'v2\n' >"$WORK/app/assets/file.txt"
+	run_apt "$WORK/app/app.conf"
+	[ "$status" -eq 0 ]
+	after="$(grep -c '^equivs-build ' "$BATS_TEST_TMPDIR/backend-args")"
+	[ "$after" -gt "$before" ]
+}
+
+@test "apt: embeds 0644 .meta in equivs control with owner and distro metadata" {
+	make_conf "$WORK/app.conf"
+	run_apt "$WORK/app.conf"
+	[ "$status" -eq 0 ]
+	local control="$BATS_TEST_TMPDIR/apt-control.pnix-deadbeef00-app"
+	local meta="$BATS_TEST_TMPDIR/apt-meta.pnix-deadbeef00-app"
+	[ -f "$control" ]
+	[ -f "$meta" ]
+	grep -q '^Files: pnix-deadbeef00-app\.meta /usr/share/pnix/packages/$' "$control"
+	[ "$(stat -c '%a' "$meta")" = "644" ]
+	grep -q '^OWNER_UID=' "$meta"
+	grep -q '^TOKEN=deadbeef00$' "$meta"
+	grep -q '^PROFILE=app$' "$meta"
+	grep -q '^DISTRO=debian$' "$meta"
+}

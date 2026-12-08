@@ -173,7 +173,7 @@ check_case_d_conflict() {
 
 check_case_d_conflict
 
-DIGEST="$(pnix_conf_digest "$CONF_FILE")" || {
+DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1
 }
@@ -259,7 +259,24 @@ normalize_deps() {
 build_and_install() {
   local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
   local control="${TMP_DIR}/control.${pkg}"
+  local meta_file="${TMP_DIR}/${pkg}.meta"
+  local owner_uid owner_user token_created installed_at
+  local stage="" parent=""
   local deb
+
+  owner_uid="$(pnix_current_uid)"
+  owner_user="$(pnix_current_user)"
+  token_created="$(pnix_token_created 2> /dev/null || true)"
+  installed_at="$(pnix_iso_now)"
+  if parent="$(pnix_stage_parent "$pkg" 2> /dev/null)"; then
+    stage="${pkg##*-r}"
+  else
+    parent=""
+  fi
+  pnix_pkg_meta_write "$meta_file" "$pkg" "$NAME" "$PKG_TOKEN" \
+    "$owner_uid" "$owner_user" "$token_created" "$installed_at" "$PNIX_DISTRO" \
+    "$stage" "$parent"
+  chmod 0644 "$meta_file"
 
   {
     echo "Section: ${SECTION}"
@@ -274,6 +291,7 @@ build_and_install() {
     [ -n "${CONFLICTS:-}" ] && echo "Conflicts: ${CONFLICTS}"
     [ -n "${PROVIDES:-}" ] && echo "Provides: ${PROVIDES}"
     [ -n "${REPLACES:-}" ] && echo "Replaces: ${REPLACES}"
+    echo "Files: ${pkg}.meta /usr/share/pnix/packages/"
     echo "Description: ${desc}"
     if [ -n "$long_desc" ]; then
       printf '%s\n' "$long_desc" | sed 's/^/ /'

@@ -12,5 +12,6 @@ ver="$(sed -n 's/^pkgver=//p' PKGBUILD | head -n 1)"
 [ -n "$pkg" ] && [ -n "$ver" ] || exit 1
 
 cp PKGBUILD "${BATS_TEST_TMPDIR:-/tmp}/PKGBUILD.${pkg}"
+[ -f "${pkg}.meta" ] && cp -p "${pkg}.meta" "${BATS_TEST_TMPDIR:-/tmp}/pacman-meta.${pkg}"
 : >"${pkg}-${ver}-1-any.pkg.tar.zst"
 exit 0
