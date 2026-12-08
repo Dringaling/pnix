@@ -159,7 +159,7 @@ make_snapshot() {
 	run bash -c 'printf "n\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"Snapshot missing"* ]]
-	! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args" 2>/dev/null || true
+	[ ! -f "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
 
 	# Accepting recover-before-remove recovers snapshot and removes package + owned path
 	run bash -c 'printf "y\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
