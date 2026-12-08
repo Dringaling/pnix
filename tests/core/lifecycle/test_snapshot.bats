@@ -216,3 +216,37 @@ EOF
 	[ -d "$(pnix_snapshot_staging_dir myapp)" ]
 	[ ! -e "$(pnix_snapshot_installed_dir myapp)" ]
 }
+
+@test "snapshot: quarantine avoids nesting on same-second directory collision" {
+	conf="$(make_profile)"
+	write_snapshot "$conf"
+	pnix_snapshot_commit myapp
+	broken_root="$(pnix_snapshot_broken_root)"
+	mkdir -p "$broken_root"
+	ts="$(date +%s)"
+	mkdir -p "$broken_root/myapp.${ts}" "$broken_root/myapp.$((ts + 1))"
+	run pnix_snapshot_quarantine myapp
+	[ "$status" -eq 0 ]
+	[[ "$output" == "${broken_root}/myapp."*.1 ]]
+	[ -d "$output" ]
+	[ -f "$output/myapp.conf" ]
+	[ ! -e "$broken_root/myapp.${ts}/myapp" ]
+	[ ! -e "$broken_root/myapp.$((ts + 1))/myapp" ]
+}
+
+@test "snapshot: quarantine avoids collision with dangling symlink" {
+	conf="$(make_profile)"
+	write_snapshot "$conf"
+	pnix_snapshot_commit myapp
+	broken_root="$(pnix_snapshot_broken_root)"
+	mkdir -p "$broken_root"
+	ts="$(date +%s)"
+	ln -s /nonexistent/target "$broken_root/myapp.${ts}"
+	ln -s /nonexistent/target "$broken_root/myapp.$((ts + 1))"
+	run pnix_snapshot_quarantine myapp
+	[ "$status" -eq 0 ]
+	[[ "$output" == "${broken_root}/myapp."*.1 ]]
+	[ -d "$output" ]
+	[ -f "$output/myapp.conf" ]
+	[ -L "$broken_root/myapp.${ts}" ]
+}

@@ -213,14 +213,19 @@ pnix_snapshot_status() {
 # Move a broken installed snapshot into broken/<name>.<timestamp>.
 # Usage: pnix_snapshot_quarantine <name>
 pnix_snapshot_quarantine() {
-  local name="${1:-}" installed broken_root dest
+  local name="${1:-}" installed broken_root base dest n=0
   [ -n "$name" ] || return 1
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
   [ -d "$installed" ] || return 0
   broken_root="$(pnix_snapshot_broken_root)" || return 1
   mkdir -p "$broken_root" || return 1
   chmod -R u+w "$installed" 2> /dev/null || true
-  dest="${broken_root}/${name}.$(date +%s)"
+  base="${broken_root}/${name}.$(date +%s)"
+  dest="$base"
+  while [ -e "$dest" ] || [ -L "$dest" ]; do
+    n=$((n + 1))
+    dest="${base}.${n}"
+  done
   mv "$installed" "$dest" || return 1
   printf '%s\n' "$dest"
 }
