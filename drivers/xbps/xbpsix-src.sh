@@ -198,8 +198,14 @@ _template_version() {
   printf '%s_%s\n' "$ver" "${rev:-1}"
 }
 
+# Installed version (<version>_<rev>) of a package, or nothing when absent.
+# xbps-query -p pkgver prints "<pkg>-<version>_<rev>" while source records keep
+# only "<version>_<rev>", so the package-name prefix is stripped here.
 _installed_version() {
-  xbps-query -p pkgver "$1" 2> /dev/null || true
+  local raw
+  raw="$(xbps-query -p pkgver "$1" 2> /dev/null || true)"
+  [ -n "$raw" ] || return 0
+  printf '%s\n' "${raw#"$1"-}"
 }
 
 _find_binpkg_match() {
@@ -241,7 +247,8 @@ _build_pkg() {
 }
 
 # Build + install one source package. Skips when the installed/recorded version
-# matches the template version (unless PNIX_SRC_FORCE=1).
+# matches the template version and reuses a matching binpkg already present in
+# hostdir/binpkgs; PNIX_SRC_FORCE=1 overrides both.
 _build_one() {
   local pkg="$1" ver inst rec rec_ver pkgfile repo
   _prepare_pkg "$pkg" || return 1
@@ -258,9 +265,16 @@ _build_one() {
     src_warn_t msg.is_installed_from_the_repository_pnix "$pkg" "${inst}" "${ver}"
   fi
 
-  _build_pkg "$pkg" "$ver" || return 1
-
-  pkgfile="$(_find_binpkg "$pkg" "$ver")"
+  pkgfile=""
+  if [ "$SRC_FORCE" != "1" ]; then
+    pkgfile="$(_find_binpkg_match "${pkg}-${ver}.*.xbps")"
+  fi
+  if [ -n "$pkgfile" ]; then
+    src_info_t msg.already_available "$pkg" "${ver}" "$pkgfile"
+  else
+    _build_pkg "$pkg" "$ver" || return 1
+    pkgfile="$(_find_binpkg "$pkg" "$ver")"
+  fi
   [ -n "$pkgfile" ] || {
     src_err_t msg.no_built_package_found_for_in "$pkg" "$SRC_DIR"
     src_err_t msg.tip_read_the_build_log_above "$SRC_DIR" "$pkg"

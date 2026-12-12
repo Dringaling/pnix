@@ -104,7 +104,7 @@ case "\$1" in
 	fi
 	[ "\$2" = "pkgver" ] || exit 1
 	if grep -qxF "\$pkg" "$BATS_TEST_TMPDIR/installed_pkgs"; then
-		printf '1.0.1700000000_1\n'
+		printf '%s-1.0.1700000000_1\n' "\$pkg"
 		exit 0
 	fi
 	exit 1

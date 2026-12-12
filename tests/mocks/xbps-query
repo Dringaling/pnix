@@ -33,12 +33,13 @@ case "$1" in
 	for pair in ${MOCK_PKG_VERSIONS:-}; do
 		[ "${pair%%=*}" = "$pkg" ] && ver="${pair#*=}"
 	done
+	# Real xbps prints "<pkg>-<version>_<rev>", not the bare version.
 	if [ -n "${MOCK_PKG_INSTALLED:-}" ] && [ "${MOCK_PKG_INSTALLED}" = "1" ]; then
-		printf '%s\n' "$ver"
+		printf '%s-%s\n' "$pkg" "$ver"
 		exit 0
 	fi
 	if [ -n "${MOCK_INSTALLED:-}" ] && [[ " ${MOCK_INSTALLED} " == *" $pkg "* ]]; then
-		printf '%s\n' "$ver"
+		printf '%s-%s\n' "$pkg" "$ver"
 		exit 0
 	fi
 	exit 1

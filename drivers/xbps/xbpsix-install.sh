@@ -159,9 +159,14 @@ PKG_NAME="$(pnix_pkg_name "$NAME" "$PKG_TOKEN")" || {
   log_err_t msg.cannot_derive_the_package_name_for "$NAME"
   exit 1
 }
-# Installed version of a package, or nothing when it is not installed.
+# Installed version (<version>_<rev>) of a package, or nothing when absent.
+# xbps-query -p pkgver prints "<pkg>-<version>_<rev>" while records keep only
+# "<version>_<rev>", so the package-name prefix is stripped here.
 pkg_installed_version() {
-  xbps-query -p pkgver "$1" 2> /dev/null
+  local raw
+  raw="$(xbps-query -p pkgver "$1" 2> /dev/null)" || return 1
+  [ -n "$raw" ] || return 0
+  printf '%s\n' "${raw#"$1"-}"
 }
 
 # Refuse Case D: current token matches an installed package owned by another UID.
