@@ -484,7 +484,7 @@ while [ "$i" -lt ${#PROFILE_NAMES[@]} ]; do
   i=$((i + 1))
 done
 
-if find "$WORK" -name .pnix-origin -print -quit 2> /dev/null | grep -q .; then
+if grep -q . < <(find "$WORK" -name .pnix-origin -print -quit 2> /dev/null); then
   log_err_t msg.contribute_origin_leaked
   exit 1
 fi

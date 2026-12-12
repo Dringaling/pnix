@@ -164,15 +164,15 @@ validate_text() {
   case "$text" in
     *$'\n'*) die msg.tool.text_newline ;;
   esac
-  if printf '%s' "$text" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+  if LC_ALL=C grep -q '[[:cntrl:]]' <<< "$text"; then
     die msg.tool.text_control
   fi
   printf '%s' "$text" | iconv -f UTF-8 -t UTF-8 > /dev/null 2>&1 || die msg.tool.text_utf8
-  if printf 'x' | LC_ALL=C.UTF-8 grep -qP 'x' 2> /dev/null; then
-    if printf '%s' "$text" | LC_ALL=C.UTF-8 grep -qP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200B}-\x{200F}\x{202A}-\x{202E}]'; then
+  if LC_ALL=C.UTF-8 grep -qP 'x' <<< 'x' 2> /dev/null; then
+    if LC_ALL=C.UTF-8 grep -qP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200B}-\x{200F}\x{202A}-\x{202E}]' <<< "$text"; then
       die msg.tool.text_emoji
     fi
-  elif printf '%s' "$text" | LC_ALL=C grep -q $'\xF0\x9F'; then
+  elif LC_ALL=C grep -q $'\xF0\x9F' <<< "$text"; then
     # Fallback without PCRE: most emoji live in the U+1F000..U+1FAFF block.
     die msg.tool.text_emoji
   fi
