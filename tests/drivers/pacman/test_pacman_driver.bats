@@ -537,3 +537,27 @@ EOF
 	rec="$(pnix_record_get "pnix-deadbeef00-app")"
 	[ "${rec#* }" = "1.0.1700000000-1" ]
 }
+
+@test "pacman: failed main install rolls back the PRE_DEPS helper installed in this run" {
+	cat >"$WORK/app.conf" <<'EOF'
+NAME=app
+VERSION="1.0"
+DESC="demo desc"
+DEPS="main-dep"
+PRE_DEPS="
+  repo-a
+"
+TAGS="pnix"
+EOF
+	export MOCK_FAIL_MATCH="pnix-deadbeef00-app-1.0.1700000000-1-any.pkg.tar.zst"
+
+	run_pacman "$WORK/app.conf"
+	[ "$status" -ne 0 ]
+
+	local args="$BATS_TEST_TMPDIR/backend-args" install_main remove_r1
+	grep -q 'pacman -Rn --noconfirm pnix-deadbeef00-app-r1$' "$args"
+	install_main=$(grep -n 'pacman -U --noconfirm .*pnix-deadbeef00-app-1.0.1700000000-1-any.pkg.tar.zst' "$args" | cut -d: -f1)
+	remove_r1=$(grep -n 'pacman -Rn --noconfirm pnix-deadbeef00-app-r1$' "$args" | cut -d: -f1)
+	[ -n "$install_main" ] && [ -n "$remove_r1" ]
+	[ "$remove_r1" -gt "$install_main" ]
+}

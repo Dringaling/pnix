@@ -12,3 +12,4 @@ msg.removing_pre_requisite_metapackage|Đang gỡ metapackage tiền đề: %s
 msg.failed_to_remove_pre_requisite_metapackage|Gỡ metapackage tiền đề '%s' thất bại.
 msg.running_post_remove_for|Đang chạy post_remove() cho %s...
 msg.profile_removed_successfully|Profile '%s' đã gỡ thành công.
+msg.removing_orphan_stages_skipping_hooks|Metapackage '%s' chưa cài; chỉ gỡ các stage tiền đề và bỏ qua hooks của profile: %s

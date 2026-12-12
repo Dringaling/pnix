@@ -169,6 +169,35 @@ pnix_ownership_inventory() {
   done < <(pnix_list_installed_tsv || true)
 }
 
+# Print installed stage helper packages ("<parent>-rN") of one profile that
+# belong to the current user, highest stage first. An empty <token> matches
+# every token. Used to clean up helpers orphaned by a failed install.
+# Usage: pnix_owned_stage_helpers <profile_name> [token]
+pnix_owned_stage_helpers() {
+  local profile_name="${1:-}" token="${2:-}" cur_uid pkg prof ptok uid
+  [ -n "$profile_name" ] || return 1
+  if ! declare -F pnix_list_stage_tsv > /dev/null 2>&1; then
+    if [ -n "${PNIX_ROOT:-}" ] && [ -f "${PNIX_ROOT}/utils/list.sh" ]; then
+      # shellcheck source=./list.sh
+      . "${PNIX_ROOT}/utils/list.sh"
+    else
+      return 1
+    fi
+  fi
+  cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+  while IFS=$'\t' read -r pkg prof ptok uid _ _; do
+    [ -n "$pkg" ] || continue
+    [ "$prof" = "$profile_name" ] || continue
+    if [ -n "$token" ] && [ "$ptok" != "$token" ]; then
+      continue
+    fi
+    if pnix_uid_is_other_user "${uid:--}" "$cur_uid"; then
+      continue
+    fi
+    printf '%s\n' "$pkg"
+  done < <(pnix_list_stage_tsv 2> /dev/null || true)
+}
+
 # Log the localized backend-native root command hint (falling back to neutral).
 _pnix_log_other_user_native_hint() {
   local pkg="${1:-}" key

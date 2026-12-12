@@ -23,3 +23,7 @@ msg.profile_installed_successfully|Profile '%s' đã cài thành công.
 msg.invalid_spdx_license_identifier_falling_back|SPDX license '%s' không hợp lệ; dùng CC0-1.0.
 msg.simulated_backend_failure_mock_backend_fail|Mô phỏng backend lỗi (MOCK_BACKEND_FAIL=1).
 msg.source_builds_src_deps_are_only|Tính năng build từ source (SRC_DEPS) chỉ hỗ trợ backend xbps (Void).
+msg.main_metapackage_install_failed_for|Cài metapackage '%s' thất bại.
+msg.rolling_back_pre_requisite_stages|Cài đặt thất bại; đang gỡ các stage tiền đề đã cài trong lần chạy này: %s
+msg.rolled_back_pre_requisite_stage|Đã gỡ stage tiền đề: %s
+msg.failed_to_roll_back_pre_requisite_stage|Gỡ stage tiền đề '%s' thất bại.

@@ -6,12 +6,33 @@
 [ -n "${_PNIX_DRIVER_LIST_LOADED:-}" ] && return 0
 _PNIX_DRIVER_LIST_LOADED=1
 
+# Print installed "<parent>-rN" stage helper rows (same shape as --tsv).
+# Scans manual and automatic packages: a helper can be flagged automatic.
+_pnix_list_stage_rows() {
+  local helper profile token owner_uid owner_user
+  {
+    backend_manual_pkg_names
+    backend_installed_pkg_names
+  } | sort -u | while IFS= read -r helper; do
+    [ -n "$helper" ] || continue
+    pnix_stage_parent "$helper" > /dev/null 2>&1 || continue
+    profile="$(pnix_pkg_meta_get "$helper" PROFILE 2> /dev/null || true)"
+    [ -n "$profile" ] || profile="$(pnix_pkg_profile_from_name "$helper" 2> /dev/null || true)"
+    token="$(pnix_pkg_token_from_name "$helper" 2> /dev/null || true)"
+    owner_uid="$(pnix_pkg_meta_get "$helper" OWNER_UID 2> /dev/null || true)"
+    owner_user="$(pnix_pkg_meta_get "$helper" OWNER_USER 2> /dev/null || true)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$helper" "${profile:--}" "${token:--}" "${owner_uid:--}" "${owner_user:--}" installed
+  done
+}
+
 pnix_driver_list_main() {
   local profiles_dir
   profiles_dir="$(pnix_local_profiles_dir)"
 
   local all_tokens=0
   local tsv=0
+  local tsv_stages=0
   local arg
   for arg in "$@"; do
     case "$arg" in
@@ -27,12 +48,23 @@ pnix_driver_list_main() {
         tsv=1
         all_tokens=1
         ;;
+      --tsv-stages)
+        # Machine-readable stage helper rows for orphan detection.
+        tsv=1
+        tsv_stages=1
+        all_tokens=1
+        ;;
       *)
         log_err_t msg.unknown_option "$arg"
         exit 1
         ;;
     esac
   done
+
+  if [ "$tsv_stages" -eq 1 ]; then
+    _pnix_list_stage_rows
+    return 0
+  fi
 
   local cur_token=""
   if [ "$all_tokens" -eq 1 ]; then

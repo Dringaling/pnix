@@ -543,3 +543,27 @@ EOF
 	grep -q '^PROFILE=app$' "$meta"
 	grep -q '^DISTRO=debian$' "$meta"
 }
+
+@test "apt: failed main install rolls back the PRE_DEPS helper installed in this run" {
+	cat >"$WORK/app.conf" <<'EOF'
+NAME=app
+VERSION="1.0"
+DESC="demo desc"
+DEPS="main-dep"
+PRE_DEPS="
+  repo-a
+"
+TAGS="pnix"
+EOF
+	export MOCK_FAIL_MATCH="pnix-deadbeef00-app_1.0.1700000000_all.deb"
+
+	run_apt "$WORK/app.conf"
+	[ "$status" -ne 0 ]
+
+	local args="$BATS_TEST_TMPDIR/backend-args" install_main purge_r1
+	grep -q 'apt-get purge -y pnix-deadbeef00-app-r1$' "$args"
+	install_main=$(grep -n 'apt-get install -y .*pnix-deadbeef00-app_1.0.1700000000_all.deb' "$args" | cut -d: -f1)
+	purge_r1=$(grep -n 'apt-get purge -y pnix-deadbeef00-app-r1$' "$args" | cut -d: -f1)
+	[ -n "$install_main" ] && [ -n "$purge_r1" ]
+	[ "$purge_r1" -gt "$install_main" ]
+}

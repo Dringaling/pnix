@@ -442,6 +442,15 @@ pnix_list_installed_tsv() {
   "$driver" --tsv --all-tokens 2> /dev/null
 }
 
+# Print installed stage helper rows ("<parent>-rN") in the same shape as
+# pnix_list_installed_tsv, so orphaned helpers can be detected and removed.
+# Returns 1 when the backend list driver is unavailable.
+pnix_list_stage_tsv() {
+  local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND:-}/${PNIX_BACKEND:-}ix-list.sh"
+  [ -x "$driver" ] || return 1
+  "$driver" --tsv-stages 2> /dev/null
+}
+
 # Print the snapshot state of an installed profile: valid, missing or corrupted.
 pnix_list_snapshot_state() {
   local profile="${1:-}" root dir

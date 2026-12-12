@@ -37,3 +37,4 @@ msg.ui_remove_missing_snap_opt_b|Run pnix-recover for each and remove recovered 
 msg.ui_remove_missing_snap_opt_c|Remove metapackage + stages only (skip hooks and owned files)
 msg.remove_recover_failed_header|Recovery failed for %s package(s):
 msg.ui_remove_recover_failed_confirm|Remove only the metapackage + stages (skip hooks/files) for the failed package(s) above?
+msg.removing_orphan_stages_only|Profile '%s' has no installed metapackage; removing orphaned pre-requisite stages only: %s

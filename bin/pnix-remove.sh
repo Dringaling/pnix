@@ -367,6 +367,26 @@ remove_one() {
     return 1
   }
 
+  # A failed install can leave "<name>-rN" helpers behind without the main
+  # metapackage. Adopt them as a package-only removal so the driver can clean
+  # them up without running the profile hooks. <token> empty matches any token.
+  _adopt_orphan_stage_helpers() {
+    local tok="${1:-}" helpers
+    helpers="$(pnix_owned_stage_helpers "$target_name" "$tok" 2> /dev/null || true)"
+    [ -n "$helpers" ] || return 1
+    local -a helper_list=()
+    mapfile -t helper_list <<< "$helpers"
+    pkg_only=true
+    profile_stem="$target_name"
+    profile_entry="$(find_profile_entry "$target_name" || true)"
+    target_tok="$tok"
+    if [ -z "$target_tok" ]; then
+      target_tok="$(pnix_pkg_token_from_name "${helper_list[0]}" 2> /dev/null || true)"
+    fi
+    log_warn_t msg.removing_orphan_stages_only "$target_name" "$(_join_csv "${helper_list[@]}")"
+    return 0
+  }
+
   _resolve_remove_target() {
     local snap_rc=0
 
@@ -422,6 +442,8 @@ remove_one() {
         pkg_only=true
         profile_stem="$target_name"
         profile_entry="$(find_profile_entry "$target_name" || true)"
+      elif _adopt_orphan_stage_helpers "$target_tok"; then
+        return 0
       elif [ "$explicit_conf" = true ]; then
         conf_file="$target_arg"
         profile_stem="$target_name"
@@ -497,6 +519,9 @@ remove_one() {
     fi
 
     target_tok="$cur_tok"
+    if _adopt_orphan_stage_helpers "$cur_tok"; then
+      return 0
+    fi
     if [ "$pkg_only" != true ]; then
       _try_load_snapshot "" || snap_rc=$?
       if [ "$snap_rc" -eq 0 ]; then

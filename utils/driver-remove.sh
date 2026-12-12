@@ -11,6 +11,22 @@ _PNIX_DRIVER_REMOVE_LOADED=1
 # shellcheck source=hook.sh
 . "${BASH_SOURCE[0]%/*}/hook.sh"
 
+# Print installed "<pkg>-rN" stage helpers of <pkg>, highest stage first.
+# Both manual and automatic packages are scanned: the backend can flag a
+# helper automatic, and a manual-only scan would leave it behind.
+_pnix_installed_stage_helpers() {
+  local pkg="${1:-}" helper
+  [ -n "$pkg" ] || return 0
+  {
+    backend_manual_pkg_names
+    backend_installed_pkg_names
+  } | sort -u | while IFS= read -r helper; do
+    case "$helper" in
+      "$pkg"-r[0-9]*) printf '%s\t%s\n' "${helper##*-r}" "$helper" ;;
+    esac
+  done | sort -rn | cut -f2
+}
+
 # Block Case C/D before running hooks or touching system state.
 _pnix_check_other_user_remove() {
   local pkg=""
@@ -20,20 +36,11 @@ _pnix_check_other_user_remove() {
   fi
   while IFS= read -r pkg; do
     [ -n "$pkg" ] || continue
-    case "$pkg" in
-      "${PKG_NAME}-r"[0-9]*)
-        if pnix_pkg_is_other_user "$pkg"; then
-          pnix_log_other_user_refusal "$pkg"
-          exit 1
-        fi
-        ;;
-    esac
-  done < <(
-    {
-      backend_manual_pkg_names
-      backend_installed_pkg_names
-    } | sort -u
-  )
+    if pnix_pkg_is_other_user "$pkg"; then
+      pnix_log_other_user_refusal "$pkg"
+      exit 1
+    fi
+  done < <(_pnix_installed_stage_helpers "$PKG_NAME")
 }
 
 pnix_driver_remove_main() {
@@ -135,13 +142,33 @@ pnix_driver_remove_main() {
 
   _pnix_check_other_user_remove
 
+  local main_installed=0
+  if backend_pkg_is_installed "$PKG_NAME"; then
+    main_installed=1
+  fi
+
+  local -a stage_helpers=()
+  mapfile -t stage_helpers < <(_pnix_installed_stage_helpers "$PKG_NAME")
+
+  # Orphan cleanup: the main metapackage is gone but stage helpers survived a
+  # failed install. Remove them without the profile's hooks, which may tear down
+  # state the profile never finished installing.
+  local run_hooks=true
+  if [ "$main_installed" -eq 0 ] && [ "${#stage_helpers[@]}" -gt 0 ]; then
+    run_hooks=false
+    unset -f pre_remove post_remove final_cleanup 2> /dev/null || true
+    log_warn_t msg.removing_orphan_stages_skipping_hooks "$NAME" "${stage_helpers[*]}"
+  fi
+
   log_info_t msg.profile_metapackage "$(basename "$CONF_FILE")" "$PKG_NAME"
 
   # final_cleanup runs on every exit; the composed trap also removes TMP_DIR.
   trap pnix_hook_exit_trap EXIT
   trap 'exit 130' INT TERM HUP
 
-  pnix_hook_run pre_remove remove remove
+  if [ "$run_hooks" = true ]; then
+    pnix_hook_run pre_remove remove remove
+  fi
 
   # Test hook: simulate a backend failure.
   if [ "${MOCK_BACKEND_FAIL:-0}" = "1" ]; then
@@ -149,7 +176,7 @@ pnix_driver_remove_main() {
     exit 1
   fi
 
-  if backend_pkg_is_installed "$PKG_NAME"; then
+  if [ "$main_installed" -eq 1 ]; then
     log_info_t msg.removing_metapackage "$PKG_NAME"
     backend_remove_pkgs "${BACKEND_FLAGS[@]}" "$PKG_NAME"
     log_info_t msg.removed "$PKG_NAME"
@@ -159,8 +186,8 @@ pnix_driver_remove_main() {
 
   # Pre-requisite helpers are installed stage 1..N, so remove them in reverse
   # order. Discover them by name: the profile may have changed since install.
-  local helper pkg
-  while IFS= read -r helper; do
+  local helper
+  for helper in "${stage_helpers[@]}"; do
     [ -n "$helper" ] || continue
     if pnix_pkg_is_other_user "$helper"; then
       pnix_log_other_user_refusal "$helper"
@@ -172,20 +199,13 @@ pnix_driver_remove_main() {
       exit 1
     }
     pnix_record_del "$helper" || log_warn_t msg.cannot_drop_the_build_record_for "$helper"
-  done < <(
-    backend_manual_pkg_names | while IFS= read -r pkg; do
-      [ -n "$pkg" ] || continue
-      case "$pkg" in
-        "$PKG_NAME"-r[0-9]*)
-          printf '%s\t%s\n' "${pkg##*-r}" "$pkg"
-          ;;
-      esac
-    done | sort -rn | cut -f2
-  )
+  done
 
   pnix_record_del "$PKG_NAME" || log_warn_t msg.cannot_drop_the_build_record_for "$PKG_NAME"
 
-  pnix_hook_run post_remove remove remove
+  if [ "$run_hooks" = true ]; then
+    pnix_hook_run post_remove remove remove
+  fi
 
   log_info_t msg.profile_removed_successfully "${PKG_NAME}"
 }

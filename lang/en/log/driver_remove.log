@@ -12,3 +12,4 @@ msg.removing_pre_requisite_metapackage|Removing pre-requisite metapackage: %s
 msg.failed_to_remove_pre_requisite_metapackage|Failed to remove pre-requisite metapackage '%s'.
 msg.running_post_remove_for|Running post_remove() for %s...
 msg.profile_removed_successfully|Profile '%s' removed successfully.
+msg.removing_orphan_stages_skipping_hooks|Metapackage '%s' is not installed; removing pre-requisite stages only and skipping profile hooks: %s

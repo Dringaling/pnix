@@ -17,6 +17,9 @@ export PNIX_ROOT
 pnix_detect_env
 pnix_trap_errors
 
+# shellcheck source=adapter.sh
+. "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/adapter.sh"
+
 # ------------------------------------------------------------------------------
 # 2. ARGUMENT PARSING
 # ------------------------------------------------------------------------------
@@ -83,6 +86,7 @@ VERSION=""
 ARCH="noarch"
 DESC=""
 DEPS=""
+PRE_DEPS=""
 REPOS=""
 TAGS="pnix"
 LONG_DESC=""
@@ -393,6 +397,26 @@ build_and_install() {
   elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
 }
 
+# Stage helpers installed by this run, so a later failure can undo them.
+INSTALLED_STAGES_THIS_RUN=()
+
+# Remove the stage helpers installed earlier in this run, highest stage first,
+# so a failed install leaves no orphan -rN metapackage behind.
+rollback_installed_stages() {
+  local i helper
+  [ "${#INSTALLED_STAGES_THIS_RUN[@]}" -gt 0 ] || return 0
+  log_warn_t msg.rolling_back_pre_requisite_stages "${INSTALLED_STAGES_THIS_RUN[*]}"
+  for ((i = ${#INSTALLED_STAGES_THIS_RUN[@]} - 1; i >= 0; i--)); do
+    helper="${INSTALLED_STAGES_THIS_RUN[i]}"
+    if backend_remove_pkgs "$helper"; then
+      log_info_t msg.rolled_back_pre_requisite_stage "$helper"
+    else
+      log_warn_t msg.failed_to_roll_back_pre_requisite_stage "$helper"
+    fi
+  done
+  INSTALLED_STAGES_THIS_RUN=()
+}
+
 # Ensure the build-tooling profile exists and is installed. The profile is a
 # normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
 ensure_src_tooling() {
@@ -444,10 +468,18 @@ if [ -n "$STAGE_TABLE" ]; then
   while IFS=$'\t' read -r stage stage_deps; do
     [ -n "$stage" ] || continue
     helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+    stage_preinstalled=0
+    if backend_pkg_is_installed "$helper"; then
+      stage_preinstalled=1
+    fi
     if ! build_and_install "$helper" "$PKG_VERSION" \
       "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
       log_err_t msg.pre_requisite_stage_failed_for "$stage" "$NAME"
+      rollback_installed_stages
       exit 1
+    fi
+    if [ "$stage_preinstalled" -eq 0 ]; then
+      INSTALLED_STAGES_THIS_RUN+=("$helper")
     fi
   done <<< "$STAGE_TABLE"
 fi
@@ -455,6 +487,7 @@ fi
 if [ -n "$SRC_LIST" ]; then
   ensure_src_tooling || {
     log_err_t msg.cannot_install_the_xbps_src_build
+    rollback_installed_stages
     exit 1
   }
   export SRC_UPDATE SRC_ALLOW_RESTRICTED SRC_KEEP_BINPKGS SRC_CLEAN
@@ -462,6 +495,7 @@ if [ -n "$SRC_LIST" ]; then
   log_info_t msg.building_source_package_s "$(printf '%s ' "${SRC_PKGS[@]}")"
   "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-src.sh" run "${SRC_PKGS[@]}" || {
     log_err_t msg.source_build_failed_for "$NAME"
+    rollback_installed_stages
     exit 1
   }
   # The source packages are now real dependencies of the metapackage.
@@ -474,7 +508,11 @@ if [ -n "$SRC_LIST" ]; then
   done <<< "$SRC_LIST"
 fi
 
-build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"
+if ! build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"; then
+  log_err_t msg.main_metapackage_install_failed_for "$PKG_NAME"
+  rollback_installed_stages
+  exit 1
+fi
 mark_src_dependencies
 
 # ------------------------------------------------------------------------------

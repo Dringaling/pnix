@@ -23,3 +23,7 @@ msg.profile_installed_successfully|Profile '%s' installed successfully.
 msg.invalid_spdx_license_identifier_falling_back|Invalid SPDX license identifier '%s'; falling back to CC0-1.0.
 msg.simulated_backend_failure_mock_backend_fail|Simulated backend failure (MOCK_BACKEND_FAIL=1).
 msg.source_builds_src_deps_are_only|Source builds (SRC_DEPS) are only supported by the xbps backend (Void).
+msg.main_metapackage_install_failed_for|Failed to install metapackage '%s'.
+msg.rolling_back_pre_requisite_stages|Install failed; rolling back pre-requisite stages installed in this run: %s
+msg.rolled_back_pre_requisite_stage|Rolled back pre-requisite stage: %s
+msg.failed_to_roll_back_pre_requisite_stage|Failed to roll back pre-requisite stage '%s'.
