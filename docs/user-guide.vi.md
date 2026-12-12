@@ -243,6 +243,12 @@ Nếu snapshot đã cài bị thiếu hoặc hỏng, `pnix-recover <name>` dựn
 hook và không đổi package; `pnix-remove`/`pnix-gc` cần snapshot để dọn
 side effect.
 
+Khi user khác trên cùng máy dùng chung `PNIX_TOKEN` (Case D), hoặc khi bạn
+muốn đổi token mới, `pnix-recover --rotate-token` tạo token không trùng, ghi
+vào file state và cài lại từng gói của bạn dưới token mới mà không chạy hook.
+Dùng `--from-token <HEX>` để chuyển các gói còn mang token cũ, và `--dry-run`
+để xem trước kế hoạch. Gói của user khác không bao giờ bị đụng tới.
+
 Một số cờ hữu ích:
 
 - `-f/--force` (install): ép build lại và cài đè metapackage (làm mới `.meta` và snapshot, chạy `pre_upgrade`/`post_upgrade` với `PNIX_HOOK_REASON=reinstall`, không ghi đè gói con trong `DEPS`).

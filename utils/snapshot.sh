@@ -117,6 +117,40 @@ pnix_snapshot_seal() {
   find "$dir" -type d -exec chmod 500 {} + || return 1
 }
 
+# Rewrite TOKEN and PKG_NAME in an installed snapshot's meta without touching
+# the profile content. SNAPSHOT_HASH excludes meta, so the snapshot stays valid.
+# Usage: pnix_snapshot_retoken <name> <new_token> <new_pkg>
+pnix_snapshot_retoken() {
+  local name="${1:-}" token="${2:-}" pkg="${3:-}" dir file tmp line
+  local found_token=0 found_pkg=0
+  [ -n "$name" ] && [ -n "$token" ] && [ -n "$pkg" ] || return 1
+  dir="$(pnix_snapshot_installed_dir "$name")" || return 1
+  file="${dir}/meta"
+  [ -f "$file" ] || return 1
+  tmp="${file}.$$"
+  chmod u+w "$dir" 2> /dev/null || true
+  chmod u+w "$file" 2> /dev/null || true
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      TOKEN=*)
+        line="TOKEN=$token"
+        found_token=1
+        ;;
+      PKG_NAME=*)
+        line="PKG_NAME=$pkg"
+        found_pkg=1
+        ;;
+    esac
+    printf '%s\n' "$line" >> "$tmp" || return 1
+  done < "$file"
+  [ "$found_token" -eq 1 ] || printf 'TOKEN=%s\n' "$token" >> "$tmp"
+  [ "$found_pkg" -eq 1 ] || printf 'PKG_NAME=%s\n' "$pkg" >> "$tmp"
+  mv -f "$tmp" "$file" || return 1
+  chmod 400 "$file" 2> /dev/null || true
+  chmod 500 "$dir" 2> /dev/null || true
+  return 0
+}
+
 # Remove a snapshot or staging directory, making it writable first.
 pnix_snapshot_rm() {
   local dir="${1:-}"

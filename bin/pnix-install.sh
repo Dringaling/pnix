@@ -465,7 +465,7 @@ OWNERSHIP_INV_LOADED=0
 # Install a single profile. Returns the backend's exit code.
 install_one() {
   local conf="$1" stem hooks warning rc=0 pkg="" inst_pkg=""
-  local old_snapshot="" old_digest="" new_digest="" conflict=""
+  local old_snapshot="" old_digest="" new_digest="" conflict="" preserve_snapshot=false
   stem="$(pnix_conf_stem "$conf")"
   unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
 
@@ -507,7 +507,10 @@ install_one() {
   warning="$(pnix_conf_field "$conf" WARNING || true)"
   pnix_confirm_profile_warning "$stem" "$warning" || return 1
 
-  if ! register_profile "$conf"; then
+  if [ "${PNIX_SKIP_PROFILE_STATE:-0}" = "1" ]; then
+    REGISTERED_CONF="$conf"
+    REGISTERED_ENTRY=""
+  elif ! register_profile "$conf"; then
     return 1
   fi
 
@@ -545,7 +548,14 @@ install_one() {
     return 1
   fi
 
-  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ]; then
+  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ] \
+    && [ "${PNIX_PRESERVE_SNAPSHOT:-0}" = "1" ] \
+    && [ -d "$(pnix_snapshot_installed_dir "$stem" 2> /dev/null || true)" ]; then
+    # Token rotation keeps the existing snapshot and updates its meta later.
+    preserve_snapshot=true
+  fi
+
+  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ] && [ "$preserve_snapshot" != true ]; then
     if ! pnix_snapshot_prepare "$REGISTERED_CONF" "$stem" "$pkg" "$CUR_TOKEN"; then
       rollback_profile
       return 1
@@ -573,13 +583,13 @@ install_one() {
     return 1
   fi
 
-  if [ -n "${PNIX_OLD_PROFILE_DIR:-}" ] && [ -n "$pkg" ]; then
+  if [ "$preserve_snapshot" != true ] && [ -n "${PNIX_OLD_PROFILE_DIR:-}" ] && [ -n "$pkg" ]; then
     pnix_snapshot_prune_paths "$PNIX_OLD_PROFILE_DIR" \
       "$(pnix_snapshot_staging_dir "$stem")/${stem}.conf" "$stem"
   fi
   unset PNIX_OLD_PROFILE_DIR PNIX_NEW_PROFILE_DIR
 
-  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ]; then
+  if [ -n "$pkg" ] && [ -n "$CUR_TOKEN" ] && [ "$preserve_snapshot" != true ]; then
     pnix_snapshot_finalize "$stem" || log_warn_t msg.snapshot_failed "$stem"
   fi
 

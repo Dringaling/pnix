@@ -639,6 +639,14 @@ remove_one() {
     return 0
   fi
 
+  # Token rotation reinstalls the profile under a new token; keep every local
+  # entry, cached definition, and archive untouched.
+  if [ "${PNIX_KEEP_PROFILE_STATE:-0}" = "1" ]; then
+    [ -n "$tmp_remove_dir" ] && rm -rf "$tmp_remove_dir"
+    log_info_t msg.profile_removed "${profile_stem}"
+    return 0
+  fi
+
   if [ -n "$profile_entry" ]; then
     if [ -L "$profile_entry" ]; then
       rm -f "$profile_entry"

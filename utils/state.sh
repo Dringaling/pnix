@@ -156,24 +156,203 @@ pnix_token_created() {
   printf '%s\n' "$val"
 }
 
+# Print every ownership token recorded in installed package .meta files.
+_pnix_tokens_from_meta() {
+  local file token dir
+  declare -F pnix_pkg_meta_dir > /dev/null 2>&1 || return 0
+  dir="$(pnix_pkg_meta_dir 2> /dev/null || true)"
+  [ -n "$dir" ] && [ -d "$dir" ] || return 0
+  for file in "$dir"/*.meta; do
+    [ -f "$file" ] || continue
+    token="$(pnix_kv_get "$file" TOKEN || true)"
+    [ -n "$token" ] && printf '%s\n' "$token"
+  done
+}
+
+# Print every ownership token carried by an installed package name.
+_pnix_tokens_from_installed() {
+  declare -F pnix_list_installed_tsv > /dev/null 2>&1 || return 0
+  pnix_list_installed_tsv 2> /dev/null \
+    | while IFS=$'\t' read -r _ _ token _ _ _; do
+      [ -n "$token" ] && [ "$token" != "-" ] && printf '%s\n' "$token"
+    done
+}
+
+# Print the union of tokens used by any package on the system.
+_pnix_tokens_in_use() {
+  {
+    _pnix_tokens_from_meta
+    _pnix_tokens_from_installed
+  } | LC_ALL=C sort -u
+}
+
+# Print tokens recorded in .meta files owned by <uid>.
+_pnix_tokens_for_owner() {
+  local want_uid="${1:-}" file token uid dir
+  [ -n "$want_uid" ] || return 1
+  declare -F pnix_pkg_meta_dir > /dev/null 2>&1 || return 1
+  dir="$(pnix_pkg_meta_dir 2> /dev/null || true)"
+  [ -n "$dir" ] && [ -d "$dir" ] || return 1
+  for file in "$dir"/*.meta; do
+    [ -f "$file" ] || continue
+    uid="$(pnix_kv_get "$file" OWNER_UID || true)"
+    [ "$uid" = "$want_uid" ] || continue
+    token="$(pnix_kv_get "$file" TOKEN || true)"
+    [ -n "$token" ] && printf '%s\n' "$token"
+  done
+}
+
+# Print tokens recorded in .meta files owned by another user.
+_pnix_tokens_for_other_owner() {
+  local cur_uid="${1:-}" file token uid dir
+  [ -n "$cur_uid" ] || return 1
+  declare -F pnix_pkg_meta_dir > /dev/null 2>&1 || return 1
+  dir="$(pnix_pkg_meta_dir 2> /dev/null || true)"
+  [ -n "$dir" ] && [ -d "$dir" ] || return 1
+  for file in "$dir"/*.meta; do
+    [ -f "$file" ] || continue
+    uid="$(pnix_kv_get "$file" OWNER_UID || true)"
+    [ -n "$uid" ] && [ "$uid" != "$cur_uid" ] || continue
+    token="$(pnix_kv_get "$file" TOKEN || true)"
+    [ -n "$token" ] && printf '%s\n' "$token"
+  done
+}
+
+# Print tokens owned by the current user that no other user also uses.
+_pnix_token_reusable_for_current_user() {
+  local cur_uid token
+  local -A foreign=()
+  cur_uid="$(pnix_current_uid 2> /dev/null || id -u)"
+  while IFS= read -r token; do
+    [ -n "$token" ] && foreign["$token"]=1
+  done < <(_pnix_tokens_for_other_owner "$cur_uid")
+  while IFS= read -r token; do
+    [ -n "$token" ] || continue
+    [ -n "${foreign[$token]:-}" ] && continue
+    printf '%s\n' "$token"
+  done < <(_pnix_tokens_for_owner "$cur_uid" | LC_ALL=C sort -u)
+}
+
+# Print the TOKEN_CREATED timestamp recorded for <token>, when present.
+_pnix_token_created_for() {
+  local want="${1:-}" file token created dir
+  [ -n "$want" ] || return 1
+  declare -F pnix_pkg_meta_dir > /dev/null 2>&1 || return 1
+  dir="$(pnix_pkg_meta_dir 2> /dev/null || true)"
+  [ -n "$dir" ] && [ -d "$dir" ] || return 1
+  for file in "$dir"/*.meta; do
+    [ -f "$file" ] || continue
+    token="$(pnix_kv_get "$file" TOKEN || true)"
+    [ "$token" = "$want" ] || continue
+    created="$(pnix_kv_get "$file" TOKEN_CREATED || true)"
+    [ -n "$created" ] || continue
+    printf '%s\n' "$created"
+    return 0
+  done
+  return 1
+}
+
+# Print a random lowercase hex token of <len> characters.
+# Tests may override this function to make collisions deterministic.
+_pnix_token_random() {
+  local len="${1:-10}" raw
+  raw="$(head -c 64 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  printf '%s\n' "${raw:0:len}"
+}
+
+# Print a random token that no installed package or .meta file already uses.
+pnix_token_generate_unique() {
+  local len="${1:-${PNIX_TOKEN_LEN:-10}}" attempt=0 token re
+  local -A used=()
+  re="^[0-9a-f]{${len}}$"
+  while IFS= read -r token; do
+    [ -n "$token" ] && used["$token"]=1
+  done < <(_pnix_tokens_in_use)
+  while [ "$attempt" -lt 1000 ]; do
+    attempt=$((attempt + 1))
+    token="$(_pnix_token_random "$len")" || continue
+    [[ "$token" =~ $re ]] || continue
+    [ -n "${used[$token]:-}" ] && continue
+    printf '%s\n' "$token"
+    return 0
+  done
+  return 1
+}
+
+# Ask on /dev/tty whether to reuse an existing token. Never writes to stdout,
+# because callers capture the token through command substitution.
+pnix_token_reuse_ask() {
+  local token="${1:-}" answer="" prompt=""
+  [ -n "$token" ] || return 1
+  declare -F pnix_msg > /dev/null 2>&1 || return 1
+  prompt="$(pnix_msg msg.token_reuse_prompt "$token" 2> /dev/null || true)"
+  [ -n "$prompt" ] || return 1
+  [ -r /dev/tty ] && [ -w /dev/tty ] || return 1
+  printf '%s ' "$prompt" > /dev/tty || return 1
+  IFS= read -r answer < /dev/tty || return 1
+  case "$answer" in
+    y | Y | yes | YES) return 0 ;;
+  esac
+  return 1
+}
+
+# Store PNIX_TOKEN and PNIX_TOKEN_CREATED atomically, preserving other records.
+pnix_token_write() {
+  local token="${1:-}" created="${2:-}" file tmp line found_token=0 found_created=0 re
+  local len="${PNIX_TOKEN_LEN:-10}"
+  re="^[0-9a-f]{${len}}$"
+  [[ "$token" =~ $re ]] || return 1
+  pnix_state_prepare || return 1
+  file="$(pnix_state_file)" || return 1
+  [ -n "$created" ] || created="$(pnix_iso_now)" || return 1
+  tmp="${file}.$$"
+  : > "$tmp" || return 1
+  if [ -r "$file" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        PNIX_TOKEN=*)
+          line="PNIX_TOKEN=$token"
+          found_token=1
+          ;;
+        PNIX_TOKEN_CREATED=*)
+          line="PNIX_TOKEN_CREATED=$created"
+          found_created=1
+          ;;
+      esac
+      printf '%s\n' "$line" >> "$tmp" || return 1
+    done < "$file"
+  fi
+  [ "$found_token" -eq 1 ] || printf 'PNIX_TOKEN=%s\n' "$token" >> "$tmp"
+  [ "$found_created" -eq 1 ] || printf 'PNIX_TOKEN_CREATED=%s\n' "$created" >> "$tmp"
+  chmod 600 "$tmp" 2> /dev/null || true
+  mv -f "$tmp" "$file" || return 1
+}
+
 # Print the ownership token, creating it (and PNIX_TOKEN_CREATED) on first use.
+# When an existing token belongs to the current user, an interactive run asks
+# whether to reuse it; the safe default is a fresh, collision-free token.
 pnix_token_ensure() {
-  local file token created tmp len="${PNIX_TOKEN_LEN:-10}"
+  local token created reuse="" candidate len="${PNIX_TOKEN_LEN:-10}"
   if token="$(pnix_token)"; then
     printf '%s\n' "$token"
     return 0
   fi
   pnix_state_prepare || return 1
-  token="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c "$len")"
-  if [ "${#token}" -ne "$len" ]; then
-    return 1
+  if declare -F pnix_is_interactive > /dev/null 2>&1 && pnix_is_interactive; then
+    while IFS= read -r candidate; do
+      reuse="$candidate"
+      break
+    done < <(_pnix_token_reusable_for_current_user)
+    if [ -n "$reuse" ] && pnix_token_reuse_ask "$reuse"; then
+      created="$(_pnix_token_created_for "$reuse" || true)"
+      pnix_token_write "$reuse" "$created" || return 1
+      printf '%s\n' "$reuse"
+      return 0
+    fi
   fi
+  token="$(pnix_token_generate_unique "$len")" || return 1
   created="$(pnix_iso_now)" || return 1
-  file="$(pnix_state_file)"
-  tmp="${file}.$$"
-  printf 'PNIX_TOKEN=%s\nPNIX_TOKEN_CREATED=%s\n' "$token" "$created" > "$tmp" || return 1
-  chmod 600 "$tmp" 2> /dev/null || true
-  mv -f "$tmp" "$file" || return 1
+  pnix_token_write "$token" "$created" || return 1
   printf '%s\n' "$token"
 }
 

@@ -43,6 +43,25 @@ msg.recover_done|Đã dựng lại bản chụp cho %s (gói %s, token %s) từ 
 msg.recover_skipped|Đã bỏ qua %s
 msg.recover_needs_yes|Thêm --yes để khôi phục mà không hỏi
 msg.recover_no_candidates|Không có gì để khôi phục
+msg.token_reuse_prompt|Tìm thấy ownership token %s của user hiện tại. Dùng lại token này? [y/N]
+msg.token_generate_failed|Không tạo được ownership token không trùng.
+msg.rotate_from_token_needs_value|--from-token cần một token sở hữu gồm 10 ký tự hex.
+msg.rotate_from_token_requires_rotate|--from-token chỉ dùng được cùng --rotate-token.
+msg.rotate_token_conflict|--rotate-token không dùng chung với --token; hãy dùng --from-token để chọn token nguồn.
+msg.rotate_no_token|Không có ownership token để xoay; hãy đặt PNIX_TOKEN hoặc tạo token bằng pnix-init.
+msg.rotate_plan_header|Xoay ownership token %s -> %s cho %s profile đã cài
+msg.rotate_would|Sẽ chuyển %s từ %s sang %s dùng %s
+msg.ui_rotate_confirm|Xoay token %s sang %s và cài lại %s profile mà không chạy hook?
+msg.rotate_cancelled|Đã hủy xoay token.
+msg.rotate_needs_yes|Thêm --yes để xoay token mà không hỏi.
+msg.rotate_token_updated|Đã cập nhật PNIX_TOKEN thành %s trong %s
+msg.rotate_done|Đã xoay %s: %s -> %s
+msg.rotate_remove_failed|Không gỡ được gói cũ %s cho %s
+msg.rotate_install_failed|Không cài được gói mới %s cho %s từ %s
+msg.rotate_snapshot_meta_failed|Đã xoay gói nhưng không cập nhật được metadata snapshot cho %s
+msg.rotate_partial_hint|Xoay token dừng giữa chừng. Chạy lại với --from-token %s để chuyển nốt gói sang %s
+msg.rotate_no_packages|Không có gói nào dùng token %s; chỉ token trong state thay đổi.
+msg.rotate_gc_hint|Chạy pnix-gc để dọn dependency còn sót lại từ các gói cũ.
 msg.ui_recover_pick|Chọn profile cần khôi phục
 msg.ui_recover_profile|Dựng lại bản chụp cho %s?
 msg.snapshot_invalid_recover|Bản chụp %s không hợp lệ; chạy 'pnix-recover %s'
@@ -78,5 +97,5 @@ msg.readme_missing|Không tìm thấy README.md trong %s
 msg.workspace_flat_entry|Phát hiện mục profile '%s' nằm trực tiếp dưới %s thiếu thư mục distro; hãy chuyển vào %s
 msg.pkg_owned_by_other_user_refusing|Từ chối tác động vào '%s': gói đang cài thuộc về %s (user khác).
 msg.install_case_d_token_conflict|Từ chối cài '%s': gói '%s' đã được %s cài sẵn với cùng PNIX_TOKEN (%s).
-msg.install_case_d_reset_token_hint|PNIX_TOKEN của bạn đang trùng với user khác (ví dụ do copy state hoặc config). Hãy sửa hoặc xóa %s rồi chạy 'pnix-init' để tạo PNIX_TOKEN mới trước khi cài.
+msg.install_case_d_reset_token_hint|PNIX_TOKEN của bạn đang trùng với user khác (ví dụ do copy state hoặc config). Chạy 'pnix-recover --rotate-token' để chuyển gói của bạn sang token mới, hoặc sửa/xóa %s rồi chạy 'pnix-init' để tạo PNIX_TOKEN mới trước khi cài.
 msg.other_user_orphan_uid_hint_neutral|Nếu user cũ không còn tồn tại trên hệ thống, hãy gỡ trực tiếp gói đó bằng trình quản lý gói của distro với quyền root.

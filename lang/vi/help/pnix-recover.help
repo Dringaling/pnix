@@ -19,6 +19,8 @@ pnix-recover -a [OPTIONS]
 | `-a, --all` | Khôi phục toàn bộ gói pnix (cả token hiện tại lẫn `old-token`/`legacy-token` của bạn) chưa có snapshot hợp lệ. |
 | `-n, --dry-run` | Chỉ in kế hoạch khôi phục (gói, token và đường dẫn `.conf`), không ghi lên đĩa. |
 | `--token <HEX>` | Chỉ định đích danh một ownership token 10-hex (dùng khi nhiều token cũ trùng tên profile). |
+| `--rotate-token` | Tạo ownership token mới và cài lại gói của bạn dưới token đó mà không chạy hook. |
+| `--from-token <HEX>` | Dùng cùng `--rotate-token` để chuyển các gói còn mang token cũ này thay vì token hiện tại. |
 | `-y, --yes, --assume-yes, --no-confirm` | Khôi phục không hỏi từng profile (bắt buộc khi chạy tự động). |
 | `-h, --help` | Hiển thị hướng dẫn này. |
 
@@ -29,6 +31,16 @@ pnix-recover -a [OPTIONS]
 - Di chuyển snapshot hỏng sang `broken/<name>.<epoch>/` trước khi ghi snapshot niêm phong mới (`0500`/`0400`) đánh dấu `ADOPTED=1` kèm digest hiện tại.
 - Không bao giờ chạy hook và không cài hay gỡ gói nào.
 - Tự động hỗ trợ cả gói token hiện tại (nhóm A & F) lẫn gói token cũ/legacy của bạn hoặc chưa có `.meta` (nhóm B & E), ưu tiên token hiện tại khi trùng tên và nhắc dùng `--token <HEX>` nếu nhiều token cũ trùng nhau. Không tác động tới gói thuộc người dùng khác (nhóm C & D).
+
+## Xoay token
+
+`--rotate-token` tạo ownership token 10-hex mới không trùng gói nào đang cài, ghi vào file state, rồi chuyển từng gói của bạn từ token cũ sang token mới. Hữu ích khi user khác trên cùng máy dùng chung `PNIX_TOKEN` (Case D) hoặc khi bạn muốn đổi token mới.
+
+- Chỉ đụng tới gói thuộc UID của bạn; gói của user khác không bao giờ bị gỡ, kể cả khi trùng token.
+- Tắt hook cho cả bước gỡ và bước cài lại (`--no-hooks`).
+- Nội dung snapshot đang cài được giữ nguyên; chỉ `TOKEN` và `PKG_NAME` trong metadata được cập nhật nên hash snapshot vẫn hợp lệ.
+- `--from-token <HEX>` chọn token cũ/legacy làm nguồn thay cho token hiện tại trong state.
+- `--dry-run` chỉ in kế hoạch, không đổi state, gói hay snapshot. Chạy không tương tác bắt buộc có `-y`.
 
 ## Ví dụ
 
@@ -41,4 +53,11 @@ pnix-recover xfce
 
 # Khôi phục toàn bộ snapshot thiếu/hỏng không cần hỏi
 pnix-recover -a -y
+
+# Xem trước rồi xoay token hiện tại
+pnix-recover --rotate-token -n
+pnix-recover --rotate-token -y
+
+# Chuyển các gói còn mang token cũ sang token mới
+pnix-recover --rotate-token --from-token aaaa111122 -y
 ```

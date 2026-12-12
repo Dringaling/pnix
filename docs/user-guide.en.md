@@ -247,6 +247,13 @@ rebuilds it from the current definition (`--all`, `--dry-run`, `--yes`).
 It never runs hooks or changes packages; `pnix-remove` and `pnix-gc` need
 the snapshot to clean side effects.
 
+When another user on the same machine shares your `PNIX_TOKEN` (Case D), or
+when you simply want a fresh token, `pnix-recover --rotate-token` generates a
+collision-free token, stores it in the state file, and reinstalls each of your
+packages under the new token without running hooks. Use
+`--from-token <HEX>` to move packages that still carry a legacy token, and
+`--dry-run` to preview the plan. Other users' packages are never touched.
+
 Useful flags:
 
 - `-f/--force` (install): force-rebuild and reinstall the metapackage (refreshes `.meta` and snapshot, runs `pre_upgrade`/`post_upgrade` with `PNIX_HOOK_REASON=reinstall`, does not overwrite child `DEPS`).

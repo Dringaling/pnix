@@ -36,6 +36,8 @@ pnix_require_nonroot || exit 1
 # ------------------------------------------------------------------------------
 ENV_TOKEN="${PNIX_TOKEN:-}"
 OPT_TOKEN=""
+OPT_FROM_TOKEN=""
+ROTATE_TOKEN=false
 DO_ALL=false
 DRY_RUN=false
 ASSUME_YES=false
@@ -64,6 +66,30 @@ while [[ $# -gt 0 ]]; do
       pnix_cli_parse_token OPT_TOKEN _token_shift msg.recover_token_needs_value msg.recover_bad_token "$@" || exit 1
       shift "$_token_shift"
       ;;
+    --rotate-token)
+      ROTATE_TOKEN=true
+      shift
+      ;;
+    --from-token | --from-token=*)
+      case "$1" in
+        --from-token)
+          if [ "$#" -lt 2 ]; then
+            log_err_t msg.rotate_from_token_needs_value
+            exit 1
+          fi
+          OPT_FROM_TOKEN="$2"
+          shift 2
+          ;;
+        *)
+          OPT_FROM_TOKEN="${1#--from-token=}"
+          shift
+          ;;
+      esac
+      if ! pnix_token_is_valid "$OPT_FROM_TOKEN"; then
+        log_err_t msg.recover_bad_token "$OPT_FROM_TOKEN"
+        exit 1
+      fi
+      ;;
     --)
       shift
       POSITIONAL+=("$@")
@@ -82,6 +108,15 @@ done
 
 EXPLICIT_TOKEN="${OPT_TOKEN:-${ENV_TOKEN:-}}"
 
+if [ "$ROTATE_TOKEN" != true ] && [ -n "$OPT_FROM_TOKEN" ]; then
+  log_err_t msg.rotate_from_token_requires_rotate
+  exit 1
+fi
+if [ "$ROTATE_TOKEN" = true ] && [ -n "$OPT_TOKEN" ]; then
+  log_err_t msg.rotate_token_conflict
+  exit 1
+fi
+
 if [ "$DRY_RUN" = true ]; then
   pnix_workspace_ensure --best-effort --no-token
   if pnix_state_prepare > /dev/null 2>&1; then
@@ -98,6 +133,144 @@ LOCAL_PROFILES="$(pnix_local_profiles_dir)"
 LOCAL_CACHED="$(pnix_local_cached_dir)"
 LOCAL_UNUSED="$(pnix_local_unused_dir)"
 UPSTREAM_CACHED="$(pnix_upstream_cached_dir)"
+
+# Print "<profile>\t<token>" for current-user packages installed under <token>.
+# Packages owned by another UID (Cases C and D) are never selected.
+rotate_collect_rows() {
+  local old_tok="$1" cur_uid pkg prof tok uid
+  local -A seen=()
+  cur_uid="$(pnix_current_uid)"
+  while IFS=$'\t' read -r pkg prof tok uid _ _; do
+    [ -n "$pkg" ] || continue
+    pnix_stage_parent "$pkg" > /dev/null 2>&1 && continue
+    [ "$tok" = "$old_tok" ] || continue
+    pnix_uid_is_other_user "${uid:--}" "$cur_uid" && continue
+    if [ -z "$prof" ] || [ "$prof" = "-" ]; then
+      prof="$(pnix_pkg_profile_from_name "$pkg" 2> /dev/null || true)"
+    fi
+    [ -n "$prof" ] || continue
+    [ -n "${seen[$prof]:-}" ] && continue
+    seen["$prof"]=1
+    printf '%s\t%s\n' "$prof" "$tok"
+  done < <(pnix_list_installed_tsv || true)
+}
+
+# Print the conf to rebuild <name> from: the installed snapshot when it is
+# valid for <token>, otherwise the current profile definition.
+rotate_conf_for() {
+  local name="$1" tok="$2" dir
+  dir="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
+  if [ -n "$dir" ] && [ "$(pnix_snapshot_status "$name" "$tok")" = "valid" ] \
+    && [ -f "${dir}/${name}.conf" ]; then
+    printf '%s\n' "${dir}/${name}.conf"
+    return 0
+  fi
+  pnix_resolve_conf "$name" "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED"
+}
+
+# Move one profile from <old_tok> to <new_tok> without running hooks.
+rotate_one() {
+  local name="$1" old_tok="$2" new_tok="$3" conf="$4"
+  local old_pkg new_pkg
+  old_pkg="$(pnix_pkg_name "$name" "$old_tok")" || return 1
+  new_pkg="$(pnix_pkg_name "$name" "$new_tok")" || return 1
+  if ! PNIX_TOKEN="$old_tok" PNIX_NO_HOOKS=1 PNIX_SKIP_GC=1 \
+    PNIX_KEEP_PROFILE_STATE=1 PNIX_NO_PROMPT=1 PNIX_STATE_LOCK_HELD=1 \
+    PNIX_SELF_UPDATE_CHECK=0 \
+    "$PNIX_ROOT/bin/pnix-remove.sh" --no-hooks --no-cleanup -y "$name"; then
+    log_err_t msg.rotate_remove_failed "$name" "$old_pkg"
+    return 1
+  fi
+  if ! PNIX_TOKEN="$new_tok" PNIX_NO_HOOKS=1 PNIX_PRESERVE_SNAPSHOT=1 \
+    PNIX_SKIP_PROFILE_STATE=1 PNIX_NO_PROMPT=1 PNIX_STATE_LOCK_HELD=1 \
+    PNIX_SELF_UPDATE_CHECK=0 \
+    "$PNIX_ROOT/bin/pnix-install.sh" --no-hooks -y -f "$conf"; then
+    log_err_t msg.rotate_install_failed "$name" "$new_pkg" "$conf"
+    return 1
+  fi
+  pnix_snapshot_retoken "$name" "$new_tok" "$new_pkg" \
+    || log_warn_t msg.rotate_snapshot_meta_failed "$name"
+  log_info_t msg.rotate_done "$name" "$old_pkg" "$new_pkg"
+}
+
+# Rotate the ownership token: plan, confirm, store the new token, then move
+# every current-user package from the old token to the new one.
+run_token_rotation() {
+  local old_tok new_tok name conf rc=0
+  local -a names=()
+  old_tok="${OPT_FROM_TOKEN:-$(pnix_token 2> /dev/null || true)}"
+  if [ -z "$old_tok" ]; then
+    log_err_t msg.rotate_no_token
+    return 1
+  fi
+  if ! pnix_token_is_valid "$old_tok"; then
+    log_err_t msg.recover_bad_token "$old_tok"
+    return 1
+  fi
+  while IFS=$'\t' read -r name _; do
+    [ -n "$name" ] && names+=("$name")
+  done < <(rotate_collect_rows "$old_tok")
+  new_tok="$(pnix_token_generate_unique)" || {
+    log_err_t msg.token_generate_failed
+    return 1
+  }
+
+  if [ ${#names[@]} -eq 0 ]; then
+    log_warn_t msg.rotate_no_packages "$old_tok"
+  else
+    log_info_t msg.rotate_plan_header "$old_tok" "$new_tok" "${#names[@]}"
+    for name in "${names[@]}"; do
+      conf="$(rotate_conf_for "$name" "$old_tok" || true)"
+      if [ -z "$conf" ]; then
+        log_err_t msg.recover_no_definition "$name"
+        return 1
+      fi
+      if [ "$DRY_RUN" = true ]; then
+        log_info_t msg.rotate_would "$name" \
+          "$(pnix_pkg_name "$name" "$old_tok")" \
+          "$(pnix_pkg_name "$name" "$new_tok")" "$conf"
+      fi
+    done
+  fi
+
+  if [ "$DRY_RUN" = true ]; then
+    return 0
+  fi
+  if [ "$ASSUME_YES" != true ]; then
+    if ! pnix_is_interactive; then
+      log_err_t msg.rotate_needs_yes
+      return 1
+    fi
+    if ! pnix_ui_confirm --default no \
+      --prompt "$(pnix_msg msg.ui_rotate_confirm "$old_tok" "$new_tok" "${#names[@]}")"; then
+      log_info_t msg.rotate_cancelled
+      return 0
+    fi
+  fi
+
+  pnix_token_write "$new_tok" "$(pnix_iso_now)" || return 1
+  log_info_t msg.rotate_token_updated "$new_tok" "$(pnix_state_file)"
+  if [ ${#names[@]} -eq 0 ]; then
+    return 0
+  fi
+  for name in "${names[@]}"; do
+    conf="$(rotate_conf_for "$name" "$old_tok" || true)"
+    if [ -z "$conf" ] || ! rotate_one "$name" "$old_tok" "$new_tok" "$conf"; then
+      rc=1
+      log_err_t msg.rotate_partial_hint "$old_tok" "$new_tok"
+      break
+    fi
+  done
+  if [ "$rc" -eq 0 ]; then
+    log_info_t msg.rotate_gc_hint
+  fi
+  return "$rc"
+}
+
+if [ "$ROTATE_TOKEN" = true ]; then
+  run_token_rotation
+  exit $?
+fi
 
 CAND_FILE=""
 trap 'rm -f "${CAND_FILE:-}"' EXIT

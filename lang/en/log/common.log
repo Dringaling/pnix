@@ -43,6 +43,25 @@ msg.recover_done|Rebuilt snapshot for %s (package %s, token %s) from %s
 msg.recover_skipped|Skipped %s
 msg.recover_needs_yes|Pass --yes to recover without prompting
 msg.recover_no_candidates|Nothing to recover
+msg.token_reuse_prompt|Found ownership token %s for your user. Reuse it? [y/N]
+msg.token_generate_failed|Could not generate a unique ownership token.
+msg.rotate_from_token_needs_value|--from-token requires a 10-hex ownership token.
+msg.rotate_from_token_requires_rotate|--from-token can only be used with --rotate-token.
+msg.rotate_token_conflict|--rotate-token cannot be combined with --token; use --from-token to pick the source token.
+msg.rotate_no_token|No ownership token found to rotate; set PNIX_TOKEN or create one with pnix-init.
+msg.rotate_plan_header|Rotate ownership token %s -> %s for %s installed profile(s)
+msg.rotate_would|Would move %s from %s to %s using %s
+msg.ui_rotate_confirm|Rotate token %s to %s and reinstall %s profile(s) without running hooks?
+msg.rotate_cancelled|Token rotation cancelled.
+msg.rotate_needs_yes|Pass --yes to rotate tokens without prompting.
+msg.rotate_token_updated|Updated PNIX_TOKEN to %s in %s
+msg.rotate_done|Rotated %s: %s -> %s
+msg.rotate_remove_failed|Could not remove the old package %s for %s
+msg.rotate_install_failed|Could not install the new package %s for %s from %s
+msg.rotate_snapshot_meta_failed|Rotated the package but could not update the snapshot metadata for %s
+msg.rotate_partial_hint|Rotation stopped. Re-run with --from-token %s to finish moving packages to %s
+msg.rotate_no_packages|No installed packages use token %s; only the state token will change.
+msg.rotate_gc_hint|Run pnix-gc to clean dependencies left by the old packages.
 msg.ui_recover_pick|Select profiles to recover
 msg.ui_recover_profile|Rebuild the snapshot for %s?
 msg.snapshot_invalid_recover|Snapshot %s is invalid; run 'pnix-recover %s'
@@ -78,5 +97,5 @@ msg.readme_missing|README.md not found in %s
 msg.workspace_flat_entry|Found profile entry '%s' directly under %s without a distro directory; move it to %s
 msg.pkg_owned_by_other_user_refusing|Refusing to modify '%s': installed package belongs to %s (different user).
 msg.install_case_d_token_conflict|Refusing to install '%s': '%s' is already installed by %s using the same PNIX_TOKEN (%s).
-msg.install_case_d_reset_token_hint|Your PNIX_TOKEN matches another user (for example, copied state or config). Change or remove %s and run 'pnix-init' to generate a new PNIX_TOKEN before installing.
+msg.install_case_d_reset_token_hint|Your PNIX_TOKEN matches another user (for example, copied state or config). Run 'pnix-recover --rotate-token' to move your packages to a new token, or change/remove %s and run 'pnix-init' to generate a new PNIX_TOKEN before installing.
 msg.other_user_orphan_uid_hint_neutral|If the old user no longer exists on this system, remove the package directly as root using your distro package manager.
