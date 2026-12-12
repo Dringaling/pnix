@@ -149,8 +149,8 @@ post_install() {
 
 ```sh
 CONFIG_PATHS="
-  ~/.config/example
-  ~/.local/share/example
+  $HOME/.config/example
+  $HOME/.local/share/example
 "
 NOTES="
   Log in again to apply the new group.
@@ -170,8 +170,8 @@ REMOVE_CONFIG_PROMPT=true
 
 ```sh
 OWNED_PATHS="
-  ~/.local/bin/example-tool
-  ~/.config/autostart/example.desktop
+  $HOME/.local/bin/example-tool
+  $HOME/.config/autostart/example.desktop
 "
 ```
 
@@ -189,7 +189,7 @@ OWNED_PATHS="
 - Every persistent side effect must be declared: `OWNED_PATHS` for files under
   `$HOME`, `CONFIG_PATHS` for user files (never deleted), and `post_remove`/
   `prune` for system effects.
-- Paths are static: no globs, `$VAR`, backticks or `~user`; only `~/...`.
+- Paths are static: no globs, arbitrary `$VAR`, backticks or `~user`; use `$HOME/...` (avoid `~/...` since quotes do not expand `~` when sourcing `.conf`).
 - Never put shared files (`uca.xml`, `tmux.conf`, `.bashrc`) in `OWNED_PATHS`;
   manage them from a hook with a marker block.
 - Two installed profiles may not declare the same `OWNED_PATHS` path; the

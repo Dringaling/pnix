@@ -21,44 +21,46 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "pnix: PNIX_LANG=en renders README.md with prioritized command tiers" {
+@test "pnix: PNIX_LANG=en renders README.md with streamlined guide and roadmap links" {
 	run "$PNIX_ROOT/bin/pnix.sh"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Main commands (start here)"* ]]
-	[[ "$output" == *"### Supporting & standalone commands"* ]]
-	[[ "$output" == *"### Update, sync & contribute"* ]]
+	[[ "$output" == *"## Get started in 2 steps"* ]]
+	[[ "$output" == *"pnix-flow"* ]]
+	[[ "$output" == *"pnix-list"* ]]
+	[[ "$output" == *"ROADMAP.md"* ]]
 	[[ "$output" == *'`pnix`'* ]]
 }
 
-@test "pnix: PNIX_LANG=vi renders README.vi.md with Vietnamese prioritized tiers" {
+@test "pnix: PNIX_LANG=vi renders README.vi.md with Vietnamese streamlined guide" {
 	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix.sh"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Các lệnh chính (ưu tiên dùng trước)"* ]]
-	[[ "$output" == *"### Các lệnh hỗ trợ & thao tác lẻ"* ]]
-	[[ "$output" == *"### Cập nhật, đồng bộ & đóng góp"* ]]
+	[[ "$output" == *"## Bắt đầu trong 2 bước"* ]]
+	[[ "$output" == *"pnix-flow"* ]]
+	[[ "$output" == *"pnix-list"* ]]
+	[[ "$output" == *"ROADMAP.vi.md"* ]]
 }
 
 @test "pnix: reads PNIX_LANG=vi from .pnix.local.config when env is unset" {
 	printf 'PNIX_LANG=vi\n' >"$PNIX_ROOT/.pnix.local.config"
 	run env -u PNIX_LANG "$PNIX_ROOT/bin/pnix.sh"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Các lệnh chính (ưu tiên dùng trước)"* ]]
+	[[ "$output" == *"## Bắt đầu trong 2 bước"* ]]
 }
 
 @test "pnix: falls back to README.md when README.<lang>.md does not exist" {
 	PNIX_LANG=fr run "$PNIX_ROOT/bin/pnix.sh"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Main commands (start here)"* ]]
+	[[ "$output" == *"## Get started in 2 steps"* ]]
 }
 
 @test "pnix: --lang overrides language (normalizing locale) and requires a value" {
 	run "$PNIX_ROOT/bin/pnix.sh" --lang vi
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Các lệnh chính (ưu tiên dùng trước)"* ]]
+	[[ "$output" == *"## Bắt đầu trong 2 bước"* ]]
 
 	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix.sh" --lang en_US.UTF-8
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"### Main commands (start here)"* ]]
+	[[ "$output" == *"## Get started in 2 steps"* ]]
 
 	run "$PNIX_ROOT/bin/pnix.sh" --lang
 	[ "$status" -ne 0 ]

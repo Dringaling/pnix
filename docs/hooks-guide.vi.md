@@ -141,8 +141,8 @@ post_install() {
 
 ```sh
 CONFIG_PATHS="
-  ~/.config/example
-  ~/.local/share/example
+  $HOME/.config/example
+  $HOME/.local/share/example
 "
 NOTES="
   Đăng nhập lại để áp dụng nhóm mới.
@@ -162,8 +162,8 @@ REMOVE_CONFIG_PROMPT=true
 
 ```sh
 OWNED_PATHS="
-  ~/.local/bin/example-tool
-  ~/.config/autostart/example.desktop
+  $HOME/.local/bin/example-tool
+  $HOME/.config/autostart/example.desktop
 "
 ```
 
@@ -181,7 +181,7 @@ OWNED_PATHS="
 - Mọi side effect lâu dài phải khai báo: `OWNED_PATHS` cho file dưới `$HOME`,
   `CONFIG_PATHS` cho file người dùng (không bao giờ xoá), và `post_remove`/
   `prune` cho tác động hệ thống.
-- Đường dẫn phải tĩnh: không glob, `$VAR`, backtick hay `~user`; chỉ `~/...`.
+- Đường dẫn phải tĩnh: không glob, `$VAR` tuỳ ý, backtick hay `~user`; dùng `$HOME/...` (tránh `~/...` vì dấu ngoặc kép không bung `~` khi `source` file `.conf`).
 - Không đưa file dùng chung (`uca.xml`, `tmux.conf`, `.bashrc`) vào
   `OWNED_PATHS`; quản lý bằng hook với block marker.
 - Hai profile đã cài không được khai cùng một đường dẫn `OWNED_PATHS`; lần

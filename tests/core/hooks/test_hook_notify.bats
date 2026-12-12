@@ -214,3 +214,18 @@ EOF
 	[ "$status" -eq 0 ]
 	[ -e "$HOME/.config/foo" ]
 }
+
+@test "hook notify: sourcing conf does not expand tilde but expands \$HOME" {
+	local conf_tilde="$WORK/tilde.conf"
+	local conf_home="$WORK/home.conf"
+	make_conf "$conf_tilde" 'CONFIG_PATHS="~/.config/foo"'
+	make_conf "$conf_home" 'CONFIG_PATHS="$HOME/.config/foo"'
+
+	# Sourcing a quoted tilde leaves it literal, so [ -e "$CONFIG_PATHS" ] fails.
+	run bash -c 'source "$1"; [ -e "$CONFIG_PATHS" ]' _ "$conf_tilde"
+	[ "$status" -ne 0 ]
+
+	# Sourcing $HOME expands it, so [ -e "$CONFIG_PATHS" ] succeeds.
+	run bash -c 'source "$1"; [ -e "$CONFIG_PATHS" ]' _ "$conf_home"
+	[ "$status" -eq 0 ]
+}
