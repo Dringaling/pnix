@@ -45,20 +45,26 @@ backend_pkg_is_installed() {
 }
 
 backend_remove_pkgs() {
-  elevate apt-get purge -y "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate apt-get purge -y "$@"
 }
 
 backend_gc_remove_pkgs() {
-  elevate apt-get purge -y "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate apt-get purge -y "$@"
 }
 
 backend_gc_list_orphans() {
   apt-get -s autoremove 2> /dev/null | awk '/^Remv /{print $2}' || true
 }
 
+backend_gc_preview_orphans() {
+  backend_gc_list_orphans
+}
+
 backend_gc_clean() {
-  elevate apt-get autoremove --purge -y
-  elevate apt-get clean
+  local title
+  title="$(pnix_msg msg.ui_cleaning_orphans)"
+  pnix_ui_run_plain --title "$title" -- elevate apt-get autoremove --purge -y
+  pnix_ui_run_plain --title "$title" -- elevate apt-get clean
 }
 
 backend_gc_src_cleanup() {

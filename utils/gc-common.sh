@@ -359,10 +359,12 @@ pnix_gc_driver_run() {
   done
 
   if [ ${#TO_REMOVE[@]} -gt 0 ]; then
+    [ "$DRY_RUN" = true ] || pnix_msg msg.gc_stale_pnix_hint
     _pnix_gc_apply_removal "$remove_cb" \
       "$(pnix_msg msg.dry_run_would_remove_stale_metapackage_2 "${#TO_REMOVE[@]}")" \
       "$(pnix_msg msg.removing_unmanaged_metapackage_s "${#TO_REMOVE[@]}")" \
-      "" "" "${TO_REMOVE[@]}"
+      "$(pnix_msg msg.gc_confirm_stale_pnix "${#TO_REMOVE[@]}")" \
+      "$(pnix_msg msg.gc_stale_pnix_skipped)" "${TO_REMOVE[@]}"
   else
     pnix_msg msg.system_is_in_sync_no_stale
   fi
@@ -439,8 +441,24 @@ pnix_gc_driver_main() {
     fi
     pnix_msg "$PNIX_GC_DRY_CACHE_MSG"
   else
-    pnix_msg msg.removing_orphaned_packages_and_cleaning_cache
-    backend_gc_clean
+    if declare -F backend_gc_preview_orphans > /dev/null; then
+      mapfile -t current_orphans < <(backend_gc_preview_orphans)
+    else
+      mapfile -t current_orphans < <(backend_gc_list_orphans)
+    fi
+    if [ ${#current_orphans[@]} -gt 0 ]; then
+      pnix_msg msg.gc_orphans_preview_header
+      for orph in "${current_orphans[@]}"; do
+        echo "    - $orph"
+      done
+    fi
+    if [ ${#current_orphans[@]} -gt 0 ] \
+      && ! pnix_gc_confirm "$(pnix_msg msg.gc_confirm_orphans "${#current_orphans[@]}")"; then
+      pnix_msg msg.gc_orphans_skipped
+    else
+      pnix_msg msg.removing_orphaned_packages_and_cleaning_cache
+      backend_gc_clean
+    fi
   fi
 
   backend_gc_src_cleanup

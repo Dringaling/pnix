@@ -368,7 +368,7 @@ EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-stale pnix-deadbeef00-dcase pnix-1111111111-desired pnix-1111111111-unmanaged pnix-2222222222-legacy pnix-a1b2c3d4e5-their pnix-a1b2c3d4e5-mine"
 	export MOCK_MANUAL_PKGS="$MOCK_INSTALLED"
 
-	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" -y
 	[ "$status" -eq 0 ]
 	grep -q 'apt-get purge -y pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pnix-deadbeef00-dcase' "$BATS_TEST_TMPDIR/backend-args"
@@ -452,7 +452,7 @@ EOF
 @test "apt gc: removes stale metapackage with forwarded flags, cleans orphans and cache" {
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-stale"
 
-	run "$PNIX_ROOT/drivers/apt/aptix-gc.sh" -- --simulate
+	run "$PNIX_ROOT/drivers/apt/aptix-gc.sh" -y -- --simulate
 	[ "$status" -eq 0 ]
 	grep -q 'apt-get purge -y --simulate pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'apt-get autoremove --purge -y$' "$BATS_TEST_TMPDIR/backend-args"

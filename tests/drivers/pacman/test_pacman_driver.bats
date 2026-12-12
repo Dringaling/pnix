@@ -352,7 +352,7 @@ EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-stale pnix-deadbeef00-dcase pnix-1111111111-desired pnix-1111111111-unmanaged pnix-2222222222-legacy pnix-a1b2c3d4e5-their pnix-a1b2c3d4e5-mine"
 	export MOCK_EXPLICIT_PKGS="$MOCK_INSTALLED"
 
-	run "$PNIX_ROOT/bin/pnix-gc.sh"
+	run "$PNIX_ROOT/bin/pnix-gc.sh" -y
 	[ "$status" -eq 0 ]
 	grep -q 'pacman -Rns --noconfirm pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pnix-deadbeef00-dcase' "$BATS_TEST_TMPDIR/backend-args"
@@ -436,7 +436,7 @@ EOF
 	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-stale"
 	export MOCK_ORPHANS=""
 
-	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh" -- --debug
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh" -y -- --debug
 	[ "$status" -eq 0 ]
 	grep -q 'pacman -Rns --noconfirm --debug pnix-deadbeef00-stale$' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pacman -Rns --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"
@@ -446,7 +446,7 @@ EOF
 	export MOCK_EXPLICIT_PKGS=""
 	export MOCK_ORPHANS="libfoo libbar"
 
-	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh"
+	run "$PNIX_ROOT/drivers/pacman/pacmanix-gc.sh" -y
 	[ "$status" -eq 0 ]
 	grep -q 'pacman -Rns --noconfirm libfoo libbar$' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'pacman -Sc --noconfirm$' "$BATS_TEST_TMPDIR/backend-args"

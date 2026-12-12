@@ -34,24 +34,30 @@ backend_pkg_is_installed() {
 }
 
 backend_remove_pkgs() {
-  elevate pacman -Rn --noconfirm "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate pacman -Rn --noconfirm "$@"
 }
 
 backend_gc_remove_pkgs() {
-  elevate pacman -Rns --noconfirm "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate pacman -Rns --noconfirm "$@"
 }
 
 backend_gc_list_orphans() {
   pacman -Qdtq 2> /dev/null || true
 }
 
+backend_gc_preview_orphans() {
+  backend_gc_list_orphans
+}
+
 backend_gc_clean() {
   local -a orphans=()
+  local title
+  title="$(pnix_msg msg.ui_cleaning_orphans)"
   mapfile -t orphans < <(pacman -Qdtq 2> /dev/null || true)
   if [ ${#orphans[@]} -gt 0 ]; then
-    elevate pacman -Rns --noconfirm "${orphans[@]}"
+    pnix_ui_run_plain --title "$title" -- elevate pacman -Rns --noconfirm "${orphans[@]}"
   fi
-  elevate pacman -Sc --noconfirm
+  pnix_ui_run_plain --title "$title" -- elevate pacman -Sc --noconfirm
 }
 
 backend_gc_src_cleanup() {

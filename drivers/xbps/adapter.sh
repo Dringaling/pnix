@@ -56,19 +56,23 @@ backend_pkg_is_installed() {
 }
 
 backend_remove_pkgs() {
-  elevate xbps-remove -y "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate xbps-remove -y "$@"
 }
 
 backend_gc_remove_pkgs() {
-  elevate xbps-remove -y "$@"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_removing_package "$*")" -- elevate xbps-remove -y "$@"
 }
 
 backend_gc_list_orphans() {
   xbps-query -oO 2> /dev/null || true
 }
 
+backend_gc_preview_orphans() {
+  xbps-remove -oOn 2> /dev/null | sed 's/ (orphan)$//' || true
+}
+
 backend_gc_clean() {
-  elevate xbps-remove -yoO
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_cleaning_orphans)" -- elevate xbps-remove -yoO
 }
 
 backend_gc_src_cleanup() {

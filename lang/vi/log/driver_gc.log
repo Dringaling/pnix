@@ -42,3 +42,9 @@ msg.gc_current_token_other_user_skipped|Bỏ qua '%s': trùng PNIX_TOKEN (%s) nh
 msg.gc_managed_foreign_skipped|Bỏ qua gói old/legacy-token còn được quản lý '%s' (còn snapshot hoặc symlink profile; hãy dùng 'pnix-remove' hoặc 'pnix-recover').
 msg.gc_token_pkg_other_user_skipped|Bỏ qua '%s' (token %s): thuộc về %s; pnix không bao giờ gỡ gói của user khác.
 msg.gc_token_target_mixed_none|--> Không tìm thấy gói hợp lệ nào thuộc quyền sở hữu của bạn (hoặc legacy-token) cho token '%s'.
+msg.gc_stale_pnix_hint|Gợi ý: dùng 'pnix-recover' hoặc bật lại profile nếu muốn giữ các gói này.
+msg.gc_confirm_stale_pnix|Gỡ %s metapackage pnix thừa ở trên?
+msg.gc_stale_pnix_skipped|Bỏ qua việc gỡ metapackage pnix thừa.
+msg.gc_orphans_preview_header|Các gói distro sẽ bị gỡ vì mồ côi:
+msg.gc_confirm_orphans|Gỡ %s gói distro mồ côi ở trên?
+msg.gc_orphans_skipped|Bỏ qua việc dọn gói distro mồ côi.

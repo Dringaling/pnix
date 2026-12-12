@@ -42,3 +42,9 @@ msg.gc_current_token_other_user_skipped|Skipping '%s': matches your PNIX_TOKEN (
 msg.gc_managed_foreign_skipped|Skipping managed old/legacy-token package '%s' (kept by snapshot or active profile symlink; use 'pnix-remove' or 'pnix-recover').
 msg.gc_token_pkg_other_user_skipped|Skipping '%s' (token %s): belongs to %s; pnix never removes another user's package.
 msg.gc_token_target_mixed_none|--> No removable metapackages belonging to your user (or legacy-token) found for token '%s'.
+msg.gc_stale_pnix_hint|Tip: use 'pnix-recover' or re-enable the profile if you want to keep these packages.
+msg.gc_confirm_stale_pnix|Remove %s stale pnix metapackage(s) listed above?
+msg.gc_stale_pnix_skipped|Skipped removing stale pnix metapackages.
+msg.gc_orphans_preview_header|Distro packages that would be removed as orphans:
+msg.gc_confirm_orphans|Remove %s orphaned distro package(s) listed above?
+msg.gc_orphans_skipped|Skipped orphaned distro package cleanup.
