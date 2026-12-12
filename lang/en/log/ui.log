@@ -30,3 +30,13 @@ msg.ui_pick_preview_scroll|Ctrl+U/D · Alt+↑↓ · Shift+↑↓: scroll previe
 msg.header_title|PNIX — A Poor Man's Nix
 msg.header_tagline|Your distro, weaponized with ready-to-use installers.
 msg.header_plain|Plain text. Transparent. Never a black box.
+msg.ui_gc_menu_header|Garbage collection (pnix-gc)
+msg.ui_gc_opt_dry_only|Run dry-run only (preview, no removal)
+msg.ui_gc_opt_dry_then_real|Run dry-run first, then confirm real cleanup
+msg.ui_gc_opt_skip|Skip
+msg.ui_gc_confirm_real|Run the real 'pnix-gc' cleanup now?
+msg.ui_log_file|Log file: %s
+msg.ui_open_log_pager|Open the full log in the pager?
+msg.ui_live_log_hint|Ctrl+O: open log · Ctrl+C: cancel
+msg.ui_plain_ok|Completed: %s
+msg.ui_plain_err|Failed (%s): %s

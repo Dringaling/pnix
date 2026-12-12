@@ -30,3 +30,13 @@ msg.ui_pick_preview_scroll|Ctrl+U/D · Alt+↑↓ · Shift+↑↓: cuộn previe
 msg.header_title|PNIX — A Poor Man's Nix
 msg.header_tagline|Your distro, weaponized with ready-to-use installers.
 msg.header_plain|Plain text. Transparent. Never a black box.
+msg.ui_gc_menu_header|Dọn rác (pnix-gc)
+msg.ui_gc_opt_dry_only|Chỉ chạy dry-run (xem trước, không xóa)
+msg.ui_gc_opt_dry_then_real|Chạy dry-run trước, rồi xác nhận dọn thật
+msg.ui_gc_opt_skip|Bỏ qua
+msg.ui_gc_confirm_real|Chạy 'pnix-gc' dọn thật ngay?
+msg.ui_log_file|Tệp log: %s
+msg.ui_open_log_pager|Mở toàn bộ log bằng pager?
+msg.ui_live_log_hint|Ctrl+O: mở log · Ctrl+C: huỷ
+msg.ui_plain_ok|Hoàn tất: %s
+msg.ui_plain_err|Thất bại (%s): %s

@@ -105,9 +105,9 @@ EOF
 	[ -f "$BATS_TEST_TMPDIR/gc-called" ]
 }
 
-@test "remove: prompt y triggers pnix-gc" {
+@test "remove: menu choice 1 triggers pnix-gc" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp.conf"
-	run bash -c "unset PNIX_NO_PROMPT; echo y | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
+	run bash -c "unset PNIX_NO_PROMPT; echo 1 | '$PNIX_ROOT/bin/pnix-remove.sh' myapp"
 	[ -f "$BATS_TEST_TMPDIR/gc-called" ]
 }
 

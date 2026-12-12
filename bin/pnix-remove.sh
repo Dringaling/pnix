@@ -872,7 +872,7 @@ fi
 
 run_gc() {
   if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
-    "$GC_BIN"
+    "$GC_BIN" "$@"
   else
     log_warn_t msg.pnix_gc_not_found_skipping_garbage
   fi
@@ -889,10 +889,24 @@ if [ "$REMOVED_ANY" -eq 1 ]; then
     run_gc
   elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
     log_info_t msg.skipped_pnix_gc_non_interactive
-  elif pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_run_gc_now)"; then
-    run_gc
   else
-    log_info_t msg.skipped_pnix_gc
+    GC_OPT_DRY="$(pnix_msg msg.ui_gc_opt_dry_only)"
+    GC_OPT_BOTH="$(pnix_msg msg.ui_gc_opt_dry_then_real)"
+    GC_OPT_SKIP="$(pnix_msg msg.ui_gc_opt_skip)"
+    GC_CHOICE="$(pnix_ui_menu --header "$(pnix_msg msg.ui_gc_menu_header)" -- \
+      "$GC_OPT_DRY" "$GC_OPT_BOTH" "$GC_OPT_SKIP")" || GC_CHOICE=""
+    case "$GC_CHOICE" in
+      "$GC_OPT_DRY") run_gc --dry-run ;;
+      "$GC_OPT_BOTH")
+        run_gc --dry-run
+        if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_gc_confirm_real)"; then
+          run_gc
+        else
+          log_info_t msg.skipped_pnix_gc
+        fi
+        ;;
+      *) log_info_t msg.skipped_pnix_gc ;;
+    esac
   fi
 fi
 
