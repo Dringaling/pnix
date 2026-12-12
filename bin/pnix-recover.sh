@@ -152,11 +152,13 @@ broken_snapshot_names() {
   done
 }
 
-# Print installed profile names whose snapshot is missing or invalid.
+# Print installed profile names whose snapshot is missing or invalid for the
+# token that owns the installed package.
 invalid_installed_names() {
   local name
   for name in "${!INSTALLED_ALL[@]}"; do
-    [ "$(pnix_snapshot_status "$name")" = "valid" ] || printf '%s\n' "$name"
+    [ "$(pnix_snapshot_status "$name" "${INSTALLED_TOK[$name]:-}")" = "valid" ] \
+      || printf '%s\n' "$name"
   done
 }
 
@@ -243,12 +245,8 @@ report_missing_definition() {
 
 # Rebuild one snapshot from the current profile definition.
 recover_one() {
-  local name="$1" conf installed pkg pkg_tok
+  local name="$1" conf installed pkg pkg_tok hooks staging
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
-  if [ "$(pnix_snapshot_status "$name")" = "valid" ]; then
-    log_info_t msg.recover_skip_valid "$name"
-    return 0
-  fi
   if [ -n "${INSTALLED_MULTI[$name]:-}" ]; then
     log_err_t msg.recover_multi_token "$name" "${INSTALLED_MULTI[$name]}"
     return 1
@@ -262,12 +260,27 @@ recover_one() {
     fi
     return 0
   fi
+  # Reuse the installed snapshot only when it belongs to the package's token.
+  if [ "$(pnix_snapshot_status "$name" "$pkg_tok")" = "valid" ]; then
+    log_info_t msg.recover_skip_valid "$name"
+    return 0
+  fi
   conf="$(pnix_resolve_conf "$name" "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED" || true)"
   if [ -z "$conf" ]; then
     report_missing_definition "$name"
     return 1
   fi
-  if ! pnix_conf_validate "$conf"; then
+  if ! pnix_conf_validate --require-fields "$conf"; then
+    log_err_t msg.recover_invalid_definition "$name"
+    return 1
+  fi
+  if [ "$(basename "$(dirname "$conf")")" = "$(pnix_conf_stem "$conf")" ] \
+    && ! pnix_profile_validate "$(dirname "$conf")"; then
+    log_err_t msg.recover_invalid_definition "$name"
+    return 1
+  fi
+  hooks="$(pnix_conf_hooks "$conf")" || return 1
+  if [ -f "$hooks" ] && { ! pnix_file_is_text "$hooks" || ! pnix_bash_syntax_ok "$hooks"; }; then
     log_err_t msg.recover_invalid_definition "$name"
     return 1
   fi
@@ -287,18 +300,26 @@ recover_one() {
       return 0
     fi
   fi
+  staging="$(pnix_snapshot_staging_dir "$name")" || return 1
+  # Build the replacement before touching the old snapshot, so a failed write
+  # leaves the installed snapshot in place.
+  if ! pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1; then
+    pnix_snapshot_rm "$staging" || true
+    log_err_t msg.snapshot_failed "$name"
+    return 1
+  fi
   if [ -d "$installed" ]; then
-    pnix_snapshot_quarantine "$name" > /dev/null || return 1
+    if ! pnix_snapshot_quarantine "$name" > /dev/null; then
+      pnix_snapshot_rm "$staging" || true
+      return 1
+    fi
     log_info_t msg.recover_quarantined "$name" "$(pnix_snapshot_broken_root)"
   fi
-  pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1 || {
+  if ! pnix_snapshot_commit "$name"; then
+    pnix_snapshot_rm "$staging" || true
     log_err_t msg.snapshot_failed "$name"
     return 1
-  }
-  pnix_snapshot_commit "$name" || {
-    log_err_t msg.snapshot_failed "$name"
-    return 1
-  }
+  fi
   log_info_t msg.recover_done "$name" "$pkg" "$pkg_tok" "$conf"
   return 0
 }

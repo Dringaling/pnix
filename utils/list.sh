@@ -452,27 +452,35 @@ pnix_list_stage_tsv() {
 }
 
 # Print the snapshot state of an installed profile: valid, missing or corrupted.
+# When <tok> is given, a snapshot recorded for another token counts as missing.
 pnix_list_snapshot_state() {
-  local profile="${1:-}" root dir
+  local profile="${1:-}" tok="${2:-}" root dir snap_tok
   root="$(pnix_state_distro_dir 2> /dev/null || true)"
   dir="${root}/installed/${profile}"
   if [ -z "$root" ] || [ ! -d "$dir" ]; then
     printf 'missing\n'
-  elif pnix_snapshot_validate "$dir" > /dev/null 2>&1; then
-    printf 'valid\n'
-  else
-    printf 'corrupted\n'
+    return 0
   fi
+  if ! pnix_snapshot_validate "$dir" > /dev/null 2>&1; then
+    printf 'corrupted\n'
+    return 0
+  fi
+  snap_tok="$(pnix_snapshot_meta "$dir" TOKEN 2> /dev/null || true)"
+  if [ -n "$tok" ] && [ "$tok" != "-" ] && [ -n "$snap_tok" ] && [ "$snap_tok" != "$tok" ]; then
+    printf 'missing\n'
+    return 0
+  fi
+  printf 'valid\n'
 }
 
 # Print the registration state of a row based on .meta and snapshot validity:
 #   yes     - both .meta and a valid snapshot exist
 #   no-meta - valid snapshot exists, .meta is missing
-#   no-snap - .meta exists, snapshot is missing or corrupted
+#   no-snap - .meta exists, snapshot is missing, corrupted or owned by another token
 #   no      - both .meta and a valid snapshot are missing
 #   -       - uninstalled profile or another user's package (Cases C & D)
 pnix_list_registered_state() {
-  local pkg="${1:-}" profile="${2:-}" status="${3:-}" uid="${4:-}"
+  local pkg="${1:-}" profile="${2:-}" status="${3:-}" uid="${4:-}" tok="${5:-}"
   local has_meta=0 has_snap=0 meta_file
   if [ -z "$pkg" ] || [ "$pkg" = "-" ]; then
     printf '%s\n' '-'
@@ -490,7 +498,7 @@ pnix_list_registered_state() {
     meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
     [ -n "$meta_file" ] && [ -f "$meta_file" ] && has_meta=1
   fi
-  [ "$(pnix_list_snapshot_state "$profile")" = "valid" ] && has_snap=1
+  [ "$(pnix_list_snapshot_state "$profile" "$tok")" = "valid" ] && has_snap=1
   if [ "$has_meta" -eq 1 ] && [ "$has_snap" -eq 1 ]; then
     printf 'yes\n'
   elif [ "$has_meta" -eq 0 ] && [ "$has_snap" -eq 1 ]; then
@@ -567,7 +575,7 @@ pnix_list_unified_rows() {
     fi
     IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
     deps="$(pnix_list_dep_count "$conf")"
-    reg="$(pnix_list_registered_state "$pkg" "$name" "$status" "$uid")"
+    reg="$(pnix_list_registered_state "$pkg" "$name" "$status" "$uid" "$token")"
     seq=$((seq + 1))
     key="$(printf '%06d' "$seq")"
     group=0
@@ -640,7 +648,7 @@ pnix_list_unified_rows() {
         fi
       fi
 
-      reg="$(pnix_list_registered_state "$pkg" "$profile" "$status" "$uid")"
+      reg="$(pnix_list_registered_state "$pkg" "$profile" "$status" "$uid" "$tok")"
       if ! pnix_list_matches "$profile $pkg $tok $status $reg $row_src" "" "$conf" "$query"; then
         continue
       fi
@@ -755,7 +763,7 @@ pnix_list_preview_row() {
     [ -n "$distro" ] && pnix_msg msg.list_installed_preview_distro "$distro"
     case "$status" in
       other-user:*) ;;
-      *) pnix_msg msg.list_preview_snapshot "$(pnix_list_snapshot_state "$name")" ;;
+      *) pnix_msg msg.list_preview_snapshot "$(pnix_list_snapshot_state "$name" "$tok")" ;;
     esac
   fi
 

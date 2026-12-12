@@ -298,7 +298,7 @@ while IFS=$'\t' read -r sel _; do
         OLD_TOKENS+=("$tok")
       fi
       if [ "$tok" != "-" ] && [ -z "${SEEN_RECOVER_OLD["$tok:$name"]:-}" ] \
-        && [ "$(pnix_list_snapshot_state "$name")" != "valid" ]; then
+        && [ "$(pnix_list_snapshot_state "$name" "$tok")" != "valid" ]; then
         SEEN_RECOVER_OLD["$tok:$name"]=1
         RECOVER_OLD_ENTRIES+=("${tok}"$'\t'"${name}")
       fi
@@ -325,7 +325,7 @@ while IFS=$'\t' read -r sel _; do
   case "$status" in installed | unregistered) is_installed=1 ;; esac
   if [ "$is_installed" -eq 1 ]; then
     INSTALLED_MAP[$name]=1
-    [ "$(pnix_list_snapshot_state "$name")" = "valid" ] || RECOVER_NAMES+=("$name")
+    [ "$(pnix_list_snapshot_state "$name" "$CUR_TOKEN")" = "valid" ] || RECOVER_NAMES+=("$name")
   fi
   case "$src" in
     enabled | local | cached)
