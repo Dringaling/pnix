@@ -21,18 +21,171 @@ PNIX_TESTS_DIR="$(cd -P "$(dirname "$_pnix_tests_self")" > /dev/null 2>&1 && pwd
 export PNIX_TESTS_DIR
 unset _pnix_tests_self _pnix_tests_dir
 
-# Remove artifacts left behind by previous runs. Call from setup_file().
-# Only suite-owned paths are touched; backend build dirs may belong to an
-# install that is running right now. The current run's bats tempdir is
-# skipped so a purge never deletes the sandbox of the run in progress.
-pnix_test_purge_leftovers() {
-  local root="${TMPDIR:-/tmp}" dir
-  rm -rf "${root}"/pnix-tests-* 2> /dev/null || true
-  for dir in "${root}"/bats-run-*; do
-    if [ -d "$dir" ] && [ "$dir" != "${BATS_RUN_TMPDIR:-}" ]; then
-      chmod -R u+w "$dir" 2> /dev/null || true
-      rm -rf "$dir"
+# Directory holding active test-session metadata files.
+_pnix_test_sessions_dir() {
+  printf '%s\n' "${PNIX_TEST_SESSIONS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions}"
+}
+
+# Read a KEY=VALUE field from a .session file without sourcing it.
+_pnix_session_kv() {
+  local file="$1" key="$2" line
+  [ -r "$file" ] || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      "${key}="*)
+        printf '%s\n' "${line#"${key}="}"
+        return 0
+        ;;
+    esac
+  done < "$file"
+  return 1
+}
+
+# Process start time (field 22 of /proc/<pid>/stat) to guard against PID reuse.
+_pnix_proc_start_time() {
+  local pid="$1" stat rest
+  [ -r "/proc/${pid}/stat" ] || return 1
+  stat="$(< "/proc/${pid}/stat")" || return 1
+  rest="${stat##*) }"
+  printf '%s\n' "$rest" | awk '{ print $20 }'
+}
+
+# Process command name for PID identity verification.
+_pnix_proc_comm() {
+  local pid="$1"
+  if [ -r "/proc/${pid}/comm" ]; then
+    tr -d '\n' < "/proc/${pid}/comm"
+    printf '\n'
+    return 0
+  fi
+  ps -p "$pid" -o comm= 2> /dev/null | head -n 1 | tr -d '[:space:]'
+}
+
+# Return 0 when the session recorded in <file> is still running.
+_pnix_session_is_alive() {
+  local file="$1" pid proc_name start_time cur_name cur_start
+  pid="$(_pnix_session_kv "$file" PID || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2> /dev/null || return 1
+  start_time="$(_pnix_session_kv "$file" START_TIME || true)"
+  if [ -n "$start_time" ]; then
+    cur_start="$(_pnix_proc_start_time "$pid" 2> /dev/null || true)"
+    [ -n "$cur_start" ] && [ "$cur_start" = "$start_time" ] || return 1
+  fi
+  proc_name="$(_pnix_session_kv "$file" PROC_NAME || true)"
+  if [ -n "$proc_name" ]; then
+    cur_name="$(_pnix_proc_comm "$pid" 2> /dev/null || true)"
+    [ -n "$cur_name" ] && [ "$cur_name" = "$proc_name" ] || return 1
+  fi
+  return 0
+}
+
+# Return 0 when <dir> is older than PNIX_TEST_STALE_AGE seconds (default 7200).
+# Freshly created directories may belong to a suite that has not registered its
+# .session yet, so they are never treated as stale.
+_pnix_dir_is_stale() {
+  local dir="$1" default_age=7200 age mtime now
+  age="${PNIX_TEST_STALE_AGE:-$default_age}"
+  [[ "$age" =~ ^[0-9]+$ ]] || age="$default_age"
+  mtime="$(stat -c %Y "$dir" 2> /dev/null)" || return 1
+  now="$(date +%s)"
+  [ $((now - mtime)) -ge "$age" ]
+}
+
+# Return 0 if any live process references <dir> as BATS_RUN_TMPDIR in /proc.
+_pnix_dir_used_by_live_bats() {
+  local dir="$1" env_file
+  [ -n "$dir" ] || return 1
+  for env_file in /proc/[0-9]*/environ; do
+    [ -r "$env_file" ] || continue
+    if tr '\0' '\n' < "$env_file" 2> /dev/null | grep -qxF "BATS_RUN_TMPDIR=${dir}"; then
+      return 0
     fi
+  done
+  return 1
+}
+
+# Register the current test session so other sessions will not purge its temp dir.
+pnix_test_session_register() {
+  local sdir sid pid proc_name start_time tmp_dir sfile tmp
+  sdir="$(_pnix_test_sessions_dir)"
+  mkdir -p "$sdir" 2> /dev/null || return 0
+  pid="${PNIX_TEST_SESSION_PID:-$$}"
+  sid="${PNIX_TEST_SESSION_ID:-$(basename "${BATS_RUN_TMPDIR:-pnix-$$}")-${pid}}"
+  export PNIX_TEST_SESSION_ID="$sid"
+  proc_name="$(_pnix_proc_comm "$pid" 2> /dev/null || true)"
+  start_time="$(_pnix_proc_start_time "$pid" 2> /dev/null || true)"
+  tmp_dir="${BATS_RUN_TMPDIR:-}"
+  sfile="${sdir}/${sid}.session"
+  tmp="${sfile}.$$"
+  {
+    printf 'SESSION_ID=%s\n' "$sid"
+    printf 'PID=%s\n' "$pid"
+    printf 'PROC_NAME=%s\n' "$proc_name"
+    printf 'START_TIME=%s\n' "$start_time"
+    printf 'TMP_DIR=%s\n' "$tmp_dir"
+    printf 'CREATED_AT=%s\n' "$(date +%s)"
+  } > "$tmp" 2> /dev/null && mv -f "$tmp" "$sfile" 2> /dev/null || rm -f "$tmp" 2> /dev/null || true
+}
+
+# Unregister the current test session on clean file teardown.
+pnix_test_session_unregister() {
+  local sdir sid
+  [ -n "${PNIX_TEST_SESSION_ID:-}" ] || return 0
+  sdir="$(_pnix_test_sessions_dir)"
+  sid="$PNIX_TEST_SESSION_ID"
+  rm -f "${sdir}/${sid}.session" 2> /dev/null || true
+}
+
+teardown_file() {
+  pnix_test_session_unregister
+}
+
+# Remove artifacts left behind by dead/interrupted runs while protecting active
+# test sessions recorded in ~/.cache/pnix/test-sessions/.
+pnix_test_purge_leftovers() {
+  local root="${TMPDIR:-/tmp}" sdir dir sfile sid stmp
+  local -A live_dirs=()
+  local -a stale_dirs=()
+
+  pnix_test_session_register
+  sdir="$(_pnix_test_sessions_dir)"
+  [ -n "${BATS_RUN_TMPDIR:-}" ] && live_dirs["$BATS_RUN_TMPDIR"]=1
+
+  if [ -d "$sdir" ]; then
+    for sfile in "$sdir"/*.session; do
+      [ -f "$sfile" ] || continue
+      sid="$(_pnix_session_kv "$sfile" SESSION_ID || true)"
+      stmp="$(_pnix_session_kv "$sfile" TMP_DIR || true)"
+      if [ "$sid" = "${PNIX_TEST_SESSION_ID:-}" ]; then
+        [ -n "$stmp" ] && live_dirs["$stmp"]=1
+        continue
+      fi
+      if _pnix_session_is_alive "$sfile"; then
+        [ -n "$stmp" ] && live_dirs["$stmp"]=1
+      else
+        [ -n "$stmp" ] && stale_dirs+=("$stmp")
+        rm -f "$sfile" 2> /dev/null || true
+      fi
+    done
+  fi
+
+  for dir in "${stale_dirs[@]}"; do
+    [ -n "$dir" ] && [ -d "$dir" ] || continue
+    [ -z "${live_dirs[$dir]:-}" ] || continue
+    chmod -R u+w "$dir" 2> /dev/null || true
+    rm -rf "$dir" 2> /dev/null || true
+  done
+
+  for dir in "${root}"/pnix-tests-* "${root}"/bats-run-*; do
+    [ -d "$dir" ] || continue
+    [ -z "${live_dirs[$dir]:-}" ] || continue
+    _pnix_dir_is_stale "$dir" || continue
+    if _pnix_dir_used_by_live_bats "$dir"; then
+      continue
+    fi
+    chmod -R u+w "$dir" 2> /dev/null || true
+    rm -rf "$dir" 2> /dev/null || true
   done
 }
 

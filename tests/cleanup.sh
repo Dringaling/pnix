@@ -59,18 +59,88 @@ run() {
   removed=$((removed + 1))
 }
 
+# Collect active test session TMP_DIRs so cleanup never touches live sessions.
+SESSIONS_DIR="${PNIX_TEST_SESSIONS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions}"
+declare -A ACTIVE_SESSION_DIRS=()
+
+_cleanup_session_kv() {
+  local file="$1" key="$2" line
+  [ -r "$file" ] || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      "${key}="*)
+        printf '%s\n' "${line#"${key}="}"
+        return 0
+        ;;
+    esac
+  done < "$file"
+  return 1
+}
+
+_cleanup_session_alive() {
+  local file="$1" pid proc_name start_time cur_name cur_start stat rest
+  pid="$(_cleanup_session_kv "$file" PID || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2> /dev/null || return 1
+  start_time="$(_cleanup_session_kv "$file" START_TIME || true)"
+  if [ -n "$start_time" ] && [ -r "/proc/${pid}/stat" ]; then
+    stat="$(< "/proc/${pid}/stat")"
+    rest="${stat##*) }"
+    cur_start="$(printf '%s\n' "$rest" | awk '{ print $20 }')"
+    [ "$cur_start" = "$start_time" ] || return 1
+  fi
+  proc_name="$(_cleanup_session_kv "$file" PROC_NAME || true)"
+  if [ -n "$proc_name" ] && [ -r "/proc/${pid}/comm" ]; then
+    cur_name="$(tr -d '\n' < "/proc/${pid}/comm")"
+    [ "$cur_name" = "$proc_name" ] || return 1
+  fi
+  return 0
+}
+
+if [ -d "$SESSIONS_DIR" ]; then
+  for sf in "$SESSIONS_DIR"/*.session; do
+    [ -f "$sf" ] || continue
+    stmp="$(_cleanup_session_kv "$sf" TMP_DIR || true)"
+    if _cleanup_session_alive "$sf"; then
+      [ -n "$stmp" ] && ACTIVE_SESSION_DIRS["$stmp"]=1
+    elif [ "$DRY_RUN" -eq 0 ]; then
+      rm -f "$sf" 2> /dev/null || true
+    fi
+  done
+fi
+
+# Fresh dirs may belong to a suite that has not registered its .session yet.
+DEFAULT_STALE_AGE=7200
+STALE_AGE="${PNIX_TEST_STALE_AGE:-$DEFAULT_STALE_AGE}"
+[[ "$STALE_AGE" =~ ^[0-9]+$ ]] || STALE_AGE=$DEFAULT_STALE_AGE
+_cleanup_dir_is_fresh() {
+  local mtime
+  mtime="$(stat -c %Y "$1" 2> /dev/null)" || return 1
+  [ $(($(date +%s) - mtime)) -lt "$STALE_AGE" ]
+}
+
 # 1. Backend temp dirs and stale test sandboxes.
 TMP_ROOT="${TMPDIR:-/tmp}"
 for d in "$TMP_ROOT"/pnix-build-* "$TMP_ROOT"/pnix-tests-*; do
   [ -e "$d" ] || continue
+  if [ -n "${ACTIVE_SESSION_DIRS[$d]:-}" ]; then
+    continue
+  fi
+  case "$d" in
+    */pnix-tests-*) _cleanup_dir_is_fresh "$d" && continue ;;
+  esac
   run chmod -R u+w "$d"
   run rm -rf "$d"
 done
 
-# 2. Bats tempdirs (only if bats was interrupted).
+# 2. Bats tempdirs (only if bats was interrupted and no active session owns it).
 if [ "$CLEAN_ALL" -eq 1 ]; then
   for d in "$TMP_ROOT"/bats-run-*; do
     [ -e "$d" ] || continue
+    if [ -n "${ACTIVE_SESSION_DIRS[$d]:-}" ]; then
+      continue
+    fi
+    _cleanup_dir_is_fresh "$d" && continue
     run chmod -R u+w "$d"
     run rm -rf "$d"
   done

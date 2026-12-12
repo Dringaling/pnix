@@ -40,6 +40,7 @@ EOF
 
 @test "purge: removes stale bats run dirs" {
 	mkdir -p "$TMPDIR/bats-run-stale"
+	touch -d "3 hours ago" "$TMPDIR/bats-run-stale"
 	BATS_RUN_TMPDIR="$TMPDIR/bats-run-current" pnix_test_purge_leftovers
 	[ ! -e "$TMPDIR/bats-run-stale" ]
 }
@@ -52,6 +53,7 @@ EOF
 
 @test "purge: removes reserved test sandboxes" {
 	mkdir -p "$TMPDIR/pnix-tests-old"
+	touch -d "3 hours ago" "$TMPDIR/pnix-tests-old"
 	pnix_test_purge_leftovers
 	[ ! -e "$TMPDIR/pnix-tests-old" ]
 }
