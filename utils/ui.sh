@@ -5,6 +5,8 @@
 _pnix_ui_dir="${BASH_SOURCE[0]%/*}"
 [ "$_pnix_ui_dir" = "${BASH_SOURCE[0]}" ] && _pnix_ui_dir="."
 [ -f "${_pnix_ui_dir}/gum-theme.sh" ] && . "${_pnix_ui_dir}/gum-theme.sh"
+# shellcheck source=ui-run.sh
+[ -f "${_pnix_ui_dir}/ui-run.sh" ] && . "${_pnix_ui_dir}/ui-run.sh"
 unset _pnix_ui_dir
 
 PNIX_UI_KEY_TOGGLE="tab"
@@ -673,12 +675,20 @@ pnix_ui_confirm() {
 }
 
 pnix_ui_run() {
-  local title="" log="" tail=20 plain=0 gum rc=0 keep=0
-  local -a cmd=() args=()
+  local title="" op="" target="" log="" tail=20 plain=0 gum rc=0 keep=0 interactive=0 live_tail=8
+  local -a cmd=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --title)
         title="${2:-}"
+        shift 2
+        ;;
+      --op)
+        op="${2:-}"
+        shift 2
+        ;;
+      --target)
+        target="${2:-}"
         shift 2
         ;;
       --log)
@@ -714,25 +724,40 @@ pnix_ui_run() {
   case "$tail" in
     '' | *[!0-9]*) tail=20 ;;
   esac
-  if [ "$plain" -eq 1 ] || ! pnix_ui_use_tool gum; then
-    "${cmd[@]}"
+  if [ "$plain" -eq 1 ] || ! pnix_ui_use_tool gum || ! gum="$(pnix_ui_tool gum)"; then
+    pnix_ui_run_plain --title "$title" -- "${cmd[@]}"
     return $?
   fi
-  gum="$(pnix_ui_tool gum)" || return 1
-  if [ -z "$log" ]; then
-    if ! log="$(mktemp "${TMPDIR:-/tmp}/pnix-ui-run-XXXXXX.log" 2> /dev/null)"; then
-      "${cmd[@]}"
+  if [ -n "$log" ]; then
+    keep=1
+  elif [ -n "$op" ]; then
+    if log="$(pnix_log_init "$op" "$target")"; then
+      keep=1
+    else
+      pnix_ui_run_plain --title "$title" -- "${cmd[@]}"
       return $?
     fi
-  else
-    keep=1
+  elif ! log="$(mktemp "${TMPDIR:-/tmp}/pnix-ui-run-XXXXXX.log" 2> /dev/null)"; then
+    pnix_ui_run_plain --title "$title" -- "${cmd[@]}"
+    return $?
   fi
-  args=(spin --spinner dot)
-  [ -n "$title" ] && args+=(--title "$title")
-  args+=(-- bash -c 'set -Eeuo pipefail; log="$1"; shift; . "${PNIX_ROOT}/utils/common.sh"; "$@" >"$log" 2>&1' _ "$log" "${cmd[@]}")
-  if "$gum" "${args[@]}"; then
-    rc=0
+  if [ "$keep" -eq 1 ]; then
+    log_info_t msg.ui_log_file "$log" || true
+  fi
+  if [ "${PNIX_NO_PROMPT:-0}" != "1" ] \
+    && { [ "${PNIX_ASSUME_TTY:-0}" = "1" ] || { [ -t 0 ] && [ -t 1 ]; }; }; then
+    interactive=1
+  fi
+  if [ "$interactive" -eq 1 ] && [ -t 0 ] && [ -t 1 ] && command -v tput > /dev/null 2>&1; then
+    live_tail="${PNIX_UI_TAIL_LINES:-8}"
+    case "$live_tail" in
+      '' | *[!0-9]*) live_tail=8 ;;
+    esac
+    [ "$live_tail" -gt 0 ] || live_tail=8
+    _pnix_ui_run_live "$gum" "$title" "$log" "$live_tail" "${cmd[@]}"
+    rc=$?
   else
+    _pnix_ui_run_spin "$gum" "$title" "$log" "${cmd[@]}"
     rc=$?
   fi
   if [ "$rc" -eq 0 ]; then
@@ -741,9 +766,13 @@ pnix_ui_run() {
   fi
   log_err_t msg.ui_run_failed "$rc" >&2 || true
   if [ -r "$log" ]; then
-    tail -n "$tail" "$log" >&2 || true
+    tail -n "$tail" "$log" | pnix_log_sanitize >&2 || true
   fi
   log_err_t msg.ui_log_path "$log" >&2 || true
+  if [ "$interactive" -eq 1 ] \
+    && pnix_ui_confirm --default yes --prompt "$(pnix_msg msg.ui_open_log_pager)"; then
+    pnix_ui_pager "$log" || true
+  fi
   return "$rc"
 }
 

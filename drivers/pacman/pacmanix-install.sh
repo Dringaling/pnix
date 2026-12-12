@@ -200,7 +200,8 @@ DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
 
 update_installed() {
   log_info_t msg.updating_installed_packages
-  elevate pacman -Syu --noconfirm "${BACKEND_FLAGS[@]}"
+  pnix_ui_run_plain --title "$(pnix_msg msg.updating_installed_packages)" \
+    -- elevate pacman -Syu --noconfirm "${BACKEND_FLAGS[@]}"
   log_info_t msg.installed_packages_updated
 }
 
@@ -264,7 +265,8 @@ fi
 # ------------------------------------------------------------------------------
 if ! command -v makepkg > /dev/null 2>&1; then
   log_info_t msg.makepkg_not_found_installing_base_devel
-  elevate pacman -S --needed --noconfirm base-devel
+  pnix_ui_run_plain --title "$(pnix_msg msg.makepkg_not_found_installing_base_devel)" \
+    -- elevate pacman -S --needed --noconfirm base-devel
 fi
 
 # ------------------------------------------------------------------------------
@@ -339,7 +341,8 @@ build_and_install() {
   fi
 
   log_info_t msg.installing_via_pacman "$pkg"
-  elevate pacman -U --noconfirm "${BACKEND_FLAGS[@]}" "$pkgfile"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
+    -- elevate pacman -U --noconfirm "${BACKEND_FLAGS[@]}" "$pkgfile"
 }
 
 # Stage helpers installed by this run, so a later failure can undo them.

@@ -217,7 +217,8 @@ mark_src_dependencies() {
   done <<< "$SRC_LIST"
   [ "${#auto[@]}" -gt 0 ] || return 0
   log_info_t msg.marking_source_packages_as_dependencies "${auto[*]}"
-  elevate xbps-pkgdb -m auto "${auto[@]}" \
+  pnix_ui_run_plain --title "$(pnix_msg msg.marking_source_packages_as_dependencies "${auto[*]}")" \
+    -- elevate xbps-pkgdb -m auto "${auto[@]}" \
     || log_warn_t msg.cannot_mark_source_packages_as_dependencies "${auto[*]}"
 }
 
@@ -253,7 +254,8 @@ xbps_update_requested() {
 
 update_installed() {
   log_info_t msg.updating_installed_packages
-  elevate xbps-install -Suy "${UPDATE_REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}"
+  pnix_ui_run_plain --title "$(pnix_msg msg.updating_installed_packages)" \
+    -- elevate xbps-install -Suy "${UPDATE_REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}"
   log_info_t msg.installed_packages_updated
 }
 
@@ -399,7 +401,8 @@ build_and_install() {
     xbps-rindex -a ./*.xbps
   )
   log_info_t msg.installing_via_xbps_install "$pkg"
-  elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
+    -- elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
 }
 
 # Stage helpers installed by this run, so a later failure can undo them.

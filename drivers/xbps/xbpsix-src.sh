@@ -237,9 +237,10 @@ _prepare_pkg() {
 }
 
 _build_pkg() {
-  local pkg="$1" ver="$2"
+  local pkg="$1" ver="$2" title
+  title="$(pnix_msg msg.building_package "$pkg" "${ver}")"
   src_info_t msg.building_package "$pkg" "${ver}"
-  _xbps_src pkg "$pkg" || {
+  pnix_ui_run --title "$title" --op xbps-src --target "$pkg" -- _xbps_src pkg "$pkg" || {
     src_err_t msg.build_failed "$pkg"
     src_err_t msg.tip_check_your_network_connection_or_2 "$SRC_DIR" "$pkg"
     return 1
@@ -283,7 +284,8 @@ _build_one() {
   repo="$(dirname "$pkgfile")"
 
   src_info_t msg.installing_package_from "$pkg" "$repo"
-  elevate xbps-install -y --repository="$repo" "$pkg" || {
+  pnix_ui_run_plain --title "$(pnix_msg msg.installing_package_from "$pkg" "$repo")" \
+    -- elevate xbps-install -y --repository="$repo" "$pkg" || {
     src_err_t msg.installing_failed_xbps_install "$pkg"
     src_err_t msg.tip_check_sudo_doas_permissions_and
     return 1

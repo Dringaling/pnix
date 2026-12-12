@@ -183,9 +183,11 @@ DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
 }
 
 update_installed() {
+  local title
+  title="$(pnix_msg msg.updating_installed_packages)"
   log_info_t msg.updating_installed_packages
-  elevate apt-get update -y
-  elevate apt-get upgrade -y "${BACKEND_FLAGS[@]}"
+  pnix_ui_run_plain --title "$title" -- elevate apt-get update -y
+  pnix_ui_run_plain --title "$title" -- elevate apt-get upgrade -y "${BACKEND_FLAGS[@]}"
   log_info_t msg.installed_packages_updated
 }
 
@@ -319,7 +321,8 @@ build_and_install() {
     apt_args+=(--reinstall)
   fi
   log_info_t msg.installing_via_apt_get "$pkg"
-  elevate apt-get "${apt_args[@]}" "${BACKEND_FLAGS[@]}" "$deb"
+  pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
+    -- elevate apt-get "${apt_args[@]}" "${BACKEND_FLAGS[@]}" "$deb"
 }
 
 # Stage helpers installed by this run, so a later failure can undo them.
@@ -347,9 +350,11 @@ rollback_installed_stages() {
 # ------------------------------------------------------------------------------
 ensure_equivs() {
   if ! command -v equivs-build > /dev/null 2>&1; then
+    local title
+    title="$(pnix_msg msg.equivs_build_not_found_installing_equivs)"
     log_info_t msg.equivs_build_not_found_installing_equivs
-    elevate apt-get update -y
-    elevate apt-get install -y equivs
+    pnix_ui_run_plain --title "$title" -- elevate apt-get update -y
+    pnix_ui_run_plain --title "$title" -- elevate apt-get install -y equivs
   fi
 }
 
