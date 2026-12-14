@@ -5,313 +5,240 @@
 
 # pnix — A Poor Man's Nix
 
-**Biến việc cài phần mềm trên Linux dễ như ăn bánh — ngay trên chính distro bạn đang dùng.**
-*Văn bản thuần. Minh bạch. Không ẩn giấu trong hộp đen.*
-
-Đã bao nhiêu lần bạn tự hỏi: *Tại sao chỉ để cài một phần mềm trên Linux lại mất công đến vậy?*
-
-Bạn gõ hàng chục dòng lệnh, kéo theo cả tá gói phụ thuộc, để rồi một năm sau nhìn lại và không tài nào nhớ nổi mình đã cài chúng vì lý do gì — thứ nào còn dùng, thứ nào là rác. Càng éo le hơn khi bạn rủ người thân dùng Linux thay cho Windows bởi vì *"Linux dùng ngon lắm!"* Lúc đó, bạn chỉ có đúng hai lựa chọn: một là ngồi **gõ lại toàn bộ** đống lệnh kia trên máy họ; hai là tìm cách **"thao túng tâm lý"** họ rằng việc thiếu một bộ cài đặt bấm *Next – Next* như Windows là chân lý, rằng *"hạnh phúc nằm ở trải nghiệm vọc vạch"*, blah blah...
-
-Bạn đi tìm lời giải. **Nix** hay **GNU Guix** đẹp như một hệ tư tưởng triết học, nhưng đường cong học tập cũng "triết học" không kém. **Flatpak** hay **Snap** thì tiện thật, nhưng lại đẻ ra một rổ vấn đề mới về dung lượng, tương thích, tích hợp và phân mảnh.
-
-Khoan đã — **tại sao không tận dụng chính trình quản lý gói mà bản Linux của mình đã có sẵn?** Và quan trọng hơn: **bạn chỉ cần làm cho mọi thứ chạy ngon đúng một lần.**
-
-**Làm một lần, mọi người cùng hưởng.** Một khi bạn đã mất công tìm tòi, cấu hình để một bộ công cụ chạy trơn tru trên máy mình, tại sao người thân, bạn bè — hay bất kỳ ai dùng chung distro — lại phải lặp lại y hệt nỗi khổ đó? Có thể chính bạn cũng đang giữ trong tay hàng chục "bộ cài" ngon lành nằm rải rác trong file ghi chú hay các đoạn script cá nhân, chỉ là chưa có một phương tiện đủ gọn gàng để đóng gói và chia sẻ với mọi người mà thôi.
-
-**Đó là lý do `pnix` ra đời.**
-
-`pnix` (*A Poor Man's Nix*) không bắt bạn học một ngôn ngữ mới, không phải trình quản lý gói thay thế, cũng chẳng phải lớp container cồng kềnh. Nó đơn giản là một **bộ wrapper CLI thuần Bash** đứng ngay phía trên trình quản lý gói gốc của distro (`xbps`, `apt`, `pacman`).
-
-Bạn chỉ cần ghi lại những gì mình muốn vào một file văn bản thuần (`.conf`). Từ giây phút đó, file này trở thành một bộ cài đặt hoàn chỉnh — sẵn sàng chạy trên máy của bạn, cài giúp máy người thân chỉ bằng một lệnh, hoặc chia sẻ cho cả cộng đồng cùng dùng. Mọi thứ được cài bằng chính công cụ gốc của hệ thống, và khi không cần nữa, bạn gỡ sạch toàn bộ chỉ trong một nốt nhạc mà không để lại rác.
-
-> **Trạng thái hiện tại:** `pnix` hiện mới được kiểm tra ổn định trên **Void Linux (`xbps`)**; hỗ trợ cho **`apt`** và tiếp theo là **`pacman`** sẽ sớm được hoàn thiện trong thời gian ngắn tới.
-
-- **Làm một lần, dùng cho mọi người:** Biến kinh nghiệm cài đặt của bạn thành các profile văn bản thuần dễ đọc, dễ gửi, dễ tái sử dụng.
-- **Thuần Bash, dùng đồ có sẵn:** Không daemon chạy ngầm, không biên dịch rườm rà — tận dụng 100% trình quản lý gói sẵn có của distro.
-- **Minh bạch tuyệt đối:** Mọi thứ nằm rõ trên văn bản. Bạn luôn biết chính xác hệ thống đang cài gì và gỡ gì — không bao giờ là một "hộp đen".
+**Đóng gói kinh nghiệm của người am hiểu thành bộ cài dễ như ăn bánh — ngay trên chính distro bạn đang dùng.**
+*Văn bản thuần. Minh bạch. Không đánh đổi sự tiện lợi bằng trói buộc vào một hệ sinh thái.*
 
 ---
 
-## Một profile trông như thế nào?
+## Chiếc lồng giam giữ Linux đến với người dùng phổ thông
 
-Chỉ đơn giản là một file `.conf` văn bản thuần (kèm file `-hooks.sh` tùy chọn khi cần bước thiết lập sau cài đặt):
+Đã bao nhiêu lần bạn tự hỏi: *Tại sao việc cài đủ phần mềm để làm việc trên Linux lại mất công đến vậy?*
+
+Bạn gõ hàng chục dòng lệnh, kéo theo cả tá gói phụ thuộc và tinh chỉnh, để rồi một vài năm sau nhìn lại và không tài nào nhớ nổi mình đã cài chúng vì lý do gì — thứ nào còn dùng, thứ nào là rác.
+
+Càng éo le hơn khi bạn muốn cài Linux cho người thân — vợ, chồng, bố mẹ hay một người bạn — vì thực sự muốn họ có một chiếc máy sạch sẽ, nhẹ nhàng và không bị làm phiền. Ngay lập tức bạn rơi vào thế kẹt kinh điển:
+
+- Dù chọn các **distro "dễ dùng" cho người mới** hay các **distro tối giản, sạch sẽ và ổn định** như Void hay Arch thì với *bạn* rất đơn giản — nhưng người thân không thể tự mở terminal gõ hàng chục dòng lệnh mỗi khi cần cài hay sửa một phần mềm.
+
+Cuối cùng bạn chỉ còn hai lựa chọn dở tệ: hoặc tự biến mình thành **"IT trực chiến" suốt đời** ngồi gõ lại toàn bộ đống lệnh kia trên máy họ; hoặc tìm cách **"thao túng tâm lý"** họ rằng việc thiếu một bộ cài đặt bấm *Next – Next* là chân lý, rằng *"hạnh phúc nằm ở trải nghiệm vọc vạch"*, blah blah...
+
+---
+
+## Sự đánh đổi và cái tên *Poor Man's Nix*
+
+Độ phức tạp trong máy tính chưa bao giờ tự biến mất; mọi công cụ đều chỉ là một sự đánh đổi.
+
+- Với sức mạnh của AI, nhiều người theo đuổi giấc mơ về một hệ điều hành mới hoàn hảo hơn. Nghe qua rất đẹp về mặt ý tưởng, nhưng thực tế luôn phũ phàng: *bạn có thể chế ra một chiếc xe mới, nhưng kiếm đâu người làm phụ tùng và sửa chữa, bảo dưỡng xe cho bạn?*
+
+### Vậy quay lại với Linux, ta có gì?
+
+- **Flatpak** hay **Snap** giải quyết bài toán tiện lợi, nhưng đánh đổi bằng dung lượng phình to, phân mảnh và hàng loạt rào cản tích hợp với hệ thống gốc.
+- **Nix** hay **GNU Guix** đẹp như một hệ tư tưởng triết học — và đường cong học tập cũng "khó nhằn" không kém. Bạn phải học ngôn ngữ mới, và xử lý hàng tá vấn đề tương thích như trên.
+
+**`pnix` (*A Poor Man's Nix*)** ra đời từ chính trải nghiệm vừa yêu vừa sợ đó với Nix. Lấy cảm hứng từ nix nhưng chọn một sự đánh đổi thực dụng hơn: **chấp nhận lùi một bước ở khả năng tái lập tuyệt đối, để giữ lại 100% sự dễ dùng, gọn nhẹ từ trình quản lý gói của chính distro bạn đang dùng (`xbps`, `apt`, `pacman`).**
+
+Bạn nhận được **khả năng tái lập thực dụng** — đúng bộ phần mềm, đúng kho gói, đúng tinh chỉnh hậu cài đặt — trong khi thừa hưởng trọn vẹn hàng chục nghìn gói phần mềm, bản vá bảo mật và độ tương thích phần cứng có sẵn của distro.
+
+---
+
+## *Khả năng tái lập thực dụng* của `pnix` là cái chi chi?
+
+Hãy tưởng tượng một cách làm khác:
+
+Bạn hoặc một Pro user nào đó xử lý toàn bộ phần khó **đúng một lần** trên máy của mình — chọn đúng gói phần mềm, thêm repo cần thiết, tự động hóa các bước cấu hình sau cài đặt vào một profile văn bản thuần.
+
+Và từ giây phút đó, **không cần SSH, không cần TeamViewer, cũng không cần ngồi gõ lại bất cứ dòng lệnh nào**. Bất cứ ai cũng chỉ cần làm việc đơn giản:
+
+> *"Mở terminal lên, gõ `pnix-flow`, cập nhật rồi chọn cài đặt lại đúng profile là xong."*
+
+---
+
+## Một dự án nhỏ — và bí mật thực sự giúp nó trở nên dễ dùng
+
+> Phần lõi `pnix` cố tình giữ cho thật đơn giản — toàn bộ sức mạnh và giá trị nằm ở kho profile.
+
+Trên thực tế, `pnix` không có phép thuật gì cả. `pnix` chọn để phần lõi đơn giản đến mức nhàm chán: đủ gọn để đọc hiểu trong một buổi, đủ chắc để không làm hỏng máy. Công cụ chỉ là cái khung kết nối ai cũng làm được; thứ người dùng thực sự cần là phần mềm cài xong dùng được ngay. Vì vậy, phần lõi sẽ luôn bị ghìm ở mức tối giản, để gần như toàn bộ công sức được dồn vào việc nuôi dưỡng kho `pnix-profiles`.
+
+Thứ khiến `pnix` trở nên đơn giản với người dùng phổ thông là **sự bất đối xứng độ phức tạp** — **những người dùng có tâm đóng gói kinh nghiệm sử dụng rồi san sẻ lại.**
+
+- Bạn rành Void Linux, bạn đóng gói profile cho Void.
+- Một power user khác rành Linux Mint, Debian, Arch hay CachyOS sẽ tạo bộ cài chuẩn xác cho distro của họ.
+
+Không ai phải từ bỏ distro mình yêu thích, và không ai phải gánh cả hệ sinh thái một mình. *Mỗi người am hiểu đi trước một bước, để những người họ quan tâm chỉ cần đi theo bằng phím mũi tên và **Enter***.
+
+---
+
+### Từ một bản Void Linux fresh đến môi trường làm việc hoàn chỉnh
+
+`pnix` không chỉ dùng để gom vài cái tên packages. Với sự hỗ trợ của hooks (các đoạn mã tự động thực thi trước/trong/sau cài đặt) nó có thể cấu hình, fix lỗi, hoặc thêm các script tiện lợi mà khả năng cao bạn sẽ cần.
+
+Từ một hệ điều hành tối giản chỉ vỏn vẹn khoảng 40 gói được cài sẵn thủ công (như Void Linux), các profile có sẵn trong [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) đã bao phủ được phần lớn nhu cầu thực tế:
+
+- **Làm việc & sử dụng hằng ngày:** Bộ gõ tiếng Việt (`fcitx5-ngosen/lotus`), trình duyệt `brave`, bộ văn phòng `wps-office-src` (kèm tự vá `libfreetype`, bổ sung font thiếu, sửa MIME và fix Wayland), `onlyoffice`, và các gói fonts (`vietnamese-fonts`, `base-fonts`).
+- **Công cụ hệ thống & các desktop:** `sys-utilities` (tìm mirror server tối ưu nhất `pnix-mirror-check`, tối ưu dung lượng RAM và giảm hao mòn ssd bằng nén swap `pnix-zramen-config`, `pnix-sysinfo`), cài Desktop Environment (`kde`, `gnome`, `xfce`, `cinnamon`), và các tiện ích desktop nhỏ (`copy-image-to-clipboard`, `recent-folders`).
+- **Điều khiển máy từ xa & coding Agent:** `tmux` (menu phiên SSH tương tác + trợ lý đăng nhập Tailscale), `syncthing`, `dev-tools`, và các AI coding agent (`opencode`, `nixgoose`).
+- **Chuyển dữ liệu giữa các thiết bị**: `syncthing`, `droppy`, `samba`.
+
+Và vì mỗi profile kết hợp khai báo gói với đầy đủ hooks hỗ trợ, power user hoàn toàn có thể mở rộng cùng một cơ chế đó xa hơn nữa — từ việc đóng gói các dịch vụ tự host cục bộ (như SearXNG) cho tới tự động hóa cầu nối chạy ứng dụng Windows không ma sát (như WinApps với bộ cài/ISO hợp pháp do chính người dùng cung cấp) — tất cả gọn lại thành vài phím mũi tên và **Enter** cho người sử dụng cuối.
+
+---
+
+## Một profile thật trông như thế nào?
+
+Mỗi profile chỉ là một thư mục văn bản thuần gồm file khai báo `.conf` và file `-hooks.sh` tùy chọn. Dưới đây là trích đoạn từ profile thật [`fcitx5-lotus`](https://github.com/Dringaling/pnix-profiles/tree/main/cached_profiles/void/fcitx5-lotus):
 
 ```bash
-# my-tools/my-tools.conf
-NAME="my-tools"
+# cached_profiles/void/fcitx5-lotus/fcitx5-lotus.conf
+NAME="fcitx5-lotus"
 VERSION="1.0_1"
-DESC="Các tiện ích terminal dùng hằng ngày"
+DESC="Fcitx5 Vietnamese Lotus input method (GTK/Qt integration)"
+REPOS="https://repo.osowoso.org/x86_64"
 DEPS="
-  ripgrep
-  fd
-  jq
-  tmux
+  fcitx5-lotus
+  fcitx5-lotus-settings
+  fcitx5-configtool
+  fcitx5-qt5
+  fcitx5-qt6
+  fcitx5-gtk+2
+  fcitx5-gtk+3
+  fcitx5-gtk4
 "
-TAGS="cli utils pnix"
+TAGS="pnix input vietnamese fcitx5 ime desktop"
 ```
 
-Chạy `pnix-install my-tools` — `pnix` sẽ đóng gói thành metapackage gốc của distro và cài trọn bộ; khi không cần nữa chỉ việc `pnix-remove my-tools` rồi `pnix-gc`.
+```bash
+# cached_profiles/void/fcitx5-lotus/fcitx5-lotus-hooks.sh (trích đoạn)
+post_install() {
+  sudo modprobe uinput
+  echo "uinput" | sudo tee /etc/modules-load.d/uinput-fcitx5-lotus.conf > /dev/null
+  # Bật service runit cho user và thêm biến môi trường GTK/Qt/XMODIFIERS một lần
+}
 
-## Cách hoạt động & điểm nổi bật
+post_remove() {
+  # Dọn file nạp module uinput, service runit và khóa RSA của kho bên thứ ba
+}
+```
 
-- **Profile văn bản thuần, dễ đọc và dễ chia sẻ:** Gom danh sách gói, kho bên thứ ba (`REPOS`), gói tiền điều kiện (`PRE_DEPS`), build từ nguồn (`SRC_DEPS`) và script sau cài đặt gọn trong một thư mục gồm cặp file `<name>.conf` và `<name>-hooks.sh`.
-- **Trình quản lý gói gốc nắm quyền kiểm soát:** Mỗi profile được đóng thành metapackage thật (`pnix-<token>-<NAME>`). Khi gỡ bằng `pnix-remove` **không bao giờ** xóa đệ quy gói phụ thuộc; việc dọn *gói mồ côi không dùng đến* chỉ chạy tường minh qua `pnix-gc`.
-- **An toàn mặc định:** Mọi xác nhận đều dùng `[y/N]` mặc định **Không**, trạng thái đã cài được sao lưu một bản snapshot với mã hash kiểm tra (`pnix-recover` phục hồi khi thiếu/hỏng), còn kho profile upstream luôn chỉ đọc (mọi tùy biến nằm trong `local/`).
-- **Tương tác mượt mà nhưng vẫn chạy script chuẩn:** Tích hợp sẵn `fzf` (tìm kiếm + preview) và `gum` (menu, xác nhận, hiển thị hướng dẫn markdown) khi có TTY, và tự hạ về chế độ văn bản thuần khi chạy tự động (`PNIX_NO_PROMPT=1`, `-y`, `--plain`).
-- **Đa ngôn ngữ ngay từ đầu:** Hệ thống `lang/<lang>/{log,help}` tập trung (đầy đủ tiếng Anh & tiếng Việt), chèn chú thích tiếng Việt tự động cho template profile, và tùy chọn cài sẵn bộ font terminal (JetBrainsMonoNL Nerd Font Mono + Noto Sans Mono & CJK) giúp hiển thị tiếng Việt, Unicode/CJK rõ nét.
+`pnix` đóng gói profile văn bản thuần này thành một **metapackage gốc** (`pnix-<token>-<NAME>`) do chính trình quản lý gói của distro quản lý — không daemon chạy ngầm, không kho gói độc quyền, không container. Nếu một ngày bạn gỡ bỏ `pnix`, toàn bộ phần mềm đã cài vẫn hoạt động hoàn toàn bình thường.
+
+---
 
 ## Distro được hỗ trợ
 
-| Distro (`PNIX_DISTRO`) | Backend (`PNIX_BACKEND`) | Trạng thái |
+| Distro (`PNIX_DISTRO`) | Trình quản lý gói gốc (`PNIX_BACKEND`) | Trạng thái |
 | --- | --- | --- |
-| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | Chính — kiểm thử end-to-end đầy đủ |
-| Debian, Ubuntu, Mint, antiX | `apt` (`equivs-build`) | Đã có driver ngang tính năng (mới qua kiểm thử giả lập / mock) |
-| Arch Linux, Artix | `pacman` (`makepkg`) | Đã có driver ngang tính năng (mới qua kiểm thử giả lập / mock) |
+| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | **Ổn định** — đang kiểm thử |
+| Debian, Ubuntu, Linux Mint, antiX | `apt` (`equivs-build`) | Đã có driver (đang hoàn thiện) |
+| Arch Linux, Artix, CachyOS, EndeavourOS | `pacman` (`makepkg`) | Đã có driver (đang hoàn thiện) |
 
 ---
 
-## Cài đặt nhanh (lệnh 1 dòng)
+## Bắt đầu trong 2 bước
 
-Cài `pnix` và `pnix-profiles` vào không gian người dùng (`~/.local/share/pnix` và `~/.local/bin`, không cần `sudo` hay `git clone`):
+### Bước 1: Cài đặt (1 dòng lệnh)
+
+Mở terminal và chạy lệnh sau (cài gọn trong `~/.local/share/pnix` và `~/.local/bin`, không đụng vào thư mục hệ thống):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Chạy `pnix-update` bất cứ lúc nào để cập nhật bản tarball — dữ liệu người dùng (`~/.config/pnix/local/`, `~/.config/pnix/config`, `~/.local/state/pnix/`) nằm tách biệt hoàn toàn theo chuẩn XDG nên không bao giờ bị ảnh hưởng khi nâng cấp. Xem thêm các cờ `--version`, `--local-dir`, `--lang`, `--no-prompt` tại [`pnix-installer`](https://github.com/Dringaling/pnix-installer).
+Chạy `pnix-update` bất cứ lúc nào để nâng cấp (profile cá nhân, cấu hình và snapshot nằm riêng trong thư mục XDG nên không bao giờ bị ghi đè). Cần tải file nén offline, kiểm tra `SHA-256`, cài từ `git` hay xem bố cục XDG? Xem [Cài đặt chi tiết & Cấu trúc thư mục](docs/getting-started.vi.md).
+
+### Bước 2: Sử dụng (chỉ cần đọc và bấm Enter)
+
+Để sử dụng hằng ngày, **bạn không cần nhớ bất kỳ cờ (flag) lệnh nào**. Chỉ cần nhớ đúng **2 lệnh**:
+
+1. **Tìm kiếm và cài đặt phần mềm:**
+   ```sh
+   pnix-flow
+   ```
+   Tìm profile hoặc gói phần mềm, đọc phần xem trước, chọn bằng phím mũi tên và bấm **Enter** — `pnix-flow` sẽ dẫn bạn qua từng bước cho đến khi cài xong trọn bộ.
+
+2. **Xem, cập nhật, cài lại hoặc gỡ sạch những gì đã cài:**
+   ```sh
+   pnix-list
+   ```
+   Duyệt profile cục bộ và gói đã cài kèm khung xem trước trực tiếp, rồi chọn thao tác (`Cài`, `Cập nhật`, `Cài lại`, `Sửa`, `Gỡ`, `Archive`) ngay trên menu.
+
+*(Mẹo: Gõ `pnix` bất cứ lúc nào để mở lại nhanh trang hướng dẫn này ngay trên terminal.)*
 
 <details>
-<summary><strong>Cài đặt thủ công (tải file nén từ Releases — không cần <code>curl</code> hay <code>git</code>)</strong></summary>
-
-Tải file nén và file `.sha256` tương ứng từ trang [GitHub Releases](https://github.com/Dringaling/pnix/releases) (thay `0.1.0` và `x86_64` theo phiên bản và kiến trúc CPU của bạn).
-
-### Cách A: Tải 1 file gộp trọn bộ (khuyên dùng)
-
-Tải `pnix-0.1.0-x86_64.tar.gz` và `pnix-0.1.0-x86_64.tar.gz.sha256`.
-
-> **Bố cục XDG theo từng người dùng:** `pnix` cài thuần user-space tại `~/.local/share/pnix/{cores,pnix-profiles}` (lệnh symlink tại `~/.local/bin`), còn cấu hình cá nhân (`~/.config/pnix/config`), profile local (`~/.config/pnix/local/`), state/snapshot (`~/.local/state/pnix/`) và cache (`~/.cache/pnix/`) đều nằm riêng trong thư mục XDG của bạn.
-
-```sh
-# 1. Kiểm tra mã băm SHA-256
-sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
-
-# 2. Tạo thư mục và giải nén (bên trong có sẵn cores/, pnix-profiles/, install.sh, uninstall.sh)
-mkdir -p ~/.local/share/pnix
-tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
-
-# 3. Cấp quyền thực thi và chạy trình cài đặt (chọn vị trí local/, ngôn ngữ, editor và bộ font đi kèm)
-chmod +x ~/.local/share/pnix/install.sh
-~/.local/share/pnix/install.sh
-```
-
-### Cách B: Tải 2 file tách rời (`pnix-cores` + `pnix-profiles`)
-
-Nếu bạn tải riêng 2 file `pnix-cores-0.1.0-x86_64.tar.gz` và `pnix-profiles-0.1.0.tar.gz`, hãy giải nén chúng **ngang hàng** trong `~/.local/share/pnix/`:
-
-```sh
-# 1. Kiểm tra mã băm SHA-256
-sha256sum -c pnix-cores-0.1.0-x86_64.tar.gz.sha256
-sha256sum -c pnix-profiles-0.1.0.tar.gz.sha256
-
-# 2. Tạo 2 thư mục ngang hàng và giải nén từng file vào đúng thư mục
-mkdir -p ~/.local/share/pnix/cores ~/.local/share/pnix/pnix-profiles
-tar -xzf pnix-cores-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix/cores
-tar -xzf pnix-profiles-0.1.0.tar.gz --strip-components=1 -C ~/.local/share/pnix/pnix-profiles
-
-# 3. Cấp quyền thực thi và chạy trình cài đặt
-chmod +x ~/.local/share/pnix/cores/install.sh
-~/.local/share/pnix/cores/install.sh
-```
-
-> **Lưu ý:** Cả hai cách đều tạo ra cùng cấu trúc `~/.local/share/pnix/{cores,pnix-profiles}` nên sau này bạn vẫn dùng `pnix-update` bình thường. Nếu đặt `pnix-profiles` ở thư mục khác, `install.sh` sẽ tự hỏi đường dẫn để gắn symlink vào `cores/pnix-profiles` (hoặc bạn đặt biến môi trường `PNIX_PROFILES_ROOT`).
-
-</details>
-
-<details>
-<summary><strong>Cài đặt từ mã nguồn (git clone)</strong></summary>
-
-Clone hai repo `pnix` (`pnix-cores`) và [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) đặt cạnh nhau, rồi chạy trong thư mục `pnix`:
-
-```sh
-make install            # hỏi chọn Copy (~/.local/share/pnix, mặc định) hay Symlink (--link cho dev / git pull)
-make configure          # chọn lại ngôn ngữ hiển thị (en/vi) và trình soạn thảo mặc định (~/.config/pnix/config)
-make uninstall          # gỡ an toàn kèm hướng dẫn (kiểm tra gói/snapshot; mặc định giữ font, config & state; hỗ trợ --remove-fonts / --purge-data)
-```
-
-Các cờ chạy tự động: `./install.sh --copy` (mặc định, giữ quyền ghi bình thường để người dùng có thể tự sửa code), `./install.sh --link` (gắn symlink `~/.local/share/pnix/{cores,pnix-profiles}` về repo đang làm việc, giữ `pnix-update` chế độ git) và `--local-dir <DIR>` (gắn symlink `~/.config/pnix/local` tới thư mục tùy chọn). Trong quá trình cài, `pnix` kiểm tra `vendor/SHA256SUMS`, giải nén tài liệu vendor và hỏi cài bộ font terminal đi kèm (JetBrainsMonoNL Nerd Font Mono + Noto Sans, OFL-1.1) vào `~/.local/share/fonts/pnix`.
-
-</details>
-
----
-
-## Bắt đầu nhanh
-
-```sh
-# 0. Xem lại hướng dẫn này ngay trên terminal (tự theo ngôn ngữ PNIX_LANG)
-pnix
-
-# 1. Mở phiên tương tác có hướng dẫn (tìm gói -> nháp -> tạo profile -> cài một lượt)
-pnix-flow
-
-# 2. Hoặc duyệt danh sách profile tương tác (fzf + preview -> Cài / Sửa / Gỡ / Lưu trữ)
-pnix-list
-
-# 3. Tạo và sửa profile riêng (hỏi chọn Full / Minimal trên TTY; hoặc --full / --min)
-pnix-init my-tools
-pnix-edit my-tools
-
-# 4. Cài trực tiếp một hoặc nhiều profile cùng lúc
-pnix-install my-tools archive
-
-# 5. Gỡ profile an toàn (không xóa đệ quy) và dọn gói mồ côi chủ động
-pnix-remove my-tools
-pnix-gc
-```
-
----
-
-## Danh mục lệnh
-
-Mặc dù `pnix` có **20 lệnh**, nhưng **99% thời gian bạn chỉ cần 3 lệnh chính dưới đây** — mỗi lệnh đủ chạy trọn một chu trình tương tác và tự gọi các lệnh còn lại khi cần. Chạy `<lệnh> -h` để xem chi tiết tùy chọn.
-
-### Các lệnh chính (ưu tiên dùng trước)
-| Lệnh | Phạm vi | Chức năng |
-| --- | --- | --- |
-| `pnix` | Đọc hướng dẫn tại chỗ | Hiển thị tài liệu README này ngay trong terminal theo ngôn ngữ đã cài (`PNIX_LANG`, tự rơi về `README.md`; hỗ trợ `--lang`, `--plain`). |
-| `pnix-flow` | Tìm kiếm, tạo mới & cài hàng loạt | Phiên tương tác trọn gói: tìm nhiều lần, gom gói nháp, tạo/cập nhật profile và cài đặt một lần. |
-| `pnix-list` | Profile đã có trên máy & gói đã cài | Trình duyệt thống nhất cho profile có sẵn trên máy và gói đã cài (`SOURCE STATUS REGISTERED NAME TOKEN VERSION` trên TTY kèm preview 3 phần, cuộn `Ctrl+U/D` / `Alt+↑↓`, menu ngữ cảnh `Cài`/`Cập nhật`/`Cài lại (--force)`/`Sửa`/`Khôi phục`/`Gỡ`/`Archive`/`gc-token`; hỗ trợ `--installed`, `--all-tokens`, `--pkg-names`). |
-
-### Nhóm lệnh thực thi chính
-Các lệnh trực tiếp khi bạn muốn chạy riêng từng bước hoặc gọi trong script:
+<summary><strong>Dành cho Power User: Nhóm lệnh thực thi cốt lõi</strong> (xem đủ 20 lệnh &amp; cờ tại <a href="docs/cli-reference.vi.md">docs/cli-reference.vi.md</a>)</summary>
 
 | Lệnh | Chức năng |
 | --- | --- |
-| `pnix-search <từ khóa>` | Tìm trên profile, catalog và kho gói của backend kèm `fzf` preview (`--repo`, `--refresh-index`). |
-| `pnix-install <tên...>` | Kiểm tra, đóng gói và cài một hoặc nhiều profile (`-a/--all`, `-u/--update`, `-f/--force`, `--overwrite`, `--no-hooks`). |
-| `pnix-remove <tên...>` | Gỡ metapackage của một hoặc nhiều profile mà không xóa đệ quy phụ thuộc (`-f/--force`, `-u` đưa local vào `unused/`, `--gc`). |
-| `pnix-gc` | Dọn symlink hỏng, metapackage mồ côi, snapshot lỗi thời (`--prune`), `local/unused/` và gói mồ côi của backend (`--force` chỉ dọn token cũ cùng UID, `--token <HEX>` dọn đích danh). |
-| `pnix-recover <tên>` | Dựng lại snapshot đã cài bị thiếu hoặc hỏng (`--all`, `--dry-run`, `--yes`). |
-| `pnix-init [tên]` | Khởi tạo workspace và tạo profile mới từ template (`--full`, `--min`, `-t`, `-d`, `-v` quét Python venv). |
-| `pnix-edit [tên]` | Chọn (trên TTY), fork (nếu là upstream) và sửa `<tên>.conf` / `<tên>-hooks.sh` kèm kiểm tra cú pháp (`bash -n`) và hỏi cài ngay. |
-| `pnix-why <gói>` | Truy vết gói thuộc profile nào đang bật (và báo rõ nếu đang được giữ bởi user/token pnix khác qua `.meta`). |
+| `pnix-install <tên...>` | Kiểm tra, đóng gói và cài một hoặc nhiều profile (`-u` cập nhật, `-f` cài lại, `--no-hooks`). |
+| `pnix-remove <tên...>` | Gỡ metapackage của profile mà không xóa đệ quy phụ thuộc (`--gc` để dọn rác ngay sau đó). |
+| `pnix-gc` | Dọn symlink hỏng, snapshot lỗi thời (`--prune`) và các gói mồ côi không còn dùng tới. |
+| `pnix-init [tên]` | Khởi tạo profile mới từ template chuẩn của distro (`--full` / `--min`). |
+| `pnix-edit [tên]` | Chọn, fork (nếu là upstream) và sửa `<tên>.conf` / `<tên>-hooks.sh` kèm kiểm tra cú pháp. |
 
-<details>
-<summary><strong>Các lệnh hỗ trợ &amp; thao tác lẻ (6 lệnh)</strong> — viết script chỉnh sửa profile, gợi ý gói hoặc quản lý giỏ hàng (xem thêm <a href="docs/user-guide.vi.md">user-guide.vi.md</a>)</summary>
-
-### Các lệnh hỗ trợ & thao tác lẻ
-| Lệnh | Chức năng |
-| --- | --- |
-| `pnix-add-profile` | Lệnh rút gọn để thêm gói vào profile hiện có (gọi `pnix-update-profile` ở chế độ merge). |
-| `pnix-create-profile` | Tạo profile trực tiếp từ danh sách gói hoặc file (`--full`, `--min`, `--packages`, `--from-file`). |
-| `pnix-update-profile` | Gộp hoặc thay thế (`--replace`) danh sách gói trong `DEPS` (tự tạo bản sao lưu `.bak`). |
-| `pnix-select` | Duyệt gói từ catalog, profile hoặc gói đã cài để dựng thành profile. |
-| `pnix-recommend [tên]` | Gợi ý profile và gói liên quan từ `catalog/recommend.tsv` kết hợp độ tương đồng tag (mở picker trên TTY nếu bỏ trống tên). |
-| `pnix-cart` | Xem, dọn, xóa hoặc đặt lại giỏ profile đã lưu của `pnix-flow`. |
+Ngoài ra còn có: `pnix-update`, `pnix-profile-sync` (đồng bộ 3 chiều), `pnix-contribute` (đóng góp profile lên upstream), `pnix-recover`, và `pnix-why`. Chạy `<lệnh> -h` hoặc xem [Danh mục đầy đủ 20 lệnh CLI & Scripting](docs/cli-reference.vi.md).
 
 </details>
-
-### Cập nhật, đồng bộ & đóng góp
-| Lệnh | Chức năng |
-| --- | --- |
-| `pnix-update` | Cập nhật `pnix-cores` và `pnix-profiles` (Git fast-forward hoặc tarball release có rollback) và mở `pnix-profile-sync` khi có thay đổi upstream. |
-| `pnix-profile-sync` | So sánh 3 chiều giữa bản fork local và upstream theo chế độ tương tác hoặc qua `--check`, `--diff`, `--take-upstream` (có sao lưu tự động). |
-| `pnix-contribute` | Kiểm tra hợp lệ và gửi profile local đóng góp lên upstream qua trình hướng dẫn 5 bước trên TTY hoặc CLI thuần. |
 
 ---
 
 ## Câu hỏi thường gặp (FAQ)
 
 <details>
-<summary><strong>1. Tại sao pnix chạy thuần terminal mà không làm giao diện đồ họa (GUI)?</strong></summary>
+<summary><strong>1. Tại sao pnix dùng menu terminal tương tác mà không làm giao diện đồ họa (GUI)?</strong></summary>
 
-Trên Linux, *"mọi con đường đều dẫn về Rome"* — sớm muộn gì bạn cũng sẽ phải mở terminal để cài đặt, sửa lỗi hoặc dán vài dòng lệnh tìm được trên mạng. Chạy vài lệnh gọn gàng luôn là cách nhanh, ổn định và ít phát sinh lỗi nhất.
-
-Thay vì cố giấu terminal sau một lớp GUI cồng kềnh (dễ vỡ giao diện giữa GTK/Qt/Wayland và gánh thêm cả tá thư viện), `pnix` chọn làm cho **chính terminal trở nên dễ dùng hơn**:
-- Có sẵn menu tương tác (`fzf`, `gum`) để tìm kiếm, xem trước và chọn bằng phím mũi tên — gần như trải nghiệm *Next – Next* nhưng siêu nhẹ.
-- Hoạt động đồng nhất trên mọi môi trường (từ desktop đầy đủ, máy cấu hình yếu cho đến cài giúp máy người thân từ xa qua SSH).
-- Gọn nhẹ để viết, dễ thêm tính năng mới, dễ kiểm thử và triển khai nhanh.
+Trên Linux, sớm muộn gì bạn cũng sẽ mở terminal để cài đặt hoặc sửa lỗi. Thay vì cố giấu terminal sau một lớp GUI cồng kềnh (dễ vỡ giao diện giữa GTK/Qt/Wayland và kéo theo nhiều thư viện phụ), `pnix` tập trung làm cho **chính terminal trở nên dễ dùng**: menu phím mũi tên kèm xem trước trực tiếp, chạy đồng nhất từ desktop đầy đủ, máy cấu hình yếu đến phiên SSH từ xa. Nhờ giấy phép **MPL-2.0**, các bên thứ ba cũng hoàn toàn tự do xây dựng lớp GUI riêng trên nền `pnix` nếu muốn.
 
 </details>
 
 <details>
-<summary><strong>2. Tại sao bản đầu tiên (v0.1.0) lại hỗ trợ Void Linux trước mà không phải Ubuntu hay Arch?</strong></summary>
+<summary><strong>2. Tại sao Void Linux được ưu tiên trước Linux Mint/Ubuntu hay Arch/CachyOS?</strong></summary>
 
-Vì Void Linux (`xbps`) là hệ điều hành tác giả đang sử dụng hằng ngày. Mọi cơ chế cài đặt, gỡ bỏ, snapshot và khôi phục cần được kiểm thử thực chiến trên máy thật trước khi công bố rộng rãi.
-
-Kiến trúc của `pnix` đã tách riêng phần lõi và driver backend; driver cho `apt` (Debian/Ubuntu/Mint/antiX) và `pacman` (Arch/Artix) đã có sẵn ở mức ngang tính năng và đang chờ kiểm thử thực tế để phát hành chính thức.
+Vì Void Linux (`xbps`) là hệ điều hành tác giả dùng hằng ngày, và mọi luồng cài đặt, gỡ bỏ, snapshot hay khôi phục đều được tự kiểm tra và dùng trên máy cá nhân trước khi được coi là ổn định. Phần frontend hoàn toàn trung lập với backend; driver cho `apt` và `pacman` đã có đủ khung tính năng và đang được hoàn thiện để đưa vào kiểm thử cho mốc `v1.0`.
 
 </details>
 
 <details>
-<summary><strong>3. Tại sao lại viết thuần Bash thay vì Python, Go hay Rust?</strong></summary>
+<summary><strong>3. Sự minh bạch của pnix đến từ đâu — và lộ trình kỹ thuật ra sao?</strong></summary>
 
-- **Đồ có sẵn:** Bash có mặt mặc định trên hầu hết máy Linux, không cần cài thêm runtime hay biên dịch lại cho từng bản distro.
-- **Minh bạch tuyệt đối:** Ai biết đọc script cơ bản đều có thể mở file ra xem chính xác `pnix` đang gọi lệnh gì của hệ thống — không ẩn giấu trong file thực thi nhị phân.
-- **Dễ sửa, dễ bảo trì:** Phù hợp đúng vai trò của một lớp wrapper mỏng điều phối các công cụ dòng lệnh sẵn có.
+Sự minh bạch của `pnix` nằm ở ba cam kết bất biến: **profile khai báo bằng văn bản thuần**, **script `-hooks.sh` độc lập dễ đọc**, và **hiển thị rõ câu lệnh gốc của trình quản lý gói** (`--dry-run` / verbose). Kể cả khi phần lõi chuyển sang Go, lõi vẫn rất nhỏ và đơn giản — đi kèm profile `pnix-dev` giúp bạn sửa thẳng mã nguồn Go và biên dịch lại chỉ trong vài giây.
+
+`v1.0` hoàn thiện bằng Bash; `v2.0` chuyển lõi sang Go biên dịch tĩnh cùng định dạng **TOML** (kèm công cụ tự chuyển từ `.conf`, vẫn giữ `-hooks.sh` bằng Bash), rồi đóng băng lõi để dồn toàn lực cho `pnix-profiles` và tối giản trải nghiệm tương tác (`v3.0` TUI thuần Go chỉ là tầm nhìn dài hạn về sau). Xem chi tiết tại [ROADMAP.vi.md](ROADMAP.vi.md).
 
 </details>
 
 <details>
 <summary><strong>4. pnix có thay thế trình quản lý gói gốc hay khóa tôi vào hệ sinh thái của nó không?</strong></summary>
 
-**Không.** `pnix` không tạo kho gói riêng, không chạy daemon ngầm và không dùng container. Mọi phần mềm vẫn do `xbps` / `apt` / `pacman` gốc cài và quản lý thông qua một metapackage thật.
-
-Nếu một ngày bạn không muốn dùng `pnix` nữa và xóa bỏ nó, toàn bộ phần mềm bạn đã cài vẫn hoạt động hoàn toàn bình thường.
+**Không.** `pnix` không chạy daemon ngầm, không tạo kho gói riêng và không dùng container. Mọi phần mềm đều do `xbps`, `apt` hoặc `pacman` gốc cài và quản lý thông qua metapackage chuẩn. Nếu một ngày bạn gỡ bỏ `pnix`, toàn bộ phần mềm đã cài vẫn hoạt động hoàn toàn bình thường.
 
 </details>
 
 <details>
 <summary><strong>5. Gỡ một profile có làm xóa nhầm gói đang được hệ thống hoặc profile khác dùng chung không?</strong></summary>
 
-**Không.** Lệnh `pnix-remove` chỉ gỡ duy nhất metapackage đại diện cho profile đó và **không bao giờ** xóa đệ quy các gói phụ thuộc.
-
-Khi bạn chủ động chạy `pnix-gc`, trình quản lý gói gốc của hệ thống sẽ tự tính toán và chỉ dọn những gói mồ côi thực sự không còn bị bất kỳ profile hay phần mềm nào khác phụ thuộc nữa.
-
+**Không.** Lệnh `pnix-remove` chỉ gỡ duy nhất metapackage đại diện cho profile đó và **không bao giờ** xóa đệ quy các gói phụ thuộc. Các gói mồ côi chỉ được dọn khi bạn chủ động chạy `pnix-gc`, hoặc khi bạn chạy thủ công dọn dẹp bởi chính trình quản lý gói.
 </details>
 
 ---
 
-## Kiến trúc kho mã nguồn
+## Đóng góp cho `pnix`
 
-pnix được phát hành qua 3 repository công khai (đều dùng Git SHA-256):
-
-| Repository | Vai trò |
-| --- | --- |
-| [`pnix`](https://github.com/Dringaling/pnix) *(repo này / `pnix-cores`)* | Lệnh CLI frontend (`bin/`), driver backend (`drivers/`), thư viện dùng chung (`utils/`), đa ngôn ngữ tập trung (`lang/<lang>/{log,help}`), test, tài liệu và tài nguyên `vendor/` ghim SHA-256. |
-| [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) | Dữ liệu profile upstream chỉ đọc (`cached_profiles/`), template đầy đủ/tối giản (`templates/`), chú thích bản địa hóa cho template (`templates/lang/`) và catalog tìm kiếm (`catalog/`). Dữ liệu người dùng nằm ở `local/` (gitignored). |
-| [`pnix-installer`](https://github.com/Dringaling/pnix-installer) | Trình đóng gói tarball phát hành tái lập (`build-release.sh`), gộp changelog (`build-release-notes.sh`), `vendor-lock.tsv` và script cài đặt một dòng (`pnix-install.sh`). |
+Nếu bạn muốn đóng góp cho `pnix`, đừng cố làm phần lõi thông minh hay phức tạp hơn — hãy chia sẻ một profile mà chính bạn đang dùng ổn hằng ngày. Một tính năng mới trong lõi chỉ phục vụ vài người, nhưng một profile gọn gàng giúp hàng trăm người đi sau không phải lặp lại mớ rắc rối bạn từng trải qua.
 
 ---
 
-## Phát triển & kiểm thử
+## Tài liệu & Lộ trình
 
-Chạy từ thư mục gốc repository:
-
-```sh
-make tests                         # chạy toàn bộ (core + mọi driver + mọi distro profile)
-make test-host                     # chạy nhanh cho đúng máy hiện tại (core + driver máy + distro máy)
-make test-cores                    # chỉ chạy bộ test core BATS
-make test-core <nhóm|suite>        # chạy 1 nhóm core (ui, hooks, ...) hoặc 1 suite (recover)
-make test-drivers [backend|all]    # chạy driver máy (mặc định), chỉ định (apt/pacman) hoặc all
-make test-driver <backend>         # chạy riêng 1 driver (xbps, apt, pacman)
-make test-profiles [distro|all]    # kiểm tra & test profile theo distro máy (mặc định) hoặc all
-make test-profile [<distro>/]<tên> # kiểm tra & test riêng 1 profile (vd: tmux hoặc void/tmux)
-make lint                          # shfmt -w ., shellcheck -x, kiểm tra trung lập frontend
-scripts/msg-tool.sh check          # kiểm tra đồng bộ key log EN/VI và cấu trúc thư mục help tập trung
-make check-profiles                # kiểm tra manifest profile và quy tắc văn bản thuần
-tests/cleanup.sh --dry-run         # xác nhận không còn file tạm sót lại
-```
-
-## Tài liệu & nhật ký thay đổi
-
-- [CHANGELOG.md](CHANGELOG.md) — lịch sử phiên bản (`v0.1.0`+)
-- [docs/README.md](docs/README.md) — mục lục tài liệu người dùng
-- [docs/user-guide.vi.md](docs/user-guide.vi.md) | [docs/user-guide.en.md](docs/user-guide.en.md) — hướng dẫn sử dụng chi tiết
-- [docs/hooks-guide.vi.md](docs/hooks-guide.vi.md) | [docs/hooks-guide.en.md](docs/hooks-guide.en.md) — hướng dẫn viết hook & vòng đời thực thi
-- [tests/ENVIRONMENT.md](tests/ENVIRONMENT.md) — các biến môi trường và cờ kiểm thử
+- **[Lộ trình phát triển & Non-Goals](ROADMAP.vi.md)** — Trọng tâm `pnix-profiles`, lộ trình `v1.0` → `v2.0` → `v3.0` & triết lý phần mềm có điểm dừng.
+- **[Kiến trúc kỹ thuật](docs/architecture.vi.md)** — Chi tiết bất biến kiến trúc, metapackage và lộ trình chuyển đổi Go/TOML.
+- **[Cài đặt chi tiết & Cấu trúc thư mục](docs/getting-started.vi.md)** — File nén Releases, kiểm tra SHA-256, cài từ `git`, bố cục XDG và bộ font đi kèm.
+- **[Hướng dẫn người dùng đầy đủ](docs/user-guide.vi.md)** — Quy trình tìm kiếm, tạo/sửa profile, đồng bộ và đóng góp.
+- **[Hướng dẫn viết Hooks](docs/hooks-guide.vi.md)** — Vòng đời hook và API `pnix_hook_*` cho người tạo profile.
+- **[Danh mục 20 lệnh CLI & Scripting](docs/cli-reference.vi.md)** — Toàn bộ lệnh, cờ tùy chọn, khôi phục snapshot và chế độ tự động.
+- **[Kiến trúc & Đóng góp mã nguồn](CONTRIBUTING.md)** — Bố cục 3 repo, bộ test BATS, lint và quy chuẩn đóng góp.
+- **[Nhật ký thay đổi](CHANGELOG.md)** — Lịch sử các phiên bản (`v0.1.0`+).
 
 ## Giấy phép
 
 - Script, test, Makefile và trình cài đặt: **MPL-2.0** (xem [LICENSE](LICENSE))
 - Dữ liệu profile trong `pnix-profiles`: **CC0-1.0**
-- Bộ font tùy chọn đi kèm trong `vendor/fonts/` (JetBrainsMonoNL Nerd Font Mono & Noto Sans): **OFL-1.1**
+- Bộ font terminal tùy chọn đi kèm (JetBrainsMonoNL Nerd Font Mono & Noto Sans): **OFL-1.1**

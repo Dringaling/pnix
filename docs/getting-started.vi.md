@@ -1,0 +1,116 @@
+<!-- SPDX-FileCopyrightText: 2026 Dringaling -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+> **Ngôn ngữ:** [English](getting-started.en.md) | **Tiếng Việt**
+
+# Cài đặt chi tiết & Cấu trúc thư mục
+
+Tài liệu này hướng dẫn đầy đủ các cách cài đặt `pnix` (lệnh 1 dòng, tải file nén offline kèm kiểm tra SHA-256, cài từ `git clone`), bố cục thư mục XDG theo từng người dùng và bộ font terminal đi kèm.
+
+---
+
+## Cài đặt nhanh (lệnh 1 dòng)
+
+Cài `pnix` và `pnix-profiles` gọn trong không gian người dùng (`~/.local/share/pnix` và `~/.local/bin`, không cần `sudo` hay `git clone`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
+```
+
+Chạy `pnix-update` bất cứ lúc nào để cập nhật — dữ liệu cá nhân, cấu hình và snapshot nằm tách biệt hoàn toàn theo chuẩn XDG nên không bao giờ bị ghi đè khi nâng cấp. Xem thêm các cờ `--version`, `--local-dir`, `--lang`, `--no-prompt` tại [`pnix-installer`](https://github.com/Dringaling/pnix-installer).
+
+---
+
+## Bố cục thư mục XDG theo từng người dùng
+
+`pnix` tách biệt hoàn toàn mã ứng dụng với dữ liệu người dùng:
+
+| Đường dẫn | Vai trò |
+| --- | --- |
+| `~/.local/share/pnix/cores/` | Mã nguồn CLI `pnix`, driver backend, helper và công cụ vendor |
+| `~/.local/share/pnix/pnix-profiles/` | Kho profile upstream chỉ đọc, template và catalog |
+| `~/.local/bin/pnix*` | Symlink cho 20 lệnh CLI |
+| `~/.config/pnix/config` | Cấu hình người dùng (`PNIX_LANG`, trình soạn thảo mặc định,...) |
+| `~/.config/pnix/local/` | Lớp profile cục bộ (`profiles/`, `cached_profiles/`, `unused/`, `backup/`) |
+| `~/.local/state/pnix/` | Token cài đặt theo distro, bản ghi trạng thái và snapshot có mã hash |
+| `~/.cache/pnix/` | Chỉ mục tìm kiếm và bộ nhớ đệm tạm |
+| `~/.local/share/fonts/pnix/` | Bộ font terminal tùy chọn đi kèm (OFL-1.1) |
+
+---
+
+## Cài đặt thủ công (tải file nén từ Releases — không cần `curl` hay `git`)
+
+Tải file nén và file `.sha256` tương ứng từ trang [GitHub Releases](https://github.com/Dringaling/pnix/releases) (thay `0.1.0` và `x86_64` theo phiên bản và kiến trúc CPU của bạn).
+
+### Cách A: Tải 1 file gộp trọn bộ (khuyên dùng)
+
+Tải `pnix-0.1.0-x86_64.tar.gz` và `pnix-0.1.0-x86_64.tar.gz.sha256`:
+
+```sh
+# 1. Kiểm tra mã băm SHA-256
+sha256sum -c pnix-0.1.0-x86_64.tar.gz.sha256
+
+# 2. Tạo thư mục và giải nén (bên trong có sẵn cores/, pnix-profiles/, install.sh, uninstall.sh)
+mkdir -p ~/.local/share/pnix
+tar -xzf pnix-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix
+
+# 3. Cấp quyền thực thi và chạy trình cài đặt (chọn vị trí local/, ngôn ngữ, editor và bộ font đi kèm)
+chmod +x ~/.local/share/pnix/install.sh
+~/.local/share/pnix/install.sh
+```
+
+### Cách B: Tải 2 file tách rời (`pnix-cores` + `pnix-profiles`)
+
+Nếu bạn tải riêng 2 file `pnix-cores-0.1.0-x86_64.tar.gz` và `pnix-profiles-0.1.0.tar.gz`, hãy giải nén chúng **ngang hàng** trong `~/.local/share/pnix/`:
+
+```sh
+# 1. Kiểm tra mã băm SHA-256
+sha256sum -c pnix-cores-0.1.0-x86_64.tar.gz.sha256
+sha256sum -c pnix-profiles-0.1.0.tar.gz.sha256
+
+# 2. Tạo 2 thư mục ngang hàng và giải nén từng file vào đúng thư mục
+mkdir -p ~/.local/share/pnix/cores ~/.local/share/pnix/pnix-profiles
+tar -xzf pnix-cores-0.1.0-x86_64.tar.gz --strip-components=1 -C ~/.local/share/pnix/cores
+tar -xzf pnix-profiles-0.1.0.tar.gz --strip-components=1 -C ~/.local/share/pnix/pnix-profiles
+
+# 3. Cấp quyền thực thi và chạy trình cài đặt
+chmod +x ~/.local/share/pnix/cores/install.sh
+~/.local/share/pnix/cores/install.sh
+```
+
+> **Lưu ý:** Cả hai cách đều tạo ra cùng cấu trúc `~/.local/share/pnix/{cores,pnix-profiles}` nên sau này `pnix-update` hoạt động tự động. Nếu đặt `pnix-profiles` ở thư mục khác, `install.sh` sẽ hỏi đường dẫn để gắn symlink vào `cores/pnix-profiles` (hoặc bạn đặt biến môi trường `PNIX_PROFILES_ROOT`).
+
+---
+
+## Cài đặt từ mã nguồn (`git clone`)
+
+Để cài đặt hoặc phát triển từ mã nguồn đầy đủ (kèm sẵn các binary vendor như `fzf`, `gum` và bộ font tùy chọn), hãy dùng [`pnix-installer`](https://github.com/Dringaling/pnix-installer):
+
+1. **Clone `pnix-installer`** về máy để tự đóng gói (gồm cả chế độ **đóng gói giữ nguyên `git clone` kèm sẵn file nhị phân vendor**) hoặc cài trực tiếp lên máy.
+2. Sau khi có đầy đủ mã nguồn cùng binary vendor trong hai thư mục đặt cạnh nhau là `pnix` (`pnix-cores`) và `pnix-profiles`, chạy từ thư mục `pnix`:
+
+```sh
+make install            # hỏi chọn Copy (~/.local/share/pnix, mặc định) hay Symlink (--link cho dev / git pull)
+make configure          # chọn lại ngôn ngữ hiển thị (en/vi) và trình soạn thảo mặc định (~/.config/pnix/config)
+make uninstall          # gỡ an toàn kèm hướng dẫn (kiểm tra gói/snapshot; mặc định giữ font, config & state; hỗ trợ --remove-fonts / --purge-data)
+```
+
+Các cờ chạy không tương tác:
+
+- `./install.sh --copy` *(mặc định)*: chép file với quyền ghi bình thường của user để bạn dễ kiểm tra hoặc sửa cục bộ.
+- `./install.sh --link`: gắn symlink `~/.local/share/pnix/{cores,pnix-profiles}` trực tiếp về thư mục git để phát triển và dùng `pnix-update` chế độ git.
+- `--local-dir <DIR>`: gắn symlink `~/.config/pnix/local` tới thư mục tùy chọn (tiện đồng bộ profile cá nhân qua Git hoặc Syncthing).
+
+---
+
+## Bộ font terminal đi kèm & kiểm tra vendor
+
+Trong quá trình cài đặt, `install.sh` kiểm tra `vendor/SHA256SUMS`, giải nén tài liệu vendor và hỏi tùy chọn cài bộ font terminal đi kèm (**JetBrainsMonoNL Nerd Font Mono**, **Noto Sans Mono** và **Noto Sans CJK**, giấy phép **OFL-1.1**) vào `~/.local/share/fonts/pnix` để hiển thị tiếng Việt, Unicode và CJK sắc nét.
+
+---
+
+## Đọc tiếp
+
+- [Hướng dẫn người dùng đầy đủ](user-guide.vi.md) — tìm kiếm, tạo/sửa profile, đồng bộ và đóng góp.
+- [Hướng dẫn viết Hooks](hooks-guide.vi.md) — vòng đời `-hooks.sh` và API `pnix_hook_*`.
+- [Danh mục 20 lệnh CLI & Scripting](cli-reference.vi.md) — toàn bộ lệnh, cờ tùy chọn và chạy tự động.
