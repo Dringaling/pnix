@@ -86,8 +86,17 @@ chmod +x ~/.local/share/pnix/cores/install.sh
 
 Để cài đặt hoặc phát triển từ mã nguồn đầy đủ (kèm sẵn các binary vendor như `fzf`, `gum` và bộ font tùy chọn), hãy dùng [`pnix-installer`](https://github.com/Dringaling/pnix-installer):
 
-1. **Clone `pnix-installer`** về máy để tự đóng gói (gồm cả chế độ **đóng gói giữ nguyên `git clone` kèm sẵn file nhị phân vendor**) hoặc cài trực tiếp lên máy.
-2. Sau khi có đầy đủ mã nguồn cùng binary vendor trong hai thư mục đặt cạnh nhau là `pnix` (`pnix-cores`) và `pnix-profiles`, chạy từ thư mục `pnix`:
+1. **Clone `pnix-installer`** để tự động clone mã nguồn, tải & xác minh SHA-256 cho binary vendor theo `vendor-lock.tsv`, rồi cài đặt trong một lệnh:
+
+```sh
+git clone https://github.com/Dringaling/pnix-installer.git
+cd pnix-installer
+./pnix-install.sh --from-source   # mặc định gắn --link; hỗ trợ --copy, --with-fonts, --offline, --local-dir
+```
+
+Hoặc tự đóng gói bundle giữ nguyên `.git` kèm vendor binary bằng `./build-release.sh --git-bundle --cores-tag <TAG> --profiles-tag <TAG> --fetch-vendor`.
+
+2. Nếu bạn đã có sẵn mã nguồn cùng binary vendor trong hai thư mục đặt cạnh nhau là `pnix` (`pnix-cores`) và `pnix-profiles`, chạy từ thư mục `pnix`:
 
 ```sh
 make install            # hỏi chọn Copy (~/.local/share/pnix, mặc định) hay Symlink (--link cho dev / git pull)

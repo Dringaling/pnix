@@ -86,8 +86,17 @@ chmod +x ~/.local/share/pnix/cores/install.sh
 
 To install or develop from source with all required vendor binaries (`fzf`, `gum`, and optional fonts), use [`pnix-installer`](https://github.com/Dringaling/pnix-installer):
 
-1. **Clone `pnix-installer`** locally to build a package (including the **git-clone bundle mode with vendored binaries included**) or install directly onto your machine.
-2. Once `pnix` (`pnix-cores`) and `pnix-profiles` sit side by side with vendor binaries ready, run from `pnix`:
+1. **Clone `pnix-installer`** to clone the repositories, download & SHA-256 verify vendor binaries from `vendor-lock.tsv`, and install in one command:
+
+```sh
+git clone https://github.com/Dringaling/pnix-installer.git
+cd pnix-installer
+./pnix-install.sh --from-source   # defaults to --link; supports --copy, --with-fonts, --offline, --local-dir
+```
+
+Or build a self-contained git-source bundle (`pnix-git-<ver>-<arch>.tar.gz`) with `./build-release.sh --git-bundle --cores-tag <TAG> --profiles-tag <TAG> --fetch-vendor`.
+
+2. If you already have `pnix` (`pnix-cores`) and `pnix-profiles` side by side with vendor binaries ready, run from `pnix`:
 
 ```sh
 make install            # prompts Copy (~/.local/share/pnix, default) or Symlink (--link, for dev/git pull)
