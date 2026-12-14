@@ -13,14 +13,14 @@ Tài liệu này lưu các chi tiết kỹ thuật trọng tâm đằng sau [`RO
 
 ## 1. Triết lý thiết kế phần lõi
 
-`pnix` chọn để phần lõi đơn giản đến mức nhàm chán: đủ gọn để đọc hiểu trong một buổi, đủ chắc để không làm hỏng máy. Công cụ chỉ là cái khung kết nối ai cũng làm được; thứ người dùng thực sự cần là phần mềm cài xong dùng được ngay. Vì vậy, phần lõi sẽ luôn bị ghìm ở mức tối giản, để gần như toàn bộ công sức được dồn vào việc nuôi dưỡng kho `pnix-profiles`.
+Phần lõi được giữ nhỏ gọn, dễ đoán và cố tình "nhàm chán" — mọi bất biến bên dưới đều nhằm bảo vệ an toàn hệ thống trong khi dồn toàn bộ giá trị thực tế vào `pnix-profiles`.
 
 ### Các bất biến kiến trúc
 
 Dù phần lõi viết bằng Bash (`v1.0`) hay Go (`v2.0+`), các hợp đồng sau không bao giờ thay đổi:
 
-- **Profile khai báo bằng văn bản thuần:** Danh sách gói, kho phần mềm và metadata luôn là văn bản dễ đọc, dễ diff (`.conf` ở `v1.0`, `.toml` ở `v2.0+`).
-- **Hook Bash tách biệt (`-hooks.sh`):** Tự động hóa vòng đời luôn nằm ở file shell độc lập để giữ tô màu cú pháp trong trình soạn thảo và kiểm tra được bằng `shellcheck`, `shfmt`.
+- **Profile khai báo bằng văn bản thuần:** Danh sách gói, kho phần mềm và metadata luôn là văn bản dễ đọc, dễ diff. `v1.0` dùng file `.conf`, và `v2.0` chuyển metadata sang **TOML không thực thi mã (*zero-execution parsing*)** để duyệt/tìm profile không bao giờ chạy mã shell.
+- **Hook Bash tách biệt, ngắn gọn (`-hooks.sh`):** Tự động hóa vòng đời nằm ở file shell độc lập — giữ ngắn gọn, dễ rà soát (thường dưới ~100 dòng) — để giữ tô màu cú pháp trong trình soạn thảo và kiểm tra được bằng `shellcheck`, `shfmt`.
 - **Trình quản lý gói gốc nắm quyền sở hữu:** Mỗi profile được đóng thành metapackage thật (`pnix-<token>-<NAME>`) do `xbps` (`xbps-create`/`xbps-src`), `apt` (`equivs-build`) hoặc `pacman` (`makepkg`) quản lý.
 - **Không bao giờ xóa đệ quy:** `pnix-remove` chỉ gỡ metapackage đại diện cho profile (và các gói phụ `-rN`) — tuyệt đối không truyền `-R`/`-Rs`/`-Rns` hay `autoremove`. Dọn gói mồ côi chỉ chạy tường minh qua `pnix-gc`.
 - **Không daemon, không khóa hệ sinh thái:** Không tiến trình nền, không kho gói riêng, không lớp container. Khi gỡ bỏ `pnix`, toàn bộ phần mềm đã cài vẫn hoạt động bình thường.

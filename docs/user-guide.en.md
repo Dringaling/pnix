@@ -1,14 +1,15 @@
 <!-- SPDX-FileCopyrightText: 2026 Dringaling -->
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 
+> **Language:** **English** | [Tiếng Việt](user-guide.vi.md)
+
 # pnix for beginners
 
 This guide is for people who are new to the command line. You do not need to
 learn Linux first: open a terminal, paste a command, read the question, answer.
 pnix asks before risky steps and explains what it is doing.
 
-> pnix is experimental and not deployed yet. Use it on a personal machine or VM,
-> and read a profile before installing it.
+> **Current status (`v0.1.0`):** `pnix` is daily-driven and tested end-to-end on **Void Linux (`xbps`)**; `apt` and `pacman` drivers are being polished for `v1.0`. Always read a profile's preview before installing it.
 
 ## 1. What is a terminal?
 
@@ -39,57 +40,38 @@ for package-manager actions; profile files stay owned by your normal user.
 
 ## 3. Install pnix
 
-```bash
-git clone https://github.com/Dringaling/pnix.git
-cd pnix
-make install
-```
-
-The installer first asks where to install:
-
-1. **copy** (press Enter, default): copies `pnix-cores` and `pnix-profiles`
-   into `~/.local/share/pnix/` (user-writable so you can inspect or patch code)
-   and symlinks commands into `~/.local/bin`, no sudo needed. If `~/.local/bin`
-   is not in `PATH`, the installer adds a marked block to existing shell rc
-   files (`.bashrc`, `.zshrc`, `.profile`). Open a new terminal afterwards.
-2. **link** (`--link`): symlinks `~/.local/share/pnix/{cores,pnix-profiles}` to
-   your git checkout (ideal for development and git-mode `pnix-update`).
-
-You can skip the prompts:
+The quickest way (installs cleanly in user-space under `~/.local/share/pnix` and `~/.local/bin`, no `sudo` or `git clone` required):
 
 ```bash
-./install.sh --copy                        # copy into ~/.local/share/pnix (default)
-./install.sh --link                        # symlink ~/.local/share/pnix to this checkout
-./install.sh --local-dir ~/my-pnix-local   # symlink ~/.config/pnix/local to a custom dir
+curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Then it asks two questions:
+During installation, pnix prompts for basic preferences (display language, default editor, optional bundled terminal fonts) and adds `~/.local/bin` to `PATH` in your shell rc file if needed. Open a new terminal afterwards.
 
-1. **Display language**: choose `en`, `vi`, `zh`, ... and press Enter. Enter keeps
-   the current value.
-2. **Default editor**: the bundled micro, any detected editor (`nano`, `vim`,
-   `geany`, VS Code, ...), or leave it empty so pnix chooses at runtime.
+All user data follows the XDG layout:
+- User settings: `~/.config/pnix/config` (`PNIX_CONFIG_FILE`)
+- Local profiles: `~/.config/pnix/local/`
+- State & snapshots: `~/.local/state/pnix/`
 
-The choices are written to `~/.config/pnix/config` (`PNIX_CONFIG_FILE`, created
-from `.pnix.config`), while local profiles live in `~/.config/pnix/local` and
-state/snapshots in `~/.local/state/pnix/`. Change settings later with:
+Need offline tarballs with `SHA-256` verification, source install via `pnix-installer`, reconfiguring (`make configure`), or uninstalling (`uninstall.sh`)? See [Getting Started & Installation](getting-started.en.md).
+
+Quick check after installing:
 
 ```bash
-make configure
+pnix
 ```
 
-Remove pnix with `make uninstall` or `./uninstall.sh` (advisory per-user
-uninstall: checks remaining packages/snapshots, removes commands/PATH block/app,
-and keeps fonts, `~/.config/pnix`, and `~/.local/state/pnix` by default unless
-`--remove-fonts` / `--purge-data` are passed).
+If the shell says `command not found`, see “Troubleshooting”.
 
-Check the installed commands:
+## 3b. Everyday use (only 2 commands)
 
-```bash
-pnix-list
-```
+For day-to-day use, **you never need to memorize a single CLI flag**:
 
-If the shell says `pnix-list: command not found`, see “Troubleshooting”.
+- **`pnix-flow`** — search, preview, and install software/profiles using arrow keys and **Enter**.
+- **`pnix-list`** — browse local profiles and installed packages, then pick `Install`, `Update`, `Reinstall`, `Edit`, or `Remove` directly from the menu.
+- **`pnix`** — reopen the quick guide inside your terminal anytime.
+
+The sections below are for when you want to author your own profiles or explore the full CLI.
 
 ## 4. Create your first profile
 
@@ -293,9 +275,7 @@ pnix-update --dry-run    # show incoming commits without pulling
 pnix-update --no-profiles
 ```
 
-`pnix-update` only fast-forwards git checkouts. It refuses to touch a repository
-with tracked local changes or a diverged history, and never runs `git reset`,
-`stash`, or `clean`.
+`pnix-update` supports both installation modes: for **release tarball** installs, it downloads the latest archive, verifies its SHA-256 checksum, and swaps cleanly with automatic rollback without touching your XDG user data; for **git checkouts** (`--link`), it only fast-forwards, refuses repositories with tracked local changes or a diverged history, and never runs `git reset`, `stash`, or `clean`.
 
 Every other pnix command checks for updates at most once per 24 hours. It only
 fetches and prints a notice; it asks before pulling.
@@ -423,10 +403,8 @@ as raw markdown so pipes and logs stay clean; `NO_COLOR` disables the colours.
 
 **`pnix-*: command not found`**
 
-- User install: check that `echo $PATH` contains `$HOME/.local/bin`; open a
-  new terminal or run `source ~/.bashrc`.
-- System install: check that `echo $PATH` contains `/usr/local/bin`.
-- Re-run `make install` (or `./install.sh --user`) inside the pnix directory.
+- Check that `echo $PATH` contains `$HOME/.local/bin`; open a new terminal or run `source ~/.bashrc` (or `~/.zshrc`).
+- If command symlinks are missing, re-run `~/.local/share/pnix/cores/install.sh` (or see [Getting Started](getting-started.en.md)).
 
 **`Permission denied`**
 
@@ -437,8 +415,7 @@ as raw markdown so pipes and logs stay clean; `NO_COLOR` disables the colours.
 **`Profile 'x' not found`**
 
 - Check the name with `pnix-list` (or `pnix-list --details <name>`).
-- Local profiles live in `local/cached_profiles/<distro>/`; upstream profiles
-  live in `cached_profiles/<distro>/`. Enable one with `pnix-install <name>`.
+- Local profiles live in `~/.config/pnix/local/cached_profiles/<distro>/`; upstream profiles live in `cached_profiles/<distro>/`. Enable one with `pnix-install <name>`.
 
 **No editor found**
 
@@ -460,10 +437,9 @@ as raw markdown so pipes and logs stay clean; `NO_COLOR` disables the colours.
 - pnix does not add system repositories; Void/xbps profiles declare external
   repos in `REPOS`.
 - Source builds need `void-packages` and can take several minutes on the first run.
-- Profiles are Bash and are sourced; only use profiles you trust.
-- Review `WARNING`, `REPOS` and `SRC_DEPS` (the last two are xbps-only) before
-  installing an unknown profile.
-- The project is experimental; back up important data before large changes.
+- In `v0.1` / `v1.0`, `.conf` files are Bash and are sourced when read; only use profiles you trust (in `v2.0`, profile metadata moves to zero-execution TOML parsing — see [ROADMAP.md](../ROADMAP.md)).
+- Review `WARNING`, `REPOS` and `SRC_DEPS` (the last two are xbps-only) before installing an unknown profile.
+- Back up important data before applying profiles that make deep system changes.
 
 ## 10. Quick glossary
 
@@ -506,4 +482,8 @@ again. The shared helper copies through GTK, so office suites see `image/bmp`
 and `image/tiff` as well as `image/png`, on X11 and Wayland. Restart the file
 manager if the menu does not appear immediately.
 
-See also each command's help (`pnix-install -h`).
+See also:
+- [README](../README.md) & [Roadmap](../ROADMAP.md)
+- [Getting Started & XDG Layout](getting-started.en.md)
+- [Writing Profile Hooks](hooks-guide.en.md)
+- [Full CLI & Scripting Reference](cli-reference.en.md) (or run `<command> -h`)

@@ -28,7 +28,7 @@ So you are left with two bad options: become their **lifelong on-call IT support
 
 Complexity in computing never disappears; every tool is simply a trade-off.
 
-- With the power of AI, many people chase the dream of building a brand-new, "perfect" operating system. It sounds great on paper, until reality hits: *you can build a new car, but where do you find people to make the spare parts, repair it, and maintain it for you?*
+- Many people chase the dream of building a brand-new, "perfect" OS or distro. It sounds great on paper, until reality hits: *you can build a new car, but where do you find people to make the spare parts, repair it, and maintain it for you?*
 
 ### Coming back to Linux, what do we have?
 
@@ -57,7 +57,7 @@ From that moment on, **no SSH, no TeamViewer, and no retyping commands**. Anyone
 
 > Keep the `pnix` core stupidly simple — all the real power and value belong in the profiles.
 
-In reality, `pnix` has no magic. `pnix` keeps its core intentionally dead simple: small enough to understand in an afternoon, predictable enough to never break your system. The tool is just the frame everyone can make; what users actually need is software that works out of the box. That is why the core stays minimal, and almost all energy goes into building `pnix-profiles`.
+In reality, `pnix` has no magic. `pnix` keeps its core intentionally dead simple: small enough to understand in an afternoon, predictable enough to never break your system. Anyone can write a wrapper; what users actually need is software that works out of the box. That is why the core stays minimal, and almost all energy goes into building `pnix-profiles`.
 
 What makes `pnix` simple for everyday users is **asymmetric complexity** — **caring power users packaging their hard-won setup once and sharing it.**
 
@@ -76,7 +76,7 @@ Starting from a minimal base of roughly 40 manually installed packages (such as 
 
 - **Everyday work & essentials:** Vietnamese input method (`fcitx5-ngosen/lotus`), `brave` browser, `wps-office-src` (including bundled `libfreetype`, missing fonts, MIME and Wayland fixes), `onlyoffice`, and font packs (`vietnamese-fonts`, `base-fonts`).
 - **System tools & desktops:** `sys-utilities` (fastest mirror finder `pnix-mirror-check`, RAM optimization and SSD wear reduction via compressed swap `pnix-zramen-config`, `pnix-sysinfo`), full Desktop Environments (`kde`, `gnome`, `xfce`, `cinnamon`), and small desktop helpers (`copy-image-to-clipboard`, `recent-folders`).
-- **Remote control & coding agents:** `tmux` (interactive SSH session menu + Tailscale login helper), `syncthing`, `dev-tools`, and AI coding agents (`opencode`, `nixgoose`).
+- **Remote control & coding agents:** `tmux` (interactive SSH session menu + Tailscale login helper), `syncthing`, `dev-tools`, and AI coding agents (`opencode`, `goose`).
 - **File sharing across devices:** `syncthing`, `droppy`, `samba`.
 
 And because every profile pairs declarative packages with full lifecycle hooks, power users can push the exact same mechanism even further — from local self-hosted services (like SearXNG) to automating frictionless Windows app bridges (such as WinApps with a user-supplied legal installer/ISO) — all reduced to a few arrow keys and **Enter** for the end user.
@@ -127,7 +127,7 @@ post_remove() {
 
 | Distribution (`PNIX_DISTRO`) | Native Backend (`PNIX_BACKEND`) | Status |
 | --- | --- | --- |
-| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | **Stable** — under active testing |
+| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | **Daily-driven** — tested end-to-end (`v0.1.0`) |
 | Debian, Ubuntu, Linux Mint, antiX | `apt` (`equivs-build`) | Driver implemented (in progress) |
 | Arch Linux, Artix, CachyOS, EndeavourOS | `pacman` (`makepkg`) | Driver implemented (in progress) |
 
@@ -168,6 +168,7 @@ For everyday use, **you never need to memorize a single CLI flag**. Only two com
 
 | Command | Purpose |
 | --- | --- |
+| `pnix-search <query>` | Search profiles, catalogs, and backend repositories with `fzf` preview. |
 | `pnix-install <name...>` | Validate, build, and install one or more profiles (`-u` update, `-f` force reinstall, `--no-hooks`). |
 | `pnix-remove <name...>` | Remove profile metapackages without recursive dependency removal (`--gc` to clean orphans after). |
 | `pnix-gc` | Clean broken symlinks, stale snapshots (`--prune`), and unused native orphan packages. |
@@ -213,9 +214,9 @@ Transparency in `pnix` rests on three permanent guarantees: **plain-text declara
 </details>
 
 <details>
-<summary><strong>5. Can removing a profile accidentally delete packages still needed by the system or another profile?</strong></summary>
+<summary><strong>5. Can removing a profile accidentally delete packages still needed by the system, another profile, or installed manually?</strong></summary>
 
-**No.** `pnix-remove` removes only the metapackage representing that profile and **never** removes dependencies recursively. Unused orphan packages are only cleaned up when you explicitly run `pnix-gc`, or when you run orphan cleanup manually through your native package manager.
+**No.** `pnix-remove` removes only the metapackage representing that profile and **never** removes dependencies recursively. Unused orphan packages are only cleaned up when you explicitly run `pnix-gc` (or your native package manager's orphan cleanup) — so if you already installed package `A` manually, installing and later removing a profile that also depends on `A` leaves `A` completely untouched.
 
 </details>
 

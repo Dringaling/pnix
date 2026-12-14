@@ -1,3 +1,8 @@
+<!-- SPDX-FileCopyrightText: 2026 Dringaling -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+> **Ngôn ngữ:** [English](hooks-guide.en.md) | **Tiếng Việt**
+
 # Viết hook cho profile
 
 Hook là các hàm Bash chạy quanh `pnix-install` và `pnix-remove`. Chúng nằm
@@ -201,7 +206,7 @@ hook.install.done|Đã cài %s
 ```
 
 - Format: `hook.key|text`; key bắt đầu bằng `hook.`.
-- `PNIX_HOOK_LANG` (env > `.pnix.config` > `PNIX_LANG` > `en`) chọn ngôn ngữ.
+- `PNIX_HOOK_LANG` (env > `~/.config/pnix/config` > `PNIX_LANG` > `en`) chọn ngôn ngữ.
 - Thiếu key thì fallback tiếng Anh, rồi tới default truyền vào
   `pnix_hook_msg`.
 - Dòng lỗi bị bỏ qua; key trùng thì dòng sau thắng.

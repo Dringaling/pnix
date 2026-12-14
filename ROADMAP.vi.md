@@ -13,13 +13,13 @@
 
 ## 1. Triết lý & Trọng tâm: Nuôi dưỡng kho `pnix-profiles`
 
-`pnix` chọn để phần lõi đơn giản đến mức nhàm chán: đủ gọn để đọc hiểu trong một buổi, đủ chắc để không làm hỏng máy. Công cụ chỉ là cái khung kết nối ai cũng làm được; thứ người dùng thực sự cần là phần mềm cài xong dùng được ngay. Vì vậy, phần lõi sẽ luôn bị ghìm ở mức tối giản, để gần như toàn bộ công sức được dồn vào việc nuôi dưỡng kho [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles).
-
-*(Chi tiết kỹ thuật về kiến trúc lõi, cơ chế metapackage và lộ trình chuyển đổi Go/TOML xem tại [Kiến trúc kỹ thuật](docs/architecture.vi.md).)*
+Phần lõi luôn được ghìm ở mức tối giản để gần như toàn bộ công sức dài hạn dồn vào [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) và trải nghiệm sử dụng hằng ngày. *(Chi tiết kỹ thuật về metapackage và lộ trình chuyển đổi Go/TOML xem tại [Kiến trúc kỹ thuật](docs/architecture.vi.md).)*
 
 ---
 
 ## 2. Lộ trình phiên bản
+
+> **Phiên bản hiện tại:** `v0.1.0` — bản dùng hằng ngày thuần Bash trên Void Linux (`xbps`); driver `apt` và `pacman` đã có khung tính năng và đang chuẩn bị kiểm nghiệm cho mốc `v1.0`.
 
 ### `v1.0` — Thuần Bash & Kiểm thử thực nghiệm đa distro
 *Trọng tâm: đóng băng tính năng lõi (YAGNI), hoàn thiện trải nghiệm trên máy thật cho cả 3 trình quản lý gói `xbps`, `apt`, `pacman`, và lấp đầy kho profile thiết yếu.*
@@ -65,6 +65,4 @@
 
 ## 4. Đóng góp đúng chỗ
 
-Nếu bạn muốn đóng góp cho `pnix`, đừng cố làm phần lõi thông minh hay phức tạp hơn — hãy chia sẻ một profile mà chính bạn đang dùng ổn hằng ngày. Một tính năng mới trong lõi chỉ phục vụ vài người, nhưng một profile gọn gàng giúp hàng trăm người đi sau không phải lặp lại mớ rắc rối bạn từng trải qua.
-
-Xem thêm [Hướng dẫn đóng góp](CONTRIBUTING.md) và [Kiến trúc kỹ thuật](docs/architecture.vi.md).
+Đóng góp giá trị nhất luôn là một profile sạch, chạy ổn trên chính distro bạn dùng thay vì thêm tính năng phức tạp vào phần lõi. Xem thêm [Hướng dẫn đóng góp](CONTRIBUTING.md) và [Kiến trúc kỹ thuật](docs/architecture.vi.md).

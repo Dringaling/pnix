@@ -13,14 +13,14 @@ This document holds the core technical details behind [`ROADMAP.md`](../ROADMAP.
 
 ## 1. Core design philosophy
 
-`pnix` keeps its core intentionally dead simple: small enough to understand in an afternoon, predictable enough to never break your system. The tool is just the frame everyone can make; what users actually need is software that works out of the box. That is why the core stays minimal, and almost all energy goes into building `pnix-profiles`.
+The engine stays small, predictable, and boring on purpose — every invariant below is designed to protect system safety while letting `pnix-profiles` carry the real-world value.
 
 ### Permanent architectural invariants
 
 Regardless of implementation language (`v1.0` Bash or `v2.0+` Go), these contracts never change:
 
-- **Plain-text declarative profiles:** Package lists, repositories, and metadata stay human-readable, diffable text files (`.conf` in `v1.0`, `.toml` in `v2.0+`).
-- **Standalone Bash hooks (`-hooks.sh`):** Lifecycle automation stays in separate shell files so editors keep syntax highlighting and CI can validate them with `shellcheck` and `shfmt`.
+- **Plain-text declarative profiles:** Package lists, repositories, and metadata stay human-readable, diffable text files. `v1.0` uses shell-sourced `.conf` files, and `v2.0` transitions metadata to **zero-execution TOML parsing** so browsing and searching profiles never executes shell code.
+- **Standalone, concise Bash hooks (`-hooks.sh`):** Lifecycle automation stays in separate shell files — kept short and easy to audit (typically under ~100 lines) — so editors keep syntax highlighting and CI can validate them with `shellcheck` and `shfmt`.
 - **Native metapackage ownership:** Every profile compiles into a real native metapackage (`pnix-<token>-<NAME>`) tracked by `xbps` (`xbps-create`/`xbps-src`), `apt` (`equivs-build`), or `pacman` (`makepkg`).
 - **Non-recursive removal:** `pnix-remove` removes only the profile metapackage (and its `-rN` stage helpers) — never passing `-R`/`-Rs`/`-Rns` or `autoremove`. Orphan cleanup belongs strictly to `pnix-gc`.
 - **Zero daemon, zero lock-in:** No background daemon, custom store, or container layer. Uninstalling `pnix` leaves every installed package working normally.

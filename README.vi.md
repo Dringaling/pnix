@@ -28,7 +28,7 @@ Cuối cùng bạn chỉ còn hai lựa chọn dở tệ: hoặc tự biến mì
 
 Độ phức tạp trong máy tính chưa bao giờ tự biến mất; mọi công cụ đều chỉ là một sự đánh đổi.
 
-- Với sức mạnh của AI, nhiều người theo đuổi giấc mơ về một hệ điều hành mới hoàn hảo hơn. Nghe qua rất đẹp về mặt ý tưởng, nhưng thực tế luôn phũ phàng: *bạn có thể chế ra một chiếc xe mới, nhưng kiếm đâu người làm phụ tùng và sửa chữa, bảo dưỡng xe cho bạn?*
+- Nhiều người theo đuổi giấc mơ về một hệ điều hành hay distro mới hoàn hảo hơn. Nghe qua rất đẹp về mặt ý tưởng, nhưng thực tế luôn phũ phàng: *bạn có thể chế ra một chiếc xe mới, nhưng kiếm đâu người làm phụ tùng và sửa chữa, bảo dưỡng xe cho bạn?*
 
 ### Vậy quay lại với Linux, ta có gì?
 
@@ -76,7 +76,7 @@ Từ một hệ điều hành tối giản chỉ vỏn vẹn khoảng 40 gói đ
 
 - **Làm việc & sử dụng hằng ngày:** Bộ gõ tiếng Việt (`fcitx5-ngosen/lotus`), trình duyệt `brave`, bộ văn phòng `wps-office-src` (kèm tự vá `libfreetype`, bổ sung font thiếu, sửa MIME và fix Wayland), `onlyoffice`, và các gói fonts (`vietnamese-fonts`, `base-fonts`).
 - **Công cụ hệ thống & các desktop:** `sys-utilities` (tìm mirror server tối ưu nhất `pnix-mirror-check`, tối ưu dung lượng RAM và giảm hao mòn ssd bằng nén swap `pnix-zramen-config`, `pnix-sysinfo`), cài Desktop Environment (`kde`, `gnome`, `xfce`, `cinnamon`), và các tiện ích desktop nhỏ (`copy-image-to-clipboard`, `recent-folders`).
-- **Điều khiển máy từ xa & coding Agent:** `tmux` (menu phiên SSH tương tác + trợ lý đăng nhập Tailscale), `syncthing`, `dev-tools`, và các AI coding agent (`opencode`, `nixgoose`).
+- **Điều khiển máy từ xa & coding Agent:** `tmux` (menu phiên SSH tương tác + trợ lý đăng nhập Tailscale), `syncthing`, `dev-tools`, và các AI coding agent (`opencode`, `goose`).
 - **Chuyển dữ liệu giữa các thiết bị**: `syncthing`, `droppy`, `samba`.
 
 Và vì mỗi profile kết hợp khai báo gói với đầy đủ hooks hỗ trợ, power user hoàn toàn có thể mở rộng cùng một cơ chế đó xa hơn nữa — từ việc đóng gói các dịch vụ tự host cục bộ (như SearXNG) cho tới tự động hóa cầu nối chạy ứng dụng Windows không ma sát (như WinApps với bộ cài/ISO hợp pháp do chính người dùng cung cấp) — tất cả gọn lại thành vài phím mũi tên và **Enter** cho người sử dụng cuối.
@@ -127,7 +127,7 @@ post_remove() {
 
 | Distro (`PNIX_DISTRO`) | Trình quản lý gói gốc (`PNIX_BACKEND`) | Trạng thái |
 | --- | --- | --- |
-| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | **Ổn định** — đang kiểm thử |
+| **Void Linux** | `xbps` (`xbps-create`, `xbps-src`) | **Đang dùng hằng ngày** — kiểm thử đầy đủ (`v0.1.0`) |
 | Debian, Ubuntu, Linux Mint, antiX | `apt` (`equivs-build`) | Đã có driver (đang hoàn thiện) |
 | Arch Linux, Artix, CachyOS, EndeavourOS | `pacman` (`makepkg`) | Đã có driver (đang hoàn thiện) |
 
@@ -168,6 +168,7 @@ Chạy `pnix-update` bất cứ lúc nào để nâng cấp (profile cá nhân, 
 
 | Lệnh | Chức năng |
 | --- | --- |
+| `pnix-search <từ khóa>` | Tìm trên profile, catalog và kho gói của backend kèm khung xem trước `fzf`. |
 | `pnix-install <tên...>` | Kiểm tra, đóng gói và cài một hoặc nhiều profile (`-u` cập nhật, `-f` cài lại, `--no-hooks`). |
 | `pnix-remove <tên...>` | Gỡ metapackage của profile mà không xóa đệ quy phụ thuộc (`--gc` để dọn rác ngay sau đó). |
 | `pnix-gc` | Dọn symlink hỏng, snapshot lỗi thời (`--prune`) và các gói mồ côi không còn dùng tới. |
@@ -213,9 +214,9 @@ Sự minh bạch của `pnix` nằm ở ba cam kết bất biến: **profile kha
 </details>
 
 <details>
-<summary><strong>5. Gỡ một profile có làm xóa nhầm gói đang được hệ thống hoặc profile khác dùng chung không?</strong></summary>
+<summary><strong>5. Gỡ một profile có làm xóa nhầm gói đang được hệ thống, profile khác dùng chung, hay gói tôi đã cài thủ công trước đó không?</strong></summary>
 
-**Không.** Lệnh `pnix-remove` chỉ gỡ duy nhất metapackage đại diện cho profile đó và **không bao giờ** xóa đệ quy các gói phụ thuộc. Các gói mồ côi chỉ được dọn khi bạn chủ động chạy `pnix-gc`, hoặc khi bạn chạy thủ công dọn dẹp bởi chính trình quản lý gói.
+**Không.** Lệnh `pnix-remove` chỉ gỡ duy nhất metapackage đại diện cho profile đó và **không bao giờ** xóa đệ quy các gói phụ thuộc. Các gói mồ côi chỉ được dọn khi bạn chủ động chạy `pnix-gc` (hoặc chạy lệnh dọn rác của trình quản lý gói gốc) — vì vậy nếu bạn đã cài tay gói `A` trước đó, sau khi cài rồi gỡ một profile cũng cần gói `A` và chạy `pnix-gc`, gói `A` vẫn còn nguyên vẹn.
 </details>
 
 ---

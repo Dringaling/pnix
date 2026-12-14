@@ -1,14 +1,15 @@
 <!-- SPDX-FileCopyrightText: 2026 Dringaling -->
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 
+> **Ngôn ngữ:** [English](user-guide.en.md) | **Tiếng Việt**
+
 # pnix cho người mới bắt đầu
 
 Tài liệu này dành cho người chưa quen dòng lệnh. Bạn không cần học Linux từ đầu:
 chỉ cần biết mở terminal, dán lệnh, đọc câu hỏi và trả lời. Mọi thay đổi lớn đều
 được pnix hỏi trước hoặc in cảnh báo rõ ràng.
 
-> pnix đang ở giai đoạn thử nghiệm, chưa deploy. Hãy dùng trên máy cá nhân hoặc
-> máy ảo; đọc kỹ profile trước khi cài.
+> **Trạng thái hiện tại (`v0.1.0`):** `pnix` đang được dùng hằng ngày và kiểm thử đầy đủ trên **Void Linux (`xbps`)**; driver cho `apt` và `pacman` đang trong quá trình hoàn thiện cho mốc `v1.0`. Hãy luôn đọc kỹ nội dung xem trước của profile trước khi cài.
 
 ## 1. Terminal là gì?
 
@@ -42,57 +43,38 @@ Bạn có thể copy nguyên dòng bên trong và dán vào terminal.
 
 ## 3. Cài pnix
 
-```bash
-git clone https://github.com/Dringaling/pnix.git
-cd pnix
-make install
-```
-
-Đầu tiên, installer hỏi chế độ cài đặt (thuần user-space chuẩn XDG, không cần `sudo`):
-
-1. **copy** (nhấn Enter, mặc định): copy `pnix-cores` và `pnix-profiles` vào
-   `~/.local/share/pnix/` (giữ quyền ghi bình thường để bạn tự do chỉnh sửa
-   code) và tạo symlink lệnh vào `~/.local/bin`. Nếu thư mục này chưa có trong
-   `PATH`, installer thêm một block có marker vào các file rc đang tồn tại
-   (`.bashrc`, `.zshrc`, `.profile`). Mở terminal mới sau khi cài.
-2. **link** (`--link`): gắn symlink `~/.local/share/pnix/{cores,pnix-profiles}`
-   trỏ về thư mục git checkout hiện tại (tiện phát triển và dùng `pnix-update`
-   chế độ git).
-
-Có thể bỏ qua câu hỏi bằng cờ dòng lệnh:
+Cách nhanh nhất (cài gọn trong thư mục người dùng `~/.local/share/pnix` và `~/.local/bin`, không cần `sudo` hay `git clone`):
 
 ```bash
-./install.sh --copy                        # copy vào ~/.local/share/pnix (mặc định)
-./install.sh --link                        # symlink ~/.local/share/pnix về repo hiện tại
-./install.sh --local-dir ~/my-pnix-local   # symlink ~/.config/pnix/local về thư mục riêng
+curl -fsSL https://raw.githubusercontent.com/Dringaling/pnix-installer/main/pnix-install.sh | bash
 ```
 
-Sau đó pnix hỏi hai câu:
+Trong lúc cài, pnix sẽ hỏi các thiết lập cơ bản (ngôn ngữ hiển thị, trình soạn thảo mặc định, tùy chọn cài bộ font terminal đi kèm) và tự thêm `~/.local/bin` vào `PATH` trong file shell rc nếu cần. Mở terminal mới sau khi cài xong.
 
-1. **Ngôn ngữ hiển thị**: chọn `en`, `vi`, `zh`, ... rồi Enter. Enter giữ giá trị
-   hiện tại.
-2. **Editor mặc định**: chọn `micro` đi kèm, một editor phát hiện trên máy
-   (`nano`, `vim`, `geany`, VS Code, ...), hoặc để trống để pnix tự chọn.
+Toàn bộ cấu hình được ghi theo chuẩn XDG:
+- Cấu hình cá nhân: `~/.config/pnix/config` (`PNIX_CONFIG_FILE`)
+- Profile cục bộ: `~/.config/pnix/local/`
+- Trạng thái & snapshot: `~/.local/state/pnix/`
 
-Lựa chọn được ghi vào `~/.config/pnix/config` (`PNIX_CONFIG_FILE`, tạo từ
-`.pnix.config`), còn profile local nằm tại `~/.config/pnix/local` và
-state/snapshots tại `~/.local/state/pnix/`. Đổi lại bất cứ lúc nào:
+Cần tải file nén offline kèm kiểm tra `SHA-256`, cài từ mã nguồn qua `pnix-installer`, đổi lại cấu hình (`make configure`) hay gỡ cài đặt (`uninstall.sh`)? Xem chi tiết tại [Cài đặt chi tiết & Cấu trúc thư mục](getting-started.vi.md).
+
+Kiểm tra nhanh sau khi cài:
 
 ```bash
-make configure
+pnix
 ```
 
-Gỡ pnix bằng `make uninstall` hoặc `./uninstall.sh` (kiểm tra chỉ đọc gói và
-snapshot trước khi gỡ, mặc định giữ lại font, `~/.config/pnix` và
-`~/.local/state/pnix`; dùng `--remove-fonts` / `--purge-data` nếu muốn xóa hẳn).
+Nếu terminal báo `command not found`, xem mục “Xử lý sự cố”.
 
-Kiểm tra lệnh đã cài:
+## 3b. Dùng hằng ngày (chỉ cần 2 lệnh)
 
-```bash
-pnix-list
-```
+Để sử dụng hằng ngày, **bạn không cần nhớ bất kỳ cờ (flag) lệnh nào**:
 
-Nếu terminal báo `pnix-list: command not found`, xem mục “Xử lý sự cố”.
+- **`pnix-flow`** — tìm kiếm, xem trước mô tả và cài đặt phần mềm/profile bằng phím mũi tên và **Enter**.
+- **`pnix-list`** — xem các profile trên máy và gói đã cài, rồi chọn `Cài`, `Cập nhật`, `Cài lại`, `Sửa` hoặc `Gỡ` ngay trên menu.
+- **`pnix`** — mở lại nhanh hướng dẫn tóm tắt ngay trên terminal bất cứ lúc nào.
+
+Các mục tiếp theo dưới đây dành cho lúc bạn muốn tự tạo profile riêng hoặc hiểu sâu hơn cách pnix hoạt động.
 
 ## 4. Tạo profile đầu tiên
 
@@ -287,9 +269,7 @@ pnix-update --dry-run    # xem commit mới, không pull
 pnix-update --no-profiles
 ```
 
-`pnix-update` chỉ fast-forward git checkout. Nó từ chối repo có thay đổi tracked
-hoặc lịch sử phân nhánh, và không bao giờ chạy `git reset`, `stash`, hay
-`clean`.
+`pnix-update` hỗ trợ cả hai chế độ cài đặt: với bản cài từ **release tarball**, lệnh tải bản mới, xác minh mã băm SHA-256 rồi thay thế an toàn (có rollback nếu lỗi) mà không đụng tới dữ liệu XDG của bạn; với bản cài **git checkout** (`--link`), lệnh chỉ fast-forward, từ chối repo có thay đổi tracked hoặc lịch sử phân nhánh, và không bao giờ chạy `git reset`, `stash`, hay `clean`.
 
 Mọi lệnh pnix khác kiểm tra bản mới tối đa mỗi 24 giờ. Nó chỉ fetch và in nhắc;
 hỏi trước khi pull. Lần kiểm tra tự động này không bao giờ hỏi credential của
@@ -413,10 +393,8 @@ màu.
 
 **`pnix-*: command not found`**
 
-- Cài cho user: kiểm tra `echo $PATH` có chứa `$HOME/.local/bin` không; mở
-  terminal mới hoặc chạy `source ~/.bashrc`.
-- Cài toàn hệ thống: kiểm tra `echo $PATH` có chứa `/usr/local/bin` không.
-- Chạy lại `make install` (hoặc `./install.sh --user`) trong thư mục pnix.
+- Kiểm tra `echo $PATH` có chứa `$HOME/.local/bin` không; mở terminal mới hoặc chạy `source ~/.bashrc` (hoặc `~/.zshrc`).
+- Nếu vẫn thiếu symlink lệnh, chạy lại `~/.local/share/pnix/cores/install.sh` (hoặc xem [Cài đặt chi tiết](getting-started.vi.md)).
 
 **`Permission denied`**
 
@@ -427,8 +405,7 @@ màu.
 **`Profile 'x' not found`**
 
 - Kiểm tra tên: `pnix-list` (hoặc `pnix-list --details <name>`).
-- Profile local nằm trong `local/cached_profiles/<distro>/`; profile upstream
-  nằm trong `cached_profiles/<distro>/`. Bật bằng `pnix-install <name>`.
+- Profile local nằm trong `~/.config/pnix/local/cached_profiles/<distro>/`; profile upstream nằm trong `cached_profiles/<distro>/`. Bật bằng `pnix-install <name>`.
 
 **Không tìm thấy editor**
 
@@ -451,10 +428,9 @@ màu.
 - pnix không tự thêm repo hệ thống; profile Void/xbps khai báo repo ngoài qua
   `REPOS`.
 - Build từ source cần `void-packages` và có thể mất vài phút/lần đầu.
-- Profile là bash và được source; chỉ dùng profile bạn tin tưởng.
-- Kiểm tra `WARNING`, `REPOS`, `SRC_DEPS` (hai field sau chỉ có ở xbps) trước
-  khi cài profile lạ.
-- Dự án đang thử nghiệm; sao lưu dữ liệu quan trọng trước thay đổi lớn.
+- Ở bản `v0.1` / `v1.0`, file `.conf` là văn bản Bash và được `source` khi đọc; hãy chỉ dùng profile bạn tin tưởng (sang `v2.0`, metadata profile sẽ chuyển sang TOML không chạy mã khi đọc — xem [ROADMAP.vi.md](../ROADMAP.vi.md)).
+- Kiểm tra `WARNING`, `REPOS`, `SRC_DEPS` (hai field sau chỉ có ở xbps) trước khi cài profile lạ.
+- Nên sao lưu dữ liệu quan trọng trước khi áp dụng các profile can thiệp sâu vào hệ thống.
 
 ## 10. Từ điển nhanh
 
@@ -496,4 +472,8 @@ chép ảnh qua GTK nên ứng dụng văn phòng thấy cả `image/bmp`, `imag
 `image/png`, trên X11 và Wayland. Khởi động lại file manager nếu menu chưa
 xuất hiện ngay.
 
-Xem thêm help từng lệnh (`pnix-install -h`).
+Xem thêm:
+- [Trang chủ README](../README.vi.md) & [Lộ trình phát triển](../ROADMAP.vi.md)
+- [Cài đặt chi tiết & XDG](getting-started.vi.md)
+- [Hướng dẫn viết Hooks](hooks-guide.vi.md)
+- [Danh mục 20 lệnh CLI & Scripting](cli-reference.vi.md) (hoặc chạy `<lệnh> -h`)

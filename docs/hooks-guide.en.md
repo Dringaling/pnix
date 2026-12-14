@@ -1,3 +1,8 @@
+<!-- SPDX-FileCopyrightText: 2026 Dringaling -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+> **Language:** **English** | [Tiếng Việt](hooks-guide.vi.md)
+
 # Writing profile hooks
 
 Hooks are Bash functions that run around `pnix-install` and `pnix-remove`.
@@ -209,7 +214,7 @@ hook.install.done|Đã cài %s
 ```
 
 - Format: `hook.key|text`; keys start with `hook.`.
-- `PNIX_HOOK_LANG` (env > `.pnix.config` > `PNIX_LANG` > `en`) selects the
+- `PNIX_HOOK_LANG` (env > `~/.config/pnix/config` > `PNIX_LANG` > `en`) selects the
   language.
 - Missing keys fall back to English, then to the default passed to
   `pnix_hook_msg`.

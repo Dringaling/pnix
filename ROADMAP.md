@@ -13,13 +13,13 @@
 
 ## 1. Philosophy & Focus: Growing `pnix-profiles`
 
-`pnix` keeps its core intentionally dead simple: small enough to understand in an afternoon, predictable enough to never break your system. The tool is just the frame everyone can make; what users actually need is software that works out of the box. That is why the core stays minimal, and almost all energy goes into building [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles).
-
-*(For deeper technical details on metapackage internals and the Go/TOML engine migration, see [Technical Architecture](docs/architecture.en.md).)*
+The core stays intentionally minimal so almost all long-term effort goes into [`pnix-profiles`](https://github.com/Dringaling/pnix-profiles) and effortless day-to-day usage. *(See [Technical Architecture](docs/architecture.en.md) for metapackage internals and engine migration details.)*
 
 ---
 
 ## 2. Version Roadmap
+
+> **Current release:** `v0.1.0` — Void Linux (`xbps`) daily-driven preview in pure Bash; `apt` and `pacman` drivers are implemented and being prepared for `v1.0` validation.
 
 ### `v1.0` — Pure Bash Core & Multi-Distro Validation
 *Focus: freeze core features (YAGNI), validate real-machine stability across `xbps`, `apt`, and `pacman`, and stock essential profiles.*
@@ -65,6 +65,4 @@
 
 ## 4. Where Contributions Matter Most
 
-If you want to contribute to `pnix`, don't make the core smarter or heavier — share a profile that already works well on your own machine. A clever core feature helps a few; a solid profile saves everyone else from repeating the exact setup headache you already solved.
-
-See [Contributing Guide](CONTRIBUTING.md) and [Technical Architecture](docs/architecture.en.md).
+The highest-leverage contribution is always a clean, working profile for your own distro rather than a new core feature. See [Contributing Guide](CONTRIBUTING.md) and [Technical Architecture](docs/architecture.en.md).
