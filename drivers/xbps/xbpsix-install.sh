@@ -100,7 +100,6 @@ BUILT_WITH="pnix"
 COMPRESSION="zstd"
 FORCE=""
 SRC_DEPS=""
-SRC_UPDATE=""
 SRC_ALLOW_RESTRICTED=""
 SRC_KEEP_BINPKGS=""
 SRC_CLEAN=""
@@ -129,10 +128,9 @@ else
   pnix_load_conf_hooks "$CONF_FILE" || true
 fi
 
-SRC_UPDATE="${SRC_UPDATE:-$(pnix_setting PNIX_SRC_UPDATE false)}"
 SRC_ALLOW_RESTRICTED="${SRC_ALLOW_RESTRICTED:-$(pnix_setting PNIX_SRC_ALLOW_RESTRICTED true)}"
 SRC_KEEP_BINPKGS="${SRC_KEEP_BINPKGS:-$(pnix_setting PNIX_SRC_KEEP_BINPKGS true)}"
-SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN build)}"
+SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN clean)}"
 SRC_LIST="$(pnix_src_deps_list "${SRC_DEPS:-}")" || exit 1
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
@@ -222,6 +220,32 @@ mark_src_dependencies() {
     || log_warn_t msg.cannot_mark_source_packages_as_dependencies "${auto[*]}"
 }
 
+# Ensure the build-tooling profile exists and is installed. The profile is a
+# normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
+ensure_src_tooling() {
+  local local_dir upstream_dir profiles_dir dir conf
+  local_dir="$(pnix_local_cached_dir)/xbps-src-tools"
+  upstream_dir="$(pnix_upstream_cached_dir)/xbps-src-tools"
+  profiles_dir="$(pnix_local_profiles_dir)"
+
+  if [ -f "${local_dir}/xbps-src-tools.conf" ]; then
+    dir="$local_dir"
+    conf="${local_dir}/xbps-src-tools.conf"
+  elif [ -f "${upstream_dir}/xbps-src-tools.conf" ]; then
+    dir="$upstream_dir"
+    conf="${upstream_dir}/xbps-src-tools.conf"
+  else
+    log_err_t msg.missing_build_tooling_profile "${upstream_dir}/xbps-src-tools.conf"
+    return 1
+  fi
+
+  mkdir -p "$profiles_dir"
+  pnix_profile_link "xbps-src-tools" "$dir"
+
+  log_info_t msg.installing_build_tooling_profile_pnix_token
+  PNIX_FORCE=0 "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"
+}
+
 DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   log_err_t msg.cannot_compute_a_digest_for "$CONF_FILE"
   exit 1
@@ -293,6 +317,20 @@ if [ "${FORCE:-false}" != "true" ]; then
       mark_src_dependencies
       if xbps_update_requested; then
         update_installed
+        if [ -n "$SRC_LIST" ]; then
+          ensure_src_tooling || {
+            log_err_t msg.cannot_install_the_xbps_src_build
+            exit 1
+          }
+          export SRC_ALLOW_RESTRICTED SRC_KEEP_BINPKGS SRC_CLEAN
+          mapfile -t SRC_PKGS <<< "$SRC_LIST"
+          log_info_t msg.building_source_package_s "$(printf '%s ' "${SRC_PKGS[@]}")"
+          "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-src.sh" run "${SRC_PKGS[@]}" || {
+            log_err_t msg.source_build_failed_for "$NAME"
+            exit 1
+          }
+          mark_src_dependencies
+        fi
         exit 0
       fi
       log_info_t msg.profile_is_up_to_date_nothing "$NAME" "${PKG_NAME}" "${rec_version}"
@@ -425,32 +463,6 @@ rollback_installed_stages() {
   INSTALLED_STAGES_THIS_RUN=()
 }
 
-# Ensure the build-tooling profile exists and is installed. The profile is a
-# normal pnix metapackage (visible in pnix-list, removable with pnix-remove).
-ensure_src_tooling() {
-  local local_dir upstream_dir profiles_dir dir conf
-  local_dir="$(pnix_local_cached_dir)/xbps-src-tools"
-  upstream_dir="$(pnix_upstream_cached_dir)/xbps-src-tools"
-  profiles_dir="$(pnix_local_profiles_dir)"
-
-  if [ -f "${local_dir}/xbps-src-tools.conf" ]; then
-    dir="$local_dir"
-    conf="${local_dir}/xbps-src-tools.conf"
-  elif [ -f "${upstream_dir}/xbps-src-tools.conf" ]; then
-    dir="$upstream_dir"
-    conf="${upstream_dir}/xbps-src-tools.conf"
-  else
-    log_err_t msg.missing_build_tooling_profile "${upstream_dir}/xbps-src-tools.conf"
-    return 1
-  fi
-
-  mkdir -p "$profiles_dir"
-  pnix_profile_link "xbps-src-tools" "$dir"
-
-  log_info_t msg.installing_build_tooling_profile_pnix_token
-  PNIX_FORCE=0 "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh" "$conf"
-}
-
 # ------------------------------------------------------------------------------
 # 7. INSTALL
 # ------------------------------------------------------------------------------
@@ -498,7 +510,7 @@ if [ -n "$SRC_LIST" ]; then
     rollback_installed_stages
     exit 1
   }
-  export SRC_UPDATE SRC_ALLOW_RESTRICTED SRC_KEEP_BINPKGS SRC_CLEAN
+  export SRC_ALLOW_RESTRICTED SRC_KEEP_BINPKGS SRC_CLEAN
   mapfile -t SRC_PKGS <<< "$SRC_LIST"
   log_info_t msg.building_source_package_s "$(printf '%s ' "${SRC_PKGS[@]}")"
   "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-src.sh" run "${SRC_PKGS[@]}" || {

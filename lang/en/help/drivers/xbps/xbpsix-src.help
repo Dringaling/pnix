@@ -7,11 +7,11 @@ Source-build driver that compiles Void Linux templates with `xbps-src` and insta
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SRC_DEPS` | unset | Profile field listing template names to build from source. |
-| `SRC_UPDATE` | `false` | Run `git pull --ff-only` in `$PNIX_SRC_DIR` before building. |
 | `SRC_ALLOW_RESTRICTED` | `true` | Allow restricted templates using a temporary `etc/conf.pnix`. |
-| `SRC_KEEP_BINPKGS` | `true` | Keep built `.xbps` files in `hostdir/binpkgs`. |
-| `SRC_CLEAN` | `build` | Post-build cleanup mode: `build`, `none`, or `zap`. |
-| `PNIX_SRC_DIR` | `~/void-packages` | Path to the `void-packages` checkout (cloned `--depth=1` only if absent). |
+| `SRC_KEEP_BINPKGS` | `true` | Keep built `.xbps` files in `~/.cache/pnix/xbps-binpkgs`. |
+| `SRC_CLEAN` | `clean` | Post-build cleanup mode: `clean`, `none`, or `zap`. |
+| `PNIX_SRC_DIR` | `~/void-packages` | Path to the `void-packages` checkout (cloned `--depth=1` only if absent; auto-pulled on clean trees). |
+| `PNIX_SRC_BINPKGS_DIR` | `~/.cache/pnix/xbps-binpkgs` | Flat cache directory for built `.xbps` packages and index. |
 | `PNIX_SRC_REPO` | `void-linux/void-packages` | Clone source repository. |
 | `PNIX_SRC_FORCE` | `0` | Set `1` to rebuild even when the installed version matches. |
 | `PNIX_SRC_MIN_FREE_MB` | `5120` | Warn when free disk space falls below this threshold. |
@@ -28,7 +28,7 @@ Source-build driver that compiles Void Linux templates with `xbps-src` and insta
 drivers/xbps/xbpsix-src.sh run <package>...     # bootstrap, build, install, record, clean
 drivers/xbps/xbpsix-src.sh build <package>...   # build only and print .xbps path
 drivers/xbps/xbpsix-src.sh status <package>...  # print template, installed, and recorded versions
-drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + clean-repocache
-drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles
+drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + remove hostdir/{sources,repocache*,binpkgs}
+drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles (--binpkgs also wipes xbps-binpkgs)
 drivers/xbps/xbpsix-src.sh conf-restore         # manually run etc/conf.pnix restore hook
 ```

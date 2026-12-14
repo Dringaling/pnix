@@ -49,18 +49,18 @@ hooks; production uses the bundled `vendor/gum` and `vendor/fzf` binaries.
 ## Source builds (Void/xbps)
 
 These override the `.pnix.local.config` defaults for one command. Profile fields
-(`SRC_UPDATE`, `SRC_ALLOW_RESTRICTED`, ...) take precedence over both.
+(`SRC_ALLOW_RESTRICTED`, `SRC_KEEP_BINPKGS`, `SRC_CLEAN`) take precedence over both.
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
 | `PNIX_SRC_DIR` | `PNIX_SRC_DIR=/var/tmp/void-packages` | Use a different `void-packages` checkout (tests use a sandbox). |
 | `PNIX_SRC_REPO` | `PNIX_SRC_REPO=file:///tmp/vp` | Clone URL when the checkout is missing. |
-| `PNIX_SRC_UPDATE` | `PNIX_SRC_UPDATE=true` | `git pull --ff-only` before building (skipped if the tree is dirty). |
+| `PNIX_SRC_BINPKGS_DIR` | `PNIX_SRC_BINPKGS_DIR=/tmp/xbps-binpkgs` | Flat cache directory for built `.xbps` packages (`~/.cache/pnix/xbps-binpkgs`). |
 | `PNIX_SRC_FORCE` | `PNIX_SRC_FORCE=1` | Rebuild source packages even when versions match. |
 | `PNIX_SRC_MIN_FREE_MB` | `PNIX_SRC_MIN_FREE_MB=0` | Free-space warning threshold in MB; `0` disables it. |
 | `PNIX_SRC_ALLOW_RESTRICTED` | `PNIX_SRC_ALLOW_RESTRICTED=false` | Allow restricted templates via `etc/conf.pnix`. |
-| `PNIX_SRC_KEEP_BINPKGS` | `PNIX_SRC_KEEP_BINPKGS=false` | Keep built `.xbps` files in `hostdir/binpkgs`. |
-| `PNIX_SRC_CLEAN` | `PNIX_SRC_CLEAN=none` | `build`, `none`, or `zap` after building. |
+| `PNIX_SRC_KEEP_BINPKGS` | `PNIX_SRC_KEEP_BINPKGS=false` | Keep built `.xbps` files in `xbps-binpkgs`. |
+| `PNIX_SRC_CLEAN` | `PNIX_SRC_CLEAN=none` | `clean`, `none`, or `zap` after building. |
 
 ## Self-update
 

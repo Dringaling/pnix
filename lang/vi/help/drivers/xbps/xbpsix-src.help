@@ -7,11 +7,11 @@ Driver biên dịch gói từ mã nguồn qua `xbps-src` và cài file `.xbps` v
 | Biến | Mặc định | Mục đích |
 | --- | --- | --- |
 | `SRC_DEPS` | trống | Trường profile liệt kê tên template cần build từ nguồn. |
-| `SRC_UPDATE` | `false` | Chạy `git pull --ff-only` trong `$PNIX_SRC_DIR` trước khi build. |
 | `SRC_ALLOW_RESTRICTED` | `true` | Cho phép build template `restricted` qua `etc/conf.pnix` tạm thời. |
-| `SRC_KEEP_BINPKGS` | `true` | Giữ lại file `.xbps` đã build trong `hostdir/binpkgs`. |
-| `SRC_CLEAN` | `build` | Chế độ dọn sau build: `build`, `none`, hoặc `zap`. |
-| `PNIX_SRC_DIR` | `~/void-packages` | Đường dẫn checkout `void-packages` (chỉ clone `--depth=1` nếu thiếu). |
+| `SRC_KEEP_BINPKGS` | `true` | Giữ lại file `.xbps` đã build trong `~/.cache/pnix/xbps-binpkgs`. |
+| `SRC_CLEAN` | `clean` | Chế độ dọn sau build: `clean`, `none`, hoặc `zap`. |
+| `PNIX_SRC_DIR` | `~/void-packages` | Đường dẫn checkout `void-packages` (chỉ clone `--depth=1` nếu thiếu; tự pull khi cây sạch). |
+| `PNIX_SRC_BINPKGS_DIR` | `~/.cache/pnix/xbps-binpkgs` | Thư mục cache phẳng lưu các file `.xbps` đã build và chỉ mục. |
 | `PNIX_SRC_REPO` | `void-linux/void-packages` | Kho nguồn để clone. |
 | `PNIX_SRC_FORCE` | `0` | Đặt `1` để ép build lại dù phiên bản không đổi. |
 | `PNIX_SRC_MIN_FREE_MB` | `5120` | Cảnh báo nếu dung lượng ổ đĩa trống thấp hơn ngưỡng này. |
@@ -28,7 +28,7 @@ Driver biên dịch gói từ mã nguồn qua `xbps-src` và cài file `.xbps` v
 drivers/xbps/xbpsix-src.sh run <package>...     # bootstrap, build, cài đặt, ghi state, dọn dẹp
 drivers/xbps/xbpsix-src.sh build <package>...   # chỉ build và in đường dẫn .xbps
 drivers/xbps/xbpsix-src.sh status <package>...  # in phiên bản template, đã cài và state
-drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + clean-repocache
-drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles
+drivers/xbps/xbpsix-src.sh clean                # xbps-src clean + xóa hostdir/{sources,repocache*,binpkgs}
+drivers/xbps/xbpsix-src.sh purge [--binpkgs]    # xbps-src zap + purge-distfiles (--binpkgs xóa thêm xbps-binpkgs)
 drivers/xbps/xbpsix-src.sh conf-restore         # chạy thủ công hook khôi phục etc/conf.pnix
 ```

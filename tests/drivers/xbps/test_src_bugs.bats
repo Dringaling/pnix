@@ -158,22 +158,24 @@ EOF
 	! grep -q 'pkg fcitx5-ngosen' "$BATS_TEST_TMPDIR/src-calls" || return 1
 }
 
-@test "SRC_DEPS bug 2.2: xbpsix-src run reuses existing binpkg in hostdir/binpkgs matching version_revision" {
+@test "SRC_DEPS bug 2.2: xbpsix-src run reuses existing binpkg in xbps-binpkgs matching version_revision" {
 	setup_real_pkgver_xbps_mocks
-	mkdir -p "$PNIX_SRC_DIR/hostdir/binpkgs"
-	touch "$PNIX_SRC_DIR/hostdir/binpkgs/fcitx5-ngosen-1.15.1_1.x86_64.xbps"
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	mkdir -p "$XDG_CACHE_HOME/pnix/xbps-binpkgs"
+	touch "$XDG_CACHE_HOME/pnix/xbps-binpkgs/fcitx5-ngosen-1.15.1_1.x86_64.xbps"
 
 	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" run fcitx5-ngosen
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/src-calls" ]
 	! grep -q 'pkg fcitx5-ngosen' "$BATS_TEST_TMPDIR/src-calls" || return 1
-	grep -q 'xbps-install -y --repository=.*hostdir/binpkgs fcitx5-ngosen' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q 'xbps-install -y --repository=.*xbps-binpkgs fcitx5-ngosen' "$BATS_TEST_TMPDIR/backend-args"
 }
 
 @test "SRC_DEPS bug 2.2b: PNIX_SRC_FORCE=1 rebuilds even when a matching binpkg exists" {
 	setup_real_pkgver_xbps_mocks
-	mkdir -p "$PNIX_SRC_DIR/hostdir/binpkgs"
-	touch "$PNIX_SRC_DIR/hostdir/binpkgs/fcitx5-ngosen-1.15.1_1.x86_64.xbps"
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	mkdir -p "$XDG_CACHE_HOME/pnix/xbps-binpkgs"
+	touch "$XDG_CACHE_HOME/pnix/xbps-binpkgs/fcitx5-ngosen-1.15.1_1.x86_64.xbps"
 	export PNIX_SRC_FORCE=1
 
 	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" run fcitx5-ngosen

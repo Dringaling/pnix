@@ -14,7 +14,18 @@ msg.cloning_void_packages_failed|Clone void-packages thất bại.
 msg.tip_check_your_network_connection_or|Gợi ý: kiểm tra kết nối mạng hoặc đặt PNIX_SRC_REPO tới một checkout có sẵn.
 msg.is_not_writable_by_fix_permissions|%s không ghi được bởi %s; sửa quyền (vd: sudo chown -R %s "%s").
 msg.void_packages_commit|commit void-packages: %s
-msg.skipping_git_pull_has_local_changes|Bỏ qua git pull: %s có thay đổi cục bộ.
+msg.dirty_void_packages_detected|%s có thay đổi chưa commit.
+msg.dirty_tree_prompt_header|void-packages có thay đổi cục bộ (%s). Chọn cách xử lý:
+msg.dirty_opt_temp_clone|1) Clone bản tạm vào %s để build (tốn thêm dung lượng tạm; giữ nguyên sửa đổi cục bộ)
+msg.dirty_opt_reset_pull|2) Reset thay đổi (git reset --hard + clean -fd) và pull (CẢNH BÁO: mất sửa đổi chưa lưu)
+msg.dirty_opt_continue|3) Tiếp tục build trên cây hiện tại (có thể lỗi do lệch phiên bản)
+msg.dirty_opt_abort|4) Bỏ qua / hủy build source
+msg.cloning_temp_void_packages|Phát hiện checkout dirty; đang clone bản tạm vào %s...
+msg.resetting_void_packages|Đang reset thay đổi cục bộ trong %s...
+msg.continuing_on_dirty_checkout|Tiếp tục build trên checkout dirty %s (có thể lỗi).
+msg.source_build_aborted|Đã hủy build source.
+msg.updating_masterdir_bootstrap|Đang cập nhật masterdir (bootstrap-update)...
+msg.bootstrap_update_failed_continuing|bootstrap-update thất bại; tiếp tục với masterdir hiện tại.
 msg.updating_void_packages_git_pull_ff|Đang cập nhật void-packages: git pull --ff-only
 msg.git_pull_failed_continuing_with_the|git pull thất bại; tiếp tục với checkout hiện tại.
 msg.initializing_the_chroot_the_first_run|Đang khởi tạo môi trường chroot (lần đầu tiên có thể mất vài phút)...
@@ -41,12 +52,12 @@ msg.artifact|Sản phẩm: %s
 msg.xbps_src_clean_repocache_failed|xbps-src clean-repocache thất bại.
 msg.src_clean_zap_removing_masterdir_the|SRC_CLEAN=zap: xoá masterdir (lần build sau sẽ bootstrap lại).
 msg.xbps_src_zap_failed|xbps-src zap thất bại.
-msg.src_clean_is_invalid_using_build|SRC_CLEAN='%s' không hợp lệ; dùng 'build'.
+msg.src_clean_is_invalid_using_clean|SRC_CLEAN='%s' không hợp lệ; dùng 'clean'.
 msg.build_requires_at_least_one_package|build cần ít nhất một tên gói.
 msg.run_requires_at_least_one_package|run cần ít nhất một tên gói.
 msg.status_requires_at_least_one_package|status cần ít nhất một tên gói.
 msg.no_xbps_src_checkout_at|Không có checkout xbps-src tại %s.
 msg.removing_xbps_src_masterdir_and_old|Đang xoá masterdir và distfiles cũ của xbps-src...
 msg.xbps_src_purge_distfiles_failed|xbps-src purge-distfiles thất bại.
-msg.removing_local_binary_packages_in_hostdir|Đang xoá binary packages cục bộ trong %s/hostdir/binpkgs.
+msg.removing_cached_binary_packages_in|Đang xoá binary packages trong cache %s.
 msg.invalid_command|Lệnh không hợp lệ: %s

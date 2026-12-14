@@ -11,6 +11,7 @@ setup_file() {
 
 setup() {
 	pnix_test_setup
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
 	SRC="$PNIX_SRC_DIR"
 	ARGS="$BATS_TEST_TMPDIR/src-args"
 	# Provide the upstream xbps-src-tools profile in the sandbox.
@@ -76,7 +77,7 @@ make_src_repo() {
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	grep -q 'pkg brave-bin' "$ARGS"
-	grep -q -- 'xbps-install -y --repository=.*/nonfree brave-bin' "$BATS_TEST_TMPDIR/backend-args"
+	grep -q -- 'xbps-install -y --repository=.*xbps-binpkgs brave-bin' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q -- '-D .*brave-bin>=0' "$BATS_TEST_TMPDIR/backend-args"
 	grep -q 'pnix-deadbeef00-xbps-src-tools' "$BATS_TEST_TMPDIR/backend-args"
 }
@@ -224,11 +225,12 @@ SRC_ALLOW_RESTRICTED=false'
 
 @test "src: SRC_KEEP_BINPKGS=false removes the package and prunes the index" {
 	make_checkout "$SRC"
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
 SRC_KEEP_BINPKGS=false'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[ -z "$(find "$SRC/hostdir/binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
+	[ -z "$(find "$XDG_CACHE_HOME/pnix/xbps-binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
 	grep -q 'xbps-rindex -c' "$BATS_TEST_TMPDIR/backend-args"
 }
 
@@ -249,17 +251,19 @@ SRC_CLEAN=zap'
 	grep -q ' zap' "$ARGS"
 }
 
-@test "src: a dirty checkout is never pulled" {
+@test "src: a dirty checkout is never pulled in place" {
 	make_checkout "$SRC"
 	git -C "$SRC" init -q
 	git -C "$SRC" add .
 	git -C "$SRC" -c user.email=test@example.com -c user.name=test commit -qm init
 	printf 'local change\n' >"$SRC/LOCAL"
-	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"
-SRC_UPDATE=true'
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
+	export PNIX_SRC_REPO="file://$SRC"
+	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Skipping git pull"* ]]
+	[ -f "$SRC/LOCAL" ]
+	[[ "$output" == *"xbps-src-tmp"* ]]
 }
 
 @test "src: unknown template aborts before building" {
@@ -340,24 +344,25 @@ SRC_UPDATE=true'
 
 @test "src: .pnix.config can set source defaults" {
 	make_checkout "$SRC"
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache"
 	printf 'PNIX_SRC_KEEP_BINPKGS=false\nPNIX_SRC_ALLOW_RESTRICTED=false\n' >"$PNIX_ROOT/.pnix.config"
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ ! -e "$SRC/etc/conf.pnix" ]
-	[ -z "$(find "$SRC/hostdir/binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
+	[ -z "$(find "$XDG_CACHE_HOME/pnix/xbps-binpkgs" -name 'brave-bin-*.xbps' 2>/dev/null)" ]
 	grep -q 'xbps-rindex -c' "$BATS_TEST_TMPDIR/backend-args"
 }
 
-@test "src: _find_binpkg_match succeeds when hostdir/binpkgs does not yet exist" {
+@test "src: _find_binpkg_match succeeds when xbps-binpkgs does not yet exist" {
 	make_checkout "$SRC"
-	rm -rf "$SRC/hostdir/binpkgs"
+	rm -rf "$BATS_TEST_TMPDIR/missing-binpkgs"
 	run bash -Eeuo pipefail -c '
-		SRC_DIR="$1"
+		BINPKGS_DIR="$1"
 		eval "$(sed -n "/^_find_binpkg_match()/,/^}/p; /^_find_binpkg()/,/^}/p" "$2")"
 		_find_binpkg_match "brave-bin-1.2.3_1.*.xbps"
 		_find_binpkg brave-bin 1.2.3_1
-	' _ "$SRC" "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh"
+	' _ "$BATS_TEST_TMPDIR/missing-binpkgs" "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh"
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
