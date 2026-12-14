@@ -64,6 +64,7 @@ msg.rotate_no_packages|Không có gói nào dùng token %s; chỉ token trong st
 msg.rotate_gc_hint|Chạy pnix-gc để dọn dependency còn sót lại từ các gói cũ.
 msg.ui_recover_pick|Chọn profile cần khôi phục
 msg.ui_recover_profile|Dựng lại bản chụp cho %s?
+msg.ui_recover_batch_confirm|Dựng lại bản chụp cho %s profile?
 msg.snapshot_invalid_recover|Bản chụp %s không hợp lệ; chạy 'pnix-recover %s'
 msg.snapshot_missing_package_installed|Thiếu bản chụp cho %s; chạy 'pnix-recover %s' trước
 msg.remove_package_only|Chỉ gỡ package của %s; side effect để pnix-gc dọn

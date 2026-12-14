@@ -145,12 +145,6 @@ if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
   fi
 fi
 
-PNIX_ASSUME_YES=0
-PNIX_ASSUME_NO=0
-[ "$ASSUME_YES" = true ] && PNIX_ASSUME_YES=1
-[ "$ASSUME_NO" = true ] && PNIX_ASSUME_NO=1
-export PNIX_ASSUME_YES PNIX_ASSUME_NO
-
 pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ "$FORCE_REINSTALL" = true ]; then
@@ -168,6 +162,36 @@ elif [ "$UPDATE_REQUESTED" = true ] || [ "$ASSUME_YES" = true ]; then
 elif [ -n "${PNIX_UPDATE:-}" ]; then
   export PNIX_UPDATE
 fi
+
+if pnix_is_interactive; then
+  if [ -z "${PNIX_UPDATE:-}" ] && [ "$UPDATE_REQUESTED" != true ] \
+    && [ "$ASSUME_YES" != true ] && [ "$ASSUME_NO" != true ]; then
+    opt_update="$(pnix_msg msg.install_mode_update)"
+    opt_only="$(pnix_msg msg.install_mode_only)"
+    opt_skip="$(pnix_msg msg.install_mode_skip)"
+    mode_choice="$(pnix_ui_menu --header "$(pnix_msg msg.install_mode_header)" \
+      "$opt_update" "$opt_only" "$opt_skip" || true)"
+    case "$mode_choice" in
+      "$opt_update") export PNIX_UPDATE=1 ;;
+      "$opt_only") export PNIX_UPDATE=0 ;;
+      *)
+        log_info_t msg.ui_cancelled
+        exit 0
+        ;;
+    esac
+  fi
+  if [ "$ASSUME_YES" != true ] && [ "$ASSUME_NO" != true ]; then
+    if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.install_confirm_auto_yes)"; then
+      ASSUME_YES=true
+    fi
+  fi
+fi
+
+PNIX_ASSUME_YES=0
+PNIX_ASSUME_NO=0
+[ "$ASSUME_YES" = true ] && PNIX_ASSUME_YES=1
+[ "$ASSUME_NO" = true ] && PNIX_ASSUME_NO=1
+export PNIX_ASSUME_YES PNIX_ASSUME_NO
 
 # ------------------------------------------------------------------------------
 # 6. HELPERS

@@ -501,19 +501,26 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
     warning="$(pnix_list_field "$conf" WARNING || true)"
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
-  if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_confirm --default no \
-      --prompt "$(pnix_msg msg.list_reinstall_confirm "$reinstall_total")" || exit 0
-  fi
   remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
+  iargs=()
+  [ "$ASSUME_YES" -eq 1 ] && iargs+=(-y)
   for entry in "${MIGRATE_ENTRIES[@]}"; do
     IFS=$'\t' read -r mtok mname mpkg <<< "$entry"
     run_batch_step "$mpkg" _reinstall_migrate_one "$mtok" "$mname"
   done
-  for name in "${REMAINING_CONF[@]}"; do
-    run_batch_step "$name" "$install_bin" --force -y "$name"
-  done
+  if [ "${#REMAINING_CONF[@]}" -gt 0 ]; then
+    if "$install_bin" --force "${iargs[@]}" "${REMAINING_CONF[@]}"; then
+      for name in "${REMAINING_CONF[@]}"; do
+        _batch_ok=$((_batch_ok + 1))
+      done
+    else
+      for name in "${REMAINING_CONF[@]}"; do
+        _batch_fail=$((_batch_fail + 1))
+        _batch_failed+=("$name")
+      done
+    fi
+  fi
   print_batch_summary msg.search_install_summary msg.search_install_failed
   [ "$_batch_fail" -eq 0 ]
   exit $?
@@ -522,15 +529,10 @@ fi
 if [ "$CHOSEN_ACTION" = "update" ]; then
   require_names "${#CONF_NAMES[@]}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
-  if [ "$ASSUME_YES" -ne 1 ]; then
-    pnix_ui_confirm --default no \
-      --prompt "$(pnix_msg msg.search_install_profiles "${#CONF_NAMES[@]}")" || exit 1
-  fi
-  rc=0
-  for name in "${CONF_NAMES[@]}"; do
-    "$install_bin" -u -y "$name" || rc=1
-  done
-  exit "$rc"
+  iargs=()
+  [ "$ASSUME_YES" -eq 1 ] && iargs+=(-y)
+  "$install_bin" -u "${iargs[@]}" "${CONF_NAMES[@]}"
+  exit $?
 fi
 
 if [ "$CHOSEN_ACTION" = "edit" ]; then
@@ -558,8 +560,22 @@ if [ "$CHOSEN_ACTION" = "recover" ]; then
   recover_total=$((${#RECOVER_NAMES[@]} + ${#RECOVER_OLD_ENTRIES[@]}))
   require_names "$recover_total"
   recover_bin="${PNIX_RECOVER_BIN:-${PNIX_ROOT}/bin/pnix-recover.sh}"
-  rargs=()
-  [ "$ASSUME_YES" -eq 1 ] && rargs+=(-y)
+  for name in "${RECOVER_NAMES[@]}"; do
+    printf '  - %s\n' "$name"
+  done
+  for entry in "${RECOVER_OLD_ENTRIES[@]}"; do
+    IFS=$'\t' read -r rtok rname <<< "$entry"
+    printf '  - %s (token %s)\n' "$rname" "$rtok"
+  done
+  if [ "$ASSUME_YES" -ne 1 ]; then
+    if ! pnix_is_interactive; then
+      log_err_t msg.recover_needs_yes
+      exit 1
+    fi
+    pnix_ui_confirm --default no \
+      --prompt "$(pnix_msg msg.list_recover_confirm "$recover_total")" || exit 0
+  fi
+  rargs=(-y)
   rc=0
   if [ "${#RECOVER_NAMES[@]}" -gt 0 ]; then
     "$recover_bin" "${rargs[@]}" "${RECOVER_NAMES[@]}" || rc=$?
@@ -629,10 +645,19 @@ else
   fi
 fi
 
+REMOVE_AUTO_YES="$ASSUME_YES"
+if [ "$ASSUME_YES" -ne 1 ] && pnix_is_interactive; then
+  log_warn_t msg.list_remove_auto_yes_warn
+  if pnix_ui_confirm --default no \
+    --prompt "$(pnix_msg msg.list_remove_auto_yes_confirm)"; then
+    REMOVE_AUTO_YES=1
+  fi
+fi
+
 remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
 for name in "${REMOVE_NAMES[@]}"; do
   rargs=()
-  [ "$ASSUME_YES" -eq 1 ] && rargs+=(-y)
+  [ "$REMOVE_AUTO_YES" -eq 1 ] && rargs+=(-y)
   if [ "$ARCHIVE_LOCAL" -eq 1 ] && [ -n "${LOCAL_MAP[$name]:-}" ]; then
     rargs+=(-u)
   fi

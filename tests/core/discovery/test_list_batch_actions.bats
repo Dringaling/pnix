@@ -211,8 +211,7 @@ teardown() {
 	MOCK_FZF_MATCH="alpha-local,alpha-up" MOCK_GUM_CHOOSE="Install" MOCK_GUM_CONFIRM=0 \
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
-	grep -qx -- '-y alpha-local' "$INSTALL_LOG"
-	grep -qx -- '-y alpha-up' "$INSTALL_LOG"
+	grep -qx -- 'alpha-local alpha-up' "$INSTALL_LOG"
 	[[ "$output" == *"2 profile(s) succeeded, 0 failed."* ]]
 }
 
@@ -221,8 +220,8 @@ teardown() {
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Skipping 'alpha-up'"* ]]
-	grep -qx "SKIP_GC=1 ARGS=en-local" "$REMOVE_LOG"
-	grep -qx "SKIP_GC=1 ARGS=en-up" "$REMOVE_LOG"
+	grep -qx "SKIP_GC=1 ARGS=-y en-local" "$REMOVE_LOG"
+	grep -qx "SKIP_GC=1 ARGS=-y en-up" "$REMOVE_LOG"
 	[ "$(wc -l <"$REMOVE_LOG" | tr -d ' ')" -eq 2 ]
 	[ "$(wc -l <"$GC_LOG" | tr -d ' ')" -eq 1 ]
 }

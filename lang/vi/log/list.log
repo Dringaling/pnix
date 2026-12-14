@@ -82,3 +82,6 @@ msg.list_other_user_readonly|Bỏ qua %s gói thuộc người dùng khác (ch�
 msg.list_action_recover|Khôi phục snapshot (pnix-recover)
 msg.list_action_nothing|Không có hành động nào cho các dòng đã chọn.
 msg.list_no_token|Chưa có token sở hữu; hãy chạy pnix-install trước.
+msg.list_remove_auto_yes_warn|CẢNH BÁO: Chọn Đồng ý ở bước tiếp theo sẽ tự động xác nhận mọi bước dọn dẹp từng profile (OWNED_PATHS/xóa file/hooks) mà không hỏi lại.
+msg.list_remove_auto_yes_confirm|Tự động đồng ý tất cả các bước xác nhận của từng profile trong lô gỡ này?
+msg.list_recover_confirm|Khôi phục snapshot cho %s profile?

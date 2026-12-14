@@ -21,7 +21,7 @@ pnix-recover -a [OPTIONS]
 | `--token <HEX>` | Target one specific 10-hex ownership token (use when multiple old tokens share the same profile name). |
 | `--rotate-token` | Generate a new ownership token and reinstall your packages under it without running hooks. |
 | `--from-token <HEX>` | With `--rotate-token`, move packages that still use this old token instead of the current one. |
-| `-y, --yes, --assume-yes, --no-confirm` | Recover without prompting per profile (required for non-interactive writes). |
+| `-y, --yes, --assume-yes, --no-confirm` | Recover without prompting once for the batch (required for non-interactive writes). |
 | `-h, --help` | Show this help. |
 
 ## How it works

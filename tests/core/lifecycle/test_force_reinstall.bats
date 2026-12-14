@@ -187,11 +187,10 @@ EOF
 		run "$PNIX_ROOT/bin/pnix-list.sh" -y
 	[ "$status" -eq 0 ]
 	grep -qx 'Reinstall (--force)' "$BATS_TEST_TMPDIR/menu-items"
-	grep -qx -- '--force -y tools' "$BATS_TEST_TMPDIR/call-install"
-	grep -qx -- '--force -y alpha' "$BATS_TEST_TMPDIR/call-install"
+	grep -qx -- '--force -y alpha tools' "$BATS_TEST_TMPDIR/call-install"
 }
 
-@test "list-reinstall: confirmation defaults to no, --assume-no aborts, and partial failure continues and exits 1" {
+@test "list-reinstall: passes --force batch to pnix-install without outer confirm and propagates failure" {
 	make_profile void tools
 	make_profile void alpha
 	make_list_stubs
@@ -199,25 +198,19 @@ EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-tools"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-tools-1.0_1"
 
-	# Declining confirmation does nothing.
-	MOCK_FZF_MATCH="tools" MOCK_GUM_CONFIRM=1 \
+	# No outer confirm in pnix-list; forwards batch to pnix-install once.
+	MOCK_FZF_MATCH="tools" \
 		run "$PNIX_ROOT/bin/pnix-list.sh" --installed --action reinstall
 	[ "$status" -eq 0 ]
-	[ ! -f "$BATS_TEST_TMPDIR/call-install" ]
+	grep -qx -- '--force tools' "$BATS_TEST_TMPDIR/call-install"
+	rm -f "$BATS_TEST_TMPDIR/call-install"
 
-	# --assume-no wins over -y.
-	MOCK_FZF_MATCH="tools" \
-		run "$PNIX_ROOT/bin/pnix-list.sh" --installed --action reinstall -y --assume-no
-	[ "$status" -eq 0 ]
-	[ ! -f "$BATS_TEST_TMPDIR/call-install" ]
-
-	# Partial failure continues remaining profiles and exits 1.
+	# Failure from pnix-install propagates exit 1 and reports failed batch.
 	MOCK_FZF_MATCH="tools,alpha" MOCK_INSTALL_FAIL="tools" \
 		run "$PNIX_ROOT/bin/pnix-list.sh" --action reinstall -y
 	[ "$status" -eq 1 ]
-	grep -qx -- '--force -y tools' "$BATS_TEST_TMPDIR/call-install"
-	grep -qx -- '--force -y alpha' "$BATS_TEST_TMPDIR/call-install"
-	[[ "$output" == *"1 profile(s) succeeded, 1 failed."* ]]
+	grep -qx -- '--force -y alpha tools' "$BATS_TEST_TMPDIR/call-install"
+	[[ "$output" == *"0 profile(s) succeeded, 2 failed."* ]]
 }
 
 @test "list-reinstall: orphan or foreign selection with --action reinstall exits 0 without calling pnix-install" {

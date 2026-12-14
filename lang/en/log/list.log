@@ -82,3 +82,6 @@ msg.list_other_user_readonly|Skipping %s package(s) owned by another user (read-
 msg.list_action_recover|Recover snapshot (pnix-recover)
 msg.list_action_nothing|No action available for the selected rows.
 msg.list_no_token|No ownership token yet; run pnix-install first.
+msg.list_remove_auto_yes_warn|WARNING: Accepting the next prompt will auto-accept every per-profile confirmation (OWNED_PATHS/file removal/hooks) without asking again.
+msg.list_remove_auto_yes_confirm|Auto-accept all per-profile confirmations during this removal batch?
+msg.list_recover_confirm|Recover snapshot(s) for %s profile(s)?

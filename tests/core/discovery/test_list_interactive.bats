@@ -139,8 +139,7 @@ teardown() {
 	grep -q -- '--multi' "$FZF_LOG"
 	grep -q -- '--preview' "$FZF_LOG"
 	grep -q -- '--preview-row {1}' "$FZF_LOG"
-	grep -qx -- '-y brave' "$INSTALL_LOG"
-	grep -qx -- '-y office' "$INSTALL_LOG"
+	grep -qx -- '-y office brave' "$INSTALL_LOG"
 	[[ "$output" == *"2 profile(s) succeeded, 0 failed."* ]]
 }
 
@@ -226,12 +225,11 @@ teardown() {
 	[[ "$output" != *"[ERROR]"* ]]
 }
 
-@test "list-interactive: partial install failure continues to next profile and exits 1" {
+@test "list-interactive: install failure propagates to batch summary and exits 1" {
 	MOCK_INSTALL_FAIL="brave" MOCK_FZF_MATCH="brave,office" run "$PNIX_ROOT/bin/pnix-list.sh" --action install -y
 	[ "$status" -eq 1 ]
-	grep -qx -- '-y brave' "$INSTALL_LOG"
-	grep -qx -- '-y office' "$INSTALL_LOG"
-	[[ "$output" == *"1 profile(s) succeeded, 1 failed."* ]]
+	grep -qx -- '-y office brave' "$INSTALL_LOG"
+	[[ "$output" == *"0 profile(s) succeeded, 2 failed."* ]]
 }
 
 @test "list-interactive: query filters fzf input and exits 1 before fzf when nothing matches" {

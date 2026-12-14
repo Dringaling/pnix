@@ -32,3 +32,8 @@ msg.linked|Linked: %s -> %s
 msg.no_profiles_found_in|No profiles found in %s
 msg.profile_not_found|Profile '%s' not found.
 msg.recommend_hint|Tip: run pnix-recommend %s to see related profiles/packages.
+msg.install_mode_header|Select install mode:
+msg.install_mode_update|Install and update (default)
+msg.install_mode_only|Install only (skip update)
+msg.install_mode_skip|Skip
+msg.install_confirm_auto_yes|Auto-accept all confirmation prompts (warnings/hooks) for this batch?

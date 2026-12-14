@@ -64,6 +64,7 @@ msg.rotate_no_packages|No installed packages use token %s; only the state token 
 msg.rotate_gc_hint|Run pnix-gc to clean dependencies left by the old packages.
 msg.ui_recover_pick|Select profiles to recover
 msg.ui_recover_profile|Rebuild the snapshot for %s?
+msg.ui_recover_batch_confirm|Rebuild snapshot(s) for %s profile(s)?
 msg.snapshot_invalid_recover|Snapshot %s is invalid; run 'pnix-recover %s'
 msg.snapshot_missing_package_installed|Snapshot missing for %s; run 'pnix-recover %s' first
 msg.remove_package_only|Removing only the package for %s; side effects are left for pnix-gc

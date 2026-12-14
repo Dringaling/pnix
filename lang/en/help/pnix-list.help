@@ -54,15 +54,15 @@ The **`REGISTERED`** column (shown in both `--plain` and interactive `fzf`) trac
 - Default mode orders entries `local` -> `cached` -> `enabled` -> `orphan` (A/F) -> `old-token`/`legacy-token` (B/E), A–Z within each group. `--installed` orders **A+F** then **B+E**; `--all-tokens` appends **C+D** at the bottom.
 - Templates are excluded from default output and from the `fzf` picker (use `--source template` to list templates statically, or `--details <template>` to inspect one).
 - Contextual actions shown after selecting rows in `fzf`:
-  - **Install** / **Update (`pnix-install -u`)**: installs selected profiles (or updates when all selected `.conf` profiles are already installed under the current token).
-  - **Reinstall (`--force`)** *(shown when at least one selected A/F `.conf` profile or B/E package with `.conf` is installed)*: asks `[y/N]` confirmation, then:
-    - For **A/F** and newly selected `.conf` profiles: runs `pnix-install --force -y <name>`.
+  - **Install** / **Update (`pnix-install -u`)**: forwards the batch directly to `pnix-install` (without injecting `-y`) so `pnix-install`'s 2-step batch confirmation applies.
+  - **Reinstall (`--force`)** *(shown when at least one selected A/F `.conf` profile or B/E package with `.conf` is installed)*:
+    - For **A/F** and newly selected `.conf` profiles: forwards the batch to `pnix-install --force` (without injecting `-y`) so `pnix-install`'s 2-step confirmation applies.
     - For **B/E** (`old-token`/`legacy-token`) with a matching `.conf`: removes **only** the old metapackage with `PNIX_TOKEN=<old> pnix-remove --no-hooks --no-cleanup -y <name>` (no hooks, no dependency removal, current snapshots untouched), then installs fresh with `pnix-install --force -y <name>` under your current token.
     - For **B/E** without a `.conf`: skips and warns with the exact package name, leaving it untouched.
   - **Edit**: opens selected `.conf` profiles in `pnix-edit` (without running `pnix-gc`).
-  - **Recover snapshot (`pnix-recover`)** *(supported for **A, F, B, E** when no valid snapshot exists)*: rebuilds snapshots via `pnix-recover` (passing `PNIX_TOKEN=<old>` for **B/E**; never overwrites an existing valid snapshot).
-  - **Remove**: removes selected enabled/installed profiles of the current token (**A/F**) and runs `pnix-gc` once at the end.
-  - **Remove & archive local to unused** *(shown when at least one selected profile is local)*: confirms the exact local list to move into `local/unused/` (upstream stays intact), removes enabled/installed ones, archives unenabled local ones, and runs `pnix-gc` once.
+  - **Recover snapshot (`pnix-recover`)** *(supported for **A, F, B, E** when no valid snapshot exists)*: prints the batch list, asks `[y/N]` once, and runs `pnix-recover -y`.
+  - **Remove**: confirms once for the batch, then asks a second `[y/N]` warning prompt to auto-accept per-profile `OWNED_PATHS`/hooks confirmations; removes selected enabled/installed profiles of the current token (**A/F**) and runs `pnix-gc` once at the end.
+  - **Remove & archive local to unused** *(shown when at least one selected profile is local)*: confirms the exact local list to move into `local/unused/` (upstream stays intact), asks the second `[y/N]` auto-accept warning prompt, removes enabled/installed ones, archives unenabled local ones, and runs `pnix-gc` once.
   - **Clean old/legacy token(s) via `pnix-gc --token`** *(shown for **B/E** packages)*: runs `pnix-gc --token <HEX>` with confirmation.
   - **Cancel**: exits cleanly with no changes.
 

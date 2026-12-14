@@ -3,7 +3,7 @@
 Dựng lại các snapshot profile bị thiếu hoặc hỏng trong `$PNIX_STATE_DIR/<distro>/installed/` từ định nghĩa profile hiện tại để `pnix-remove` và `pnix-gc` dọn dẹp an toàn.
 
 - **Phạm vi:** Một hoặc nhiều profile (`<name>...`), hoặc toàn bộ profile đã cài nhưng thiếu snapshot hợp lệ (`-a`).
-- **Tương tác:** Hỏi xác nhận `[y/N]` cho từng profile trừ khi có `-y` (chạy không tương tác bắt buộc truyền `-y` hoặc `-n`).
+- **Tương tác:** In danh sách mục tiêu và hỏi xác nhận `[y/N]` một lần cho cả lô trừ khi có `-y` (chạy không tương tác bắt buộc truyền `-y` hoặc `-n`).
 
 ## Cách dùng
 

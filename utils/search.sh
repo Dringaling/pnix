@@ -276,8 +276,8 @@ pnix_search_preview() {
 pnix_search_install_profiles() {
   local assume_yes="${1:-0}"
   shift || true
-  local name conf warning ok=0 fail=0
-  local -a failed=()
+  local name conf warning
+  local -a iargs=()
   PNIX_SEARCH_INSTALLED=()
   [ "$#" -gt 0 ] || return 0
   for name in "$@"; do
@@ -286,27 +286,15 @@ pnix_search_install_profiles() {
     warning="$(pnix_list_field "$conf" WARNING || true)"
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
-  if [ "$assume_yes" -ne 1 ]; then
-    pnix_ui_confirm --default no --prompt "$(pnix_msg msg.search_install_profiles "$#")" || return 1
+  [ "$assume_yes" -eq 1 ] && iargs+=(-y)
+  if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" "${iargs[@]}" "$@"; then
+    # shellcheck disable=SC2034
+    PNIX_SEARCH_INSTALLED=("$@")
+    pnix_ui_ok "$(pnix_msg msg.search_install_summary "$#" 0)"
+    return 0
   fi
-  for name in "$@"; do
-    if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" -y "$name"; then
-      PNIX_SEARCH_INSTALLED+=("$name")
-      ok=$((ok + 1))
-    else
-      fail=$((fail + 1))
-      failed+=("$name")
-    fi
-  done
-  if [ "$fail" -eq 0 ]; then
-    pnix_ui_ok "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
-  else
-    pnix_ui_err "$(pnix_msg msg.search_install_summary "$ok" "$fail")"
-  fi
-  for name in "${failed[@]}"; do
-    log_err_t msg.search_install_failed "$name"
-  done
-  [ "$fail" -eq 0 ]
+  pnix_ui_err "$(pnix_msg msg.search_install_summary 0 "$#")"
+  return 1
 }
 
 pnix_search_pick_rows() {

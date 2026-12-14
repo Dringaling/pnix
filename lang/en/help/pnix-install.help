@@ -34,6 +34,7 @@ pnix-install -a [OPTIONS] [-- <backend-flags>...]
 - Must run as your normal user (`pnix` elevates only package-manager calls; root is refused unless `PNIX_ALLOW_ROOT=1`).
 - Validates text-only layout, required fields (`NAME`, `VERSION`, `DESC`, `DEPS`), and hook syntax before touching the system.
 - External `.conf` imports are copied into `local/cached_profiles/<distro>/<name>/` (leaving caller files untouched) and linked into `local/profiles/<distro>/<name>`.
+- Interactive batch flow: when no `-u`/`-y`/`--assume-no`/`PNIX_UPDATE` override is given, prompts once per batch for the install mode (`Install and update (default)`, `Install only (skip update)`, or `Skip`), then asks `[y/N]` whether to auto-accept per-profile warnings and hooks.
 - Idempotent: unchanged profiles skip rebuilding and hooks (except `final_cleanup`). Pass `-u` to run a package-manager update without rebuilding, or `-f/--force` to force-rebuild and reinstall.
 - **Scope of `-f, --force`:**
   1. *Profile layer (`pnix`):* bypasses the idempotency digest/version skip, rebuilds the metapackage and any `PRE_DEPS` (`-rN`) stages, refreshes `/usr/share/pnix/packages/<pkg>.meta` and the sealed snapshot, and runs `pre_upgrade`/`post_upgrade` with `PNIX_HOOK_REASON=reinstall` (still skipped when `--no-hooks` is passed; never re-runs one-time `post_install`).

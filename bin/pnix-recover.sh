@@ -466,13 +466,6 @@ recover_one() {
     log_info_t msg.recover_would "$name" "$pkg" "$pkg_tok" "$conf"
     return 0
   fi
-  if [ "$ASSUME_YES" != true ]; then
-    if ! pnix_ui_confirm --default no \
-      --prompt "$(pnix_msg msg.ui_recover_profile "$name")"; then
-      log_info_t msg.recover_skipped "$name"
-      return 0
-    fi
-  fi
   staging="$(pnix_snapshot_staging_dir "$name")" || return 1
   # Build the replacement before touching the old snapshot, so a failed write
   # leaves the installed snapshot in place.
@@ -496,6 +489,18 @@ recover_one() {
   log_info_t msg.recover_done "$name" "$pkg" "$pkg_tok" "$conf"
   return 0
 }
+
+if [ "$DRY_RUN" != true ] && [ "$ASSUME_YES" != true ]; then
+  for name in "${CANDIDATES[@]}"; do
+    [ -n "$name" ] || continue
+    printf '  - %s\n' "$name"
+  done
+  if ! pnix_ui_confirm --default no \
+    --prompt "$(pnix_msg msg.ui_recover_batch_confirm "${#CANDIDATES[@]}")"; then
+    log_info_t msg.ui_cancelled
+    exit 0
+  fi
+fi
 
 EXIT_CODE=0
 for name in "${CANDIDATES[@]}"; do

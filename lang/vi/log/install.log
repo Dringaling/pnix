@@ -32,3 +32,8 @@ msg.linked|Đã link: %s -> %s
 msg.no_profiles_found_in|Không có profile trong %s
 msg.profile_not_found|Không tìm thấy profile '%s'.
 msg.recommend_hint|Gợi ý: chạy pnix-recommend %s để xem profile/package liên quan.
+msg.install_mode_header|Chọn chế độ cài đặt:
+msg.install_mode_update|Cài và update (mặc định)
+msg.install_mode_only|Chỉ cài (không update)
+msg.install_mode_skip|Bỏ qua
+msg.install_confirm_auto_yes|Tự động đồng ý tất cả các bước xác nhận (warning/hooks) cho lô này?

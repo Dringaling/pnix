@@ -54,15 +54,15 @@ Cột **`REGISTERED`** (hiện ở cả `--plain` lẫn `fzf` trên TTY) cho bi�
 - Chế độ mặc định sắp `local` -> `cached` -> `enabled` -> `orphan` (A/F) -> `old-token`/`legacy-token` (B/E), A–Z trong từng nhóm. `--installed` xếp **A+F** trước rồi **B+E** sau; `--all-tokens` xếp **C+D** ở cuối.
 - Template bị loại khỏi kết quả mặc định và khỏi picker `fzf` (dùng `--source template` để liệt kê bảng tĩnh hoặc `--details <template>` để xem chi tiết).
 - Menu ngữ cảnh sau khi chọn dòng trong `fzf`:
-  - **Cài đặt** / **Cập nhật (`pnix-install -u`)**: cài profile đã chọn (hoặc cập nhật khi mọi profile `.conf` đã chọn đều đang cài dưới token hiện tại).
-  - **Cài lại (`--force`)** *(hiện khi tập chọn có ít nhất 1 profile A/F có `.conf` đã cài hoặc gói B/E có `.conf`)*: hỏi xác nhận `[y/N]`, sau đó:
-    - Với **A/F** và profile `.conf` chưa cài: chạy `pnix-install --force -y <name>`.
+  - **Cài đặt** / **Cập nhật (`pnix-install -u`)**: chuyển thẳng cả lô sang `pnix-install` (không tự chèn `-y`) để dùng luồng xác nhận 2 bước của `pnix-install`.
+  - **Cài lại (`--force`)** *(hiện khi tập chọn có ít nhất 1 profile A/F có `.conf` đã cài hoặc gói B/E có `.conf`)*:
+    - Với **A/F** và profile `.conf` chưa cài: chuyển cả lô sang `pnix-install --force` (không tự chèn `-y`) để dùng luồng xác nhận 2 bước.
     - Với **B/E** (`old-token`/`legacy-token`) có file `.conf`: gỡ **chỉ** metapackage cũ bằng `PNIX_TOKEN=<cũ> pnix-remove --no-hooks --no-cleanup -y <name>` (không chạy hooks, không xoá dependency, không đụng snapshot hiện tại), rồi cài mới bằng `pnix-install --force -y <name>` dưới token hiện tại.
     - Với **B/E** không có `.conf`: bỏ qua và in cảnh báo nêu rõ tên gói, giữ nguyên gói cũ.
   - **Sửa**: mở sửa từng profile `.conf` đã chọn qua `pnix-edit` (không chạy `pnix-gc`).
-  - **Khôi phục snapshot (`pnix-recover`)** *(hỗ trợ cho cả **A, F, B, E** khi chưa có snapshot hợp lệ)*: dựng lại snapshot qua `pnix-recover` (truyền `PNIX_TOKEN=<cũ>` cho **B/E**; không ghi đè snapshot đang hợp lệ).
-  - **Gỡ bỏ**: gỡ các profile đang bật/đã cài của token hiện tại (**A/F**) và chạy `pnix-gc` 1 lần cuối lô.
-  - **Gỡ bỏ & chuyển local sang `unused/`** *(chỉ hiện khi có ít nhất 1 profile local)*: xác nhận danh sách local sẽ chuyển vào `local/unused/` (upstream giữ nguyên), gỡ các mục đang bật/cài, lưu trữ local chưa bật, và chạy `pnix-gc` 1 lần.
+  - **Khôi phục snapshot (`pnix-recover`)** *(hỗ trợ cho cả **A, F, B, E** khi chưa có snapshot hợp lệ)*: in danh sách cả lô, hỏi `[y/N]` 1 lần rồi chạy `pnix-recover -y`.
+  - **Gỡ bỏ**: xác nhận 1 lần cho cả lô rồi hỏi bước 2 `[y/N]` kèm cảnh báo có tự động đồng ý mọi xác nhận `OWNED_PATHS`/hooks từng profile không; gỡ các profile đang bật/đã cài của token hiện tại (**A/F**) và chạy `pnix-gc` 1 lần cuối lô.
+  - **Gỡ bỏ & chuyển local sang `unused/`** *(chỉ hiện khi có ít nhất 1 profile local)*: xác nhận danh sách local sẽ chuyển vào `local/unused/` (upstream giữ nguyên), hỏi bước 2 `[y/N]` kèm cảnh báo tự động đồng ý, gỡ các mục đang bật/cài, lưu trữ local chưa bật, và chạy `pnix-gc` 1 lần.
   - **Dọn token cũ/legacy qua `pnix-gc --token`** *(hiện cho gói **B/E**)*: chạy `pnix-gc --token <HEX>` kèm xác nhận.
   - **Huỷ**: thoát sạch không thay đổi gì.
 
