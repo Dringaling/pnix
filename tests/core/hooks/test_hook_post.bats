@@ -52,7 +52,7 @@ STATE
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'post_install() { grep -q "xbps-install" "$BATS_TEST_TMPDIR/backend-args" && touch "$BATS_TEST_TMPDIR/after"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/after" ]
 }
@@ -60,7 +60,7 @@ STATE
 @test "hook post: post_install failure leaves no build record" {
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" 'post_install() { return 1; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
 	[ ! -e "$PNIX_ROOT/.pnix.state" ] || ! grep -q 'BUILD pnix-deadbeef00-myapp ' "$PNIX_ROOT/.pnix.state"
 }
@@ -95,7 +95,7 @@ STATE
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'post_upgrade() { printf "%s|%s\n" "$PNIX_HOOK" "$PNIX_HOOK_REASON" >"$BATS_TEST_TMPDIR/upgrade"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	export MOCK_PKG_INSTALLED=1
 	export MOCK_PKG_VERSION="1.0.1700000000_1"
@@ -108,7 +108,7 @@ STATE
 @test "hook post: post_upgrade failure keeps the previous record" {
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" 'post_upgrade() { return 1; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	export MOCK_PKG_INSTALLED=1
 	export MOCK_PKG_VERSION="1.0.1700000000_1"
@@ -122,7 +122,7 @@ STATE
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'final_cleanup() { printf "%s|%s|%s\n" "$PNIX_HOOK" "$PNIX_HOOK_PHASE" "$PNIX_HOOK_RESULT" >"$BATS_TEST_TMPDIR/cleanup"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$BATS_TEST_TMPDIR/cleanup")" = "final_cleanup|cleanup|ok" ]
 }
@@ -132,7 +132,7 @@ STATE
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'final_cleanup() { printf "%s\n" "$PNIX_HOOK_RESULT" >"$BATS_TEST_TMPDIR/result"; }'
 	export MOCK_BACKEND_FAIL=1
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
 	[ "$(cat "$BATS_TEST_TMPDIR/result")" = "failed:1" ]
 }
@@ -141,11 +141,11 @@ STATE
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'final_cleanup() { printf "run\n" >>"$BATS_TEST_TMPDIR/runs"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	export MOCK_PKG_INSTALLED=1
 	export MOCK_PKG_VERSION="1.0.1700000000_1"
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ "$(wc -l <"$BATS_TEST_TMPDIR/runs")" -eq 2 ]
 }
@@ -153,7 +153,7 @@ STATE
 @test "hook post: final_cleanup failure only warns" {
 	make_conf "$WORK/myapp.conf"
 	make_hooks "$WORK/myapp-hooks.sh" 'final_cleanup() { return 1; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"final_cleanup() failed"* ]]
 }
@@ -164,7 +164,7 @@ STATE
 		'final_cleanup() { pnix_hook_confirm --default yes "Continue?"; printf "%s\n" "$?" >"$BATS_TEST_TMPDIR/rc"; }'
 	unset PNIX_NO_PROMPT
 	export PNIX_ASSUME_TTY=1
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$BATS_TEST_TMPDIR/rc")" = "0" ]
 	[[ "$output" == *"cannot prompt"* ]]
@@ -174,7 +174,7 @@ STATE
 	make_conf "$WORK/myapp.conf" 'HOOKS_DISABLE="final_cleanup"'
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'final_cleanup() { touch "$BATS_TEST_TMPDIR/ran"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	[ ! -e "$BATS_TEST_TMPDIR/ran" ]
 }
@@ -200,7 +200,7 @@ STATE
 
 @test "hook post: the trap removes the build directory" {
 	make_conf "$WORK/myapp.conf"
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	run find "$TMPDIR" -maxdepth 1 -name 'pnix-build-*'
 	[ -z "$output" ]
@@ -211,7 +211,7 @@ STATE
 	make_hooks "$WORK/myapp-hooks.sh" \
 		'pre_install() { return 1; }
 final_cleanup() { printf "%s\n" "$PNIX_HOOK_RESULT" >"$BATS_TEST_TMPDIR/result"; }'
-	install "$WORK/myapp.conf"
+	run bash -c 'printf "1\nn\n" | "$1" "$2"' _ "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
 	[ "$(cat "$BATS_TEST_TMPDIR/result")" = "failed:1" ]
 }

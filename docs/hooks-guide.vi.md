@@ -1,221 +1,87 @@
 <!-- SPDX-FileCopyrightText: 2026 Dringaling -->
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 
-> **Ngôn ngữ:** [English](hooks-guide.en.md) | **Tiếng Việt**
+# Hướng Dẫn Viết Profile Hooks (`-hooks.sh`)
 
-# Viết hook cho profile
+Profile có thể kèm file `<name>-hooks.sh` đặt cạnh `<name>.conf` để chạy các bước thiết lập, di trú hoặc dọn dẹp theo vòng đời. Hook được `source` trực tiếp trong tiến trình driver và **bắt buộc** dùng lớp facade `pnix_hook_*` trong `utils/hook.sh`, không gọi thẳng `pnix_ui_*`, `gum`, `fzf`, hay `log_*_t`.
 
-Hook là các hàm Bash chạy quanh `pnix-install` và `pnix-remove`. Chúng nằm
-trong `<name>-hooks.sh` cạnh `<name>.conf` (viết inline trong `.conf` vẫn chạy,
-nhưng file hooks thắng khi trùng tên).
+---
 
-## Vòng đời
+## Tài Liệu Tham Chiếu Chi Tiết
 
-| Hook | Chạy khi | Lỗi thì sao |
+- [Vòng đời Hook, Biến Môi Trường Hợp Đồng và Xử Lý Mã Lỗi](hooks/lifecycle-and-errors.vi.md)
+- [UI API: Nhóm Tương Tác & Cờ (`confirm`, `ask`, `menu`, `pick`, `interactive`, `assume_*`)](hooks/api-ui-prompts.vi.md)
+- [UI API: Hiển Thị, Banner & Spinner (`banner`, `ok`, `err`, `info`, `warn`, `error`, `spin`)](hooks/api-ui-output.vi.md)
+- [Đa Ngôn Ngữ Cho Hook (`PNIX_HOOK_LANG` & `<name>-hooks.<lang>.log`)](hooks/i18n-and-lang.vi.md)
+
+---
+
+## 1. Trường Cấu Hình & Cờ CLI
+
+- `HOOKS=true` (mặc định) / `HOOKS=false`: bật hoặc tắt toàn bộ hook của profile (`--no-hooks` ghi đè `HOOKS=true`).
+- `HOOKS_DISABLE="post_install final_cleanup"`: bỏ qua từng hook cụ thể (không phân biệt hoa/thường).
+- `OWNED_PATHS`: file thường hoặc symlink dưới `$HOME` do profile sở hữu (tự dọn khi gỡ hoặc nâng cấp).
+- `CONFIG_PATHS` & `REMOVE_CONFIG_PROMPT`: đường dẫn cấu hình người dùng hỏi chuyển vào thùng rác khi gỡ.
+- `NOTES`: ghi chú hiển thị trong hộp tóm tắt sau khi cài.
+
+---
+
+## 2. Dòng Thời Gian & Xử Lý Mã Lỗi (`rc != 0`)
+
+| Hook | Thời điểm gọi | Xử lý khi trả `rc != 0` | `final_cleanup` có chạy? |
+| --- | --- | --- | --- |
+| `pre_install` | Trước `PRE_DEPS`, `SRC_DEPS` và gói chính | Dừng ngay lập tức; chưa cài gói nào; hoàn tác đăng ký & `staging/`; trả `$rc`. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `pre_upgrade` | Trước `PRE_DEPS`, `SRC_DEPS` và gói chính (khi đã cài) | Dừng ngay lập tức; gói cũ & snapshot cũ giữ nguyên; hoàn tác `staging/`; trả `$rc`. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `prune` | Khi nâng cấp, sau cài gói chính & `pnix_record_set`, trước `post_upgrade` (cần `PNIX_OLD_PROFILE_DIR`) | Dừng trước `post_upgrade`; gói mới đã cài nhưng **không** commit snapshot mới; trả `$rc`. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `post_install` | Sau cài gói chính & `pnix_record_set` | Driver thoát `$rc`; gói vẫn đã cài nhưng **không** commit snapshot mới. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `post_upgrade` | Sau `prune` (nếu có) | Tương tự `post_install`: trả `$rc`, không commit snapshot mới. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `pre_remove` | Trước khi gỡ gói chính & `-rN` | Hủy gỡ ngay; gói, state, symlink & `OWNED_PATHS` còn nguyên; trả `$rc`. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `post_remove` | Sau khi gỡ gói chính, `-rN` & `pnix_record_del` | Trả `$rc`; `pnix-remove` dừng bước dọn snapshot/symlink/`OWNED_PATHS` cho profile đó. | Có (`PNIX_HOOK_RESULT=failed:<rc>`) |
+| `final_cleanup` | Trong `trap EXIT` (`pnix_hook_exit_trap`) | Chạy với `set +e`; lỗi chỉ cảnh báo, **không bao giờ** đổi mã thoát driver. Bị chặn prompt. | Không gọi đệ quy |
+
+Xem [Vòng đời & Xử Lý Mã Lỗi](hooks/lifecycle-and-errors.vi.md) để biết chi tiết đầy đủ và toàn bộ biến `PNIX_HOOK_*`.
+
+---
+
+## 3. Đa Ngôn Ngữ (`PNIX_HOOK_LANG`)
+
+Ngôn ngữ hook phân giải theo thứ tự: `PNIX_HOOK_LANG` (env) > `PNIX_HOOK_LANG` (`~/.config/pnix/config`) > `PNIX_LANG` > `en`. Đặt file `<name>-hooks.<lang>.log` (`hook.<key>|<mẫu printf>`) cạnh `<name>.conf` và định dạng chuỗi bằng `pnix_hook_msg <key> <default> [args...]`. Xem [Hướng Dẫn i18n Cho Hook](hooks/i18n-and-lang.vi.md).
+
+---
+
+## 4. Mục Lục API `pnix_hook_*`
+
+| Hàm | Mục đích | Tài liệu |
 | --- | --- | --- |
-| `pre_install` | trước khi cài mới | abort; symlink profile được rollback |
-| `post_install` | sau khi cài mới | abort; không ghi build record |
-| `pre_upgrade` | trước khi nâng cấp | abort |
-| `prune` | sau khi build bản nâng cấp, trước `post_upgrade`, chỉ khi profile đổi | abort; bản chụp cũ còn |
-| `post_upgrade` | sau khi nâng cấp thành công | abort; record cũ còn |
-| `pre_remove` | trước khi gỡ package | abort; package và record còn |
-| `post_remove` | sau khi gỡ package | abort; frontend giữ entry profile |
-| `final_cleanup` | mọi lần driver thoát, kể cả lỗi và skip | chỉ warn; giữ exit code gốc |
+| `pnix_hook_confirm` | Hỏi yes/no, tôn trọng `--assume-no` / `-y` | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_ask` | Nhập văn bản 1 dòng kèm `--default` | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_menu` | Menu chọn đơn/đa qua `gum choose` / `fzf` | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_pick` | Picker tìm kiếm `fzf` / plain | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_interactive` | Kiểm tra phiên có cho phép tương tác không | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_assume_yes` | Kiểm tra `PNIX_ASSUME_YES=1` | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_assume_no` | Kiểm tra `PNIX_ASSUME_NO=1` | [Tương tác](hooks/api-ui-prompts.vi.md) |
+| `pnix_hook_banner` | Vẽ banner đóng khung | [Hiển thị](hooks/api-ui-output.vi.md) |
+| `pnix_hook_ok` / `pnix_hook_err` | Hộp trạng thái `OK` / `ERROR` | [Hiển thị](hooks/api-ui-output.vi.md) |
+| `pnix_hook_info` / `pnix_hook_warn` / `pnix_hook_error` | Ghi log `[INFO]` / `[WARN]` / `[ERROR]` đồng bộ | [Hiển thị](hooks/api-ui-output.vi.md) |
+| `pnix_hook_spin` | Spinner + live tail (**không** bọc `sudo`/`doas`) | [Hiển thị](hooks/api-ui-output.vi.md) |
+| `pnix_hook_lang` | Lấy mã ngôn ngữ hook đang dùng | [Đa ngôn ngữ](hooks/i18n-and-lang.vi.md) |
+| `pnix_hook_catalog_load` | Nạp `<name>-hooks.<lang>.log` | [Đa ngôn ngữ](hooks/i18n-and-lang.vi.md) |
+| `pnix_hook_msg` | Định dạng thông điệp với fallback 3 tầng | [Đa ngôn ngữ](hooks/i18n-and-lang.vi.md) |
 
-`prune` thấy `PNIX_OLD_PROFILE_DIR` (bản chụp đã cài) và
-`PNIX_NEW_PROFILE_DIR` (bản chụp đang dựng); hook chỉ được xoá phần chênh
-lệch và phải idempotent. `OWNED_PATHS` bị bỏ khỏi manifest được dọn tự
-động trừ khi còn trong `CONFIG_PATHS` hoặc thuộc bản chụp khác.
+---
 
-Cài mới và nâng cấp loại trừ nhau. Lần cài bị skip vì up-to-date không chạy
-pre/post hook, nhưng vẫn chạy `final_cleanup`. `pnix-gc`, `pnix-list` và
-`pnix-why` không chạy hook.
+## 5. Ví Dụ Hoàn Chỉnh (`myapp-hooks.sh`)
 
-## Bật và tắt
-
-```sh
-HOOKS=true                 # công tắc tổng (mặc định: bật)
-HOOKS_DISABLE="post_remove pre_upgrade"
-```
-
-- Hook nào được định nghĩa thì chạy; liệt kê hook muốn tắt trong
-  `HOOKS_DISABLE`. Không phân biệt hoa thường, chấp nhận `post_install()`.
-- `HOOKS=false` tắt tất cả. `--no-hooks` thắng mọi thứ.
-- Hooks file không thể đổi `HOOKS`/`HOOKS_DISABLE`; giá trị lấy từ `.conf`.
-- Hook bị tắt sẽ bị bỏ qua; nếu hàm tồn tại, pnix in cảnh báo.
-
-## Hook thấy gì
-
-```text
-NAME PKG_NAME PKG_VERSION PKG_TOKEN
-PNIX_CONF_FILE PNIX_PROFILE_DIR
-PNIX_HOOK PNIX_HOOK_PHASE PNIX_HOOK_REASON
-PNIX_HOOK_RESULT          # chỉ final_cleanup: ok | failed:<code>
-PNIX_ROOT PNIX_PROFILES_ROOT PNIX_DISTRO PNIX_BACKEND
-PNIX_ASSUME_YES PNIX_ASSUME_NO     # 1 khi có -y / --assume-no
-PNIX_OWNED_CLEANUP         # 1 khi pnix-remove; đừng xoá OWNED_PATHS
-PNIX_UI PNIX_UI_PICKER PNIX_UI_HEIGHT PNIX_GUM_BIN PNIX_FZF_BIN
-```
-
-Khi `pnix-remove`/`pnix-gc` chạy, `PNIX_PROFILE_DIR` trỏ vào bản chụp đã
-cài, không phải định nghĩa hiện tại trong `pnix-profiles`.
-
-Dùng `return 1` để abort. Không gọi `exit`: hook chạy trong tiến trình driver.
-
-## API UI
-
-Hook gọi `pnix_hook_*`; không gọi trực tiếp `pnix_ui_*`, `gum`, `fzf` hay
-`log_*_t`.
-
-| Hàm | Vai trò |
-| --- | --- |
-| `pnix_hook_banner <title> [subtitle]` | khung tiêu đề; im lặng khi `PNIX_NO_PROMPT=1` |
-| `pnix_hook_ok <text>` | khung thành công; fallback `[OK]` |
-| `pnix_hook_err <text>` | khung lỗi; fallback `[ERROR]`; trả 0 |
-| `pnix_hook_confirm <prompt> [--default no]` | hỏi Có/Không, mặc định Không |
-| `pnix_hook_assume_yes` | trả 0 khi có `-y` |
-| `pnix_hook_assume_no` | trả 0 khi có `--assume-no` |
-| `pnix_hook_ask <prompt> [--default TEXT]` | nhập một dòng |
-| `pnix_hook_menu [--multi]` | menu hành động ngắn (gum) |
-| `pnix_hook_pick [--multi]` | lọc/chọn danh sách dài (mặc định fzf) |
-| `pnix_hook_spin <title> -- cmd...` | spinner cho lệnh non-interactive |
-| `pnix_hook_info/warn/error <text>` | dòng `[INFO]`/`[WARN]`/`[ERROR]` |
-| `pnix_hook_msg <key> <default> [args...]` | text đã dịch của hook |
-
-Quy tắc:
-
-- `pnix_hook_err` trả `0`; hook phải tự `return` mã lỗi nếu muốn abort.
-- `pnix_hook_confirm` trả yes khi có `-y` và no khi có `--assume-no`;
-  `--assume-no` thắng nếu cả hai cùng có.
-- `pnix_hook_menu`/`pnix_hook_pick` trả `1` khi non-interactive, không đọc
-  stdin.
-- `pnix_hook_spin` chỉ cho lệnh không cần terminal. Không bọc `elevate`,
-  editor hay lệnh hỏi mật khẩu; `pnix_ui_run` tự chạy plain với `elevate`.
-- Không đổi `PNIX_UI`, `PNIX_UI_PICKER`, `FZF_DEFAULT_OPTS` trong hook.
-- Dùng `pnix_hook_ok` cho thông tin cần thấy trong CI; banner bị tắt khi
-  `PNIX_NO_PROMPT=1`.
-
-## Ví dụ
-
-```sh
-pre_install() {
-  pnix_hook_info "Đang chuẩn bị ${NAME}..."
-}
-
+```bash
 post_install() {
-  pnix_hook_ok "Đã cài ${PKG_NAME}"
-  if pnix_hook_confirm "Bật service example ngay?"; then
-    systemctl --user enable --now example.service
+  pnix_hook_banner "myapp" "Hoàn tất thiết lập người dùng"
+  if pnix_hook_confirm --default no --prompt "$(pnix_hook_msg hook.enable "Bật %s?" "$NAME")"; then
+    pnix_hook_spin "Đang làm mới desktop database..." -- update-desktop-database "$HOME/.local/share/applications"
+    pnix_hook_ok "Thiết lập myapp hoàn tất."
   fi
 }
 
 final_cleanup() {
-  [ "${PNIX_HOOK_RESULT}" = "ok" ] && pnix_hook_ok "Đã dọn xong"
+  pnix_hook_info "Kết thúc với trạng thái: ${PNIX_HOOK_RESULT:-ok}"
 }
 ```
-
-## Asset của profile
-
-Profile dạng thư mục có thể mang file phụ trong `assets/` cạnh `.conf`:
-
-```text
-local/cached_profiles/void/example/
-├── example.conf
-├── example-hooks.sh
-└── assets/
-    └── example-tool
-```
-
-Asset chỉ là file text thường; symlink và binary bị từ chối.
-
-Hook đọc qua `$PNIX_PROFILE_DIR`:
-
-```sh
-post_install() {
-  install -Dm755 "${PNIX_PROFILE_DIR}/assets/example-tool" \
-    "$HOME/.local/bin/example-tool"
-}
-```
-
-- Asset là một phần của digest, nên sửa asset sẽ trigger rebuild.
-- Import `.conf` từ ngoài copy luôn thư mục `assets/` bên cạnh.
-- Chỉ file thường được hash và copy; symlink bị bỏ qua.
-- Profile phẳng `<name>.conf` không có `assets/` riêng.
-
-## File cấu hình và ghi chú
-
-```sh
-CONFIG_PATHS="
-  $HOME/.config/example
-  $HOME/.local/share/example
-"
-NOTES="
-  Đăng nhập lại để áp dụng nhóm mới.
-"
-REMOVE_CONFIG_PROMPT=true
-```
-
-- Cài xong, pnix in đường dẫn và ghi chú trong khung kết quả.
-- Khi remove, pnix hỏi có chuyển các đường dẫn vào thùng rác không (mặc định
-  Không). Chỉ path dưới `$HOME` được chấp nhận; `..`, glob và symlink bị từ
-  chối. Không bao giờ xoá vĩnh viễn.
-- `REMOVE_CONFIG_PROMPT=false`, `--no-hooks`, `PNIX_NO_PROMPT=1` hoặc chạy
-  non-interactive sẽ bỏ qua câu hỏi.
-- `pnix-list --details` hiển thị path và ghi chú.
-
-## File pnix tạo
-
-```sh
-OWNED_PATHS="
-  $HOME/.local/bin/example-tool
-  $HOME/.config/autostart/example.desktop
-"
-```
-
-- `OWNED_PATHS` liệt kê file pnix tạo (script, desktop entry, autostart).
-  `pnix-remove` xoá hẳn với `-y`, chuyển vào trash với `--assume-no`, hoặc hỏi
-  `Xoá hẳn / Trash / Giữ lại` (mặc định trash).
-- Chỉ file thường và symlink dưới `$HOME` được chấp nhận; thư mục phải dùng
-  `CONFIG_PATHS` (trash).
-- `--no-hooks` bỏ qua cleanup này; file có thể còn.
-- Khi `pnix-remove`, hook thấy `PNIX_OWNED_CLEANUP=1`; đừng `rm -f` các file
-  này trong `post_remove`, để `pnix-remove` áp policy.
-
-## Luật manifest
-
-- Mọi side effect lâu dài phải khai báo: `OWNED_PATHS` cho file dưới `$HOME`,
-  `CONFIG_PATHS` cho file người dùng (không bao giờ xoá), và `post_remove`/
-  `prune` cho tác động hệ thống.
-- Đường dẫn phải tĩnh: không glob, `$VAR` tuỳ ý, backtick hay `~user`; dùng `$HOME/...` (tránh `~/...` vì dấu ngoặc kép không bung `~` khi `source` file `.conf`).
-- Không đưa file dùng chung (`uca.xml`, `tmux.conf`, `.bashrc`) vào
-  `OWNED_PATHS`; quản lý bằng hook với block marker.
-- Hai profile đã cài không được khai cùng một đường dẫn `OWNED_PATHS`; lần
-  cài thứ hai bị từ chối.
-- Bỏ tài nguyên khỏi manifest thì tăng `VERSION` để bản nâng cấp prune; nâng
-  cấp không bao giờ xoá `CONFIG_PATHS`.
-- `scripts/check-profiles.sh` kiểm tra luật tĩnh/trùng và cảnh báo file dùng
-  chung hoặc hook không có đường gỡ.
-
-## Dịch thông báo hook
-
-Thêm `<name>-hooks.<lang>.log` cạnh hooks file:
-
-```text
-# myapp-hooks.vi.log
-hook.install.done|Đã cài %s
-```
-
-- Format: `hook.key|text`; key bắt đầu bằng `hook.`.
-- `PNIX_HOOK_LANG` (env > `~/.config/pnix/config` > `PNIX_LANG` > `en`) chọn ngôn ngữ.
-- Thiếu key thì fallback tiếng Anh, rồi tới default truyền vào
-  `pnix_hook_msg`.
-- Dòng lỗi bị bỏ qua; key trùng thì dòng sau thắng.
-
-## Kiểm tra trước khi chia sẻ profile
-
-1. `bash -n <name>-hooks.sh` phải qua.
-2. `pnix-list --details <name>` hiện đúng hook, không có `HOOKS_DISABLE` bất
-   ngờ.
-3. Thử cài, nâng cấp, gỡ trong môi trường tạm.
-4. Đọc từng `CONFIG_PATHS`; phải nằm dưới `$HOME` và thuộc profile.
-5. `final_cleanup` không được hỏi.

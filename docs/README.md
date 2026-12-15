@@ -11,6 +11,10 @@ Welcome to the `pnix` documentation index. Guides are split by audience so every
 
 ## For profile authors & power users
 - **Writing Profile Hooks (`-hooks.sh`):** [English](hooks-guide.en.md) | [Tiếng Việt](hooks-guide.vi.md)
+  - Lifecycle & Errors: [English](hooks/lifecycle-and-errors.en.md) | [Tiếng Việt](hooks/lifecycle-and-errors.vi.md)
+  - UI Prompts & Guards: [English](hooks/api-ui-prompts.en.md) | [Tiếng Việt](hooks/api-ui-prompts.vi.md)
+  - UI Output & Spinners: [English](hooks/api-ui-output.en.md) | [Tiếng Việt](hooks/api-ui-output.vi.md)
+  - Hook i18n (`PNIX_HOOK_LANG`): [English](hooks/i18n-and-lang.en.md) | [Tiếng Việt](hooks/i18n-and-lang.vi.md)
 - **Full CLI & Scripting Reference (20 commands):** [English](cli-reference.en.md) | [Tiếng Việt](cli-reference.vi.md)
 - **Environment Switches & Test Hooks:** [`tests/ENVIRONMENT.md`](../tests/ENVIRONMENT.md)
 
