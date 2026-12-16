@@ -31,3 +31,7 @@ msg.gc_force_token_conflict|Cannot combine --force and --token.
 msg.gc_token_is_current|Token '%s' is your current active token; run normal 'pnix-gc' or 'pnix-remove' instead.
 msg.gc_active_skipped_case_d|Excluding '%s' from active protection list: installed package belongs to %s (Case D).
 msg.gc_snapshot_be_type2_skipped|Skipping --prune for old/legacy-token snapshot '%s' while its package is installed; use 'pnix-remove --token %s %s' instead.
+msg.gc_pre_dep_unused_found|Found %s unused pre-dep profile(s) (installed automatically via PRE_DEP_PROFILES and no longer referenced):
+msg.gc_pre_dep_dry_run_would_remove|[DRY-RUN] Would remove %s unused pre-dep profile(s) via pnix-remove.
+msg.gc_pre_dep_skipped|Skipped removal of unused pre-dep profiles.
+msg.ui_gc_pre_dep_confirm|Remove %s unused pre-dep profile(s)?

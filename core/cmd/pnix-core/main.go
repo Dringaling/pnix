@@ -18,6 +18,7 @@ import (
 	"pnix-core/internal/config"
 	"pnix-core/internal/entry"
 	"pnix-core/internal/format"
+	"pnix-core/internal/gc"
 	"pnix-core/internal/i18n"
 	"pnix-core/internal/preview"
 	"pnix-core/internal/profile"
@@ -103,6 +104,8 @@ func dispatch(cmd string, args []string) (int, error) {
 		return 0, cmdPreview(args)
 	case "recommend":
 		return 0, cmdRecommend(args)
+	case "gc-scan":
+		return 0, cmdGCScan(args)
 	default:
 		return 2, fmt.Errorf("pnix-core: unknown subcommand %q", cmd)
 	}
@@ -110,7 +113,7 @@ func dispatch(cmd string, args []string) (int, error) {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|preview|recommend> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|preview|recommend|gc-scan> [flags]")
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
@@ -1395,4 +1398,54 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		Format:  *outFormat,
 		Rows:    rows,
 	})
+}
+
+func cmdGCScan(args []string) error {
+	fs := flag.NewFlagSet("gc-scan", flag.ContinueOnError)
+	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
+	stateDir := fs.String("state-dir", resolveStateDir(), "pnix state directory")
+	installedStdin := fs.Bool("installed-stdin", false, "read installed profile names from stdin")
+	outFormat := fs.String("format", "tsv", "output format: tsv|table")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	var installed []string
+	if *installedStdin {
+		sc := bufio.NewScanner(os.Stdin)
+		for sc.Scan() {
+			if line := strings.TrimSpace(sc.Text()); line != "" {
+				installed = append(installed, line)
+			}
+		}
+		if err := sc.Err(); err != nil {
+			return err
+		}
+	}
+
+	items, err := gc.Scan(gc.ScanOptions{
+		Distro:    *distro,
+		StateDir:  *stateDir,
+		Installed: installed,
+	})
+	if err != nil {
+		return err
+	}
+
+	switch *outFormat {
+	case "table":
+		headers := []string{"PROFILE", "ORIGIN", "REFCOUNT"}
+		var rows [][]string
+		for _, it := range items {
+			rows = append(rows, []string{it.Name, it.Origin, fmt.Sprintf("%d", it.RefCount)})
+		}
+		if len(rows) > 0 {
+			fmt.Print(format.AlignTable(headers, rows, true))
+		}
+	default:
+		for _, it := range items {
+			fmt.Printf("%s\t%s\t%d\n", it.Name, it.Origin, it.RefCount)
+		}
+	}
+	return nil
 }

@@ -889,7 +889,7 @@ run_gc() {
 }
 
 if [ "$REMOVED_ANY" -eq 1 ]; then
-  if [ "${PNIX_SKIP_GC:-0}" = "1" ]; then
+  if [ "${PNIX_SKIP_GC:-0}" = "1" ] || [ "${PNIX_REMOVE_SKIP_GC:-0}" = "1" ]; then
     log_info_t msg.skipped_pnix_gc
   elif [ "$DO_GC" = true ]; then
     run_gc

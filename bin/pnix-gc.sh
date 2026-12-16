@@ -38,6 +38,8 @@ CLEAN_UNUSED=false
 DRY_RUN=false
 PRUNE=false
 FORCE=false
+ASSUME_YES=false
+ASSUME_NO=false
 TARGET_TOKEN=""
 PASSTHRU_ARGS=()
 
@@ -58,7 +60,13 @@ while [ "$#" -gt 0 ]; do
       pnix_cli_parse_token TARGET_TOKEN _token_shift msg.gc_token_needs_value msg.gc_invalid_token "$@" || exit 1
       shift "$_token_shift"
       ;;
-    -y | --yes | --assume-yes | --no-confirm | --assume-no)
+    -y | --yes | --assume-yes | --no-confirm)
+      ASSUME_YES=true
+      PASSTHRU_ARGS+=("$1")
+      shift
+      ;;
+    --assume-no)
+      ASSUME_NO=true
       PASSTHRU_ARGS+=("$1")
       shift
       ;;
@@ -86,6 +94,8 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ -n "$TARGET_TOKEN" ]; then
   if [ "$FORCE" = true ]; then
@@ -188,6 +198,60 @@ if [ ${#REAL_ENTRIES[@]} -gt 0 ]; then
 else
   pnix_msg msg.every_entry_in_profiles_is_a
 fi
+
+# Detect and optionally remove unused pre_dep profiles (refcount == 0) via pnix-core gc-scan.
+pnix_gc_unused_pre_deps() {
+  local core_bin state_dir cur_uid scan_out p_name
+  local -a unused_pre_deps=()
+  core_bin="$(pnix_core_bin 2> /dev/null || true)"
+  [ -n "$core_bin" ] || return 0
+  state_dir="$(pnix_state_dir 2> /dev/null || true)"
+  [ -n "$state_dir" ] || return 0
+
+  cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+  pnix_ownership_inventory "" "$PNIX_TOKEN" "$cur_uid"
+  [ ${#PNIX_INV_AF_PROFS[@]} -gt 0 ] || return 0
+
+  scan_out="$(
+    printf '%s\n' "${PNIX_INV_AF_PROFS[@]}" \
+      | "$core_bin" gc-scan --distro "$PNIX_DISTRO" --state-dir "$state_dir" \
+        --installed-stdin --format tsv 2> /dev/null || true
+  )"
+  [ -n "$scan_out" ] || return 0
+
+  while IFS=$'\t' read -r p_name _; do
+    [ -n "$p_name" ] && unused_pre_deps+=("$p_name")
+  done <<< "$scan_out"
+  [ ${#unused_pre_deps[@]} -gt 0 ] || return 0
+
+  pnix_msg msg.gc_pre_dep_unused_found "${#unused_pre_deps[@]}"
+  for p_name in "${unused_pre_deps[@]}"; do
+    printf '    - %s\n' "$p_name"
+  done
+
+  if [ "$DRY_RUN" = true ]; then
+    pnix_msg msg.gc_pre_dep_dry_run_would_remove "${#unused_pre_deps[@]}"
+    return 0
+  fi
+
+  if [ "$ASSUME_NO" = true ]; then
+    log_info_t msg.gc_pre_dep_skipped
+    return 0
+  fi
+
+  if [ "$ASSUME_YES" = true ] \
+    || pnix_ui_confirm --default no \
+      --prompt "$(pnix_msg msg.ui_gc_pre_dep_confirm "${#unused_pre_deps[@]}")"; then
+    for p_name in "${unused_pre_deps[@]}"; do
+      PNIX_STATE_LOCK_HELD=1 PNIX_SKIP_GC=1 PNIX_REMOVE_SKIP_GC=1 \
+        "$PNIX_ROOT/bin/pnix-remove.sh" "$p_name" -y || true
+    done
+  else
+    log_info_t msg.gc_pre_dep_skipped
+  fi
+}
+
+pnix_gc_unused_pre_deps
 
 # ------------------------------------------------------------------------------
 # 5. READ THE LIST OF VALID PACKAGES
