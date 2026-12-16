@@ -400,6 +400,35 @@ pnix_profile_read_deps() {
     | awk 'NF'
 }
 
+# Extract and normalize PRE_DEP_PROFILES from a profile .conf.
+# Strips # comments and blank lines, splits on whitespace, validates each name
+# with conf_name_is_valid, and prints unique names in declaration order.
+pnix_conf_pre_dep_profiles() {
+  local conf="${1:-}" raw line tok
+  local -a entries=()
+  local -A seen=()
+  [ -f "$conf" ] || return 1
+  raw="$(pnix_conf_field "$conf" PRE_DEP_PROFILES || true)"
+  [ -n "$raw" ] || return 0
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    for tok in $line; do
+      [ -n "$tok" ] || continue
+      if ! conf_name_is_valid "$tok"; then
+        log_err_t msg.pre_dep_invalid "$tok" "$conf"
+        return 1
+      fi
+      [ -n "${seen[$tok]:-}" ] && continue
+      seen["$tok"]=1
+      entries+=("$tok")
+    done
+  done <<< "$raw"
+  if [ "${#entries[@]}" -gt 0 ]; then
+    printf '%s\n' "${entries[@]}"
+  fi
+  return 0
+}
+
 pnix_profile_dep_name() {
   printf '%s\n' "${1:-}" | sed -E 's/[<>=].*$//'
 }

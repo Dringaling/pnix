@@ -37,3 +37,7 @@ msg.install_mode_update|Install and update (default)
 msg.install_mode_only|Install only (skip update)
 msg.install_mode_skip|Skip
 msg.install_confirm_auto_yes|Auto-accept all confirmation prompts (warnings/hooks) for this batch?
+msg.pre_dep_installing|Installing pre-dep profile '%s' (required by '%s')...
+msg.pre_dep_cycle|Circular PRE_DEP_PROFILES dependency detected: %s
+msg.pre_dep_not_found|Pre-dep profile '%s' (required by '%s') not found.
+msg.pre_dep_invalid|Invalid PRE_DEP_PROFILES entry '%s' in '%s'.

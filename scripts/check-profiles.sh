@@ -15,6 +15,8 @@ export PNIX_ROOT
 
 # shellcheck source=../utils/common.sh
 . "${PNIX_ROOT}/utils/common.sh"
+# shellcheck source=../utils/profile.sh
+. "${PNIX_ROOT}/utils/profile.sh"
 
 _usage() {
   cat << 'HELP'
@@ -139,6 +141,10 @@ pnix_manifest_check() {
   name="$(basename "$dir")"
   conf="${dir}/${name}.conf"
   hooks="${dir}/${name}-hooks.sh"
+
+  if ! pnix_conf_pre_dep_profiles "$conf" > /dev/null; then
+    MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+  fi
 
   for field in OWNED_PATHS CONFIG_PATHS; do
     raw="$(pnix_conf_field "$conf" "$field" || true)"

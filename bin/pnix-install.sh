@@ -485,6 +485,91 @@ pnix_confirm_profile_warning() {
 
 CUR_TOKEN="$(pnix_token 2> /dev/null || true)"
 OWNERSHIP_INV_LOADED=0
+export PNIX_INSTALL_ORIGIN="${PNIX_INSTALL_ORIGIN:-manual}"
+PNIX_PROFILE_STACK="${PNIX_PROFILE_STACK:-}"
+declare -A PRE_DEP_DONE=()
+
+# Install all PRE_DEP_PROFILES (and xbps-src-tools when SRC_DEPS is non-empty)
+# declared by a profile, in DFS order, before registering or building the parent.
+install_pre_deps() {
+  local conf="$1" stem="$2" raw_deps src_deps dep dep_conf dep_rc=0
+  local prev_stack="${PNIX_PROFILE_STACK:-}"
+  local saved_force="${PNIX_FORCE:-0}"
+  local has_update=0 saved_update=""
+  local saved_origin="${PNIX_INSTALL_ORIGIN:-manual}"
+  local saved_lock="${PNIX_STATE_LOCK_HELD:-}"
+  local saved_link="$DO_LINK"
+  local -a deps=()
+  local has_src_tools=0
+
+  if ! raw_deps="$(pnix_conf_pre_dep_profiles "$conf")"; then
+    return 1
+  fi
+  while IFS= read -r dep; do
+    [ -n "$dep" ] || continue
+    [ "$dep" = "xbps-src-tools" ] && has_src_tools=1
+    deps+=("$dep")
+  done <<< "$raw_deps"
+
+  src_deps="$(pnix_conf_field "$conf" SRC_DEPS || true)"
+  src_deps="$(printf '%s\n' "$src_deps" | sed -e 's/#.*//' -e 's/[[:space:]]//g' | tr -d '\n')"
+  if [ -n "$src_deps" ] && [ "$stem" != "xbps-src-tools" ] && [ "$has_src_tools" -eq 0 ]; then
+    deps=("xbps-src-tools" "${deps[@]}")
+  fi
+
+  [ "${#deps[@]}" -gt 0 ] || return 0
+
+  if [ -n "${PNIX_UPDATE+x}" ]; then
+    has_update=1
+    saved_update="$PNIX_UPDATE"
+  fi
+  PNIX_PROFILE_STACK="${prev_stack:+${prev_stack}:}${stem}"
+
+  for dep in "${deps[@]}"; do
+    case ":${PNIX_PROFILE_STACK}:" in
+      *":${dep}:"*)
+        log_err_t msg.pre_dep_cycle "${PNIX_PROFILE_STACK//:/ -> } -> ${dep}"
+        PNIX_PROFILE_STACK="$prev_stack"
+        return 1
+        ;;
+    esac
+    [ -n "${PRE_DEP_DONE[$dep]:-}" ] && continue
+    if ! dep_conf="$(pnix_resolve_conf "$dep" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR")"; then
+      log_err_t msg.pre_dep_not_found "$dep" "$stem"
+      PNIX_PROFILE_STACK="$prev_stack"
+      return 1
+    fi
+    log_info_t msg.pre_dep_installing "$dep" "$stem"
+    export PNIX_FORCE=0
+    export PNIX_UPDATE=0
+    export PNIX_INSTALL_ORIGIN=pre_dep
+    export PNIX_STATE_LOCK_HELD=1
+    DO_LINK=false
+    dep_rc=0
+    install_one "$dep_conf" || dep_rc=$?
+    export PNIX_FORCE="$saved_force"
+    if [ "$has_update" -eq 1 ]; then
+      export PNIX_UPDATE="$saved_update"
+    else
+      unset PNIX_UPDATE
+    fi
+    export PNIX_INSTALL_ORIGIN="$saved_origin"
+    if [ -n "$saved_lock" ]; then
+      export PNIX_STATE_LOCK_HELD="$saved_lock"
+    else
+      unset PNIX_STATE_LOCK_HELD
+    fi
+    DO_LINK="$saved_link"
+    if [ "$dep_rc" -ne 0 ]; then
+      PNIX_PROFILE_STACK="$prev_stack"
+      return "$dep_rc"
+    fi
+    PRE_DEP_DONE["$dep"]=1
+  done
+
+  PNIX_PROFILE_STACK="$prev_stack"
+  return 0
+}
 
 # Install a single profile. Returns the backend's exit code.
 install_one() {
@@ -511,6 +596,16 @@ install_one() {
     fi
     return 1
   fi
+
+  install_pre_deps "$conf" "$stem" || return 1
+
+  # Reset parent rollback state after pre-deps so they never clobber the parent.
+  CREATED_SYMLINK=0
+  IMPORTED_DIR=""
+  IMPORTED_CONF=""
+  IMPORTED_NEW=0
+  REGISTERED_CONF="$conf"
+  REGISTERED_ENTRY=""
 
   if [ -n "$CUR_TOKEN" ]; then
     pkg="$(pnix_pkg_name "$stem" "$CUR_TOKEN" 2> /dev/null || true)"

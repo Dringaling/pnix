@@ -61,10 +61,22 @@ _pnix_snapshot_copy_text() {
 # Build a staging snapshot from a profile definition.
 pnix_snapshot_write() {
   local conf="${1:-}" pkg="${2:-}" token="${3:-}" adopted="${4:-0}"
-  local stem dir staging layout digest hash file rel
+  local stem dir staging installed layout digest hash file rel origin existing_origin
   [ -f "$conf" ] && [ ! -L "$conf" ] || return 1
   [ -n "$pkg" ] && [ -n "$token" ] || return 1
   stem="$(pnix_conf_stem "$conf")" || return 1
+  origin="${PNIX_INSTALL_ORIGIN:-manual}"
+  case "$origin" in
+    manual | pre_dep) ;;
+    *) origin="manual" ;;
+  esac
+  installed="$(pnix_snapshot_installed_dir "$stem" 2> /dev/null || true)"
+  if [ "$origin" = "pre_dep" ] && [ -n "$installed" ] && [ -d "$installed" ]; then
+    existing_origin="$(pnix_snapshot_meta "$installed" INSTALL_ORIGIN 2> /dev/null || true)"
+    if [ "$existing_origin" = "manual" ]; then
+      origin="manual"
+    fi
+  fi
   dir="$(dirname "$conf")"
   staging="$(pnix_snapshot_staging_dir "$stem")" || return 1
   pnix_snapshot_rm "$staging" || return 1
@@ -103,6 +115,7 @@ pnix_snapshot_write() {
     printf 'BACKEND=%s\n' "$PNIX_BACKEND"
     printf 'LAYOUT=%s\n' "$layout"
     printf 'ADOPTED=%s\n' "$adopted"
+    printf 'INSTALL_ORIGIN=%s\n' "$origin"
     printf 'CREATED=%s\n' "$(date +%s)"
     printf 'SNAPSHOT_HASH=%s\n' "$hash"
   } > "$staging/meta" || return 1
@@ -145,6 +158,38 @@ pnix_snapshot_retoken() {
   done < "$file"
   [ "$found_token" -eq 1 ] || printf 'TOKEN=%s\n' "$token" >> "$tmp"
   [ "$found_pkg" -eq 1 ] || printf 'PKG_NAME=%s\n' "$pkg" >> "$tmp"
+  mv -f "$tmp" "$file" || return 1
+  chmod 400 "$file" 2> /dev/null || true
+  chmod 500 "$dir" 2> /dev/null || true
+  return 0
+}
+
+# Update INSTALL_ORIGIN in an installed snapshot's meta without touching
+# profile content. SNAPSHOT_HASH excludes meta, so the snapshot stays valid.
+# Usage: pnix_snapshot_set_origin <name> <manual|pre_dep>
+pnix_snapshot_set_origin() {
+  local name="${1:-}" origin="${2:-}" dir file tmp line found=0
+  [ -n "$name" ] || return 1
+  case "$origin" in
+    manual | pre_dep) ;;
+    *) return 1 ;;
+  esac
+  dir="$(pnix_snapshot_installed_dir "$name")" || return 1
+  file="${dir}/meta"
+  [ -f "$file" ] || return 1
+  tmp="${file}.$$"
+  chmod u+w "$dir" 2> /dev/null || true
+  chmod u+w "$file" 2> /dev/null || true
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      INSTALL_ORIGIN=*)
+        line="INSTALL_ORIGIN=$origin"
+        found=1
+        ;;
+    esac
+    printf '%s\n' "$line" >> "$tmp" || return 1
+  done < "$file"
+  [ "$found" -eq 1 ] || printf 'INSTALL_ORIGIN=%s\n' "$origin" >> "$tmp"
   mv -f "$tmp" "$file" || return 1
   chmod 400 "$file" 2> /dev/null || true
   chmod 500 "$dir" 2> /dev/null || true
@@ -357,7 +402,7 @@ pnix_snapshot_prepare() {
 
 # Commit the staging snapshot, skipping an identical installed snapshot.
 pnix_snapshot_finalize() {
-  local name="${1:-}" staging installed old_digest new_digest
+  local name="${1:-}" staging installed old_digest new_digest old_origin req_origin
   staging="$(pnix_snapshot_staging_dir "$name")" || return 1
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
   [ -d "$staging" ] || return 0
@@ -365,6 +410,11 @@ pnix_snapshot_finalize() {
     old_digest="$(pnix_snapshot_meta "$installed" DIGEST || true)"
     new_digest="$(pnix_snapshot_meta "$staging" DIGEST || true)"
     if [ -n "$old_digest" ] && [ "$old_digest" = "$new_digest" ]; then
+      old_origin="$(pnix_snapshot_meta "$installed" INSTALL_ORIGIN 2> /dev/null || true)"
+      req_origin="${PNIX_INSTALL_ORIGIN:-manual}"
+      if [ "$old_origin" = "pre_dep" ] && [ "$req_origin" = "manual" ]; then
+        pnix_snapshot_set_origin "$name" "manual" || return 1
+      fi
       pnix_snapshot_rm "$staging"
       return 0
     fi

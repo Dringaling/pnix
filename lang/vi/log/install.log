@@ -37,3 +37,7 @@ msg.install_mode_update|Cài và update (mặc định)
 msg.install_mode_only|Chỉ cài (không update)
 msg.install_mode_skip|Bỏ qua
 msg.install_confirm_auto_yes|Tự động đồng ý tất cả các bước xác nhận (warning/hooks) cho lô này?
+msg.pre_dep_installing|Đang cài profile phụ thuộc '%s' (yêu cầu bởi '%s')...
+msg.pre_dep_cycle|Phát hiện vòng lặp phụ thuộc PRE_DEP_PROFILES: %s
+msg.pre_dep_not_found|Không tìm thấy profile phụ thuộc '%s' (yêu cầu bởi '%s').
+msg.pre_dep_invalid|Mục PRE_DEP_PROFILES không hợp lệ '%s' trong '%s'.

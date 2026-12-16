@@ -148,7 +148,8 @@ make_src_repo() {
 	make_conf "$WORK/myapp.conf" myapp 'SRC_DEPS="brave-bin"'
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -ne 0 ]
-	[[ "$output" == *"Missing build tooling profile"* ]]
+	[[ "$output" == *"xbps-src-tools"* ]]
+	[[ "$output" == *"not found"* ]]
 }
 
 @test "src: an existing checkout is reused (no clone)" {
