@@ -184,7 +184,7 @@ pnix_hook_run() {
   pnix_hook_begin "$hook" "$phase" "$reason"
   pnix_hook_catalog_load || true
   log_info_t msg.hook_running "$hook" "${PKG_NAME:-${NAME:-}}"
-  if "$hook"; then
+  if "$hook" 9>&-; then
     rc=0
   else
     rc=$?

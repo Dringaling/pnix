@@ -872,7 +872,7 @@ fi
 
 run_gc() {
   if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
-    "$GC_BIN" "$@"
+    PNIX_STATE_LOCK_HELD=1 "$GC_BIN" "$@"
   else
     log_warn_t msg.pnix_gc_not_found_skipping_garbage
   fi
