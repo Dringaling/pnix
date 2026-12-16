@@ -251,11 +251,31 @@ DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
   exit 1
 }
 
+# Normalize REPOS: strip comments/blank lines, optional xbps.d `repository=`
+# prefix, and trailing slashes (preserving bare `/`), printing one repo per line.
+normalize_repos() {
+  printf '%s\n' "${1:-}" \
+    | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
+    | awk '{
+        for (i = 1; i <= NF; i++) {
+          r = $i
+          sub(/^repository=/, "", r)
+          while (length(r) > 1 && substr(r, length(r), 1) == "/") {
+            r = substr(r, 1, length(r) - 1)
+          }
+          if (length(r) > 0) {
+            print r
+          }
+        }
+      }'
+}
+
 UPDATE_REPO_ARGS=()
 if [ -n "${REPOS:-}" ]; then
-  for r in $REPOS; do
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
     UPDATE_REPO_ARGS+=("--repository=$r")
-  done
+  done <<< "$(normalize_repos "${REPOS:-}")"
 fi
 
 xbps_has_update_flag() {
@@ -466,13 +486,7 @@ rollback_installed_stages() {
 # ------------------------------------------------------------------------------
 # 7. INSTALL
 # ------------------------------------------------------------------------------
-REPO_ARGS=("--repository=$TMP_DIR")
-
-if [ -n "${REPOS:-}" ]; then
-  for r in $REPOS; do
-    REPO_ARGS+=("--repository=$r")
-  done
-fi
+REPO_ARGS=("--repository=$TMP_DIR" "${UPDATE_REPO_ARGS[@]}")
 
 INSTALL_ARGS=()
 if [ "${FORCE:-false}" = "true" ]; then
@@ -485,7 +499,7 @@ CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
 # add repositories or tooling that later stages (and the profile) need.
 STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
 if [ -n "$STAGE_TABLE" ]; then
-  while IFS=$'\t' read -r stage stage_deps; do
+  while IFS=$'\t' read -r stage stage_deps <&3; do
     [ -n "$stage" ] || continue
     helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
     stage_preinstalled=0
@@ -501,7 +515,7 @@ if [ -n "$STAGE_TABLE" ]; then
     if [ "$stage_preinstalled" -eq 0 ]; then
       INSTALLED_STAGES_THIS_RUN+=("$helper")
     fi
-  done <<< "$STAGE_TABLE"
+  done 3<<< "$STAGE_TABLE"
 fi
 
 if [ -n "$SRC_LIST" ]; then
