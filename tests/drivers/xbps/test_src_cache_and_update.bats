@@ -71,14 +71,28 @@ EOF
 	[ -f "$SRC/REMOTE_UPDATE" ]
 }
 
-@test "Module 160 fail-first: dirty tree non-interactive clones temp copy into XDG_CACHE_HOME and cleans up" {
+@test "Module 160 fail-first: dirty tree with non-conflicting edits pulls --ff-only in place without temp clone" {
 	make_git_remote_and_clone
 	printf 'local edit\n' >"$SRC/LOCAL_DIRTY"
 
 	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" run brave-bin
 	[ "$status" -eq 0 ]
-	# Dirty file in user's checkout stays untouched.
+	# Dirty file in user's checkout stays untouched and remote update is pulled.
 	[ -f "$SRC/LOCAL_DIRTY" ]
+	[ -f "$SRC/REMOTE_UPDATE" ]
+	[[ "$output" != *"xbps-src-tmp"* ]]
+	[ -f "$BINPKGS_DIR/brave-bin-1.2.3_1.x86_64.xbps" ]
+}
+
+@test "Module 160 fail-first: conflicting dirty tree non-interactive clones temp copy into XDG_CACHE_HOME and cleans up" {
+	make_git_remote_and_clone
+	printf 'local conflict\n' >"$SRC/REMOTE_UPDATE"
+
+	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" run brave-bin
+	[ "$status" -eq 0 ]
+	# Conflicting local file in user's checkout stays untouched.
+	grep -qxF 'local conflict' "$SRC/REMOTE_UPDATE"
+	[[ "$output" == *"xbps-src-tmp"* ]]
 	# Built .xbps was copied into flat xbps-binpkgs cache.
 	[ -f "$BINPKGS_DIR/brave-bin-1.2.3_1.x86_64.xbps" ]
 	# Temp clone directory in cache was cleaned up by trap.
@@ -87,12 +101,12 @@ EOF
 
 @test "Module 160 fail-first: dirty tree temp clone is cleaned up even when build fails" {
 	make_git_remote_and_clone
-	printf 'local edit\n' >"$SRC/LOCAL_DIRTY"
+	printf 'local conflict\n' >"$SRC/REMOTE_UPDATE"
 	export MOCK_SRC_FAIL_BUILD=1
 
 	run "$PNIX_ROOT/drivers/xbps/xbpsix-src.sh" run brave-bin
 	[ "$status" -ne 0 ]
-	[ -f "$SRC/LOCAL_DIRTY" ]
+	grep -qxF 'local conflict' "$SRC/REMOTE_UPDATE"
 	# Must have attempted a temporary clone in cache (not built directly in dirty $SRC) and cleaned it up.
 	[[ "$output" == *"xbps-src-tmp"* ]]
 	[ -z "$(find "$XDG_CACHE_HOME/pnix" -maxdepth 1 -name 'xbps-src-tmp*' 2>/dev/null)" ]

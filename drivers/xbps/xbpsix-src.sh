@@ -206,11 +206,13 @@ _ensure_repo() {
     local commit
     commit="$(git -C "$SRC_DIR" rev-parse --short HEAD 2> /dev/null || true)"
     [ -n "$commit" ] && src_info_t msg.void_packages_commit "$commit"
-    if [ -n "$(git -C "$SRC_DIR" status --porcelain 2> /dev/null || true)" ]; then
-      _handle_dirty_repo || return 1
-    else
-      src_info_t msg.updating_void_packages_git_pull_ff
-      git -C "$SRC_DIR" pull --ff-only || src_warn_t msg.git_pull_failed_continuing_with_the
+    src_info_t msg.updating_void_packages_git_pull_ff
+    if ! git -C "$SRC_DIR" pull --ff-only; then
+      if [ -n "$(git -C "$SRC_DIR" status --porcelain 2> /dev/null || true)" ]; then
+        _handle_dirty_repo || return 1
+      else
+        src_warn_t msg.git_pull_failed_continuing_with_the
+      fi
     fi
   fi
 }
