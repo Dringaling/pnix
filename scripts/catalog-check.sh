@@ -77,7 +77,13 @@ if [ -n "$DISTRO" ]; then
   FILES=("${CATALOG_DIR}/${DISTRO}-catalog.tsv")
   [ -f "${FILES[0]}" ] || FILES=()
 else
-  FILES=("${CATALOG_DIR}"/*-catalog.tsv)
+  FILES=()
+  for candidate in "${CATALOG_DIR}"/*-catalog.tsv; do
+    case "$(basename "$candidate")" in
+      *-community-catalog.tsv) continue ;;
+    esac
+    FILES+=("$candidate")
+  done
 fi
 shopt -u nullglob
 
@@ -151,5 +157,78 @@ if [ -f "$RECOMMEND_FILE" ]; then
           ;;
       esac
     done <<< "$rec_rows"
+  fi
+fi
+
+COMMUNITY_REPOS_FILE="${CATALOG_DIR}/void-community-repos.tsv"
+COMMUNITY_CATALOG_FILE="${CATALOG_DIR}/void-community-catalog.tsv"
+if [ -f "$COMMUNITY_REPOS_FILE" ]; then
+  if ! awk -F'\t' '
+    NR == 1 {
+      if ($0 != "repo_id\trepo_url\tcrc_profile\tarch\tnotes") {
+        printf "error: %s:1: invalid header\n", FILENAME > "/dev/stderr"
+        exit 1
+      }
+      next
+    }
+    /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+    NF != 5 {
+      printf "error: %s:%d: expected 5 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+      exit 1
+    }
+    $1 == "" || $2 == "" {
+      printf "error: %s:%d: empty repo_id or repo_url\n", FILENAME, NR > "/dev/stderr"
+      exit 1
+    }
+    seen[$1]++ {
+      printf "error: %s:%d: duplicate repo_id %s\n", FILENAME, NR, $1 > "/dev/stderr"
+      exit 1
+    }
+  ' "$COMMUNITY_REPOS_FILE"; then
+    exit 1
+  fi
+fi
+
+if [ -f "$COMMUNITY_CATALOG_FILE" ]; then
+  if [ ! -f "$COMMUNITY_REPOS_FILE" ]; then
+    echo "error: ${COMMUNITY_CATALOG_FILE} requires ${COMMUNITY_REPOS_FILE}" >&2
+    exit 1
+  fi
+  if ! awk -F'\t' '
+    NR == FNR {
+      if (FNR == 1 || /^[[:space:]]*$/ || /^[[:space:]]*#/) next
+      valid_repo[$1] = 1
+      next
+    }
+    FNR == 1 {
+      if ($0 != "pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags") {
+        printf "error: %s:1: invalid header\n", FILENAME > "/dev/stderr"
+        exit 1
+      }
+      next
+    }
+    /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+    NF != 6 {
+      printf "error: %s:%d: expected 6 columns, got %d\n", FILENAME, FNR, NF > "/dev/stderr"
+      exit 1
+    }
+    $1 == "" || $2 == "" || $3 == "" {
+      printf "error: %s:%d: empty required field\n", FILENAME, FNR > "/dev/stderr"
+      exit 1
+    }
+    $1 ~ /-[0-9]+(\.[0-9]+)*_[0-9]+$/ {
+      printf "error: %s:%d: hardcoded version in pkg column: %s\n", FILENAME, FNR, $1 > "/dev/stderr"
+      exit 1
+    }
+    !($2 in valid_repo) {
+      printf "error: %s:%d: unknown repo_id %s\n", FILENAME, FNR, $2 > "/dev/stderr"
+      exit 1
+    }
+    seen[$1 SUBSEP $2]++ {
+      printf "error: %s:%d: duplicate (pkg, repo_id): (%s, %s)\n", FILENAME, FNR, $1, $2 > "/dev/stderr"
+      exit 1
+    }
+  ' "$COMMUNITY_REPOS_FILE" "$COMMUNITY_CATALOG_FILE"; then
+    exit 1
   fi
 fi
