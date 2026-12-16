@@ -489,10 +489,11 @@ export PNIX_INSTALL_ORIGIN="${PNIX_INSTALL_ORIGIN:-manual}"
 PNIX_PROFILE_STACK="${PNIX_PROFILE_STACK:-}"
 declare -A PRE_DEP_DONE=()
 
-# Install all PRE_DEP_PROFILES (and xbps-src-tools when SRC_DEPS is non-empty)
-# declared by a profile, in DFS order, before registering or building the parent.
+# Install all PRE_DEP_PROFILES (and xbps-src-tools / vup-tools when SRC_DEPS /
+# VUP_DEPS is non-empty) declared by a profile, in DFS order, before registering
+# or building the parent.
 install_pre_deps() {
-  local conf="$1" stem="$2" raw_deps src_deps dep dep_conf dep_rc=0
+  local conf="$1" stem="$2" raw_deps src_deps vup_deps dep dep_conf dep_rc=0
   local prev_stack="${PNIX_PROFILE_STACK:-}"
   local saved_force="${PNIX_FORCE:-0}"
   local has_update=0 saved_update=""
@@ -500,7 +501,7 @@ install_pre_deps() {
   local saved_lock="${PNIX_STATE_LOCK_HELD:-}"
   local saved_link="$DO_LINK"
   local -a deps=()
-  local has_src_tools=0
+  local has_src_tools=0 has_vup_tools=0
 
   if ! raw_deps="$(pnix_conf_pre_dep_profiles "$conf")"; then
     return 1
@@ -508,6 +509,7 @@ install_pre_deps() {
   while IFS= read -r dep; do
     [ -n "$dep" ] || continue
     [ "$dep" = "xbps-src-tools" ] && has_src_tools=1
+    [ "$dep" = "vup-tools" ] && has_vup_tools=1
     deps+=("$dep")
   done <<< "$raw_deps"
 
@@ -515,6 +517,12 @@ install_pre_deps() {
   src_deps="$(printf '%s\n' "$src_deps" | sed -e 's/#.*//' -e 's/[[:space:]]//g' | tr -d '\n')"
   if [ -n "$src_deps" ] && [ "$stem" != "xbps-src-tools" ] && [ "$has_src_tools" -eq 0 ]; then
     deps=("xbps-src-tools" "${deps[@]}")
+  fi
+
+  vup_deps="$(pnix_conf_field "$conf" VUP_DEPS || true)"
+  vup_deps="$(printf '%s\n' "$vup_deps" | sed -e 's/#.*//' -e 's/[[:space:]]//g' | tr -d '\n')"
+  if [ -n "$vup_deps" ] && [ "$stem" != "vup-tools" ] && [ "$has_vup_tools" -eq 0 ]; then
+    deps=("vup-tools" "${deps[@]}")
   fi
 
   [ "${#deps[@]}" -gt 0 ] || return 0

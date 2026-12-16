@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (vup) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.vup_only_supported_on_xbps|VUP packages (VUP_DEPS) are only supported on Void Linux (xbps).
+msg.vup_lock_busy|Another VUP operation is already running (lock: %s).
+msg.vup_vuru_not_found|vuru is not installed; install the vup-tools profile first.
+msg.vup_pkg_already_installed_manual|VUP package '%s' (%s) is already installed manually; leaving it untouched.
+msg.vup_pkg_up_to_date|VUP package '%s' is up to date (%s); skipping.
+msg.vup_preparing_package|Preparing VUP package: %s (mode: %s)...
+msg.vup_preparing_packages|Preparing VUP package(s): %s
+msg.vup_prepare_failed|Preparing VUP package '%s' failed.
+msg.vup_prepare_failed_for|Preparing VUP packages failed for '%s'.
+msg.vup_updating_package|Updating VUP package: %s (mode: %s)...
+msg.vup_updating_packages|Updating VUP package(s): %s
+msg.vup_update_failed|Updating VUP package '%s' failed.
+msg.vup_update_failed_for|Updating VUP packages failed for '%s'.
+msg.vup_cannot_write_record|Cannot write the VUP record for '%s'.
+msg.vup_run_requires_package|run requires at least one package name.
+msg.vup_update_requires_package|update requires at least one package name.
+msg.vup_marking_packages_as_dependencies|Marking VUP package(s) as automatic dependencies: %s
+msg.vup_cannot_mark_packages_as_dependencies|Cannot mark VUP package(s) as automatic dependencies: %s

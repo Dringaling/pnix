@@ -1,0 +1,25 @@
+## xbpsix-vup — Backend: xbps (Void Linux)
+
+VUP (Void User Packages) driver that prepares and updates community packages via `vuru` and indexes `.xbps` artifacts in a local cache repository. Called automatically by `pnix-install` when a profile declares `VUP_DEPS`.
+
+### Settings (profile or environment)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VUP_DEPS` | unset | Profile field listing bare VUP package names. |
+| `VUP_MODE` / `PNIX_VUP_MODE` | `prebuilt` | Install/update mode: `prebuilt` or `build`. |
+| `PNIX_VUP_BINPKGS_DIR` | `~/.cache/pnix/vup-binpkgs` | Local repository cache for `.xbps` artifacts and index. |
+| `PNIX_VUP_FORCE` | `0` | Set `1` to re-run even when the installed version matches. |
+
+### Safety rules
+
+- Automatically provisions the `vup-tools` profile (via `PRE_DEP_PROFILES`) when a profile declares `VUP_DEPS`.
+- Initializes `~/.config/vuru/config.conf` if absent so `vuru` never blocks on its first-run prompt.
+- Writes `VUP <pkg> <version> <repo>` records to the state file so `pnix-install` flips pnix-managed VUP packages to automatic dependencies (`xbps-pkgdb -m auto`) while leaving pre-existing manual user packages untouched.
+
+### Direct driver invocation (dev/debug)
+
+```bash
+drivers/xbps/xbpsix-vup.sh run <package>...     # prepare/install VUP packages and record state
+drivers/xbps/xbpsix-vup.sh update <package>...  # update VUP packages and refresh binpkgs index
+```

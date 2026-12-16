@@ -306,6 +306,28 @@ pnix_src_deps_list() {
   done <<< "$raw"
 }
 
+# Normalized, de-duplicated names from VUP_DEPS (comments/blank lines ignored).
+# Returns 1 on an invalid package name. VUP builds are xbps-only, so only
+# drivers/xbps calls this; it is a generic validator, not package-manager code.
+pnix_vup_deps_list() {
+  local raw="${1:-}" line name
+  local -A seen=()
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    for name in $line; do
+      [ -n "$name" ] || continue
+      if ! [[ "$name" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]; then
+        log_err_t msg.invalid_vup_deps_entry_use_bare "$name"
+        return 1
+      fi
+      if [ -z "${seen[$name]:-}" ]; then
+        seen["$name"]=1
+        printf '%s\n' "$name"
+      fi
+    done
+  done <<< "$raw"
+}
+
 # ------------------------------------------------------------------------------
 # Profile layout helpers.
 #

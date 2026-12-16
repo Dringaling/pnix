@@ -13,6 +13,8 @@ msg.run_it_as_your_normal_user|Run it as your normal user. Set PNIX_ALLOW_ROOT=1
 msg.refusing_recursive_dependency_removal_flag|Refusing recursive/dependency removal flag '%s'.
 msg.pnix_remove_only_removes_its_own|pnix-remove only removes its own metapackage and helpers; orphan cleanup belongs to pnix-gc.
 msg.invalid_src_deps_entry_use_bare|Invalid SRC_DEPS entry '%s': use bare lowercase package names.
+msg.invalid_vup_deps_entry_use_bare|Invalid VUP_DEPS entry '%s': use bare lowercase package names.
+msg.vup_invalid_mode|Invalid VUP_MODE '%s': expected 'prebuilt' or 'build'.
 msg.no_help_file_found_for|No help file found for '%s'
 msg.state_path_not_absolute|State path must be absolute: %s
 msg.state_distro_invalid|Invalid distro name for the state directory: %s

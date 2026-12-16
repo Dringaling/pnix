@@ -1,0 +1,25 @@
+## xbpsix-vup — Backend: xbps (Void Linux)
+
+Driver VUP (Void User Packages) chuẩn bị và cập nhật các gói cộng đồng qua `vuru` và đánh chỉ mục `.xbps` trong kho cache cục bộ. Được `pnix-install` gọi tự động khi profile khai báo `VUP_DEPS`.
+
+### Thiết lập (profile hoặc biến môi trường)
+
+| Biến | Mặc định | Mục đích |
+| --- | --- | --- |
+| `VUP_DEPS` | chưa đặt | Trường trong profile liệt kê tên gói VUP thường. |
+| `VUP_MODE` / `PNIX_VUP_MODE` | `prebuilt` | Chế độ cài/cập nhật: `prebuilt` hoặc `build`. |
+| `PNIX_VUP_BINPKGS_DIR` | `~/.cache/pnix/vup-binpkgs` | Thư mục kho cache cục bộ cho gói `.xbps` và chỉ mục. |
+| `PNIX_VUP_FORCE` | `0` | Đặt `1` để chạy lại ngay cả khi phiên bản đã khớp. |
+
+### Quy tắc an toàn
+
+- Tự động cài profile `vup-tools` (qua `PRE_DEP_PROFILES`) khi profile khai báo `VUP_DEPS`.
+- Khởi tạo `~/.config/vuru/config.conf` nếu chưa có để `vuru` không bị treo ở prompt lần chạy đầu.
+- Ghi bản ghi `VUP <pkg> <version> <repo>` vào tệp trạng thái để `pnix-install` chuyển gói VUP do pnix quản lý sang phụ thuộc tự động (`xbps-pkgdb -m auto`), đồng thời giữ nguyên gói người dùng tự cài thủ công trước đó.
+
+### Gọi trực tiếp driver (dev/debug)
+
+```bash
+drivers/xbps/xbpsix-vup.sh run <package>...     # chuẩn bị/cài gói VUP và ghi trạng thái
+drivers/xbps/xbpsix-vup.sh update <package>...  # cập nhật gói VUP và làm mới chỉ mục binpkgs
+```

@@ -103,6 +103,8 @@ SRC_DEPS=""
 SRC_ALLOW_RESTRICTED=""
 SRC_KEEP_BINPKGS=""
 SRC_CLEAN=""
+VUP_DEPS=""
+VUP_MODE=""
 
 . "$CONF_FILE"
 if [ "${PNIX_FORCE:-0}" = "1" ]; then
@@ -132,6 +134,10 @@ SRC_ALLOW_RESTRICTED="${SRC_ALLOW_RESTRICTED:-$(pnix_setting PNIX_SRC_ALLOW_REST
 SRC_KEEP_BINPKGS="${SRC_KEEP_BINPKGS:-$(pnix_setting PNIX_SRC_KEEP_BINPKGS true)}"
 SRC_CLEAN="${SRC_CLEAN:-$(pnix_setting PNIX_SRC_CLEAN clean)}"
 SRC_LIST="$(pnix_src_deps_list "${SRC_DEPS:-}")" || exit 1
+VUP_MODE="${VUP_MODE:-$(pnix_setting PNIX_VUP_MODE prebuilt)}"
+VUP_BINPKGS_DIR="$(pnix_setting PNIX_VUP_BINPKGS_DIR "${XDG_CACHE_HOME:-$HOME/.cache}/pnix/vup-binpkgs")"
+VUP_BINPKGS_DIR="${VUP_BINPKGS_DIR%/}"
+VUP_LIST="$(pnix_vup_deps_list "${VUP_DEPS:-}")" || exit 1
 
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err_t msg.is_missing_name_version_or_desc "$CONF_FILE"
@@ -218,6 +224,30 @@ mark_src_dependencies() {
   pnix_ui_run_plain --title "$(pnix_msg msg.marking_source_packages_as_dependencies "${auto[*]}")" \
     -- elevate xbps-pkgdb -m auto "${auto[@]}" \
     || log_warn_t msg.cannot_mark_source_packages_as_dependencies "${auto[*]}"
+}
+
+# VUP packages prepared by pnix are dependencies of the metapackage, not manual
+# installs. Only packages recorded in state by pnix are flipped to automatic;
+# packages the user installed manually beforehand keep their mode.
+mark_vup_dependencies() {
+  local vpkg rec rec_ver vpkg_ver
+  local -a auto=()
+  [ -n "$VUP_LIST" ] || return 0
+  while IFS= read -r vpkg; do
+    [ -n "$vpkg" ] || continue
+    rec="$(pnix_vup_record_get "$vpkg" || true)"
+    rec_ver="${rec%% *}"
+    [ -n "$rec_ver" ] || continue
+    vpkg_ver="$(pkg_installed_version "$vpkg" || true)"
+    [ -n "$vpkg_ver" ] && [ "$vpkg_ver" = "$rec_ver" ] || continue
+    pkg_is_automatic "$vpkg" && continue
+    auto+=("$vpkg")
+  done <<< "$VUP_LIST"
+  [ "${#auto[@]}" -gt 0 ] || return 0
+  log_info_t msg.vup_marking_packages_as_dependencies "${auto[*]}"
+  pnix_ui_run_plain --title "$(pnix_msg msg.vup_marking_packages_as_dependencies "${auto[*]}")" \
+    -- elevate xbps-pkgdb -m auto "${auto[@]}" \
+    || log_warn_t msg.vup_cannot_mark_packages_as_dependencies "${auto[*]}"
 }
 
 DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
@@ -309,6 +339,7 @@ if [ "${FORCE:-false}" != "true" ]; then
     fi
     if [ "$skip" -eq 1 ]; then
       mark_src_dependencies
+      mark_vup_dependencies
       if xbps_update_requested; then
         update_installed
         if [ -n "$SRC_LIST" ]; then
@@ -320,6 +351,18 @@ if [ "${FORCE:-false}" != "true" ]; then
             exit 1
           }
           mark_src_dependencies
+        fi
+        if [ -n "$VUP_LIST" ]; then
+          export VUP_MODE
+          mapfile -t VUP_PKGS <<< "$VUP_LIST"
+          log_info_t msg.vup_updating_packages "$(printf '%s ' "${VUP_PKGS[@]}")"
+          "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-vup.sh" update "${VUP_PKGS[@]}" || {
+            log_err_t msg.vup_update_failed_for "$NAME"
+            exit 1
+          }
+          pnix_ui_run_plain --title "$(pnix_msg msg.updating_installed_packages)" \
+            -- elevate xbps-install -Suy "--repository=$VUP_BINPKGS_DIR" "${BACKEND_FLAGS[@]}"
+          mark_vup_dependencies
         fi
         exit 0
       fi
@@ -507,12 +550,33 @@ if [ -n "$SRC_LIST" ]; then
   done <<< "$SRC_LIST"
 fi
 
+if [ -n "$VUP_LIST" ]; then
+  export VUP_MODE
+  mapfile -t VUP_PKGS <<< "$VUP_LIST"
+  log_info_t msg.vup_preparing_packages "$(printf '%s ' "${VUP_PKGS[@]}")"
+  "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-vup.sh" run "${VUP_PKGS[@]}" || {
+    log_err_t msg.vup_prepare_failed_for "$NAME"
+    rollback_installed_stages
+    exit 1
+  }
+  REPO_ARGS+=("--repository=$VUP_BINPKGS_DIR")
+  # The VUP packages are now real dependencies of the metapackage.
+  while IFS= read -r vpkg; do
+    [ -n "$vpkg" ] || continue
+    case " $CLEAN_DEPS " in
+      *" ${vpkg}>=0 "*) ;;
+      *) CLEAN_DEPS="${CLEAN_DEPS}${vpkg}>=0 " ;;
+    esac
+  done <<< "$VUP_LIST"
+fi
+
 if ! build_and_install "$PKG_NAME" "$PKG_VERSION" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"; then
   log_err_t msg.main_metapackage_install_failed_for "$PKG_NAME"
   rollback_installed_stages
   exit 1
 fi
 mark_src_dependencies
+mark_vup_dependencies
 
 # ------------------------------------------------------------------------------
 # 8. POST-INSTALL HOOK

@@ -146,6 +146,22 @@ pnix_manifest_check() {
     MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
   fi
 
+  local vup_deps vup_mode
+  vup_deps="$(pnix_conf_field "$conf" VUP_DEPS || true)"
+  if [ -n "$vup_deps" ] && ! pnix_vup_deps_list "$vup_deps" > /dev/null; then
+    MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+  fi
+  vup_mode="$(pnix_conf_field "$conf" VUP_MODE || true)"
+  if [ -n "$vup_mode" ]; then
+    case "$vup_mode" in
+      prebuilt | build) ;;
+      *)
+        log_err_t msg.vup_invalid_mode "$vup_mode"
+        MANIFEST_ERRORS=$((MANIFEST_ERRORS + 1))
+        ;;
+    esac
+  fi
+
   for field in OWNED_PATHS CONFIG_PATHS; do
     raw="$(pnix_conf_field "$conf" "$field" || true)"
     while IFS= read -r line; do

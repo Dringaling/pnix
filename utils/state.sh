@@ -439,6 +439,21 @@ pnix_src_record_del() {
   _pnix_record_del_kind SRC "${1:-}"
 }
 
+# VUP package records: "VUP <pkg> <version> <repo dir>".
+pnix_vup_record_get() {
+  _pnix_record_get_kind VUP "${1:-}"
+}
+
+pnix_vup_record_set() {
+  local pkg="${1:-}" version="${2:-}" repo="${3:-}"
+  [ -n "$pkg" ] && [ -n "$version" ] && [ -n "$repo" ] || return 1
+  _pnix_record_set_kind VUP "$pkg" "$version $repo"
+}
+
+pnix_vup_record_del() {
+  _pnix_record_del_kind VUP "${1:-}"
+}
+
 # ------------------------------------------------------------------------------
 # Build version helpers. Every build gets a version higher than the previous one
 # ("<base>.<epoch>"), so package managers upgrade in place and profiles no

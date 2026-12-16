@@ -13,6 +13,8 @@ msg.run_it_as_your_normal_user|Hãy chạy bằng user thường. Chỉ đặt P
 msg.refusing_recursive_dependency_removal_flag|Từ chối cờ xoá đệ quy/dependency '%s'.
 msg.pnix_remove_only_removes_its_own|pnix-remove chỉ xoá metapackage và helper của chính nó; dọn gói mồ côi thuộc về pnix-gc.
 msg.invalid_src_deps_entry_use_bare|Mục SRC_DEPS '%s' không hợp lệ: dùng tên gói thường, chữ thường.
+msg.invalid_vup_deps_entry_use_bare|Mục VUP_DEPS '%s' không hợp lệ: dùng tên gói thường, chữ thường.
+msg.vup_invalid_mode|VUP_MODE '%s' không hợp lệ: chỉ chấp nhận 'prebuilt' hoặc 'build'.
 msg.no_help_file_found_for|Không tìm thấy file help cho '%s'
 msg.state_path_not_absolute|Đường dẫn state phải là tuyệt đối: %s
 msg.state_distro_invalid|Tên distro không hợp lệ cho thư mục state: %s
