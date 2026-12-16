@@ -23,6 +23,8 @@ pnix_trap_errors
 
 TERM=""
 DEPS_PACKAGE=""
+VERSION_PACKAGE=""
+REPO_URL=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h | --help)
@@ -37,12 +39,32 @@ while [ "$#" -gt 0 ]; do
       DEPS_PACKAGE="${2:-}"
       shift 2
       ;;
+    --version)
+      VERSION_PACKAGE="${2:-}"
+      shift 2
+      ;;
+    --repo)
+      REPO_URL="${2:-}"
+      shift 2
+      ;;
     *)
       log_err_t msg.unknown_option "$1"
       exit 1
       ;;
   esac
 done
+
+if [ -n "$VERSION_PACKAGE" ]; then
+  command -v xbps-query > /dev/null 2>&1 || exit 1
+  if [ -n "$REPO_URL" ]; then
+    ver="$(xbps-query -M -R -i --repository="$REPO_URL" -p pkgver "$VERSION_PACKAGE" 2> /dev/null || true)"
+  else
+    ver="$(xbps-query -R -p pkgver "$VERSION_PACKAGE" 2> /dev/null || true)"
+  fi
+  [ -n "$ver" ] || exit 1
+  printf '%s\n' "$ver"
+  exit 0
+fi
 
 if [ -n "$DEPS_PACKAGE" ]; then
   command -v xbps-query > /dev/null 2>&1 || exit 1

@@ -1,0 +1,211 @@
+// SPDX-FileCopyrightText: 2026 Dringaling
+// SPDX-License-Identifier: MPL-2.0
+
+package search
+
+import (
+	"sort"
+	"strings"
+
+	"pnix-core/internal/catalog"
+	"pnix-core/internal/profile"
+)
+
+// Result represents one unified search match across profiles, catalog, or community.
+type Result struct {
+	Source    string // profile, catalog, community
+	Name      string
+	Desc      string
+	Tags      string
+	Installed string // for profile: enabled/local/cached; for pkg: "-" or repo_id
+	Extra     string // for profile: conf path; for catalog: note+profiles; for community: repo_url
+	RepoID    string
+	RepoURL   string
+	Score     int
+}
+
+// Options configures a unified search query.
+type Options struct {
+	Query      string
+	Scope      string // all, profiles, catalog, community
+	RepoFilter string
+	Profiles   []profile.Entry
+	Catalog    *catalog.Catalog
+	KeywordMap *catalog.KeywordMap
+}
+
+func sourceOrder(src string) int {
+	switch src {
+	case "profile":
+		return 1
+	case "catalog":
+		return 2
+	case "community":
+		return 3
+	default:
+		return 9
+	}
+}
+
+func matchTokens(haystack string, tokens []string) bool {
+	for _, tok := range tokens {
+		if !strings.Contains(haystack, tok) {
+			return false
+		}
+	}
+	return true
+}
+
+func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryNorm string, queryTokens []string, expandedTerms []string) (int, bool) {
+	if len(queryTokens) == 0 {
+		return 1, true
+	}
+	nameNorm := catalog.Normalize(name)
+	tagsNorm := catalog.Normalize(tags + " " + keywords)
+	descNorm := catalog.Normalize(desc + " " + longDesc + " " + extra)
+	fullHaystack := nameNorm + " " + tagsNorm + " " + descNorm
+
+	matched := matchTokens(fullHaystack, queryTokens)
+	matchedViaExpand := false
+	if !matched && len(expandedTerms) > 0 {
+		for _, term := range expandedTerms {
+			etoks := strings.Fields(catalog.Normalize(term))
+			if len(etoks) > 0 && matchTokens(fullHaystack, etoks) {
+				matched = true
+				matchedViaExpand = true
+				break
+			}
+		}
+	}
+	if !matched {
+		return 0, false
+	}
+
+	// Ranking: exact name > prefix name > tags/keywords > desc/long_desc
+	score := 100
+	if !matchedViaExpand {
+		if nameNorm == queryNorm {
+			score = 400
+		} else if strings.HasPrefix(nameNorm, queryNorm) {
+			score = 300
+		} else if matchTokens(tagsNorm, queryTokens) {
+			score = 200
+		}
+	} else {
+		// Check expanded terms against name/tags/desc
+		for _, term := range expandedTerms {
+			tn := catalog.Normalize(term)
+			if nameNorm == tn {
+				if score < 380 {
+					score = 380
+				}
+			} else if strings.HasPrefix(nameNorm, tn) {
+				if score < 280 {
+					score = 280
+				}
+			} else if strings.Contains(tagsNorm, tn) {
+				if score < 180 {
+					score = 180
+				}
+			}
+		}
+	}
+	return score, true
+}
+
+// Run executes unified search and ranking.
+func Run(opts Options) []Result {
+	scope := opts.Scope
+	if scope == "" {
+		scope = "all"
+	}
+	queryNorm := catalog.Normalize(opts.Query)
+	queryTokens := strings.Fields(queryNorm)
+	var expanded []string
+	if opts.KeywordMap != nil && opts.Query != "" {
+		expanded = opts.KeywordMap.Expand(opts.Query)
+	}
+
+	var results []Result
+
+	if (scope == "all" || scope == "profiles" || scope == "profile") && opts.RepoFilter == "" {
+		for _, e := range opts.Profiles {
+			depsStr := strings.Join(e.Profile.Deps, " ")
+			score, ok := scoreItem(e.Name, e.Profile.Tags, "", e.Profile.Desc, e.Profile.LongDesc, depsStr, queryNorm, queryTokens, expanded)
+			if !ok {
+				continue
+			}
+			results = append(results, Result{
+				Source:    "profile",
+				Name:      e.Name,
+				Desc:      e.Profile.Desc,
+				Tags:      e.Profile.Tags,
+				Installed: e.Source,
+				Extra:     e.Conf,
+				Score:     score,
+			})
+		}
+	}
+
+	if opts.Catalog != nil && (scope == "all" || scope == "catalog") && opts.RepoFilter == "" {
+		for _, p := range opts.Catalog.Packages {
+			score, ok := scoreItem(p.Package, p.Tags, p.Keywords, p.Desc, "", p.Profiles+" "+p.Note, queryNorm, queryTokens, expanded)
+			if !ok {
+				continue
+			}
+			extra := p.Note
+			if p.Profiles != "" && p.Profiles != "-" {
+				extra = extra + " profiles:" + p.Profiles
+			}
+			results = append(results, Result{
+				Source:    "catalog",
+				Name:      p.Package,
+				Desc:      p.Desc,
+				Tags:      p.Tags,
+				Installed: "-",
+				Extra:     strings.TrimSpace(extra),
+				Score:     score,
+			})
+		}
+	}
+
+	if opts.Catalog != nil && (scope == "all" || scope == "community" || scope == "catalog") {
+		for _, p := range opts.Catalog.Community {
+			if opts.RepoFilter != "" && !strings.EqualFold(p.RepoID, opts.RepoFilter) {
+				continue
+			}
+			score, ok := scoreItem(p.Package, p.Tags, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryNorm, queryTokens, expanded)
+			if !ok {
+				continue
+			}
+			extra := p.RepoID
+			if p.RepoURL != "" && p.RepoURL != "-" {
+				extra = p.RepoID + " " + p.RepoURL
+			}
+			results = append(results, Result{
+				Source:    "community",
+				Name:      p.Package,
+				Desc:      p.Desc,
+				Tags:      p.Tags,
+				Installed: p.RepoID,
+				Extra:     extra,
+				RepoID:    p.RepoID,
+				RepoURL:   p.RepoURL,
+				Score:     score,
+			})
+		}
+	}
+
+	sort.Slice(results, func(i, j int) bool {
+		if results[i].Score != results[j].Score {
+			return results[i].Score > results[j].Score
+		}
+		si, sj := sourceOrder(results[i].Source), sourceOrder(results[j].Source)
+		if si != sj {
+			return si < sj
+		}
+		return strings.ToLower(results[i].Name) < strings.ToLower(results[j].Name)
+	})
+
+	return results
+}

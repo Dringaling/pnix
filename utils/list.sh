@@ -112,74 +112,21 @@ pnix_list_matches() {
   return 0
 }
 
-# Print source<TAB>name<TAB>path<TAB>conf rows.
+# Print source<TAB>name<TAB>path<TAB>conf rows via pnix-core.
 # Usage: pnix_list_entries <distro> <source_filter> <include_all> <query>
 pnix_list_entries() {
   local distro="$1" source_filter="$2" include_all="$3" query="$4"
-  local local_root profiles cached_local cached_upstream templates unused
-  local entry conf name
-  local -A seen=()
-  local -a rows=()
-
-  local_root="$(pnix_local_profiles_root)"
-  profiles="${local_root}/profiles/${distro}"
-  cached_local="${local_root}/cached_profiles/${distro}"
-  cached_upstream="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/cached_profiles/${distro}"
-  templates="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/templates/${distro}"
-  unused="${local_root}/unused/${distro}"
-
-  add_row() {
-    local src="$1" entry_path="$2" conf_path="$3" row_name="$4" rank=9
-    if [ "$source_filter" = "available" ]; then
-      case "$src" in
-        unused | template) return 0 ;;
-      esac
-    elif [ "$source_filter" != "all" ] && [ "$source_filter" != "$src" ]; then
-      return 0
-    fi
-    if [ "$include_all" -ne 1 ] && [ -n "${seen[$row_name]:-}" ]; then
-      return 0
-    fi
-    if ! pnix_list_matches "$row_name" "$entry_path" "$conf_path" "$query"; then
-      return 0
-    fi
-    case "$src" in
-      local) rank=1 ;;
-      cached) rank=2 ;;
-      enabled) rank=3 ;;
-      template) rank=4 ;;
-      unused) rank=5 ;;
-    esac
-    seen["$row_name"]=1
-    rows+=("${rank}"$'\t'"${src}"$'\t'"${row_name}"$'\t'"${entry_path}"$'\t'"${conf_path}")
-  }
-
-  scan_dir() {
-    local src="$1" dir="$2"
-    for entry in "$dir"/*; do
-      [ -e "$entry" ] || [ -L "$entry" ] || continue
-      conf="$(pnix_entry_conf "$entry" 2> /dev/null)" || continue
-      name="$(pnix_conf_stem "$conf")"
-      add_row "$src" "$entry" "$conf" "$name"
-    done
-  }
-
-  shopt -s nullglob
-  scan_dir enabled "$profiles"
-  scan_dir local "$cached_local"
-  scan_dir cached "$cached_upstream"
-  for entry in "$templates"/*.conf.template; do
-    [ -f "$entry" ] || continue
-    name="$(basename "$entry")"
-    name="${name%.conf.template}"
-    add_row template "$entry" "$entry" "$name"
-  done
-  scan_dir unused "$unused"
-  shopt -u nullglob
-
-  if [ ${#rows[@]} -gt 0 ]; then
-    printf '%s\n' "${rows[@]}" | sort -t $'\t' -k1,1n -k3,3 | cut -f2-
+  local core_bin
+  local -a args=()
+  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+    # shellcheck source=bootstrap.sh
+    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
   fi
+  core_bin="$(pnix_core_bin)" || return 1
+  args=(list --distro "${distro:-void}" --source "${source_filter:-available}" --format tsv)
+  [ "${include_all:-0}" -eq 1 ] && args+=(--all)
+  [ -n "$query" ] && args+=(--query "$query")
+  "$core_bin" "${args[@]}"
 }
 
 # Print the local profile directory (or flat .conf) in local/cached_profiles/
@@ -522,6 +469,11 @@ pnix_list_registered_state() {
 #   D: other UID + cur_tok   -> hidden in default/--installed; read-only in --all-tokens
 pnix_list_unified_rows() {
   local distro="$1" source_filter="$2" include_all="$3" query="${4:-}" mode="${5:-available}"
+  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+    # shellcheck source=bootstrap.sh
+    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
+  fi
+  pnix_core_bin > /dev/null || return 1
   local cur_tok cur_uid src name path conf version desc deps pkg exp tok st uid user profile
   local status reg token group key snap seq=0 lname row_src resolved
   local -A inst_st=() inst_tok=() inst_uid=() inst_user=() inst_prof=() matched=()

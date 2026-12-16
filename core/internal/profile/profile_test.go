@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 Dringaling
+// SPDX-License-Identifier: MPL-2.0
+
+package profile
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestParseConfSafeAndMultiline(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "pwned")
+	conf := filepath.Join(dir, "demo.conf")
+	content := `# Comment line
+NAME="demo"
+VERSION="1.2.3"
+DESC="Demo profile with tiếng Việt"
+LONG_DESC="Line one
+Line two"
+TAGS="vietnamese, office"
+REPOS="https://example.org/repo"
+PRE_DEP_PROFILES="base-tools"
+HOOKS="false"
+WARNING="Be careful
+$(touch ` + marker + `)"
+DEPS="
+  # first dep
+  git
+  curl # inline comment
+  ripgrep
+"
+`
+	if err := os.WriteFile(conf, []byte(content), 0o644); err != nil {
+		t.Fatalf("write conf: %v", err)
+	}
+
+	p, err := ParseConf(conf)
+	if err != nil {
+		t.Fatalf("ParseConf failed: %v", err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatalf("shell command was executed during ParseConf!")
+	}
+	if p.Name != "demo" {
+		t.Errorf("Name = %q, want demo", p.Name)
+	}
+	if p.Version != "1.2.3" {
+		t.Errorf("Version = %q, want 1.2.3", p.Version)
+	}
+	if p.Desc != "Demo profile with tiếng Việt" {
+		t.Errorf("Desc = %q", p.Desc)
+	}
+	if p.LongDesc != "Line one\nLine two" {
+		t.Errorf("LongDesc = %q", p.LongDesc)
+	}
+	if p.Tags != "vietnamese, office" {
+		t.Errorf("Tags = %q", p.Tags)
+	}
+	if p.Repos != "https://example.org/repo" {
+		t.Errorf("Repos = %q", p.Repos)
+	}
+	if p.PreDepProfiles != "base-tools" {
+		t.Errorf("PreDepProfiles = %q", p.PreDepProfiles)
+	}
+	if p.Hooks != "false" {
+		t.Errorf("Hooks = %q", p.Hooks)
+	}
+	if len(p.Deps) != 3 || p.Deps[0] != "git" || p.Deps[1] != "curl" || p.Deps[2] != "ripgrep" {
+		t.Errorf("Deps = %v, want [git curl ripgrep]", p.Deps)
+	}
+	if p.Warning == "" {
+		t.Errorf("Warning should not be empty")
+	}
+}
+
+func TestLocalOverlayShadowing(t *testing.T) {
+	root := t.TempDir()
+	upstream := filepath.Join(root, "upstream")
+	local := filepath.Join(root, "local")
+
+	mustWrite := func(path, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mustWrite(filepath.Join(upstream, "cached_profiles", "void", "alpha", "alpha.conf"),
+		"NAME=\"alpha\"\nDESC=\"Upstream Alpha\"\n")
+	mustWrite(filepath.Join(upstream, "cached_profiles", "void", "beta", "beta.conf"),
+		"NAME=\"beta\"\nDESC=\"Upstream Beta\"\n")
+	mustWrite(filepath.Join(local, "cached_profiles", "void", "alpha", "alpha.conf"),
+		"NAME=\"alpha\"\nDESC=\"Local Alpha\"\n")
+
+	enabledDir := filepath.Join(local, "profiles", "void")
+	if err := os.MkdirAll(enabledDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(local, "cached_profiles", "void", "alpha"),
+		filepath.Join(enabledDir, "alpha"),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := Discover(DiscoverOptions{
+		Distro:       "void",
+		ProfilesRoot: upstream,
+		LocalRoot:    local,
+		SourceFilter: "available",
+		IncludeAll:   false,
+	})
+	if err != nil {
+		t.Fatalf("Discover failed: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2: %+v", len(entries), entries)
+	}
+
+	byName := map[string]Entry{}
+	for _, e := range entries {
+		byName[e.Name] = e
+	}
+	if byName["alpha"].Source != "enabled" || byName["alpha"].Profile.Desc != "Local Alpha" {
+		t.Errorf("alpha = %+v, want enabled + Local Alpha", byName["alpha"])
+	}
+	if byName["beta"].Source != "cached" || byName["beta"].Profile.Desc != "Upstream Beta" {
+		t.Errorf("beta = %+v, want cached + Upstream Beta", byName["beta"])
+	}
+}

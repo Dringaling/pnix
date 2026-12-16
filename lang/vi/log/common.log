@@ -100,3 +100,4 @@ msg.pkg_owned_by_other_user_refusing|Từ chối tác động vào '%s': gói đ
 msg.install_case_d_token_conflict|Từ chối cài '%s': gói '%s' đã được %s cài sẵn với cùng PNIX_TOKEN (%s).
 msg.install_case_d_reset_token_hint|PNIX_TOKEN của bạn đang trùng với user khác (ví dụ do copy state hoặc config). Chạy 'pnix-recover --rotate-token' để chuyển gói của bạn sang token mới, hoặc sửa/xóa %s rồi chạy 'pnix-init' để tạo PNIX_TOKEN mới trước khi cài.
 msg.other_user_orphan_uid_hint_neutral|Nếu user cũ không còn tồn tại trên hệ thống, hãy gỡ trực tiếp gói đó bằng trình quản lý gói của distro với quyền root.
+msg.core_binary_missing|Thiếu binary pnix-core (%s) — hãy chạy 'make build-core' (cần profile pnix-dev) hoặc cài lại qua pnix-installer

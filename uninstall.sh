@@ -340,7 +340,7 @@ _remove_links() {
   fi
   real_install_cores="$(readlink -f "$INSTALL_CORES" 2> /dev/null || true)"
   log_info_t msg.uninstall_bindir "$bindir"
-  targets=("${bindir}/pnix")
+  targets=("${bindir}/pnix" "${bindir}/pnix-core")
   for s in "${SCRIPTS[@]}"; do
     targets+=("${bindir}/pnix-${s}")
   done
@@ -349,13 +349,14 @@ _remove_links() {
     if [ -L "$target" ]; then
       resolved="$(readlink -f "$target" 2> /dev/null || true)"
       case "$resolved" in
-        "$REPO_DIR"/bin/pnix-*.sh | "$REPO_DIR"/bin/pnix.sh | \
-          "$INSTALL_CORES"/bin/pnix-*.sh | "$INSTALL_CORES"/bin/pnix.sh)
+        "$REPO_DIR"/bin/pnix-*.sh | "$REPO_DIR"/bin/pnix.sh | "$REPO_DIR"/bin/pnix-core | \
+          "$INSTALL_CORES"/bin/pnix-*.sh | "$INSTALL_CORES"/bin/pnix.sh | "$INSTALL_CORES"/bin/pnix-core)
           can_remove=1
           ;;
         *)
           if [ -n "$real_install_cores" ] \
             && { [ "$resolved" = "${real_install_cores}/bin/pnix.sh" ] \
+              || [ "$resolved" = "${real_install_cores}/bin/pnix-core" ] \
               || [[ "$resolved" == "${real_install_cores}"/bin/pnix-*.sh ]]; }; then
             can_remove=1
           elif [ "$FORCE" -eq 1 ]; then

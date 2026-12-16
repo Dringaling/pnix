@@ -199,11 +199,15 @@ pnix_pick_profiles() {
     return 0
   fi
 
-  # Mode 3: enabled profiles simple list (e.g., pnix-install).
+  # Mode 3: enabled profiles list via pnix-core pick (hidden tags/desc column for fzf).
   if [ "$source" = "enabled" ] && [ "$output" = "names" ] && [ -z "$query" ] && [ "$all_distros" -eq 0 ]; then
-    local rows selected
-    rows="$(pnix_list_entries "$PNIX_DISTRO" enabled 0 "" \
-      | awk -F'\t' '$1 != "template" && $1 != "unused" { print $2 "\t" $1 }')"
+    local rows selected core_bin
+    if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+      # shellcheck source=bootstrap.sh
+      . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
+    fi
+    core_bin="$(pnix_core_bin)" || return 1
+    rows="$("$core_bin" pick --distro "${PNIX_DISTRO:-void}" --source enabled --format fzf)"
     [ -n "$rows" ] || return 1
     [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
     [ -n "$header" ] && pick_args+=(--header "$header")

@@ -105,7 +105,7 @@ pnix_recommend_rows() {
 
 pnix_recommend_target_desc() {
   local target_kind="${1:-}" target="${2:-}" conf file row
-  local keywords package desc tags
+  local package desc
   case "$target_kind" in
     profile)
       conf="$(pnix_resolve_conf "$target" 2> /dev/null || true)"
@@ -116,7 +116,7 @@ pnix_recommend_target_desc() {
       file="$(pnix_catalog_file 2> /dev/null || true)"
       [ -n "$file" ] || return 1
       while IFS= read -r row; do
-        IFS=$'\t' read -r keywords package desc tags _ _ <<< "$row"
+        IFS=$'\t' read -r _ package desc _ _ _ <<< "$row"
         if [ "$package" = "$target" ]; then
           printf '%s\n' "$desc"
           return 0
@@ -199,149 +199,31 @@ _pnix_recommend_score() {
 pnix_recommend_for() {
   local profile="${1:-}" limit="${2:-5}" kind_filter="${3:-all}"
   local include_installed="${4:-0}" no_fallback="${5:-0}"
-  local conf name desc tags tags_norm source_words file rows
-  local source_kind source target_kind target weight reason_key desc_target
-  local key cname conf ctags cdesc cand_words cand_tags score package
-  local -A seen=()
-  local -a explicit=() fallback=()
-
-  [ -n "$profile" ] || return 1
-  conf="$(pnix_resolve_conf "$profile" 2> /dev/null || true)"
-  [ -n "$conf" ] || {
-    _pnix_catalog_err msg.recommend_profile_not_found "$profile"
-    return 1
-  }
-  name="$(pnix_list_field "$conf" NAME || true)"
-  [ -n "$name" ] || name="$(pnix_conf_stem "$conf")"
-  desc="$(pnix_list_field "$conf" DESC || true)"
-  tags="$(pnix_list_field "$conf" TAGS || true)"
-  tags_norm="$(pnix_keyword_normalize "$tags")"
-  source_words="$(pnix_keyword_normalize "$name $desc")"
-
-  file="$(pnix_recommend_file 2> /dev/null || true)"
-  if [ -n "$file" ]; then
-    rows="$(pnix_recommend_rows "$file")" || return 1
-    while IFS=$'\t' read -r source_kind source target_kind target weight reason_key; do
-      [ -n "$target" ] || continue
-      case "$source_kind" in
-        profile)
-          [ "$source" = "$name" ] || continue
-          ;;
-        tag)
-          case " $tags_norm " in
-            *" $source "*) ;;
-            *) continue ;;
-          esac
-          ;;
-      esac
-      [ "$kind_filter" = "all" ] || [ "$kind_filter" = "$target_kind" ] || continue
-      if [ "$target_kind" = "profile" ] && [ "$target" = "$name" ]; then
-        continue
-      fi
-      if [ "$include_installed" -ne 1 ] && pnix_recommend_is_installed "$target_kind" "$target"; then
-        continue
-      fi
-      key="$target_kind:$target"
-      [ -n "${seen[$key]:-}" ] && continue
-      seen["$key"]=1
-      desc_target="$(pnix_recommend_target_desc "$target_kind" "$target" 2> /dev/null || true)"
-      explicit+=("$target_kind"$'\t'"$target"$'\t'"$weight"$'\t'"$reason_key"$'\t'"explicit"$'\t'"$desc_target")
-    done <<< "$rows"
-  fi
-
-  if [ ${#explicit[@]} -gt 0 ]; then
-    printf '%s\n' "${explicit[@]}" \
-      | sort -t $'\t' -k3,3nr -k1,1 -k2,2 \
-      | head -n "$limit"
-    return 0
-  fi
-  [ "$no_fallback" -eq 1 ] && return 0
-
-  while IFS=$'\t' read -r _ cname _ conf; do
-    [ -n "$cname" ] || continue
-    [ "$cname" = "$name" ] && continue
-    [ "$kind_filter" = "all" ] || [ "$kind_filter" = "profile" ] || continue
-    if [ "$include_installed" -ne 1 ] && pnix_recommend_is_installed profile "$cname"; then
-      continue
-    fi
-    key="profile:$cname"
-    [ -n "${seen[$key]:-}" ] && continue
-    ctags="$(pnix_list_field "$conf" TAGS || true)"
-    cdesc="$(pnix_list_field "$conf" DESC || true)"
-    cand_tags="$(pnix_keyword_normalize "$ctags")"
-    cand_words="$(pnix_keyword_normalize "$cname $cdesc")"
-    score="$(_pnix_recommend_score "$tags_norm" "$source_words" "$cand_tags" "$cand_words" profile)"
-    [ "$score" -ge 3 ] || continue
-    seen["$key"]=1
-    fallback+=("profile"$'\t'"$cname"$'\t'"$score"$'\t'"generic"$'\t'"fallback"$'\t'"$cdesc")
-  done < <(pnix_list_entries "$PNIX_DISTRO" available 0 "")
-
-  if [ "$kind_filter" = "all" ] || [ "$kind_filter" = "package" ]; then
-    file="$(pnix_catalog_file 2> /dev/null || true)"
-    if [ -n "$file" ]; then
-      while IFS=$'\t' read -r keywords package cdesc ctags _ _; do
-        [ -n "$package" ] || continue
-        target="$package"
-        if [ "$include_installed" -ne 1 ] && pnix_recommend_is_installed package "$target"; then
-          continue
-        fi
-        key="package:$target"
-        [ -n "${seen[$key]:-}" ] && continue
-        cand_tags="$(pnix_keyword_normalize "$ctags")"
-        cand_words="$(pnix_keyword_normalize "$keywords $cdesc")"
-        score="$(_pnix_recommend_score "$tags_norm" "$source_words" "$cand_tags" "$cand_words" package)"
-        [ "$score" -ge 3 ] || continue
-        seen["$key"]=1
-        fallback+=("package"$'\t'"$target"$'\t'"$score"$'\t'"generic"$'\t'"fallback"$'\t'"$cdesc")
-      done < <(pnix_catalog_rows "$file" 2> /dev/null || true)
-    fi
-  fi
-
-  if [ ${#fallback[@]} -gt 0 ]; then
-    printf '%s\n' "${fallback[@]}" \
-      | sort -t $'\t' -k3,3nr -k1,1 -k2,2 \
-      | head -n "$limit"
-  fi
-  return 0
+  pnix_recommend_chain "$profile" 1 "$limit" "$kind_filter" "$include_installed" "$no_fallback"
 }
 
 pnix_recommend_chain() {
   local profile="${1:-}" depth="${2:-1}" limit="${3:-5}" kind_filter="${4:-all}"
   local include_installed="${5:-0}" no_fallback="${6:-0}"
-  local level=0 per_limit=100 p rows row
-  local target_kind target score reason_key origin desc
-  local -a queue=() next=() out=()
-  local -A seen=()
+  local core_bin tok=""
+  local -a args=()
   [ -n "$profile" ] || return 1
-  case "$depth" in
-    '' | *[!0-9]*) depth=1 ;;
-  esac
-  [ "$depth" -ge 1 ] || depth=1
-  [ "$depth" -le 2 ] || depth=2
-  queue=("$profile")
-  seen["profile:$profile"]=1
-  while [ ${#queue[@]} -gt 0 ] && [ "$level" -lt "$depth" ]; do
-    next=()
-    for p in "${queue[@]}"; do
-      rows="$(pnix_recommend_for "$p" "$per_limit" "$kind_filter" "$include_installed" "$no_fallback")" || return 1
-      while IFS=$'\t' read -r target_kind target score reason_key origin desc; do
-        [ -n "$target" ] || continue
-        key="$target_kind:$target"
-        [ -n "${seen[$key]:-}" ] && continue
-        seen["$key"]=1
-        out+=("$target_kind"$'\t'"$target"$'\t'"$score"$'\t'"$reason_key"$'\t'"$origin"$'\t'"$desc")
-        if [ "$target_kind" = "profile" ] && [ $((level + 1)) -lt "$depth" ]; then
-          next+=("$target")
-        fi
-      done <<< "$rows"
-    done
-    queue=("${next[@]}")
-    level=$((level + 1))
-  done
-  if [ ${#out[@]} -gt 0 ]; then
-    printf '%s\n' "${out[@]}" | head -n "$limit"
+  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+    # shellcheck source=bootstrap.sh
+    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
   fi
-  return 0
+  core_bin="$(pnix_core_bin)" || return 1
+  tok="$(pnix_token 2> /dev/null || true)"
+  args=(recommend --target "$profile" --distro "${PNIX_DISTRO:-void}" --depth "$depth" --limit "$limit" --kind "$kind_filter" --format tsv)
+  [ -n "$tok" ] && args+=(--token "$tok")
+  [ "$include_installed" -eq 1 ] && args+=(--include-installed)
+  [ "$no_fallback" -eq 1 ] && args+=(--no-fallback)
+  if [ "${PNIX_RECOMMEND_INSTALLED_KNOWN:-1}" != "0" ] \
+    && [ -n "${PNIX_RECOMMEND_INSTALLED_CACHE:-}" ] \
+    && [ -f "$PNIX_RECOMMEND_INSTALLED_CACHE" ]; then
+    args+=(--installed-file "$PNIX_RECOMMEND_INSTALLED_CACHE")
+  fi
+  "$core_bin" "${args[@]}"
 }
 
 pnix_recommend_reason() {

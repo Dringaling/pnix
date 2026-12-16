@@ -26,9 +26,10 @@ test-profile:
 
 $(foreach arg,$(sort $(_POS_ARGS)),$(eval $(arg):;@:))
 else
-.PHONY: all install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
+.PHONY: all build build-core install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
 
 all:
+	@echo "Dùng 'make build-core' để biên dịch binary Go pnix-core (cần profile pnix-dev)"
 	@echo "Dùng 'make install' để cài pnix cho người dùng hiện tại (chuẩn XDG)"
 	@echo "Dùng 'make uninstall' để gỡ bỏ"
 	@echo "Dùng 'make configure' để chọn lại ngôn ngữ và editor"
@@ -58,6 +59,16 @@ test-profiles:
 
 check-profiles:
 	@scripts/check-profiles.sh
+
+build: build-core
+
+build-core:
+	@if ! command -v go > /dev/null 2>&1; then \
+		echo "[WARN] 'go' not found in PATH — skipping pnix-core build (install profile 'pnix-dev' or use pnix-installer release tarball)" >&2; \
+		exit 1; \
+	fi
+	@cd $(CURDIR)/core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o $(CURDIR)/bin/pnix-core ./cmd/pnix-core
+	@echo "[INFO] Built $(CURDIR)/bin/pnix-core"
 
 lint:
 	@shfmt -w .

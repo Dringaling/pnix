@@ -127,44 +127,30 @@ _pnix_search_index_rows() {
 }
 
 pnix_search_profile_rows() {
-  local query="${1:-}" include_all="${2:-0}" norm_query source name path conf
-  local desc tags deps haystack
-  local -a query_words=()
-  norm_query="$(pnix_keyword_normalize "$query")"
-  [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
-  if [ "$include_all" -eq 0 ] && _pnix_search_index_rows profile "${query_words[@]}"; then
-    return 0
+  local query="${1:-}" include_all="${2:-0}" core_bin
+  local -a args=()
+  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+    # shellcheck source=bootstrap.sh
+    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
   fi
-  while IFS=$'\t' read -r source name path conf; do
-    [ -n "$name" ] || continue
-    desc="$(pnix_list_field "$conf" DESC || true)"
-    tags="$(pnix_list_field "$conf" TAGS || true)"
-    deps="$(pnix_list_block "$conf" DEPS || true)"
-    haystack="$(pnix_keyword_normalize "$name $desc $tags $deps $path")"
-    _pnix_search_matches_words "$haystack" "${query_words[@]}" || continue
-    printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$name" "$desc" "$tags" "$source" "$conf"
-  done < <(pnix_list_entries "$PNIX_DISTRO" available "$include_all" "")
+  core_bin="$(pnix_core_bin)" || return 1
+  args=(search --distro "${PNIX_DISTRO:-void}" --scope profiles --format tsv)
+  [ "${include_all:-0}" -eq 1 ] && args+=(--all)
+  [ -n "$query" ] && args+=(--query "$query")
+  "$core_bin" "${args[@]}"
 }
 
 pnix_search_catalog_rows() {
-  local query="${1:-}" file row keywords package desc tags profiles note extra norm_query
-  local -a query_words=()
-  norm_query="$(pnix_keyword_normalize "$query")"
-  [ -n "$norm_query" ] && read -r -a query_words <<< "$norm_query"
-  if _pnix_search_index_rows catalog "${query_words[@]}"; then
-    return 0
+  local query="${1:-}" core_bin
+  local -a args=()
+  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+    # shellcheck source=bootstrap.sh
+    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
   fi
-  file="$(pnix_catalog_file)" || return 0
-  # shellcheck disable=SC2034
-  while IFS= read -r row; do
-    [ -n "$row" ] || continue
-    IFS=$'\t' read -r keywords package desc tags profiles note <<< "$row"
-    extra="$note"
-    if [ "$profiles" != "-" ]; then
-      extra="${extra} profiles:${profiles}"
-    fi
-    printf 'catalog\t%s\t%s\t%s\t%s\t%s\n' "$package" "$desc" "$tags" "-" "$extra"
-  done < <(pnix_catalog_match "$file" "$query")
+  core_bin="$(pnix_core_bin)" || return 1
+  args=(search --distro "${PNIX_DISTRO:-void}" --scope catalog --format tsv)
+  [ -n "$query" ] && args+=(--query "$query")
+  "$core_bin" "${args[@]}"
 }
 
 pnix_search_repo_rows() {
@@ -192,12 +178,12 @@ pnix_search_repo_rows() {
 }
 
 pnix_search_merge() {
-  local row source name desc tags installed extra key existing rank
+  local row source name desc tags installed key existing rank
   local -A idx=()
   local -a rows_out=() ranks=()
   while IFS= read -r row; do
     [ -n "$row" ] || continue
-    IFS=$'\t' read -r source name desc tags installed extra <<< "$row"
+    IFS=$'\t' read -r source name desc tags installed _ <<< "$row"
     case "$source" in
       profile)
         key="profile:$name"
@@ -241,7 +227,7 @@ pnix_search_merge() {
 }
 
 pnix_search_display_plain() {
-  local row source name desc tags installed extra group=""
+  local row source name desc tags installed group=""
   printf '%-10s %-24s %-40s %-20s %s\n' \
     "$(pnix_msg msg.search_col_source)" \
     "$(pnix_msg msg.search_col_name)" \
@@ -250,7 +236,7 @@ pnix_search_display_plain() {
     "$(pnix_msg msg.search_col_status)"
   while IFS= read -r row; do
     [ -n "$row" ] || continue
-    IFS=$'\t' read -r source name desc tags installed extra <<< "$row"
+    IFS=$'\t' read -r source name desc tags installed _ <<< "$row"
     case "$source" in
       profile) [ "$group" = "profile" ] || printf '\n== %s ==\n' "$(pnix_msg msg.search_group_profiles)" ;;
       catalog | catalog+repo) [ "$group" = "catalog" ] || printf '\n== %s ==\n' "$(pnix_msg msg.search_group_catalog)" ;;

@@ -18,3 +18,27 @@ pnix_bootstrap_frontend() {
   pnix_detect_env
   pnix_trap_errors
 }
+
+# Locate the pnix-core Go read-only binary.
+# Resolution order: PNIX_CORE_BIN > ${PNIX_ROOT}/bin/pnix-core > PATH.
+pnix_core_bin() {
+  if [ -n "${PNIX_CORE_BIN:-}" ]; then
+    if [ -x "$PNIX_CORE_BIN" ]; then
+      printf '%s\n' "$PNIX_CORE_BIN"
+      return 0
+    fi
+    log_err_t msg.core_binary_missing "$PNIX_CORE_BIN"
+    return 1
+  fi
+  if [ -n "${PNIX_ROOT:-}" ] && [ -x "${PNIX_ROOT}/bin/pnix-core" ]; then
+    printf '%s\n' "${PNIX_ROOT}/bin/pnix-core"
+    return 0
+  fi
+  local found
+  if found="$(command -v pnix-core 2> /dev/null)" && [ -x "$found" ]; then
+    printf '%s\n' "$found"
+    return 0
+  fi
+  log_err_t msg.core_binary_missing "${PNIX_ROOT:-}/bin/pnix-core"
+  return 1
+}

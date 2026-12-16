@@ -100,3 +100,4 @@ msg.pkg_owned_by_other_user_refusing|Refusing to modify '%s': installed package 
 msg.install_case_d_token_conflict|Refusing to install '%s': '%s' is already installed by %s using the same PNIX_TOKEN (%s).
 msg.install_case_d_reset_token_hint|Your PNIX_TOKEN matches another user (for example, copied state or config). Run 'pnix-recover --rotate-token' to move your packages to a new token, or change/remove %s and run 'pnix-init' to generate a new PNIX_TOKEN before installing.
 msg.other_user_orphan_uid_hint_neutral|If the old user no longer exists on this system, remove the package directly as root using your distro package manager.
+msg.core_binary_missing|pnix-core binary missing (%s) — run 'make build-core' (requires pnix-dev) or reinstall via pnix-installer
