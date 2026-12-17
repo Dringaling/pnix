@@ -27,7 +27,7 @@ pnix_recommend_validate_row() {
     return 1
   }
   case "$target_kind" in
-    profile | package) ;;
+    profile | package | tag) ;;
     *)
       log_err_t msg.recommend_bad_target_kind "$file" "$lineno" "$target_kind"
       return 1

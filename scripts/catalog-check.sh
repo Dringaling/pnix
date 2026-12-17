@@ -388,7 +388,7 @@ for rec_file in "${RECOMMEND_FILES[@]}"; do
     }
     $1 != "profile" && $1 != "tag" { printf "error: %s:%d: invalid source_kind %s\n", FILENAME, NR, $1 > "/dev/stderr"; exit 1 }
     $2 !~ /^[a-z0-9][a-z0-9+._-]*$/ { printf "error: %s:%d: invalid source %s\n", FILENAME, NR, $2 > "/dev/stderr"; exit 1 }
-    $3 != "profile" && $3 != "package" { printf "error: %s:%d: invalid target_kind %s\n", FILENAME, NR, $3 > "/dev/stderr"; exit 1 }
+    $3 != "profile" && $3 != "package" && $3 != "tag" { printf "error: %s:%d: invalid target_kind %s\n", FILENAME, NR, $3 > "/dev/stderr"; exit 1 }
     $4 !~ /^[a-z0-9][a-z0-9+._-]*$/ { printf "error: %s:%d: invalid target %s\n", FILENAME, NR, $4 > "/dev/stderr"; exit 1 }
     $5 !~ /^[0-9]+$/ || ($5 + 0) < 1 || ($5 + 0) > 100 { printf "error: %s:%d: invalid weight %s\n", FILENAME, NR, $5 > "/dev/stderr"; exit 1 }
     $6 !~ /^[a-z0-9_]+$/ { printf "error: %s:%d: invalid reason_key %s\n", FILENAME, NR, $6 > "/dev/stderr"; exit 1 }
@@ -425,6 +425,28 @@ for rec_file in "${RECOMMEND_FILES[@]}"; do
         profile)
           if ! pnix_resolve_conf "$target" > /dev/null 2>&1; then
             log_warn_t msg.recommend_missing_target "$rec_file" "$target" "$target_kind"
+          fi
+          ;;
+        tag)
+          if [ ${#PROFILES_FILES[@]} -gt 0 ]; then
+            found=0
+            for file in "${PROFILES_FILES[@]}"; do
+              if awk -F'\t' -v tg="$target" '
+                NR > 1 && $4 != "" {
+                  n = split($4, arr, ",")
+                  for (i = 1; i <= n; i++) {
+                    if (arr[i] == tg) { found = 1; exit 0 }
+                  }
+                }
+                END { exit !found }
+              ' "$file"; then
+                found=1
+                break
+              fi
+            done
+            if [ "$found" -ne 1 ]; then
+              log_warn_t msg.recommend_missing_target "$rec_file" "$target" "$target_kind"
+            fi
           fi
           ;;
       esac

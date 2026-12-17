@@ -31,6 +31,7 @@ SRC_FILTER="available"
 STATE_FILTER="all"
 LIMIT=""
 EXPLAIN=0
+EXPLAIN_SCORE=0
 NO_MAP=0
 NO_INSTALL=0
 ASSUME_YES=0
@@ -87,6 +88,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --explain)
       EXPLAIN=1
+      shift
+      ;;
+    --explain-score)
+      EXPLAIN_SCORE=1
       shift
       ;;
     --no-map)
@@ -162,7 +167,7 @@ fi
 
 pnix_workspace_ensure --best-effort
 
-if [ -z "$QUERY" ] && [ "$PLAIN" -eq 0 ] && [ "$NAMES" -eq 0 ]; then
+if [ -z "$QUERY" ] && [ "$PLAIN" -eq 0 ] && [ "$NAMES" -eq 0 ] && [ "$EXPLAIN_SCORE" -eq 0 ]; then
   show_help "$(basename "$0")"
   exit 1
 fi
@@ -246,6 +251,20 @@ _search_run_repo_mode() {
     log_err_t msg.search_no_results "$QUERY"
     return 1
   fi
+  if [ "$EXPLAIN_SCORE" -eq 1 ]; then
+    SCORE_OUT="$("$CORE_BIN" "${BASE_CORE_ARGS[@]}" --explain-score)"
+    if [ -z "$SCORE_OUT" ]; then
+      log_err_t msg.search_no_results "$QUERY"
+      exit 1
+    fi
+    if [ -n "$LIMIT" ]; then
+      printf '%s\n' "$SCORE_OUT" | head -n "$LIMIT"
+    else
+      printf '%s\n' "$SCORE_OUT"
+    fi
+    exit 0
+  fi
+
   if [ "$NAMES" -eq 1 ]; then
     printf '%s\n' "$merged" | cut -f2 | sort -u
     return 0
@@ -344,6 +363,20 @@ BASE_CORE_ARGS=(
 )
 [ "$NO_MAP" -eq 1 ] && BASE_CORE_ARGS+=(--no-map)
 [ -n "$QUERY" ] && BASE_CORE_ARGS+=(--query "$QUERY")
+
+if [ "$EXPLAIN_SCORE" -eq 1 ]; then
+  SCORE_OUT="$("$CORE_BIN" "${BASE_CORE_ARGS[@]}" --explain-score)"
+  if [ -z "$SCORE_OUT" ]; then
+    log_err_t msg.search_no_results "$QUERY"
+    exit 1
+  fi
+  if [ -n "$LIMIT" ]; then
+    printf '%s\n' "$SCORE_OUT" | head -n "$LIMIT"
+  else
+    printf '%s\n' "$SCORE_OUT"
+  fi
+  exit 0
+fi
 
 if [ "$NAMES" -eq 1 ]; then
   TSV_OUT="$("$CORE_BIN" "${BASE_CORE_ARGS[@]}" --format tsv)"

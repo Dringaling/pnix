@@ -30,7 +30,7 @@ pnix-recommend [OPTIONS] [profile...]
 
 ## Cách hoạt động
 
-- Đọc luật có hướng từ `catalog/recommend.tsv` (tên profile hoặc tag -> profile/gói đích kèm trọng số và lý do), rồi tự dự phòng bằng các tag có nghĩa dùng chung khi không có luật tường minh.
+- Đọc luật có hướng từ `catalog/<distro>-recommend.tsv` (tên profile hoặc tag -> profile, gói hoặc tag đích — với `target_kind=tag` tự bung mọi profile có tag đó, giữ trọng số cao nhất khi trùng đích và bỏ qua nguồn cùng mục đã cài), rồi tự dự phòng bằng các tag có nghĩa dùng chung khi không có luật tường minh.
 - Gói được gợi ý không bao giờ được cài rời; `pnix-flow` đưa chúng vào draft của phiên để bạn lưu vào profile trước khi cài.
 
 ## Ví dụ

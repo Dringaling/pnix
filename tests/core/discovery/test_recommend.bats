@@ -270,3 +270,32 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Checked recommendation file"* ]]
 }
+
+@test "recommend: target_kind=tag expands profiles, filters source/installed, keeps highest weight" {
+	make_profile tag-src "office, extra-font" "Source with office and extra-font"
+	make_profile tag-font-a "extra-font" "Font profile A"
+	make_profile tag-font-b "extra-font" "Font profile B"
+	make_profile tag-font-inst "extra-font" "Installed font profile"
+
+	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'EOF'
+source_kind	source	target_kind	target	weight	reason_key
+tag	office	tag	extra-font	65	fonts
+profile	tag-src	profile	tag-font-a	95	input
+profile	tag-src	profile	tag-font-b	40	generic
+EOF
+
+	run pnix_recommend_rows "$PNIX_ROOT/catalog/void-recommend.tsv"
+	[ "$status" -eq 0 ]
+	[ "${#lines[@]}" -eq 3 ]
+
+	printf '%s\n' 'pnix-deadbeef00-tag-font-inst' >"$PNIX_RECOMMEND_INSTALLED_CACHE"
+	run "$PNIX_ROOT/bin/pnix-recommend.sh" --tsv tag-src
+	[ "$status" -eq 0 ]
+	# Expected order: tag-font-a (weight 95), tag-font-b (weight 65 from tag rule).
+	# Source tag-src and installed tag-font-inst must be excluded.
+	[ "$(printf '%s\n' "$output" | cut -f2)" = $'tag-font-a\ntag-font-b' ]
+	[[ "$output" == *$'profile\ttag-font-a\t95\tinput'* ]]
+	[[ "$output" == *$'profile\ttag-font-b\t65\tfonts'* ]]
+	[[ "$output" != *"tag-src"* ]]
+	[[ "$output" != *"tag-font-inst"* ]]
+}

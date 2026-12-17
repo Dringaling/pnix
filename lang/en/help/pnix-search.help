@@ -29,6 +29,7 @@ Queries are folded (`FoldVI`: lowercase, Vietnamese accents stripped) and parsed
 | `--select-tsv` | Open the picker and print raw selected TSV rows to stdout (used by `pnix-flow`). |
 | `--no-install` | Print selected profile names instead of installing them. |
 | `--explain` | Show query normalization, expanded English terms, and parsed `AND-of-OR` term groups before results. |
+| `--explain-score` | Print the additive score breakdown (`BaseScore` + per-group field scores) for each matching entry. |
 | `--no-map` | Disable `keyword-map.tsv` expansion. |
 | `--map-file <file>` | Override the keyword map file path. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-accept repository search and install confirmations. |

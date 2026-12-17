@@ -5,12 +5,125 @@ package search
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	"pnix-core/internal/catalog"
 	"pnix-core/internal/profile"
 )
+
+// Weights holds all additive ranking constants so scoring is testable and configurable.
+type Weights struct {
+	BaseProfile      int
+	BaseProfileLocal int
+	BaseOfficial     int
+	BaseCommunity    int
+
+	NameExact    int
+	NamePrefix   int
+	NameContains int
+	NameFuzzy    int
+
+	TagsExact    int
+	TagsContains int
+
+	DescOverlay int
+	Desc        int
+	ScopeRepo   int
+	LongDesc    int
+
+	RawTermBonus        int
+	ExactDiacriticBonus int
+}
+
+// DefaultWeights returns the canonical additive ranking weights.
+func DefaultWeights() Weights {
+	return Weights{
+		BaseProfile:         100,
+		BaseProfileLocal:    5,
+		BaseOfficial:        20,
+		BaseCommunity:       0,
+		NameExact:           120,
+		NamePrefix:          70,
+		NameContains:        45,
+		NameFuzzy:           25,
+		TagsExact:           60,
+		TagsContains:        20,
+		DescOverlay:         25,
+		Desc:                20,
+		ScopeRepo:           15,
+		LongDesc:            10,
+		RawTermBonus:        10,
+		ExactDiacriticBonus: 50,
+	}
+}
+
+// GroupBreakdown records per-field scores contributed by one TermGroup.
+type GroupBreakdown struct {
+	Raw         string
+	IsExpanded  bool
+	Name        int
+	Tags        int
+	DescOverlay int
+	Desc        int
+	ScopeRepo   int
+	LongDesc    int
+	RawBonus    int
+	Total       int
+}
+
+// ScoreBreakdown holds the additive score decomposition for one Result.
+type ScoreBreakdown struct {
+	BaseScore      int
+	LocalBonus     int
+	Groups         []GroupBreakdown
+	DiacriticBonus int
+	Total          int
+}
+
+// FormatScoreBreakdown formats a single-line human-readable breakdown for --explain-score.
+func FormatScoreBreakdown(r Result) string {
+	b := r.Breakdown
+	var sb strings.Builder
+	id := r.ID
+	if id == "" {
+		id = r.Source + ":" + r.Name
+	}
+	fmt.Fprintf(&sb, "%s\ttotal=%d\tbase=%d", id, b.Total, b.BaseScore)
+	if b.LocalBonus > 0 {
+		fmt.Fprintf(&sb, "(%d+local:%d)", b.BaseScore-b.LocalBonus, b.LocalBonus)
+	}
+	for i, g := range b.Groups {
+		var fields []string
+		if g.Name > 0 {
+			fields = append(fields, fmt.Sprintf("name=%d", g.Name))
+		}
+		if g.Tags > 0 {
+			fields = append(fields, fmt.Sprintf("tags=%d", g.Tags))
+		}
+		if g.DescOverlay > 0 {
+			fields = append(fields, fmt.Sprintf("desc_overlay=%d", g.DescOverlay))
+		}
+		if g.Desc > 0 {
+			fields = append(fields, fmt.Sprintf("desc=%d", g.Desc))
+		}
+		if g.ScopeRepo > 0 {
+			fields = append(fields, fmt.Sprintf("scope_repo=%d", g.ScopeRepo))
+		}
+		if g.LongDesc > 0 {
+			fields = append(fields, fmt.Sprintf("long_desc=%d", g.LongDesc))
+		}
+		if g.RawBonus > 0 {
+			fields = append(fields, fmt.Sprintf("raw=%d", g.RawBonus))
+		}
+		fmt.Fprintf(&sb, " g%d(%s):%s(=%d)", i+1, g.Raw, strings.Join(fields, ","), g.Total)
+	}
+	if b.DiacriticBonus > 0 {
+		fmt.Fprintf(&sb, " diacritic=%d", b.DiacriticBonus)
+	}
+	return sb.String()
+}
 
 // Term is one OR candidate inside a TermGroup.
 type Term struct {
@@ -27,6 +140,7 @@ type TermGroup struct {
 
 // Result represents one unified search match across profiles, catalog, or community.
 type Result struct {
+	ID           string // canonical ID: profile:<name>, <distro>:<pkg>, community:<pkg>[:<repo_id>]
 	Source       string // profile, catalog, community
 	Name         string
 	Version      string
@@ -40,7 +154,9 @@ type Result struct {
 	Extra        string   // for profile: conf path; for catalog: note+profiles; for community: repo_url
 	RepoID       string
 	RepoURL      string
+	BaseScore    int
 	Score        int
+	Breakdown    ScoreBreakdown
 	ProfileIndex int
 }
 
@@ -54,6 +170,7 @@ type Options struct {
 	Catalog     *catalog.Catalog
 	KeywordMap  *catalog.KeywordMap
 	DescOverlay catalog.DescOverlay
+	Weights     *Weights // optional; defaults to DefaultWeights() when nil
 }
 
 func parseExpandExpression(rawPhrase, expand string) []TermGroup {
@@ -186,19 +303,6 @@ func FormatGroups(groups []TermGroup) string {
 	return strings.Join(parts, " + ")
 }
 
-func sourceOrder(src string) int {
-	switch src {
-	case "profile":
-		return 1
-	case "catalog":
-		return 2
-	case "community":
-		return 3
-	default:
-		return 9
-	}
-}
-
 func splitTagSlice(raw string) []string {
 	parts := strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ' ' || r == '\t'
@@ -248,11 +352,18 @@ type searchableItem struct {
 	desc        string
 	descOverlay string
 	longDesc    string
+	baseScore   int
+	localBonus  int
 }
 
-func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, queryRawTokens []string, hasDiacritics bool) (int, bool) {
+func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string, hasDiacritics bool, w Weights) (int, ScoreBreakdown, bool) {
+	bd := ScoreBreakdown{
+		BaseScore:  item.baseScore,
+		LocalBonus: item.localBonus,
+		Total:      item.baseScore,
+	}
 	if len(groups) == 0 {
-		return 1, true
+		return bd.Total, bd, true
 	}
 
 	nameF := catalog.FoldVI(item.name)
@@ -268,14 +379,14 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, qu
 	descOverlayF := catalog.FoldVI(item.descOverlay)
 	longDescF := catalog.FoldVI(item.longDesc)
 
-	totalScore := 0
+	totalScore := item.baseScore
+	bd.Groups = make([]GroupBreakdown, 0, len(groups))
+
 	for _, g := range groups {
-		nameScore := 0
-		tagsScore := 0
-		descOverlayScore := 0
-		descScore := 0
-		scopeRepoScore := 0
-		longDescScore := 0
+		gb := GroupBreakdown{
+			Raw:        g.Raw,
+			IsExpanded: g.IsExpanded,
+		}
 		groupMatched := false
 
 		for _, term := range g.Terms {
@@ -287,8 +398,8 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, qu
 				for _, tg := range tagsF {
 					if tg == term.Value {
 						groupMatched = true
-						if tagsScore < 60 {
-							tagsScore = 60
+						if gb.Tags < w.TagsExact {
+							gb.Tags = w.TagsExact
 						}
 						break
 					}
@@ -298,47 +409,47 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, qu
 
 			allowFuzzy := !g.IsExpanded && len([]rune(term.Value)) >= 3
 
-			// 1. name
+			// 1. name (max once per group)
 			switch {
 			case nameF == term.Value:
 				groupMatched = true
-				if nameScore < 120 {
-					nameScore = 120
+				if gb.Name < w.NameExact {
+					gb.Name = w.NameExact
 				}
 			case strings.HasPrefix(nameF, term.Value):
 				groupMatched = true
-				if nameScore < 70 {
-					nameScore = 70
+				if gb.Name < w.NamePrefix {
+					gb.Name = w.NamePrefix
 				}
 			case strings.Contains(nameF, term.Value):
 				groupMatched = true
-				if nameScore < 45 {
-					nameScore = 45
+				if gb.Name < w.NameContains {
+					gb.Name = w.NameContains
 				}
 			case allowFuzzy && subsequenceMatch(nameF, term.Value):
 				groupMatched = true
-				if nameScore < 25 {
-					nameScore = 25
+				if gb.Name < w.NameFuzzy {
+					gb.Name = w.NameFuzzy
 				}
 			}
 
-			// 2. tags
+			// 2. tags (max once per group)
 			for _, tg := range tagsF {
 				switch {
 				case tg == term.Value:
 					groupMatched = true
-					if tagsScore < 60 {
-						tagsScore = 60
+					if gb.Tags < w.TagsExact {
+						gb.Tags = w.TagsExact
 					}
 				case strings.Contains(tg, term.Value):
 					groupMatched = true
-					if tagsScore < 20 {
-						tagsScore = 20
+					if gb.Tags < w.TagsContains {
+						gb.Tags = w.TagsContains
 					}
 				case allowFuzzy && subsequenceMatch(tg, term.Value):
 					groupMatched = true
-					if tagsScore < 20 {
-						tagsScore = 20
+					if gb.Tags < w.TagsContains {
+						gb.Tags = w.TagsContains
 					}
 				}
 			}
@@ -346,16 +457,16 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, qu
 			// 3. desc_overlay (contains only, never fuzzy)
 			if descOverlayF != "" && strings.Contains(descOverlayF, term.Value) {
 				groupMatched = true
-				if descOverlayScore < 25 {
-					descOverlayScore = 25
+				if gb.DescOverlay < w.DescOverlay {
+					gb.DescOverlay = w.DescOverlay
 				}
 			}
 
 			// 4. desc (contains only, never fuzzy)
 			if descF != "" && strings.Contains(descF, term.Value) {
 				groupMatched = true
-				if descScore < 20 {
-					descScore = 20
+				if gb.Desc < w.Desc {
+					gb.Desc = w.Desc
 				}
 			}
 
@@ -363,40 +474,61 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawLower string, qu
 			if (scopeF != "" && strings.Contains(scopeF, term.Value)) ||
 				(repoIDF != "" && strings.Contains(repoIDF, term.Value)) {
 				groupMatched = true
-				if scopeRepoScore < 15 {
-					scopeRepoScore = 15
+				if gb.ScopeRepo < w.ScopeRepo {
+					gb.ScopeRepo = w.ScopeRepo
 				}
 			}
 
 			// 6. long_desc (contains only, never fuzzy)
 			if longDescF != "" && strings.Contains(longDescF, term.Value) {
 				groupMatched = true
-				if longDescScore < 10 {
-					longDescScore = 10
+				if gb.LongDesc < w.LongDesc {
+					gb.LongDesc = w.LongDesc
 				}
 			}
 		}
 
 		if !groupMatched {
-			return 0, false
+			return 0, ScoreBreakdown{}, false
 		}
-		totalScore += nameScore + tagsScore + descOverlayScore + descScore + scopeRepoScore + longDescScore
 		if !g.IsExpanded {
-			totalScore += 10
+			gb.RawBonus = w.RawTermBonus
 		}
+		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.ScopeRepo + gb.LongDesc + gb.RawBonus
+		totalScore += gb.Total
+		bd.Groups = append(bd.Groups, gb)
 	}
 
-	if hasDiacritics && len(queryRawTokens) > 0 {
+	if hasDiacritics && len(queryRawTokens) > 0 && w.ExactDiacriticBonus > 0 {
 		rawAll := strings.ToLower(item.name + " " + strings.Join(item.tags, " ") + " " + item.desc + " " + item.descOverlay + " " + item.longDesc)
 		if matchAllTokens(rawAll, queryRawTokens) {
-			totalScore += 50
+			bd.DiacriticBonus = w.ExactDiacriticBonus
+			totalScore += w.ExactDiacriticBonus
 		}
 	}
 
-	return totalScore, true
+	bd.Total = totalScore
+	return totalScore, bd, true
 }
 
-// Run executes unified search and ranking across 7 fields using AND-of-OR + #tag filtering.
+func compareNameAsc(a, b string) int {
+	al, bl := strings.ToLower(a), strings.ToLower(b)
+	if al != bl {
+		if al < bl {
+			return -1
+		}
+		return 1
+	}
+	if a != b {
+		if a < b {
+			return -1
+		}
+		return 1
+	}
+	return 0
+}
+
+// Run executes unified search and additive ranking across 7 fields using AND-of-OR + #tag filtering.
 func Run(opts Options) []Result {
 	scope := opts.Scope
 	if scope == "" {
@@ -405,6 +537,10 @@ func Run(opts Options) []Result {
 	distro := opts.Distro
 	if distro == "" {
 		distro = "void"
+	}
+	w := DefaultWeights()
+	if opts.Weights != nil {
+		w = *opts.Weights
 	}
 	wantOfficial := scope == "all" || scope == distro || scope == "catalog"
 	wantCommunity := scope == "all" || scope == "community" || scope == "catalog"
@@ -419,6 +555,11 @@ func Run(opts Options) []Result {
 	if (scope == "all" || scope == "profiles" || scope == "profile") && opts.RepoFilter == "" {
 		for idx, e := range opts.Profiles {
 			descOv := opts.DescOverlay.Get("profile", e.Name)
+			localBonus := 0
+			if e.Source == "local" || slices.Contains(e.Sources, "local") {
+				localBonus = w.BaseProfileLocal
+			}
+			baseScore := w.BaseProfile + localBonus
 			item := searchableItem{
 				name:        e.Name,
 				tags:        splitTagSlice(e.Profile.Tags),
@@ -427,8 +568,10 @@ func Run(opts Options) []Result {
 				desc:        e.Profile.Desc,
 				descOverlay: descOv,
 				longDesc:    e.Profile.LongDesc,
+				baseScore:   baseScore,
+				localBonus:  localBonus,
 			}
-			score, ok := scoreItem(item, groups, queryRawLower, queryRawTokens, hasDiacritics)
+			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
 			if !ok {
 				continue
 			}
@@ -437,6 +580,7 @@ func Run(opts Options) []Result {
 				depsCount = e.Profile.DepsCount
 			}
 			results = append(results, Result{
+				ID:           "profile:" + e.Name,
 				Source:       "profile",
 				Name:         e.Name,
 				Version:      e.Profile.Version,
@@ -448,7 +592,9 @@ func Run(opts Options) []Result {
 				Sources:      e.Sources,
 				IsEnabled:    e.IsEnabled,
 				Extra:        e.Conf,
+				BaseScore:    baseScore,
 				Score:        score,
+				Breakdown:    bd,
 				ProfileIndex: idx,
 			})
 		}
@@ -457,6 +603,7 @@ func Run(opts Options) []Result {
 	if opts.Catalog != nil && wantOfficial && opts.RepoFilter == "" {
 		for _, p := range opts.Catalog.Packages {
 			descOv := opts.DescOverlay.Get(distro, p.Package)
+			baseScore := w.BaseOfficial
 			item := searchableItem{
 				name:        p.Package,
 				tags:        p.Tags,
@@ -465,12 +612,14 @@ func Run(opts Options) []Result {
 				desc:        p.Desc,
 				descOverlay: descOv,
 				longDesc:    p.LongDesc,
+				baseScore:   baseScore,
 			}
-			score, ok := scoreItem(item, groups, queryRawLower, queryRawTokens, hasDiacritics)
+			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
 			if !ok {
 				continue
 			}
 			results = append(results, Result{
+				ID:           distro + ":" + p.Package,
 				Source:       "catalog",
 				Name:         p.Package,
 				Desc:         p.Desc,
@@ -480,7 +629,9 @@ func Run(opts Options) []Result {
 				Extra:        strings.TrimSpace(p.RepoURL),
 				RepoID:       p.RepoID,
 				RepoURL:      p.RepoURL,
+				BaseScore:    baseScore,
 				Score:        score,
+				Breakdown:    bd,
 				ProfileIndex: -1,
 			})
 		}
@@ -492,6 +643,7 @@ func Run(opts Options) []Result {
 				continue
 			}
 			descOv := opts.DescOverlay.Get("community", p.Package)
+			baseScore := w.BaseCommunity
 			item := searchableItem{
 				name:        p.Package,
 				tags:        p.Tags,
@@ -500,8 +652,9 @@ func Run(opts Options) []Result {
 				desc:        p.Desc,
 				descOverlay: descOv,
 				longDesc:    p.LongDesc,
+				baseScore:   baseScore,
 			}
-			score, ok := scoreItem(item, groups, queryRawLower, queryRawTokens, hasDiacritics)
+			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
 			if !ok {
 				continue
 			}
@@ -509,7 +662,12 @@ func Run(opts Options) []Result {
 			if p.RepoURL != "" {
 				extra = p.RepoID + " " + p.RepoURL
 			}
+			id := "community:" + p.Package
+			if p.RepoID != "" {
+				id += ":" + p.RepoID
+			}
 			results = append(results, Result{
+				ID:           id,
 				Source:       "community",
 				Name:         p.Package,
 				Desc:         p.Desc,
@@ -519,27 +677,39 @@ func Run(opts Options) []Result {
 				Extra:        extra,
 				RepoID:       p.RepoID,
 				RepoURL:      p.RepoURL,
+				BaseScore:    baseScore,
 				Score:        score,
+				Breakdown:    bd,
 				ProfileIndex: -1,
 			})
 		}
 	}
 
+	emptyQuery := len(groups) == 0
 	sort.SliceStable(results, func(i, j int) bool {
-		// pnix profiles always rank above raw catalog/community packages.
-		pi := results[i].Source == "profile"
-		pj := results[j].Source == "profile"
-		if pi != pj {
-			return pi
+		ri, rj := results[i], results[j]
+		if emptyQuery {
+			if ri.BaseScore != rj.BaseScore {
+				return ri.BaseScore > rj.BaseScore
+			}
+			if cmp := compareNameAsc(ri.Name, rj.Name); cmp != 0 {
+				return cmp < 0
+			}
+			return ri.ID < rj.ID
 		}
-		if results[i].Score != results[j].Score {
-			return results[i].Score > results[j].Score
+		if ri.Score != rj.Score {
+			return ri.Score > rj.Score
 		}
-		si, sj := sourceOrder(results[i].Source), sourceOrder(results[j].Source)
-		if si != sj {
-			return si < sj
+		if ri.BaseScore != rj.BaseScore {
+			return ri.BaseScore > rj.BaseScore
 		}
-		return strings.ToLower(results[i].Name) < strings.ToLower(results[j].Name)
+		if len(ri.Name) != len(rj.Name) {
+			return len(ri.Name) < len(rj.Name)
+		}
+		if cmp := compareNameAsc(ri.Name, rj.Name); cmp != 0 {
+			return cmp < 0
+		}
+		return ri.ID < rj.ID
 	})
 
 	return results

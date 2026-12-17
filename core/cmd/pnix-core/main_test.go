@@ -809,3 +809,24 @@ func TestCmdPreviewByIDDescOverlay(t *testing.T) {
 		t.Errorf("DESC missing from EN preview:\n%s", enOut)
 	}
 }
+
+func TestCmdQueryExplainScore(t *testing.T) {
+	_, _, _ = setupQueryFixture(t)
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_LANG", "en")
+
+	var buf bytes.Buffer
+	if err := cmdQueryTo([]string{"--distro", "void", "--query", "zathura", "--explain-score"}, &buf); err != nil {
+		t.Fatalf("cmdQueryTo(--explain-score) error = %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"void:zathura", "total=", "base=", "name="} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--explain-score output missing %q:\n%s", want, out)
+		}
+	}
+}

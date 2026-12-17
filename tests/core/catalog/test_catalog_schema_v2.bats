@@ -51,6 +51,7 @@ EOF
 	cat >"${fake}/catalog/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key
 tag	office	package	libreoffice	90	office_lang
+tag	office	tag	doc	75	generic
 EOF
 
 	cat >"${fake}/catalog/lang/vi/void-desc-override.tsv" <<'EOF'

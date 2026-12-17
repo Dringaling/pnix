@@ -283,3 +283,56 @@ EOF
 	[ "$status" -eq 0 ]
 	[ "$output" = "repo-dep-1.0_1" ]
 }
+
+@test "search: additive ranking relative order for word and soan thao, --explain-score, and no recommend mixing" {
+	mkdir -p "$PNIX_ROOT/catalog/lang/vi"
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'CATALOG'
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Productivity suite compatible with Microsoft Office	void	office,doc		
+onlyoffice-bin	Modern office suite for text documents	void	office,doc		
+wps-office	WPS Office suite for documents	void	office,doc		
+unrelated-rec-pkg	Only referenced in recommend.tsv	void	misc		
+CATALOG
+	cat >"$PNIX_ROOT/catalog/keyword-map.tsv" <<'MAP'
+phrase	expand
+word	#office,#doc,word,writer,libreoffice,onlyoffice,wps
+soan thao	#office,#doc,libreoffice,onlyoffice,wps,writer
+MAP
+	cat >"$PNIX_ROOT/catalog/lang/vi/void-desc-override.tsv" <<'OV'
+scope	name	desc
+void	libreoffice	Bộ văn phòng đầy đủ, tương thích Word/Excel
+void	onlyoffice-bin	Bộ văn phòng giao diện hiện đại
+void	wps-office	Bộ văn phòng WPS
+OV
+	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'REC'
+source_kind	source	target_kind	target	weight	reason_key
+tag	office	package	unrelated-rec-pkg	95	generic
+REC
+
+	# 1. Query "word" with VI desc_overlay: libreoffice ranks above onlyoffice-bin and wps-office.
+	run env PNIX_LANG=vi "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo --scope void word
+	[ "$status" -eq 0 ]
+	lo_line="$(printf '%s\n' "$output" | grep -n 'libreoffice' | head -1 | cut -d: -f1)"
+	oo_line="$(printf '%s\n' "$output" | grep -n 'onlyoffice-bin' | head -1 | cut -d: -f1)"
+	wps_line="$(printf '%s\n' "$output" | grep -n 'wps-office' | head -1 | cut -d: -f1)"
+	[ -n "$lo_line" ] && [ -n "$oo_line" ] && [ -n "$wps_line" ]
+	[ "$lo_line" -lt "$oo_line" ]
+	[ "$lo_line" -lt "$wps_line" ]
+	# Search must NOT mix recommend.tsv targets into results.
+	[[ "$output" != *"unrelated-rec-pkg"* ]]
+
+	# 2. Query "soan thao" matches all 3 office suites without mixing recommend targets.
+	run env PNIX_LANG=vi "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo --scope void "soan thao"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"libreoffice"* ]]
+	[[ "$output" == *"onlyoffice-bin"* ]]
+	[[ "$output" == *"wps-office"* ]]
+	[[ "$output" != *"unrelated-rec-pkg"* ]]
+
+	# 3. --explain-score outputs additive breakdown with total= and base=.
+	run env PNIX_LANG=vi "$PNIX_ROOT/bin/pnix-search.sh" --explain-score --no-repo --scope void word
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"void:libreoffice"* ]]
+	[[ "$output" == *"total="* ]]
+	[[ "$output" == *"base="* ]]
+}

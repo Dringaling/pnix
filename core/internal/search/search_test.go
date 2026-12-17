@@ -188,10 +188,11 @@ func TestSubsequenceFuzzyShortColumnsOnly(t *testing.T) {
 	}
 }
 
-func TestProfilesAlwaysRankAboveCatalogAndCommunity(t *testing.T) {
-	entries := []profile.Entry{
+func TestAdditiveRankingExactPackageBeatsWeakProfileAndMultiGroupProfileWins(t *testing.T) {
+	// Case A: Exact official package (20 + 120 + 20 + 10 = 170) beats weak profile matching only in desc (100 + 20 + 10 = 130).
+	profiles := []profile.Entry{
 		{
-			Source: "enabled",
+			Source: "cached",
 			Name:   "my-browser-setup",
 			Profile: profile.Profile{
 				Name: "my-browser-setup",
@@ -210,17 +211,241 @@ func TestProfilesAlwaysRankAboveCatalogAndCommunity(t *testing.T) {
 
 	res := Run(Options{
 		Query:    "firefox",
+		Distro:   "void",
 		Scope:    "all",
-		Profiles: entries,
+		Profiles: profiles,
 		Catalog:  cat,
 	})
 	if len(res) != 3 {
 		t.Fatalf("got %d results, want 3", len(res))
 	}
-	// Even though catalog/community has exact name "firefox" and profile only matches in desc,
-	// pnix profiles must always rank above raw catalog/community packages.
-	if res[0].Source != "profile" || res[0].Name != "my-browser-setup" {
-		t.Errorf("profile must rank above catalog/community: got %+v", res)
+	if res[0].Source != "catalog" || res[0].Name != "firefox" {
+		t.Errorf("exact official package should beat weak profile: got rank #1 = %+v (all=%+v)", res[0], res)
+	}
+
+	// Case B: Profile matching multiple groups beats official package matching fewer fields.
+	multiProfiles := []profile.Entry{
+		{
+			Source: "cached",
+			Name:   "office-vi",
+			Profile: profile.Profile{
+				Name: "office-vi",
+				Desc: "Vietnamese office suite",
+				Tags: "office, vi",
+			},
+		},
+	}
+	multiCat := &catalog.Catalog{
+		Packages: []catalog.PkgRow{
+			{Package: "office", Desc: "Office package for vi users", RepoID: "void", Tags: []string{"office"}},
+		},
+	}
+	multiRes := Run(Options{
+		Query:    "office vi",
+		Distro:   "void",
+		Scope:    "all",
+		Profiles: multiProfiles,
+		Catalog:  multiCat,
+	})
+	if len(multiRes) != 2 {
+		t.Fatalf("got %d results, want 2", len(multiRes))
+	}
+	if multiRes[0].Source != "profile" || multiRes[0].Name != "office-vi" {
+		t.Errorf("multi-group profile should beat package: got rank #1 = %+v (all=%+v)", multiRes[0], multiRes)
+	}
+}
+
+func TestAdditiveRankingNoORInflation(t *testing.T) {
+	// Multiple OR candidates matching the same field in 1 TermGroup must only score ONCE (highest level).
+	w := DefaultWeights()
+	km := &catalog.KeywordMap{
+		Rules: []catalog.KeywordRule{
+			// 3 OR candidates all match name ("office-suite") and tags ("office", "doc", "suite").
+			{Phrase: "multi", Expand: "office-suite,office,suite,#office,#doc"},
+			// 1 OR candidate matching exact name + exact tag.
+			{Phrase: "single", Expand: "office-suite,#office"},
+		},
+	}
+	cat := &catalog.Catalog{
+		Packages: []catalog.PkgRow{
+			{Package: "office-suite", Desc: "Productivity", RepoID: "void", Tags: []string{"office", "doc"}},
+		},
+	}
+
+	resMulti := Run(Options{Query: "multi", Distro: "void", Scope: "void", Catalog: cat, KeywordMap: km, Weights: &w})
+	resSingle := Run(Options{Query: "single", Distro: "void", Scope: "void", Catalog: cat, KeywordMap: km, Weights: &w})
+	if len(resMulti) != 1 || len(resSingle) != 1 {
+		t.Fatalf("expected 1 result each, got %d and %d", len(resMulti), len(resSingle))
+	}
+	if resMulti[0].Score != resSingle[0].Score {
+		t.Errorf("OR inflation detected: multi=%d (%+v) != single=%d (%+v)", resMulti[0].Score, resMulti[0].Breakdown, resSingle[0].Score, resSingle[0].Breakdown)
+	}
+}
+
+func TestAdditiveRankingRawBonusAndLocalBonus(t *testing.T) {
+	w := Weights{
+		BaseProfile:      100,
+		BaseProfileLocal: 5,
+		BaseOfficial:     20,
+		BaseCommunity:    0,
+		NameExact:        120,
+		NamePrefix:       70,
+		NameContains:     45,
+		NameFuzzy:        25,
+		TagsExact:        60,
+		TagsContains:     20,
+		DescOverlay:      25,
+		Desc:             20,
+		ScopeRepo:        15,
+		LongDesc:         10,
+		RawTermBonus:     10,
+	}
+
+	// Local profile beats cached profile with identical match.
+	entries := []profile.Entry{
+		{Source: "cached", Name: "alpha-cached", Profile: profile.Profile{Name: "alpha-cached", Desc: "tool"}},
+		{Source: "local", Name: "alpha-local", Profile: profile.Profile{Name: "alpha-local", Desc: "tool"}},
+	}
+	res := Run(Options{Query: "tool", Scope: "profile", Profiles: entries, Weights: &w})
+	if len(res) != 2 || res[0].Name != "alpha-local" {
+		t.Fatalf("local profile should rank above cached: got %+v", res)
+	}
+	if res[0].Score-res[1].Score != w.BaseProfileLocal {
+		t.Errorf("local bonus diff = %d, want %d", res[0].Score-res[1].Score, w.BaseProfileLocal)
+	}
+
+	// Raw term gets +RawTermBonus compared to expanded term matching identically.
+	km := &catalog.KeywordMap{
+		Rules: []catalog.KeywordRule{
+			{Phrase: "exp", Expand: "tool"},
+		},
+	}
+	rawRes := Run(Options{Query: "tool", Scope: "profile", Profiles: entries[:1], KeywordMap: km, Weights: &w})
+	expRes := Run(Options{Query: "exp", Scope: "profile", Profiles: entries[:1], KeywordMap: km, Weights: &w})
+	if len(rawRes) != 1 || len(expRes) != 1 {
+		t.Fatalf("expected 1 result each, got %d and %d", len(rawRes), len(expRes))
+	}
+	if rawRes[0].Score-expRes[0].Score != w.RawTermBonus {
+		t.Errorf("raw bonus diff = %d, want %d", rawRes[0].Score-expRes[0].Score, w.RawTermBonus)
+	}
+}
+
+func TestEmptyQuerySortAndTieBreak(t *testing.T) {
+	// 1. Empty query: sort BaseScore desc (local profile > cached profile > official > community) -> name asc.
+	profiles := []profile.Entry{
+		{Source: "cached", Name: "zeta", Profile: profile.Profile{Name: "zeta", Desc: "Z"}},
+		{Source: "cached", Name: "alpha", Profile: profile.Profile{Name: "alpha", Desc: "A"}},
+		{Source: "local", Name: "local-z", Profile: profile.Profile{Name: "local-z", Desc: "L"}},
+	}
+	cat := &catalog.Catalog{
+		Packages: []catalog.PkgRow{
+			{Package: "off-b", Desc: "Official B", RepoID: "void"},
+			{Package: "off-a", Desc: "Official A", RepoID: "void"},
+		},
+		Community: []catalog.PkgRow{
+			{Package: "comm-b", Desc: "Comm B", RepoID: "repo1"},
+			{Package: "comm-a", Desc: "Comm A", RepoID: "repo1"},
+		},
+	}
+
+	emptyRes := Run(Options{Query: "", Distro: "void", Scope: "all", Profiles: profiles, Catalog: cat})
+	wantEmpty := []string{"local-z", "alpha", "zeta", "off-a", "off-b", "comm-a", "comm-b"}
+	if len(emptyRes) != len(wantEmpty) {
+		t.Fatalf("empty query len = %d, want %d", len(emptyRes), len(wantEmpty))
+	}
+	for i, want := range wantEmpty {
+		if emptyRes[i].Name != want {
+			t.Errorf("emptyRes[%d] = %q (base=%d), want %q", i, emptyRes[i].Name, emptyRes[i].BaseScore, want)
+		}
+	}
+
+	// 2. Tie-break on equal TotalScore: BaseScore desc -> len(name) asc -> name asc -> id asc.
+	// Use custom Weights so official (base=20) + desc(20) = 40 ties community (base=0) + desc(40) if needed,
+	// or test each tie-breaker explicitly.
+	w := DefaultWeights()
+	w.Desc = 20
+	w.DescOverlay = 40 // so community with desc_overlay(40)+raw(10)+base(0)=50 ties official with desc(20)+raw(10)+base(20)=50
+	tieCat := &catalog.Catalog{
+		Packages: []catalog.PkgRow{
+			{Package: "long-official-name", Desc: "needle", RepoID: "void"},
+		},
+		Community: []catalog.PkgRow{
+			{Package: "ab", Desc: "other", RepoID: "zrepo"},
+			{Package: "ab", Desc: "other", RepoID: "arepo"},
+			{Package: "cd", Desc: "other", RepoID: "arepo"},
+			{Package: "xyz", Desc: "other", RepoID: "arepo"},
+		},
+	}
+	ov := catalog.DescOverlay{
+		{Scope: "community", Name: "ab"}:  "needle",
+		{Scope: "community", Name: "cd"}:  "needle",
+		{Scope: "community", Name: "xyz"}: "needle",
+	}
+	tieRes := Run(Options{Query: "needle", Distro: "void", Scope: "all", Catalog: tieCat, DescOverlay: ov, Weights: &w})
+	if len(tieRes) != 5 {
+		t.Fatalf("tieRes len = %d, want 5: %+v", len(tieRes), tieRes)
+	}
+	// All 5 have TotalScore == 50.
+	// Order: BaseScore 20 (long-official-name) > len=2 "ab" id "community:ab:arepo" > len=2 "ab" id "community:ab:zrepo" > len=2 "cd" > len=3 "xyz".
+	wantIDs := []string{
+		"void:long-official-name",
+		"community:ab:arepo",
+		"community:ab:zrepo",
+		"community:cd:arepo",
+		"community:xyz:arepo",
+	}
+	for i, wantID := range wantIDs {
+		if tieRes[i].ID != wantID {
+			t.Errorf("tieRes[%d].ID = %q (score=%d, base=%d), want %q", i, tieRes[i].ID, tieRes[i].Score, tieRes[i].BaseScore, wantID)
+		}
+	}
+}
+
+func TestExplainScoreBreakdownMatchesTotal(t *testing.T) {
+	cat, km, ov := fixture046()
+	res := Run(Options{
+		Query:       "word",
+		Distro:      "void",
+		Scope:       "void",
+		Catalog:     cat,
+		KeywordMap:  km,
+		DescOverlay: ov,
+	})
+	if len(res) != 3 {
+		t.Fatalf("got %d results, want 3", len(res))
+	}
+	for _, r := range res {
+		sum := r.Breakdown.BaseScore + r.Breakdown.DiacriticBonus
+		for _, g := range r.Breakdown.Groups {
+			gSum := g.Name + g.Tags + g.DescOverlay + g.Desc + g.ScopeRepo + g.LongDesc + g.RawBonus
+			if gSum != g.Total {
+				t.Errorf("%s group %q field sum %d != g.Total %d", r.ID, g.Raw, gSum, g.Total)
+			}
+			sum += g.Total
+		}
+		if sum != r.Score || r.Breakdown.Total != r.Score {
+			t.Errorf("%s breakdown sum %d (Breakdown.Total=%d) != r.Score %d", r.ID, sum, r.Breakdown.Total, r.Score)
+		}
+		line := FormatScoreBreakdown(r)
+		if line == "" {
+			t.Errorf("FormatScoreBreakdown(%s) returned empty string", r.ID)
+		}
+	}
+}
+
+func TestDefaultWeightsComplete(t *testing.T) {
+	w := DefaultWeights()
+	if w.BaseProfile != 100 || w.BaseProfileLocal != 5 || w.BaseOfficial != 20 || w.BaseCommunity != 0 {
+		t.Errorf("unexpected base weights: %+v", w)
+	}
+	if w.NameExact != 120 || w.NamePrefix != 70 || w.NameContains != 45 || w.NameFuzzy != 25 {
+		t.Errorf("unexpected name weights: %+v", w)
+	}
+	if w.TagsExact != 60 || w.TagsContains != 20 {
+		t.Errorf("unexpected tag weights: %+v", w)
+	}
+	if w.DescOverlay != 25 || w.Desc != 20 || w.ScopeRepo != 15 || w.LongDesc != 10 || w.RawTermBonus != 10 {
+		t.Errorf("unexpected field/raw weights: %+v", w)
 	}
 }
 

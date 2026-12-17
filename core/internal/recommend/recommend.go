@@ -19,7 +19,7 @@ import (
 type Rule struct {
 	SourceKind string // profile or tag
 	Source     string
-	TargetKind string // profile or package
+	TargetKind string // profile, package, or tag
 	Target     string
 	Weight     int
 	ReasonKey  string
@@ -84,6 +84,12 @@ func LoadRules(path string) ([]Rule, error) {
 		cols := strings.Split(line, "\t")
 		if len(cols) != 6 {
 			return nil, fmt.Errorf("bad column count in %s", path)
+		}
+		if cols[0] != "profile" && cols[0] != "tag" {
+			return nil, fmt.Errorf("bad source_kind %q in %s", cols[0], path)
+		}
+		if cols[2] != "profile" && cols[2] != "package" && cols[2] != "tag" {
+			return nil, fmt.Errorf("bad target_kind %q in %s", cols[2], path)
 		}
 		w, err := strconv.Atoi(cols[4])
 		if err != nil || w < 1 || w > 100 {
@@ -157,6 +163,22 @@ func isInstalled(opts Options, kind, target string) bool {
 	return opts.InstalledSet[target]
 }
 
+func splitFoldTags(raw string) map[string]bool {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t'
+	})
+	out := make(map[string]bool, len(parts))
+	for _, p := range parts {
+		if p == "" || p == "-" {
+			continue
+		}
+		if f := catalog.FoldVI(p); f != "" {
+			out[f] = true
+		}
+	}
+	return out
+}
+
 // ForProfile computes recommendations for a single profile.
 func ForProfile(opts Options) ([]Item, error) {
 	limit := opts.Limit
@@ -185,6 +207,7 @@ func ForProfile(opts Options) ([]Item, error) {
 	if name == "" {
 		name = srcEntry.Name
 	}
+	srcTagSet := splitFoldTags(srcEntry.Profile.Tags)
 	tagsNorm := catalog.Normalize(srcEntry.Profile.Tags)
 	tagsWords := strings.Fields(tagsNorm)
 	sourceWords := strings.Fields(catalog.Normalize(name + " " + srcEntry.Profile.Desc))
@@ -196,9 +219,32 @@ func ForProfile(opts Options) ([]Item, error) {
 		}
 	}
 
-	seen := make(map[string]bool)
-	var explicit []Item
-	paddedTags := " " + tagsNorm + " "
+	explicitByKey := make(map[string]Item)
+	addExplicit := func(kind, target string, weight int, reasonKey, desc string) {
+		if kindFilter != "all" && kindFilter != kind {
+			return
+		}
+		if kind == "profile" && target == name {
+			return
+		}
+		if isInstalled(opts, kind, target) {
+			return
+		}
+		key := kind + ":" + target
+		if prev, ok := explicitByKey[key]; ok {
+			if weight <= prev.Score {
+				return
+			}
+		}
+		explicitByKey[key] = Item{
+			TargetKind: kind,
+			Target:     target,
+			Score:      weight,
+			ReasonKey:  reasonKey,
+			Origin:     "explicit",
+			Desc:       desc,
+		}
+	}
 
 	for _, r := range opts.Rules {
 		switch r.SourceKind {
@@ -207,45 +253,42 @@ func ForProfile(opts Options) ([]Item, error) {
 				continue
 			}
 		case "tag":
-			if !strings.Contains(paddedTags, " "+r.Source+" ") {
+			if !srcTagSet[catalog.FoldVI(r.Source)] {
 				continue
 			}
 		default:
 			continue
 		}
-		if kindFilter != "all" && kindFilter != r.TargetKind {
-			continue
-		}
-		if r.TargetKind == "profile" && r.Target == name {
-			continue
-		}
-		if isInstalled(opts, r.TargetKind, r.Target) {
-			continue
-		}
-		key := r.TargetKind + ":" + r.Target
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		desc := ""
-		if r.TargetKind == "profile" {
+
+		switch r.TargetKind {
+		case "profile":
+			desc := ""
 			if e, ok := byName[r.Target]; ok {
 				desc = e.Profile.Desc
 			}
-		} else {
-			desc = pkgDesc[r.Target]
+			addExplicit("profile", r.Target, r.Weight, r.ReasonKey, desc)
+		case "package":
+			addExplicit("package", r.Target, r.Weight, r.ReasonKey, pkgDesc[r.Target])
+		case "tag":
+			wantTag := catalog.FoldVI(r.Target)
+			for _, e := range opts.Profiles {
+				if !splitFoldTags(e.Profile.Tags)[wantTag] {
+					continue
+				}
+				pName := e.Name
+				if pName == "" {
+					pName = e.Profile.Name
+				}
+				addExplicit("profile", pName, r.Weight, r.ReasonKey, e.Profile.Desc)
+			}
 		}
-		explicit = append(explicit, Item{
-			TargetKind: r.TargetKind,
-			Target:     r.Target,
-			Score:      r.Weight,
-			ReasonKey:  r.ReasonKey,
-			Origin:     "explicit",
-			Desc:       desc,
-		})
 	}
 
-	if len(explicit) > 0 {
+	if len(explicitByKey) > 0 {
+		explicit := make([]Item, 0, len(explicitByKey))
+		for _, it := range explicitByKey {
+			explicit = append(explicit, it)
+		}
 		sortItems(explicit)
 		if len(explicit) > limit {
 			explicit = explicit[:limit]
@@ -255,6 +298,8 @@ func ForProfile(opts Options) ([]Item, error) {
 	if opts.NoFallback {
 		return nil, nil
 	}
+
+	seen := make(map[string]bool)
 
 	var fallback []Item
 	if kindFilter == "all" || kindFilter == "profile" {

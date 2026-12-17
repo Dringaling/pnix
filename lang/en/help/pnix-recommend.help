@@ -30,7 +30,7 @@ pnix-recommend [OPTIONS] [profile...]
 
 ## How it works
 
-- Evaluates directed rules in `catalog/recommend.tsv` (profile name or tag -> target profile/package with weight and reason), then falls back to shared meaningful tags when no explicit rows match.
+- Evaluates directed rules in `catalog/<distro>-recommend.tsv` (profile name or tag -> target profile, package, or tag — where `target_kind=tag` expands all profiles carrying that tag, keeping the highest weight on duplicates and skipping the source and already-installed entries), then falls back to shared meaningful tags when no explicit rows match.
 - Recommended packages are never installed standalone; `pnix-flow` adds them to the session draft so you can save them into a profile first.
 
 ## Examples

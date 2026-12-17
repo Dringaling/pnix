@@ -805,6 +805,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	includeOtherUsers := fs.Bool("include-other-users", false, "include other-user entries when --state installed")
 	expandTerms := fs.Bool("expand-terms", false, "print expanded English keywords from keyword-map.tsv and exit")
 	explain := fs.Bool("explain", false, "print normalized query and expanded English terms and exit")
+	explainScore := fs.Bool("explain-score", false, "print additive score breakdown per matching entry and exit")
 	noMap := fs.Bool("no-map", false, "disable keyword-map.tsv expansion")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -868,7 +869,9 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		fmt.Fprintf(out, normFmt+"\n", norm)
 		fmt.Fprintf(out, enFmt+"\n", enVal)
 		fmt.Fprintf(out, groupsFmt+"\n", search.FormatGroups(groups))
-		return nil
+		if !*explainScore {
+			return nil
+		}
 	}
 
 	hasBackendData := *installedStdin || *installedFile != "" || *candidatesStdin || *candidatesFile != ""
@@ -1121,6 +1124,13 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		KeywordMap:  km,
 		DescOverlay: descOverlay,
 	})
+
+	if *explainScore {
+		for _, r := range results {
+			fmt.Fprintln(out, search.FormatScoreBreakdown(r))
+		}
+		return nil
+	}
 
 	if *outFormat == "tsv" {
 		for _, r := range results {
