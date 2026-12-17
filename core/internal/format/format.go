@@ -4,6 +4,8 @@
 package format
 
 import (
+	"fmt"
+	"io"
 	"strings"
 	"unicode"
 )
@@ -111,4 +113,172 @@ func AlignTable(headers []string, rows [][]string, withSep bool) string {
 		writeRow(row)
 	}
 	return b.String()
+}
+
+// TableRow represents one table row with an optional hidden payload for fzf.
+type TableRow struct {
+	Payload string
+	Cells   []string
+}
+
+// TableOptions configures anti-jitter fixed-width table rendering.
+type TableOptions struct {
+	Columns []string
+	Width   int
+	Format  string // "table" | "fzf"
+	Rows    []TableRow
+}
+
+func fixedColumnWidth(col string) int {
+	switch strings.ToLower(strings.TrimSpace(col)) {
+	case "source":
+		return 10
+	case "status":
+		return 12
+	case "name":
+		return 24
+	case "token":
+		return 12
+	case "version":
+		return 12
+	case "deps":
+		return 5
+	case "repo":
+		return 10
+	default:
+		return 12
+	}
+}
+
+// Truncate trims s to at most maxWidth display columns (ANSI-aware), appending "…" when truncated.
+func Truncate(s string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	if DisplayWidth(s) <= maxWidth {
+		return s
+	}
+	if maxWidth == 1 {
+		return "…"
+	}
+	limit := maxWidth - 1
+	var b strings.Builder
+	w := 0
+	hasANSI := false
+	for i := 0; i < len(s); {
+		if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '[' {
+			hasANSI = true
+			start := i
+			i += 2
+			for i < len(s) && !((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z')) {
+				i++
+			}
+			if i < len(s) {
+				i++
+			}
+			b.WriteString(s[start:i])
+			continue
+		}
+		r, size := decodeRuneAt(s, i)
+		rw := runeDisplayWidth(r)
+		if w+rw > limit {
+			break
+		}
+		b.WriteString(s[i : i+size])
+		w += rw
+		i += size
+	}
+	b.WriteString("…")
+	if hasANSI {
+		b.WriteString("\x1b[0m")
+	}
+	return b.String()
+}
+
+func decodeRuneAt(s string, idx int) (rune, int) {
+	for _, r := range s[idx:] {
+		return r, len(string(r))
+	}
+	return 0, 0
+}
+
+func runeDisplayWidth(r rune) int {
+	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) || unicode.Is(unicode.Cf, r) {
+		return 0
+	}
+	if isWideRune(r) {
+		return 2
+	}
+	return 1
+}
+
+// RenderTable writes an anti-jitter fixed-width table to w.
+// Short columns use fixed widths; only the trailing column stretches to Width and truncates with "…".
+func RenderTable(w io.Writer, opts TableOptions) error {
+	if len(opts.Columns) == 0 {
+		return nil
+	}
+	totalWidth := opts.Width
+	if totalWidth <= 0 {
+		totalWidth = 120
+	}
+	ncol := len(opts.Columns)
+	widths := make([]int, ncol)
+	used := 0
+	for c := 0; c < ncol-1; c++ {
+		widths[c] = fixedColumnWidth(opts.Columns[c])
+		used += widths[c] + 2
+	}
+	lastWidth := totalWidth - used
+	if lastWidth < 16 {
+		lastWidth = 16
+	}
+	widths[ncol-1] = lastWidth
+
+	renderCells := func(cells []string) string {
+		var b strings.Builder
+		for c := 0; c < ncol; c++ {
+			v := "-"
+			if c < len(cells) && cells[c] != "" {
+				v = cells[c]
+			}
+			if c < ncol-1 {
+				v = Truncate(v, widths[c])
+				b.WriteString(PadRight(v, widths[c]))
+				b.WriteString("  ")
+			} else {
+				b.WriteString(Truncate(v, widths[c]))
+			}
+		}
+		return b.String()
+	}
+
+	headers := make([]string, ncol)
+	for c, col := range opts.Columns {
+		headers[c] = strings.ToUpper(strings.TrimSpace(col))
+	}
+	headerLine := renderCells(headers)
+	if opts.Format == "fzf" {
+		if _, err := fmt.Fprintf(w, "\t%s\n", headerLine); err != nil {
+			return fmt.Errorf("write fzf header: %w", err)
+		}
+	} else {
+		if _, err := fmt.Fprintf(w, "%s\n", headerLine); err != nil {
+			return fmt.Errorf("write table header: %w", err)
+		}
+	}
+
+	for _, row := range opts.Rows {
+		rendered := renderCells(row.Cells)
+		if opts.Format == "fzf" {
+			if _, err := fmt.Fprintf(w, "%s\t%s\n", row.Payload, rendered); err != nil {
+				return fmt.Errorf("write fzf row: %w", err)
+			}
+		} else {
+			if _, err := fmt.Fprintf(w, "%s\n", rendered); err != nil {
+				return fmt.Errorf("write table row: %w", err)
+			}
+		}
+	}
+	return nil
 }

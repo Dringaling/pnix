@@ -69,7 +69,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
 
-	run "$PNIX_ROOT/bin/pnix-core" pick --source enabled --query "gõ tiếng việt" --format fzf
+	run "$PNIX_ROOT/libexec/pnix-core" pick --source enabled --query "gõ tiếng việt" --format fzf
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
 }
@@ -80,7 +80,7 @@ teardown() {
 	[[ "$output" == *"Bottles"* ]]
 	[[ "$output" == *"osowoso"* ]]
 
-	run "$PNIX_ROOT/bin/pnix-core" search "browser" --distro void --scope community --repo librewolf --format tsv
+	run "$PNIX_ROOT/libexec/pnix-core" search "browser" --distro void --scope community --repo librewolf --format tsv
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"librewolf"* ]]
 	[[ "$output" != *"Bottles"* ]]
@@ -99,7 +99,7 @@ EOF
 	chmod +x "$mock_driver"
 
 	run env PNIX_SEARCH_DRIVER="$mock_driver" \
-		"$PNIX_ROOT/bin/pnix-core" preview --kind package --target Bottles --repo-url https://repo.osowoso.org/x86_64
+		"$PNIX_ROOT/libexec/pnix-core" preview --kind package --target Bottles --repo-url https://repo.osowoso.org/x86_64
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Bottles"* ]]
 	[[ "$output" == *"Bottles-51.13_1"* ]]
@@ -111,7 +111,7 @@ EOF
 	chmod +x "$mock_driver"
 
 	run env PNIX_SEARCH_DRIVER="$mock_driver" \
-		"$PNIX_ROOT/bin/pnix-core" preview --kind package --target Bottles --repo-url https://repo.osowoso.org/x86_64
+		"$PNIX_ROOT/libexec/pnix-core" preview --kind package --target Bottles --repo-url https://repo.osowoso.org/x86_64
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Bottles"* ]]
 	[[ "$output" == *"unavailable"* ]]
@@ -124,7 +124,9 @@ EOF
 }
 
 @test "11. Makefile build-core warns cleanly when go is missing from PATH" {
-	run env PATH="/usr/bin:/bin" make -C "$REAL_ROOT" build-core
+	local no_go_bin="$BATS_TEST_TMPDIR/no-go-bin"
+	mkdir -p "$no_go_bin"
+	run env PATH="$no_go_bin" /usr/bin/make -C "$REAL_ROOT" build-core
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"pnix-dev"* ]]
 }

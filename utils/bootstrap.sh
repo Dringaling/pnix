@@ -20,7 +20,7 @@ pnix_bootstrap_frontend() {
 }
 
 # Locate the pnix-core Go read-only binary.
-# Resolution order: PNIX_CORE_BIN > ${PNIX_ROOT}/bin/pnix-core > PATH.
+# Resolution order: PNIX_CORE_BIN > ${PNIX_ROOT}/libexec/pnix-core > PATH.
 pnix_core_bin() {
   if [ -n "${PNIX_CORE_BIN:-}" ]; then
     if [ -x "$PNIX_CORE_BIN" ]; then
@@ -30,8 +30,8 @@ pnix_core_bin() {
     log_err_t msg.core_binary_missing "$PNIX_CORE_BIN"
     return 1
   fi
-  if [ -n "${PNIX_ROOT:-}" ] && [ -x "${PNIX_ROOT}/bin/pnix-core" ]; then
-    printf '%s\n' "${PNIX_ROOT}/bin/pnix-core"
+  if [ -n "${PNIX_ROOT:-}" ] && [ -x "${PNIX_ROOT}/libexec/pnix-core" ]; then
+    printf '%s\n' "${PNIX_ROOT}/libexec/pnix-core"
     return 0
   fi
   local found
@@ -39,6 +39,6 @@ pnix_core_bin() {
     printf '%s\n' "$found"
     return 0
   fi
-  log_err_t msg.core_binary_missing "${PNIX_ROOT:-}/bin/pnix-core"
+  log_err_t msg.core_binary_missing "${PNIX_ROOT:-}/libexec/pnix-core"
   return 1
 }

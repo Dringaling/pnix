@@ -238,6 +238,9 @@ pnix_test_setup() {
   for _readme in "$REAL_ROOT"/README*.md; do
     [ -f "$_readme" ] && cp -a "$_readme" "$PNIX_ROOT/"
   done
+  if [ -d "$REAL_ROOT/libexec" ]; then
+    cp -a "$REAL_ROOT/libexec" "$PNIX_ROOT/"
+  fi
   if [ -d "$REAL_ROOT/scripts" ]; then
     cp -a "$REAL_ROOT/scripts" "$PNIX_ROOT/"
   fi

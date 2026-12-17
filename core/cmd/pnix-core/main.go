@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,7 +72,7 @@ func loadKeywordMap(profilesRoot string) *catalog.KeywordMap {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pnix-core <list|search|pick|preview|recommend> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|list|search|pick|preview|recommend> [flags]")
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
@@ -79,6 +80,8 @@ func main() {
 
 	var err error
 	switch cmd {
+	case "query":
+		err = cmdQuery(args)
 	case "list":
 		err = cmdList(args)
 	case "search":
@@ -425,4 +428,234 @@ func cmdRecommend(args []string) error {
 		fmt.Printf("%s\t%s\t%d\t%s\t%s\t%s\n", it.TargetKind, it.Target, it.Score, it.ReasonKey, it.Origin, it.Desc)
 	}
 	return nil
+}
+
+func readNameLines(r io.Reader) (map[string]bool, []string, error) {
+	seen := make(map[string]bool)
+	var order []string
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		if idx := strings.IndexByte(line, '\t'); idx >= 0 {
+			line = strings.TrimSpace(line[:idx])
+		}
+		if line == "" || seen[line] {
+			continue
+		}
+		seen[line] = true
+		order = append(order, line)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, nil, fmt.Errorf("read candidate lines: %w", err)
+	}
+	return seen, order, nil
+}
+
+func cmdQuery(args []string) error {
+	fs := flag.NewFlagSet("query", flag.ContinueOnError)
+	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
+	scope := fs.String("scope", "all", "profiles|catalog|community|all")
+	sourceFilter := fs.String("source", "available", "available|enabled|local|cached|unused|installed|all")
+	columnsFlag := fs.String("columns", "source,name,version,deps,desc", "comma-separated columns")
+	width := fs.Int("width", 120, "terminal width for table rendering")
+	outFormat := fs.String("format", "table", "table|fzf|tsv")
+	query := fs.String("query", "", "search query")
+	repoFilter := fs.String("repo", "", "community repo_id filter")
+	installedStdin := fs.Bool("installed-stdin", false, "read installed names from stdin")
+	candidatesStdin := fs.Bool("candidates-stdin", false, "restrict candidates to names from stdin")
+	candidatesFile := fs.String("candidates-file", "", "restrict candidates to names from file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	profilesRoot := resolveProfilesRoot()
+	localRoot := resolveLocalRoot()
+
+	discoverSource := *sourceFilter
+	if discoverSource == "installed" {
+		discoverSource = "all"
+	}
+	entries, err := profile.Discover(profile.DiscoverOptions{
+		Distro:       *distro,
+		ProfilesRoot: profilesRoot,
+		LocalRoot:    localRoot,
+		SourceFilter: discoverSource,
+		IncludeAll:   false,
+	})
+	if err != nil {
+		return fmt.Errorf("discover profiles: %w", err)
+	}
+
+	var installedSet map[string]bool
+	if *installedStdin {
+		installedSet, _, err = readNameLines(os.Stdin)
+		if err != nil {
+			return err
+		}
+	}
+
+	var candSet map[string]bool
+	var candOrder []string
+	if *candidatesFile != "" {
+		f, openErr := os.Open(*candidatesFile)
+		if openErr != nil {
+			return fmt.Errorf("open candidates file %s: %w", *candidatesFile, openErr)
+		}
+		candSet, candOrder, err = readNameLines(f)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+	} else if *candidatesStdin {
+		candSet, candOrder, err = readNameLines(os.Stdin)
+		if err != nil {
+			return err
+		}
+	}
+
+	if candSet != nil {
+		byName := make(map[string]profile.Entry, len(entries))
+		for _, e := range entries {
+			if _, exists := byName[e.Name]; !exists {
+				byName[e.Name] = e
+			}
+		}
+		var restricted []profile.Entry
+		for _, name := range candOrder {
+			if e, ok := byName[name]; ok {
+				restricted = append(restricted, e)
+			} else {
+				restricted = append(restricted, profile.Entry{
+					Source:  "candidate",
+					Name:    name,
+					Profile: profile.Profile{Name: name},
+				})
+			}
+		}
+		entries = restricted
+	}
+
+	if *sourceFilter == "installed" && installedSet != nil {
+		var filtered []profile.Entry
+		for _, e := range entries {
+			if installedSet[e.Name] {
+				filtered = append(filtered, e)
+			}
+		}
+		entries = filtered
+	}
+
+	var cat *catalog.Catalog
+	if *scope != "profiles" && *scope != "profile" {
+		cat, err = catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
+		if err != nil {
+			return fmt.Errorf("load catalog: %w", err)
+		}
+	}
+	km := loadKeywordMap(profilesRoot)
+
+	results := search.Run(search.Options{
+		Query:      *query,
+		Scope:      *scope,
+		RepoFilter: *repoFilter,
+		Profiles:   entries,
+		Catalog:    cat,
+		KeywordMap: km,
+	})
+
+	if *outFormat == "tsv" {
+		for _, r := range results {
+			fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\n", r.Source, r.Name, r.Desc, r.Tags, r.Installed, r.Extra)
+		}
+		return nil
+	}
+
+	rawCols := strings.Split(*columnsFlag, ",")
+	var cols []string
+	for _, c := range rawCols {
+		c = strings.TrimSpace(c)
+		if c != "" {
+			cols = append(cols, c)
+		}
+	}
+	if len(cols) == 0 {
+		cols = []string{"source", "name", "version", "deps", "desc"}
+	}
+
+	tokenVal := os.Getenv("PNIX_TOKEN")
+	if tokenVal == "" {
+		tokenVal = "-"
+	}
+
+	rows := make([]format.TableRow, 0, len(results))
+	for _, r := range results {
+		status := r.Installed
+		if installedSet != nil && installedSet[r.Name] {
+			status = "installed"
+		}
+		if status == "" {
+			status = "-"
+		}
+		ver := r.Version
+		if ver == "" {
+			ver = "-"
+		}
+		deps := "-"
+		if r.Source == "profile" {
+			deps = fmt.Sprintf("%d", r.DepsCount)
+		}
+		repo := r.RepoID
+		if repo == "" {
+			repo = "-"
+		}
+		desc := r.Desc
+		if desc == "" {
+			desc = "-"
+		}
+		cells := make([]string, len(cols))
+		for i, col := range cols {
+			switch strings.ToLower(col) {
+			case "source":
+				if r.Source == "profile" && r.Installed != "" {
+					cells[i] = r.Installed
+				} else {
+					cells[i] = r.Source
+				}
+			case "status":
+				cells[i] = status
+			case "name":
+				cells[i] = r.Name
+			case "token":
+				cells[i] = tokenVal
+			case "version":
+				cells[i] = ver
+			case "deps":
+				cells[i] = deps
+			case "repo":
+				cells[i] = repo
+			case "desc":
+				cells[i] = desc
+			default:
+				cells[i] = "-"
+			}
+		}
+		payload := r.Source + ":" + r.Name
+		if r.RepoID != "" {
+			payload += ":" + r.RepoID
+		}
+		rows = append(rows, format.TableRow{
+			Payload: payload,
+			Cells:   cells,
+		})
+	}
+
+	return format.RenderTable(os.Stdout, format.TableOptions{
+		Columns: cols,
+		Width:   *width,
+		Format:  *outFormat,
+		Rows:    rows,
+	})
 }

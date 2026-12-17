@@ -343,8 +343,8 @@ _install_link() {
 }
 
 _install_link "${ACTIVE_CORES}/bin/pnix.sh" "${BINDIR}/pnix"
-if [ -x "${ACTIVE_CORES}/bin/pnix-core" ]; then
-  _install_link "${ACTIVE_CORES}/bin/pnix-core" "${BINDIR}/pnix-core"
+if [ -x "${ACTIVE_CORES}/libexec/pnix-core" ]; then
+  _install_link "${ACTIVE_CORES}/libexec/pnix-core" "${BINDIR}/pnix-core"
 fi
 for s in "${SCRIPTS[@]}"; do
   _install_link "${ACTIVE_CORES}/bin/pnix-${s}.sh" "${BINDIR}/pnix-${s}"

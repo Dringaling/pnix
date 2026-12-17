@@ -15,6 +15,8 @@ import (
 type Result struct {
 	Source    string // profile, catalog, community
 	Name      string
+	Version   string
+	DepsCount int
 	Desc      string
 	Tags      string
 	Installed string // for profile: enabled/local/cached; for pkg: "-" or repo_id
@@ -56,7 +58,35 @@ func matchTokens(haystack string, tokens []string) bool {
 	return true
 }
 
-func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryNorm string, queryTokens []string, expandedTerms []string) (int, bool) {
+// subsequenceMatch reports whether needle appears as an ordered subsequence in haystack.
+func subsequenceMatch(haystack, needle string) bool {
+	if needle == "" {
+		return true
+	}
+	hr := []rune(haystack)
+	nr := []rune(needle)
+	ni := 0
+	for _, r := range hr {
+		if r == nr[ni] {
+			ni++
+			if ni == len(nr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func matchTokensFuzzy(haystack string, tokens []string) bool {
+	for _, tok := range tokens {
+		if !subsequenceMatch(haystack, tok) {
+			return false
+		}
+	}
+	return true
+}
+
+func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryRaw string, queryRawTokens []string, queryNorm string, queryTokens []string, expandedTerms []string) (int, bool) {
 	if len(queryTokens) == 0 {
 		return 1, true
 	}
@@ -65,8 +95,15 @@ func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryNorm str
 	descNorm := catalog.Normalize(desc + " " + longDesc + " " + extra)
 	fullHaystack := nameNorm + " " + tagsNorm + " " + descNorm
 
+	fullRaw := strings.ToLower(name + " " + tags + " " + keywords + " " + desc + " " + longDesc + " " + extra)
+	hasDiacritics := queryRaw != "" && queryRaw != queryNorm
+	diacriticExact := hasDiacritics && len(queryRawTokens) > 0 && matchTokens(fullRaw, queryRawTokens)
+
 	matched := matchTokens(fullHaystack, queryTokens)
 	matchedViaExpand := false
+	matchedViaFuzzyName := false
+	matchedViaFuzzyTags := false
+
 	if !matched && len(expandedTerms) > 0 {
 		for _, term := range expandedTerms {
 			etoks := strings.Fields(catalog.Normalize(term))
@@ -77,22 +114,38 @@ func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryNorm str
 			}
 		}
 	}
+	// Subsequence fuzzy match runs ONLY on short columns (name, tags), never on desc/long_desc.
+	if !matched {
+		if matchTokensFuzzy(nameNorm, queryTokens) {
+			matched = true
+			matchedViaFuzzyName = true
+		} else if matchTokensFuzzy(tagsNorm, queryTokens) {
+			matched = true
+			matchedViaFuzzyTags = true
+		}
+	}
 	if !matched {
 		return 0, false
 	}
 
-	// Ranking: exact name > prefix name > tags/keywords > desc/long_desc
+	// Ranking within each group: name > tags/keyword > fuzzy name > desc/long_desc.
 	score := 100
-	if !matchedViaExpand {
+	if matchedViaFuzzyName {
+		score = 150
+	} else if matchedViaFuzzyTags {
+		score = 120
+	} else if !matchedViaExpand {
 		if nameNorm == queryNorm {
 			score = 400
 		} else if strings.HasPrefix(nameNorm, queryNorm) {
 			score = 300
+		} else if matchTokens(nameNorm, queryTokens) {
+			score = 250
 		} else if matchTokens(tagsNorm, queryTokens) {
 			score = 200
 		}
 	} else {
-		// Check expanded terms against name/tags/desc
+		// Check expanded terms against name/tags/desc.
 		for _, term := range expandedTerms {
 			tn := catalog.Normalize(term)
 			if nameNorm == tn {
@@ -110,6 +163,9 @@ func scoreItem(name, tags, keywords, desc, longDesc, extra string, queryNorm str
 			}
 		}
 	}
+	if diacriticExact {
+		score += 50
+	}
 	return score, true
 }
 
@@ -119,6 +175,8 @@ func Run(opts Options) []Result {
 	if scope == "" {
 		scope = "all"
 	}
+	queryRaw := strings.ToLower(strings.TrimSpace(opts.Query))
+	queryRawTokens := strings.Fields(queryRaw)
 	queryNorm := catalog.Normalize(opts.Query)
 	queryTokens := strings.Fields(queryNorm)
 	var expanded []string
@@ -131,13 +189,15 @@ func Run(opts Options) []Result {
 	if (scope == "all" || scope == "profiles" || scope == "profile") && opts.RepoFilter == "" {
 		for _, e := range opts.Profiles {
 			depsStr := strings.Join(e.Profile.Deps, " ")
-			score, ok := scoreItem(e.Name, e.Profile.Tags, "", e.Profile.Desc, e.Profile.LongDesc, depsStr, queryNorm, queryTokens, expanded)
+			score, ok := scoreItem(e.Name, e.Profile.Tags, "", e.Profile.Desc, e.Profile.LongDesc, depsStr, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
 				continue
 			}
 			results = append(results, Result{
 				Source:    "profile",
 				Name:      e.Name,
+				Version:   e.Profile.Version,
+				DepsCount: len(e.Profile.Deps),
 				Desc:      e.Profile.Desc,
 				Tags:      e.Profile.Tags,
 				Installed: e.Source,
@@ -149,7 +209,7 @@ func Run(opts Options) []Result {
 
 	if opts.Catalog != nil && (scope == "all" || scope == "catalog") && opts.RepoFilter == "" {
 		for _, p := range opts.Catalog.Packages {
-			score, ok := scoreItem(p.Package, p.Tags, p.Keywords, p.Desc, "", p.Profiles+" "+p.Note, queryNorm, queryTokens, expanded)
+			score, ok := scoreItem(p.Package, p.Tags, p.Keywords, p.Desc, "", p.Profiles+" "+p.Note, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
 				continue
 			}
@@ -174,7 +234,7 @@ func Run(opts Options) []Result {
 			if opts.RepoFilter != "" && !strings.EqualFold(p.RepoID, opts.RepoFilter) {
 				continue
 			}
-			score, ok := scoreItem(p.Package, p.Tags, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryNorm, queryTokens, expanded)
+			score, ok := scoreItem(p.Package, p.Tags, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
 				continue
 			}
@@ -197,6 +257,12 @@ func Run(opts Options) []Result {
 	}
 
 	sort.Slice(results, func(i, j int) bool {
+		// pnix profiles always rank above raw catalog/community packages.
+		pi := results[i].Source == "profile"
+		pj := results[j].Source == "profile"
+		if pi != pj {
+			return pi
+		}
 		if results[i].Score != results[j].Score {
 			return results[i].Score > results[j].Score
 		}

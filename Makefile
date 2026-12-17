@@ -26,10 +26,11 @@ test-profile:
 
 $(foreach arg,$(sort $(_POS_ARGS)),$(eval $(arg):;@:))
 else
-.PHONY: all build build-core install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
+.PHONY: all build build-core test-go install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
 
 all:
 	@echo "Dùng 'make build-core' để biên dịch binary Go pnix-core (cần profile pnix-dev)"
+	@echo "Dùng 'make test-go' để chạy Go unit tests trong core/"
 	@echo "Dùng 'make install' để cài pnix cho người dùng hiện tại (chuẩn XDG)"
 	@echo "Dùng 'make uninstall' để gỡ bỏ"
 	@echo "Dùng 'make configure' để chọn lại ngôn ngữ và editor"
@@ -43,10 +44,27 @@ configure:
 	@PNIX_ROOT=$(CURDIR) bash $(CURDIR)/scripts/install-configure.sh
 
 tests:
+	@if command -v go > /dev/null 2>&1; then \
+		$(MAKE) build-core && $(MAKE) test-go; \
+	else \
+		echo "[WARN] 'go' not found in PATH — skipping build-core & test-go; running BATS with existing binary" >&2; \
+	fi
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh all
 
 test-host:
+	@if command -v go > /dev/null 2>&1; then \
+		$(MAKE) build-core && $(MAKE) test-go; \
+	else \
+		echo "[WARN] 'go' not found in PATH — skipping build-core & test-go; running BATS with existing binary" >&2; \
+	fi
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh host
+
+test-go:
+	@if ! command -v go > /dev/null 2>&1; then \
+		echo "[WARN] 'go' not found in PATH — skipping Go unit tests (install profile 'pnix-dev')" >&2; \
+		exit 0; \
+	fi
+	@cd $(CURDIR)/core && CGO_ENABLED=0 go test ./...
 
 test-cores:
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh cores
@@ -67,8 +85,9 @@ build-core:
 		echo "[WARN] 'go' not found in PATH — skipping pnix-core build (install profile 'pnix-dev' or use pnix-installer release tarball)" >&2; \
 		exit 1; \
 	fi
-	@cd $(CURDIR)/core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o $(CURDIR)/bin/pnix-core ./cmd/pnix-core
-	@echo "[INFO] Built $(CURDIR)/bin/pnix-core"
+	@mkdir -p $(CURDIR)/libexec
+	@cd $(CURDIR)/core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o $(CURDIR)/libexec/pnix-core ./cmd/pnix-core
+	@echo "[INFO] Built $(CURDIR)/libexec/pnix-core"
 
 lint:
 	@shfmt -w .

@@ -81,3 +81,145 @@ func TestUnifiedSearchRanking(t *testing.T) {
 		t.Fatalf("expected Vietnamese query to match via keyword-map expansion")
 	}
 }
+
+func TestVietnameseDiacriticPriority(t *testing.T) {
+	entries := []profile.Entry{
+		{
+			Source: "enabled",
+			Name:   "ascii-typing",
+			Profile: profile.Profile{
+				Name: "ascii-typing",
+				Desc: "bo go tieng viet",
+			},
+		},
+		{
+			Source: "enabled",
+			Name:   "diacritic-typing",
+			Profile: profile.Profile{
+				Name: "diacritic-typing",
+				Desc: "bộ gõ tiếng việt",
+			},
+		},
+	}
+
+	res := Run(Options{
+		Query:    "bộ gõ",
+		Scope:    "profiles",
+		Profiles: entries,
+	})
+	if len(res) != 2 {
+		t.Fatalf("got %d results, want 2", len(res))
+	}
+	if res[0].Name != "diacritic-typing" {
+		t.Errorf("exact diacritic match should rank first: got %q first (scores: %+v)", res[0].Name, res)
+	}
+
+	// Accent-folded query still matches diacritic entry.
+	folded := Run(Options{
+		Query:    "bo go",
+		Scope:    "profiles",
+		Profiles: entries,
+	})
+	if len(folded) != 2 {
+		t.Fatalf("accent-folded query got %d results, want 2", len(folded))
+	}
+}
+
+func TestSpaceSeparatedANDOrderIndependent(t *testing.T) {
+	entries := []profile.Entry{
+		{
+			Source: "enabled",
+			Name:   "hyprland-shell",
+			Profile: profile.Profile{
+				Name: "hyprland-shell",
+				Desc: "Wayland compositor shell",
+				Tags: "wayland, shell",
+			},
+		},
+		{
+			Source: "enabled",
+			Name:   "wayland-only",
+			Profile: profile.Profile{
+				Name: "wayland-only",
+				Desc: "Wayland display server",
+				Tags: "wayland",
+			},
+		},
+	}
+
+	r1 := Run(Options{Query: "wayland shell", Scope: "profiles", Profiles: entries})
+	r2 := Run(Options{Query: "shell wayland", Scope: "profiles", Profiles: entries})
+	if len(r1) != 1 || r1[0].Name != "hyprland-shell" {
+		t.Fatalf("query 'wayland shell' got %+v, want only hyprland-shell", r1)
+	}
+	if len(r2) != 1 || r2[0].Name != "hyprland-shell" {
+		t.Fatalf("query 'shell wayland' got %+v, want only hyprland-shell", r2)
+	}
+}
+
+func TestSubsequenceFuzzyShortColumnsOnly(t *testing.T) {
+	entries := []profile.Entry{
+		{
+			Source: "enabled",
+			Name:   "fcitx5-lotus",
+			Profile: profile.Profile{
+				Name: "fcitx5-lotus",
+				Desc: "Vietnamese input",
+				Tags: "ime",
+			},
+		},
+		{
+			Source: "enabled",
+			Name:   "noise-pkg",
+			Profile: profile.Profile{
+				Name:     "noise-pkg",
+				Desc:     "unrelated tool",
+				LongDesc: "fast compiler with 5 stages",
+			},
+		},
+	}
+
+	res := Run(Options{Query: "fc5", Scope: "profiles", Profiles: entries})
+	if len(res) != 1 {
+		t.Fatalf("subsequence fuzzy 'fc5' got %d results (%+v), want 1 (fcitx5-lotus only)", len(res), res)
+	}
+	if res[0].Name != "fcitx5-lotus" {
+		t.Errorf("got %q, want fcitx5-lotus", res[0].Name)
+	}
+}
+
+func TestProfilesAlwaysRankAboveCatalogAndCommunity(t *testing.T) {
+	entries := []profile.Entry{
+		{
+			Source: "enabled",
+			Name:   "my-browser-setup",
+			Profile: profile.Profile{
+				Name: "my-browser-setup",
+				Desc: "Includes firefox browser",
+			},
+		},
+	}
+	cat := &catalog.Catalog{
+		Packages: []catalog.CatalogPkg{
+			{Package: "firefox", Desc: "Mozilla Firefox", Tags: "browser"},
+		},
+		Community: []catalog.CommunityPkg{
+			{Package: "firefox", RepoID: "extra", Desc: "Community Firefox", Tags: "browser"},
+		},
+	}
+
+	res := Run(Options{
+		Query:    "firefox",
+		Scope:    "all",
+		Profiles: entries,
+		Catalog:  cat,
+	})
+	if len(res) != 3 {
+		t.Fatalf("got %d results, want 3", len(res))
+	}
+	// Even though catalog/community has exact name "firefox" and profile only matches in desc,
+	// pnix profiles must always rank above raw catalog/community packages.
+	if res[0].Source != "profile" || res[0].Name != "my-browser-setup" {
+		t.Errorf("profile must rank above catalog/community: got %+v", res)
+	}
+}
