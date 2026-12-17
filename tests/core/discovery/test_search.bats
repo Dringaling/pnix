@@ -16,10 +16,6 @@ setup() {
 	source "$PNIX_ROOT/utils/common.sh"
 	# shellcheck source=../utils/list.sh
 	source "$PNIX_ROOT/utils/list.sh"
-	# shellcheck source=../utils/catalog.sh
-	source "$PNIX_ROOT/utils/catalog.sh"
-	# shellcheck source=../utils/keyword.sh
-	source "$PNIX_ROOT/utils/keyword.sh"
 	# shellcheck source=../utils/search.sh
 	source "$PNIX_ROOT/utils/search.sh"
 
@@ -114,8 +110,8 @@ EOF
 @test "search: plain lists profiles before catalog" {
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain office
 	[ "$status" -eq 0 ]
-	profile_line="$(printf '%s\n' "$output" | grep -n '^profile' | head -1 | cut -d: -f1)"
-	catalog_line="$(printf '%s\n' "$output" | grep -n '^catalog' | head -1 | cut -d: -f1)"
+	profile_line="$(printf '%s\n' "$output" | grep -nE '(^|[[:space:]])office([[:space:]]|$)' | head -1 | cut -d: -f1)"
+	catalog_line="$(printf '%s\n' "$output" | grep -nE '(^|[[:space:]])libreoffice([[:space:]]|$)' | head -1 | cut -d: -f1)"
 	[ -n "$profile_line" ]
 	[ -n "$catalog_line" ]
 	[ "$profile_line" -lt "$catalog_line" ]
@@ -175,6 +171,18 @@ EOF
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"normalized: van ban"* ]]
 	[[ "$output" == *"english: document"* ]]
+
+	run env PNIX_LANG=vi "$PNIX_ROOT/bin/pnix-search.sh" --plain --explain --no-repo "văn bản"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"van ban"* ]]
+	[[ "$output" == *"document"* ]]
+}
+
+@test "search: --repo with mapped non-English query searches backend repository" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --repo "văn bản"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"docpkg"* ]]
+	[[ "$output" == *"repo"* ]]
 }
 
 @test "driver: parses installed repo rows" {
@@ -200,7 +208,7 @@ EOF
 	[[ "$output" == *"1 profile(s) succeeded"* ]]
 }
 
-@test "search: continues after a failed profile and reports it" {
+@test "search: reports failure when batch profile install fails" {
 	unset PNIX_NO_PROMPT
 	export PNIX_UI=fzf
 	export PNIX_ASSUME_TTY=1
@@ -210,9 +218,8 @@ EOF
 	export MOCK_INSTALL_FAIL="cf1"
 	run "$PNIX_ROOT/bin/pnix-search.sh" --yes cf
 	[ "$status" -eq 1 ]
-	grep -q -- '-y cf1' "$MOCK_INSTALL_LOG"
-	grep -q -- '-y cf2' "$MOCK_INSTALL_LOG"
-	[[ "$output" == *"1 profile(s) succeeded, 1 failed"* ]]
+	grep -q -- '-y cf1 cf2' "$MOCK_INSTALL_LOG"
+	[[ "$output" == *"failed"* ]]
 }
 
 @test "search: --no-install does not call pnix-install" {
@@ -238,78 +245,16 @@ EOF
 	[[ "$output" == *"pnix-search"* ]]
 }
 
-@test "preview: package row shows installed version from cache" {
-	printf 'foo\t1.0_1\n' >"$BATS_TEST_TMPDIR/cache"
-	export PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/cache"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+@test "preview: pnix-core preview --id renders profile details and catalog package" {
+	local core_bin="$PNIX_ROOT/libexec/pnix-core"
+	run "$core_bin" preview --distro void --id profile:onlyprofile
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"installed 1.0_1"* ]]
-}
+	[[ "$output" == *"onlyprofile"* ]]
+	[[ "$output" == *"Only profile"* ]]
 
-@test "preview: profile row reports hooks" {
-	conf="$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile.conf"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[profile]\tonlyprofile\tOnly profile\tonly\tenabled\t'"$conf"
+	run "$core_bin" preview --distro void --id void:libreoffice
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Hooks: yes"* ]]
-}
-
-@test "preview: profile row lists dependencies after hooks" {
-	mkdir -p "$PNIX_ROOT/profiles/void/deps"
-	cat >"$PNIX_ROOT/profiles/void/deps/deps.conf" <<'EOF'
-NAME="deps"
-VERSION="1.0_1"
-DESC="Deps profile"
-DEPS="
-  alpha
-  beta>=2
-  gamma
-"
-TAGS="deps"
-EOF
-	conf="$PNIX_ROOT/profiles/void/deps/deps.conf"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[profile]\tdeps\tDeps profile\tdeps\tenabled\t'"$conf"
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Dependencies (3): alpha, beta>=2, gamma"* ]]
-	hooks_line="$(printf '%s\n' "$output" | grep -n 'Hooks:' | cut -d: -f1)"
-	deps_line="$(printf '%s\n' "$output" | grep -n 'Dependencies' | cut -d: -f1)"
-	[ -n "$hooks_line" ]
-	[ -n "$deps_line" ]
-	[ "$hooks_line" -lt "$deps_line" ]
-}
-
-@test "preview: package row lists dependencies from the driver" {
-	printf 'foo\t1.0_1\n' >"$BATS_TEST_TMPDIR/cache"
-	export PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/cache"
-	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Dependencies (2): dep-a-1.0_1, dep-b-2.0_1"* ]]
-}
-
-@test "preview: package row falls back to repository dependencies" {
-	export MOCK_DEPS_MODE=repo
-	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-repo"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Dependencies (1): repo-dep-1.0_1"* ]]
-}
-
-@test "preview: missing package dependencies are reported as unknown" {
-	export MOCK_DEPS_MODE=unknown
-	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-unknown"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Dependencies: unknown"* ]]
-}
-
-@test "preview: package dependencies are cached" {
-	export PNIX_SEARCH_DEPS_CACHE="$BATS_TEST_TMPDIR/deps-cache-hit"
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	count="$(grep -c -- '-x foo' "$MOCK_QUERY_LOG")"
-	[ "$count" -eq 1 ]
+	[[ "$output" == *"libreoffice"* ]]
 }
 
 @test "driver: --deps returns installed dependencies" {

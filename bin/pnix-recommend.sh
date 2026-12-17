@@ -11,10 +11,6 @@ export PNIX_ROOT
 pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
-# shellcheck source=../utils/catalog.sh
-. "${PNIX_ROOT}/utils/catalog.sh"
-# shellcheck source=../utils/keyword.sh
-. "${PNIX_ROOT}/utils/keyword.sh"
 # shellcheck source=../utils/recommend.sh
 . "${PNIX_ROOT}/utils/recommend.sh"
 # shellcheck source=../utils/profile-picker.sh

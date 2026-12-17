@@ -28,10 +28,6 @@ setup() {
 	source "$PNIX_ROOT/utils/common.sh"
 	# shellcheck source=../utils/list.sh
 	source "$PNIX_ROOT/utils/list.sh"
-	# shellcheck source=../utils/catalog.sh
-	source "$PNIX_ROOT/utils/catalog.sh"
-	# shellcheck source=../utils/keyword.sh
-	source "$PNIX_ROOT/utils/keyword.sh"
 	# shellcheck source=../utils/recommend.sh
 	source "$PNIX_ROOT/utils/recommend.sh"
 	export PNIX_DISTRO=void

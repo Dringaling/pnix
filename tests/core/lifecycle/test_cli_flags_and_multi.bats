@@ -119,7 +119,7 @@ make_installed_profile() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"up-a"* ]]
 
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain -y --source profiles
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain -y --scope profile
 	[ "$status" -eq 0 ]
 
 	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
@@ -264,10 +264,10 @@ EOF
 		"pnix-create-profile.sh --hooks-template"
 		"pnix-create-profile.sh --local-link"
 		"pnix-search.sh --source"
+		"pnix-search.sh --scope"
+		"pnix-search.sh --state"
 		"pnix-search.sh --limit"
 		"pnix-search.sh --map-file"
-		"pnix-search.sh --preview-row"
-		"pnix-search.sh --preview-pick"
 		"pnix-update-profile.sh --packages"
 		"pnix-update-profile.sh --from-file"
 		"pnix-select.sh --source"

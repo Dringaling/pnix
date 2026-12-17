@@ -96,7 +96,7 @@ teardown() {
 
 @test "banner: --plain search skips the banner" {
 	mkdir -p "$PNIX_ROOT/catalog"
-	printf 'office\tlibreoffice\tOffice suite\toffice\t-\t-\n' >"$PNIX_ROOT/catalog/void-catalog.tsv"
+	printf 'office\tlibreoffice\tOffice suite\toffice\t-\t-\n' >"$PNIX_ROOT/catalog/void-official.tsv"
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain office
 	[ "$status" -eq 0 ]
 	[ ! -s "$MOCK_GUM_LOG" ]
@@ -104,7 +104,7 @@ teardown() {
 
 @test "banner: --names search skips the banner" {
 	mkdir -p "$PNIX_ROOT/catalog"
-	printf 'office\tlibreoffice\tOffice suite\toffice\t-\t-\n' >"$PNIX_ROOT/catalog/void-catalog.tsv"
+	printf 'office\tlibreoffice\tOffice suite\toffice\t-\t-\n' >"$PNIX_ROOT/catalog/void-official.tsv"
 	run "$PNIX_ROOT/bin/pnix-search.sh" --names office
 	[ "$status" -eq 0 ]
 	[ ! -s "$MOCK_GUM_LOG" ]

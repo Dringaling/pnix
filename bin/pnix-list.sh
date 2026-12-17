@@ -226,7 +226,7 @@ if [ "$CORE_SOURCE" = "enabled" ]; then
   CORE_SOURCE="available"
   CORE_STATE="enabled"
 fi
-awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" { print $4 "\t" $2 "\t" $5 "\t" $3 }' "$ROWS_FILE" \
+awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" || $2 ~ /^other-user:/ { print $4 "\t" $2 "\t" $5 "\t" $3 }' "$ROWS_FILE" \
   | awk -F'\t' 'NF && !seen[$1]++' > "$INST_FILE"
 if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
   cut -f4 "$ROWS_FILE" | awk 'NF && !seen[$0]++' > "$CAND_FILE"

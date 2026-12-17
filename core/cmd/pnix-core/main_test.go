@@ -285,3 +285,106 @@ func TestCmdQueryToPopulatesTokenAndSnapshotFromInstalledFile(t *testing.T) {
 		t.Errorf("got state=%q token=%q snapshot=%q; want installed abc1234567 valid", fields[2], fields[3], fields[4])
 	}
 }
+
+func TestCmdQueryExpandTerms(t *testing.T) {
+	_, profilesRoot, _ := setupQueryFixture(t)
+	mapPath := filepath.Join(profilesRoot, "catalog", "keyword-map.tsv")
+	mapContent := "# lang\tterm\ten\tnote\nvi\tvan ban\tdocument,office\t-\nvi\ttrinh duyet\tbrowser\t-\n"
+	if err := os.WriteFile(mapPath, []byte(mapContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_KEYWORD_MAP_FILE", "")
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "diacritic query expands to deduplicated english terms",
+			args: []string{"--distro", "void", "--query", "văn bản", "--expand-terms"},
+			want: "document\noffice\n",
+		},
+		{
+			name: "unmatched query prints nothing",
+			args: []string{"--distro", "void", "--query", "khongtontai", "--expand-terms"},
+			want: "",
+		},
+		{
+			name: "no-map suppresses expansion",
+			args: []string{"--distro", "void", "--query", "văn bản", "--no-map", "--expand-terms"},
+			want: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := cmdQueryTo(tc.args, &buf); err != nil {
+				t.Fatalf("cmdQueryTo(%v) error = %v", tc.args, err)
+			}
+			if got := buf.String(); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCmdQueryExplain(t *testing.T) {
+	_, profilesRoot, _ := setupQueryFixture(t)
+	mapPath := filepath.Join(profilesRoot, "catalog", "keyword-map.tsv")
+	mapContent := "vi\tvan ban\tdocument\t-\n"
+	if err := os.WriteFile(mapPath, []byte(mapContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_KEYWORD_MAP_FILE", "")
+
+	t.Run("english matched", func(t *testing.T) {
+		t.Setenv("PNIX_LANG", "en")
+		var buf bytes.Buffer
+		if err := cmdQueryTo([]string{"--distro", "void", "--query", "văn bản", "--explain"}, &buf); err != nil {
+			t.Fatalf("cmdQueryTo(--explain) error = %v", err)
+		}
+		out := buf.String()
+		for _, want := range []string{"query: văn bản", "normalized: van ban", "english: document"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("output %q missing %q", out, want)
+			}
+		}
+	})
+
+	t.Run("vietnamese localized", func(t *testing.T) {
+		t.Setenv("PNIX_LANG", "vi")
+		var buf bytes.Buffer
+		if err := cmdQueryTo([]string{"--distro", "void", "--query", "văn bản", "--explain"}, &buf); err != nil {
+			t.Fatalf("cmdQueryTo(--explain vi) error = %v", err)
+		}
+		out := buf.String()
+		for _, want := range []string{"query: văn bản", "chuẩn hoá: van ban", "tiếng Anh: document"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("output %q missing %q", out, want)
+			}
+		}
+	})
+
+	t.Run("unmatched shows dash", func(t *testing.T) {
+		t.Setenv("PNIX_LANG", "en")
+		var buf bytes.Buffer
+		if err := cmdQueryTo([]string{"--distro", "void", "--query", "khongtontai", "--explain"}, &buf); err != nil {
+			t.Fatalf("cmdQueryTo(--explain unmatched) error = %v", err)
+		}
+		if !strings.Contains(buf.String(), "english: -") {
+			t.Errorf("output %q missing %q", buf.String(), "english: -")
+		}
+	})
+}

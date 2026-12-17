@@ -10,12 +10,6 @@ export PNIX_ROOT
 # shellcheck source=../utils/bootstrap.sh
 . "${PNIX_ROOT}/utils/bootstrap.sh"
 pnix_bootstrap_frontend
-# shellcheck source=../utils/catalog.sh
-. "${PNIX_ROOT}/utils/catalog.sh"
-# shellcheck source=../utils/keyword.sh
-. "${PNIX_ROOT}/utils/keyword.sh"
-# shellcheck source=../utils/recommend.sh
-. "${PNIX_ROOT}/utils/recommend.sh"
 
 usage() {
   cat << 'HELP'
@@ -90,41 +84,121 @@ if [ ${#FILES[@]} -eq 0 ]; then
 fi
 
 for file in "${FILES[@]}"; do
-  rows="$(pnix_catalog_rows "$file")" || exit 1
+  err_info=""
   count=0
-  if [ -n "$rows" ]; then
-    count="$(printf '%s\n' "$rows" | wc -l)"
-  fi
-  dup_line="$(awk -F'\t' '
-    /^[[:space:]]*#/ { next }
-    NF == 0 { next }
+  if ! err_info="$(awk -F'\t' '
     {
-      if (seen[$2]++) {
-        print NR ":" $2
-        exit
-      }
+      sub(/\r$/, "", $0)
+      if ($0 == "" || $0 ~ /^[[:space:]]*#/) next
+      if (NF != 6) { printf "COLS:%d:%d\n", NR, NF; failed = 1; exit 1 }
+      if ($1 == "") { printf "EMPTY_KW:%d\n", NR; failed = 1; exit 1 }
+      if ($2 !~ /^[a-z0-9][a-z0-9+._-]*$/) { printf "BAD_PKG:%d:%s\n", NR, $2; failed = 1; exit 1 }
+      if (length($3) > 80) { printf "DESC_LEN:%d\n", NR; failed = 1; exit 1 }
+      if (seen[$2]++) { printf "DUP:%d:%s\n", NR, $2; failed = 1; exit 1 }
+      count++
     }
-  ' "$file")"
-  if [ -n "$dup_line" ]; then
-    log_err_t msg.catalog_duplicate_package "$file" "${dup_line%%:*}" "${dup_line#*:}"
+    END { if (!failed) print count + 0 }
+  ' "$file")"; then
+    case "$err_info" in
+      COLS:*)
+        rest="${err_info#COLS:}"
+        log_err_t msg.catalog_bad_columns "$file" "${rest%%:*}" "${rest#*:}"
+        ;;
+      EMPTY_KW:*)
+        log_err_t msg.catalog_empty_keywords "$file" "${err_info#EMPTY_KW:}"
+        ;;
+      BAD_PKG:*)
+        rest="${err_info#BAD_PKG:}"
+        log_err_t msg.catalog_bad_package "$file" "${rest%%:*}" "${rest#*:}"
+        ;;
+      DESC_LEN:*)
+        log_err_t msg.catalog_desc_too_long "$file" "${err_info#DESC_LEN:}"
+        ;;
+      DUP:*)
+        rest="${err_info#DUP:}"
+        log_err_t msg.catalog_duplicate_package "$file" "${rest%%:*}" "${rest#*:}"
+        ;;
+    esac
     exit 1
   fi
+  count="${err_info:-0}"
   log_info_t msg.catalog_checked "$file" "$count"
 done
 
 MAP_FILE="${CATALOG_DIR}/keyword-map.tsv"
 if [ -f "$MAP_FILE" ]; then
-  map_rows="$(pnix_keyword_map_rows "$MAP_FILE")" || exit 1
-  map_count=0
-  if [ -n "$map_rows" ]; then
-    map_count="$(printf '%s\n' "$map_rows" | wc -l)"
+  map_out=""
+  if ! map_out="$(awk -F'\t' '
+    {
+      sub(/\r$/, "", $0)
+      if ($0 == "" || $0 ~ /^[[:space:]]*#/) next
+      if (NF != 4) { printf "COLS:%d:%d\n", NR, NF; failed = 1; exit 1 }
+      if ($1 !~ /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/) { printf "LANG:%d:%s\n", NR, $1; failed = 1; exit 1 }
+      if ($2 == "" || $2 ~ /^[[:space:]]|[[:space:]]$|  / || $2 ~ /[A-Z[:punct:]]/ || $2 ~ /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐçÇñÑüÜöÖäÄåÅøØæÆœŒß]/) {
+        printf "TERM:%d:%s\n", NR, $2; failed = 1; exit 1
+      }
+      n = split($3, parts, ",")
+      if (n < 1 || n > 2) { printf "EN:%d:%s\n", NR, $3; failed = 1; exit 1 }
+      for (i = 1; i <= n; i++) {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", parts[i])
+        if (parts[i] !~ /^[a-z0-9][a-z0-9+._ -]*$/) { printf "EN:%d:%s\n", NR, $3; failed = 1; exit 1 }
+      }
+      key = $1 SUBSEP $2
+      if (seen[key]++) { printf "DUP:%d:%s:%s\n", NR, $2, $1; failed = 1; exit 1 }
+      count++
+    }
+    END { if (!failed) print count + 0 }
+  ' "$MAP_FILE")"; then
+    case "$map_out" in
+      COLS:*)
+        rest="${map_out#COLS:}"
+        log_err_t msg.keyword_bad_columns "$MAP_FILE" "${rest%%:*}" "${rest#*:}"
+        ;;
+      LANG:*)
+        rest="${map_out#LANG:}"
+        log_err_t msg.keyword_bad_lang "$MAP_FILE" "${rest%%:*}" "${rest#*:}"
+        ;;
+      TERM:*)
+        rest="${map_out#TERM:}"
+        log_err_t msg.keyword_bad_term "$MAP_FILE" "${rest%%:*}" "${rest#*:}"
+        ;;
+      EN:*)
+        rest="${map_out#EN:}"
+        log_err_t msg.keyword_bad_en "$MAP_FILE" "${rest%%:*}" "${rest#*:}"
+        ;;
+      DUP:*)
+        rest="${map_out#DUP:}"
+        lineno="${rest%%:*}"
+        rest="${rest#*:}"
+        log_err_t msg.keyword_duplicate "$MAP_FILE" "$lineno" "${rest%%:*}" "${rest#*:}"
+        ;;
+    esac
+    exit 1
   fi
-  log_info_t msg.keyword_checked "$MAP_FILE" "$map_count"
+  log_info_t msg.keyword_checked "$MAP_FILE" "${map_out:-0}"
 fi
 
 RECOMMEND_FILE="${CATALOG_DIR}/recommend.tsv"
 if [ -f "$RECOMMEND_FILE" ]; then
-  rec_rows="$(pnix_recommend_rows "$RECOMMEND_FILE")" || exit 1
+  rec_rows=""
+  if ! rec_rows="$(awk -F'\t' '
+    {
+      sub(/\r$/, "", $0)
+      if ($0 == "" || $0 ~ /^[[:space:]]*#/) next
+      if (NF != 6) { printf "ERR:COLS:%d:%d\n", NR, NF > "/dev/stderr"; exit 1 }
+      if ($1 != "profile" && $1 != "tag") { printf "ERR:SK:%d:%s\n", NR, $1 > "/dev/stderr"; exit 1 }
+      if ($2 !~ /^[a-z0-9][a-z0-9+._-]*$/) { printf "ERR:SRC:%d:%s\n", NR, $2 > "/dev/stderr"; exit 1 }
+      if ($3 != "profile" && $3 != "package") { printf "ERR:TK:%d:%s\n", NR, $3 > "/dev/stderr"; exit 1 }
+      if ($4 !~ /^[a-z0-9][a-z0-9+._-]*$/) { printf "ERR:TGT:%d:%s\n", NR, $4 > "/dev/stderr"; exit 1 }
+      if ($5 !~ /^[0-9]+$/ || ($5 + 0) < 1 || ($5 + 0) > 100) { printf "ERR:WT:%d:%s\n", NR, $5 > "/dev/stderr"; exit 1 }
+      if ($6 !~ /^[a-z0-9_]+$/) { printf "ERR:RSN:%d:%s\n", NR, $6 > "/dev/stderr"; exit 1 }
+      key = $1 SUBSEP $2 SUBSEP $3 SUBSEP $4
+      if (seen[key]++) { printf "ERR:DUP:%d:%s:%s\n", NR, $2, $4 > "/dev/stderr"; exit 1 }
+      print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6
+    }
+  ' "$RECOMMEND_FILE")"; then
+    exit 1
+  fi
   rec_count=0
   if [ -n "$rec_rows" ]; then
     rec_count="$(printf '%s\n' "$rec_rows" | wc -l)"

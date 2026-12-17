@@ -31,7 +31,6 @@ Queries are normalized (lowercase, accents folded). When no profile or catalog m
 | `--explain` | Show query normalization and keyword-map expansion before results. |
 | `--no-map` | Disable `keyword-map.tsv` expansion. |
 | `--map-file <file>` | Override the keyword map file path. |
-| `--refresh-index` | Rebuild the cached profile/catalog search index before searching. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-accept repository search and install confirmations. |
 | `-h, --help` | Show this help. |
 

@@ -31,7 +31,6 @@ Từ khoá được chuẩn hoá (chữ thường, bỏ dấu tiếng Việt). K
 | `--explain` | Hiển thị quá trình chuẩn hoá từ khoá và mở rộng sang tiếng Anh. |
 | `--no-map` | Tắt mở rộng từ `keyword-map.tsv`. |
 | `--map-file <file>` | Dùng file bảng từ khoá tuỳ chỉnh. |
-| `--refresh-index` | Tạo lại chỉ mục tìm kiếm profile/catalog trước khi tìm. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý các xác nhận tìm kho gói và cài đặt. |
 | `-h, --help` | Hiển thị hướng dẫn này. |
 

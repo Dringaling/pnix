@@ -756,8 +756,61 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	installedFile := fs.String("installed-file", "", "read installed profile info from file")
 	candidatesStdin := fs.Bool("candidates-stdin", false, "restrict candidates to names from stdin")
 	candidatesFile := fs.String("candidates-file", "", "restrict candidates to names from file")
+	expandTerms := fs.Bool("expand-terms", false, "print expanded English keywords from keyword-map.tsv and exit")
+	explain := fs.Bool("explain", false, "print normalized query and expanded English terms and exit")
+	noMap := fs.Bool("no-map", false, "disable keyword-map.tsv expansion")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	if *expandTerms || *explain {
+		profilesRoot := resolveProfilesRoot()
+		var terms []string
+		if !*noMap && *query != "" {
+			km := loadKeywordMap(profilesRoot)
+			terms = km.Expand(*query)
+		}
+		if *expandTerms {
+			for _, t := range terms {
+				fmt.Fprintln(out, t)
+			}
+			return nil
+		}
+		pnixRoot := resolvePnixRoot()
+		coreCfg, err := loadCoreConfig(pnixRoot)
+		if err != nil {
+			return err
+		}
+		reqKeys := []string{
+			"msg.keyword_explain_query",
+			"msg.keyword_explain_normalized",
+			"msg.keyword_explain_english",
+		}
+		langCat, err := i18n.Load(filepath.Join(pnixRoot, "lang"), coreCfg.Lang, reqKeys)
+		if err != nil {
+			return err
+		}
+		qFmt, err := langCat.Get("msg.keyword_explain_query")
+		if err != nil {
+			return err
+		}
+		normFmt, err := langCat.Get("msg.keyword_explain_normalized")
+		if err != nil {
+			return err
+		}
+		enFmt, err := langCat.Get("msg.keyword_explain_english")
+		if err != nil {
+			return err
+		}
+		norm := catalog.Normalize(*query)
+		enVal := "-"
+		if len(terms) > 0 {
+			enVal = strings.Join(terms, ",")
+		}
+		fmt.Fprintf(out, qFmt+"\n", *query)
+		fmt.Fprintf(out, normFmt+"\n", norm)
+		fmt.Fprintf(out, enFmt+"\n", enVal)
+		return nil
 	}
 
 	hasBackendData := *installedStdin || *installedFile != "" || *candidatesStdin || *candidatesFile != ""
@@ -876,7 +929,10 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			return fmt.Errorf("load catalog: %w", err)
 		}
 	}
-	km := loadKeywordMap(profilesRoot)
+	var km *catalog.KeywordMap
+	if !*noMap {
+		km = loadKeywordMap(profilesRoot)
+	}
 
 	results := search.Run(search.Options{
 		Query:      *query,

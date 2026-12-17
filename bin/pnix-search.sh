@@ -11,10 +11,6 @@ export PNIX_ROOT
 pnix_bootstrap_frontend
 # shellcheck source=../utils/list.sh
 . "${PNIX_ROOT}/utils/list.sh"
-# shellcheck source=../utils/catalog.sh
-. "${PNIX_ROOT}/utils/catalog.sh"
-# shellcheck source=../utils/keyword.sh
-. "${PNIX_ROOT}/utils/keyword.sh"
 # shellcheck source=../utils/search.sh
 . "${PNIX_ROOT}/utils/search.sh"
 # shellcheck source=../utils/actions.sh
@@ -37,9 +33,6 @@ NO_MAP=0
 NO_INSTALL=0
 ASSUME_YES=0
 SELECT_TSV=0
-REFRESH_INDEX=0
-PREVIEW_ROW=""
-PREVIEW_PICK=""
 QUERY=""
 
 while [ "$#" -gt 0 ]; do
@@ -111,23 +104,9 @@ while [ "$#" -gt 0 ]; do
       SELECT_TSV=1
       shift
       ;;
-    --refresh-index)
-      REFRESH_INDEX=1
-      shift
-      ;;
     -y | --yes | --assume-yes | --no-confirm)
       ASSUME_YES=1
       shift
-      ;;
-    --preview-row)
-      pnix_cli_require_arg "$@"
-      PREVIEW_ROW="${2:-}"
-      shift 2
-      ;;
-    --preview-pick)
-      pnix_cli_require_arg "$@"
-      PREVIEW_PICK="${2:-}"
-      shift 2
       ;;
     --)
       shift
@@ -178,31 +157,6 @@ if [ "$SELECT_TSV" -eq 1 ] && ! pnix_ui_capture_enabled; then
   log_err_t msg.search_select_needs_ui
   exit 1
 fi
-if [ "$REFRESH_INDEX" -eq 1 ]; then
-  pnix_index_refresh > /dev/null || true
-fi
-
-if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then
-  PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-search-deps.XXXXXX")"
-  export PNIX_SEARCH_DEPS_CACHE
-  trap 'rm -f "$PNIX_SEARCH_DEPS_CACHE"' EXIT
-fi
-
-if [ -n "$PREVIEW_PICK" ]; then
-  idx="${PREVIEW_PICK%% *}"
-  case "$idx" in
-    '' | *[!0-9]*) exit 1 ;;
-  esac
-  row="$(sed -n "${idx}p" "${PNIX_SEARCH_ROWS_FILE:-/dev/null}" 2> /dev/null || true)"
-  [ -n "$row" ] || exit 1
-  pnix_search_preview "$row"
-  exit 0
-fi
-
-if [ -n "$PREVIEW_ROW" ]; then
-  pnix_search_preview "$PREVIEW_ROW"
-  exit 0
-fi
 
 pnix_workspace_ensure --best-effort
 
@@ -229,9 +183,11 @@ if [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ] || [ "$S
   [ -n "$CATALOG_ROWS" ] && ROWS="${ROWS}${CATALOG_ROWS}"$'\n'
 fi
 
+CORE_BIN="$(pnix_core_bin)"
+
 TERMS=""
 if [ "$NO_MAP" -eq 0 ] && [ -n "$QUERY" ]; then
-  TERMS="$(pnix_keyword_expand "$QUERY" 2> /dev/null || true)"
+  TERMS="$("$CORE_BIN" query --distro "$PNIX_DISTRO" --query "$QUERY" --expand-terms 2> /dev/null || true)"
 fi
 
 WANT_REPO=0
@@ -259,7 +215,11 @@ if [ "$WANT_REPO" -eq 1 ] && [ "$NO_REPO" -eq 0 ]; then
   [ -n "$REPO_ROWS" ] && ROWS="${ROWS}${REPO_ROWS}"$'\n'
 fi
 
-[ "$EXPLAIN" -eq 1 ] && pnix_keyword_explain "$QUERY"
+if [ "$EXPLAIN" -eq 1 ]; then
+  EXPLAIN_ARGS=(query --distro "$PNIX_DISTRO" --query "$QUERY" --explain)
+  [ "$NO_MAP" -eq 1 ] && EXPLAIN_ARGS+=(--no-map)
+  "$CORE_BIN" "${EXPLAIN_ARGS[@]}"
+fi
 
 MERGED="$(printf '%s' "$ROWS" | pnix_search_merge)"
 if [ -n "$LIMIT" ]; then
@@ -278,7 +238,6 @@ fi
 
 if [ "$PLAIN" -eq 1 ] || { [ "$SELECT_TSV" -eq 0 ] && ! pnix_ui_enabled; }; then
   if [ "$WANT_REPO" -eq 0 ] && [ -z "$LIMIT" ]; then
-    CORE_BIN="$(pnix_core_bin)"
     CORE_ARGS=(
       query
       --distro "$PNIX_DISTRO"

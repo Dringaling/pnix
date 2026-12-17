@@ -53,9 +53,9 @@ EOF
 	PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/installed"
 	export PNIX_SEARCH_CACHE
 	pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
-	run pnix_search_preview $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	run pnix_search_installed_version "foo"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Status: installed 1.0-1"* ]]
+	[ "$output" = "1.0-1" ]
 }
 
 @test "search preview on pacman uses the query driver" {
@@ -76,9 +76,9 @@ EOF
 	PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/installed"
 	export PNIX_SEARCH_CACHE
 	pnix_search_installed_cache "$PNIX_SEARCH_CACHE"
-	run pnix_search_preview $'[catalog]\tfoo\tDesc\ttag\t-\t-'
+	run pnix_search_installed_version "foo"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Status: installed 2.0-1"* ]]
+	[ "$output" = "2.0-1" ]
 }
 
 @test "search preview reports unknown when no query driver can answer" {
@@ -89,12 +89,11 @@ EOF
 	export PNIX_SEARCH_INSTALLED_KNOWN=0
 	PNIX_SEARCH_CACHE="$BATS_TEST_TMPDIR/installed"
 	export PNIX_SEARCH_CACHE
-	run pnix_search_preview $'[catalog]\tfoo\tDesc\ttag\t-\t-'
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Status: unknown"* ]]
+	run pnix_search_installed_version "foo"
+	[ "$status" -eq 2 ]
 }
 
-@test "select --source installed on apt uses apt-mark, not xbps" {
+@test "select --state installed on apt uses apt-mark, not xbps" {
 	cat >"$STUB/dpkg-query" <<'EOF'
 #!/usr/bin/env bash
 printf 'installed-pkg\t1.0-1\tii \n'
@@ -112,13 +111,13 @@ EOF
 	chmod +x "$STUB"/*
 	export MOCK_XBPS_LOG="$BATS_TEST_TMPDIR/xbps.log"
 	run env PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		"$PNIX_ROOT/bin/pnix-select.sh" --plain --source installed
+		"$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"installed-pkg"* ]]
 	[ ! -e "$MOCK_XBPS_LOG" ]
 }
 
-@test "select --source installed on pacman uses pacman -Qeq" {
+@test "select --state installed on pacman uses pacman -Qeq" {
 	cat >"$STUB/pacman" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
@@ -129,7 +128,7 @@ esac
 EOF
 	chmod +x "$STUB/pacman"
 	run env PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		"$PNIX_ROOT/bin/pnix-select.sh" --plain --source installed
+		"$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"installed-pkg"* ]]
 }

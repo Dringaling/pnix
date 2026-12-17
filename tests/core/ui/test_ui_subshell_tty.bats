@@ -70,7 +70,11 @@ EOF
 printf '%s\n' "$*" >>"${FZF_LOG:?}"
 mapfile -t lines
 [ "${#lines[@]}" -gt 0 ] || exit 1
-printf '%s\n' "${lines[0]}"
+if [[ "$*" == *"--header-lines"* ]] && [ "${#lines[@]}" -gt 1 ]; then
+  printf '%s\n' "${lines[1]}"
+else
+  printf '%s\n' "${lines[0]}"
+fi
 EOF
 	chmod +x "$STUB/fzf"
 

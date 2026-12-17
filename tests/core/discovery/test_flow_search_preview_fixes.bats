@@ -101,7 +101,7 @@ DESC="Base fonts"
 DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
-	printf 'libreoffice\tOffice suite\toffice,doc\tprofiles:office\n' \
+	printf 'office\tlibreoffice\tOffice suite\toffice,doc\toffice\t-\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/void-official.tsv"
 	printf 'vi\tvan ban\tdocument\t-\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv"
@@ -202,28 +202,19 @@ finally:
 PY
 }
 
-@test "fix-1: preview-row for uninstalled catalog package emits no [ERROR] trap" {
-	local cache="$BATS_TEST_TMPDIR/installed.cache"
-	printf 'otherpkg\t1.0_1\n' >"$cache"
-	export PNIX_SEARCH_CACHE="$cache"
-	export PNIX_SEARCH_INSTALLED_KNOWN=1
-
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'catalog\tlibreoffice\tOffice suite\toffice,doc\t-\tprofiles:office'
+@test "fix-1: pnix-core preview for catalog package emits no [ERROR] trap" {
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id void:libreoffice
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"not installed"* ]]
+	[[ "$output" == *"libreoffice"* ]]
 	[[ "$output" != *"[ERROR]"* ]]
 	[[ "$output" != *"preview-fields.sh"* ]]
 }
 
-@test "fix-1: preview-row for installed catalog package shows installed version cleanly" {
-	local cache="$BATS_TEST_TMPDIR/installed.cache"
-	printf 'libreoffice\t26.8.3.1_1\n' >"$cache"
-	export PNIX_SEARCH_CACHE="$cache"
-	export PNIX_SEARCH_INSTALLED_KNOWN=1
-
-	run "$PNIX_ROOT/bin/pnix-search.sh" --preview-row $'catalog\tlibreoffice\tOffice suite\toffice,doc\t-\tprofiles:office'
+@test "fix-1: pnix-core preview for profile renders cleanly with no [ERROR] trap" {
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id profile:office
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"26.8.3.1_1"* ]]
+	[[ "$output" == *"office"* ]]
+	[[ "$output" == *"Office suite"* ]]
 	[[ "$output" != *"[ERROR]"* ]]
 }
 

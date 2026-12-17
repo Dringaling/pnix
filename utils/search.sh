@@ -7,22 +7,6 @@ if ! declare -F pnix_query_driver > /dev/null 2>&1; then
   # shellcheck source=./common.sh
   . "${BASH_SOURCE[0]%/*}/common.sh"
 fi
-if ! declare -F pnix_preview_render > /dev/null 2>&1; then
-  # shellcheck source=./preview.sh
-  . "${BASH_SOURCE[0]%/*}/preview.sh"
-fi
-if ! declare -F pnix_preview_line_deps > /dev/null 2>&1; then
-  # shellcheck source=./preview-fields.sh
-  . "${BASH_SOURCE[0]%/*}/preview-fields.sh"
-fi
-if ! declare -F pnix_index_load > /dev/null 2>&1; then
-  # shellcheck source=./index.sh
-  . "${BASH_SOURCE[0]%/*}/index.sh"
-fi
-
-pnix_search_query_driver() {
-  pnix_query_driver
-}
 
 pnix_search_installed_cache() {
   local cache="${1:-}"
@@ -47,83 +31,6 @@ pnix_search_installed_version() {
     fi
   done < "$cache"
   return 1
-}
-
-pnix_search_package_deps() {
-  local package="${1:-}" driver
-  [ -n "$package" ] || return 1
-  driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-search.sh"
-  [ -x "$driver" ] || return 1
-  "$driver" --deps "$package" 2> /dev/null
-}
-
-pnix_search_deps_cached() {
-  local package="${1:-}" cache="${PNIX_SEARCH_DEPS_CACHE:-}" line count list deps
-  [ -n "$package" ] || return 1
-  if [ -n "$cache" ] && [ -f "$cache" ]; then
-    while IFS=$'\t' read -r line count list; do
-      [ "$line" = "$package" ] || continue
-      printf '%s\t%s\n' "$count" "$list"
-      return 0
-    done < "$cache"
-  fi
-  if ! deps="$(pnix_search_package_deps "$package")"; then
-    [ -n "$cache" ] && printf '%s\t%s\t\n' "$package" "?" >> "$cache"
-    return 1
-  fi
-  deps="$(printf '%s\n' "$deps" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d')"
-  if [ -n "$deps" ]; then
-    count="$(printf '%s\n' "$deps" | wc -l | tr -d ' ')"
-    list="$(printf '%s\n' "$deps" | paste -sd, - | sed 's/,/, /g')"
-  else
-    count=0
-    list="-"
-  fi
-  [ -n "$cache" ] && printf '%s\t%s\t%s\n' "$package" "$count" "$list" >> "$cache"
-  printf '%s\t%s\n' "$count" "$list"
-}
-
-_pnix_search_matches_words() {
-  local haystack="${1:-}" word
-  shift || true
-  for word in "$@"; do
-    case "$haystack" in
-      *"$word"*) ;;
-      *) return 1 ;;
-    esac
-  done
-  return 0
-}
-
-_pnix_search_index_load() {
-  [ "${PNIX_INDEX_CACHE:-1}" != "0" ] || return 1
-  if [ -n "${PNIX_SEARCH_INDEX_FILE:-}" ]; then
-    if [ ! -s "$PNIX_SEARCH_INDEX_FILE" ]; then
-      pnix_index_load > "$PNIX_SEARCH_INDEX_FILE" 2> /dev/null || {
-        : > "$PNIX_SEARCH_INDEX_FILE"
-        return 1
-      }
-    fi
-    cat "$PNIX_SEARCH_INDEX_FILE"
-    return 0
-  fi
-  pnix_index_load 2> /dev/null
-}
-
-_pnix_search_index_rows() {
-  local target_kind="$1" index
-  local kind iname idesc itags isource iconf iextra ihaystack
-  shift || true
-  index="$(_pnix_search_index_load)" || return 1
-  while IFS=$'\t' read -r kind iname idesc itags isource iconf iextra ihaystack; do
-    [ "$kind" = "$target_kind" ] || continue
-    _pnix_search_matches_words "$ihaystack" "$@" || continue
-    if [ "$target_kind" = "profile" ]; then
-      printf 'profile\t%s\t%s\t%s\t%s\t%s\n' "$iname" "$idesc" "$itags" "$isource" "$iconf"
-    else
-      printf 'catalog\t%s\t%s\t%s\t-\t%s\n' "$iname" "$idesc" "$itags" "$iextra"
-    fi
-  done <<< "$index"
 }
 
 pnix_search_profile_rows() {
@@ -247,18 +154,6 @@ pnix_search_display_plain() {
   done
 }
 
-pnix_search_preview() {
-  local row="${1:-}" source
-  [ -n "$row" ] || return 1
-  source="${row%%$'\t'*}"
-  source="${source#[}"
-  source="${source%]}"
-  case "$source" in
-    profile) pnix_preview_render profile "$row" ;;
-    *) pnix_preview_render package "$row" ;;
-  esac
-}
-
 pnix_search_install_profiles() {
   local assume_yes="${1:-0}"
   shift || true
@@ -323,11 +218,7 @@ pnix_search_session_init() {
   local prefix="${1:-search}"
   PNIX_SEARCH_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-installed.XXXXXX")"
   PNIX_SEARCH_ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-rows.XXXXXX")"
-  PNIX_SEARCH_INDEX_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-index.XXXXXX")"
-  if [ -z "${PNIX_SEARCH_DEPS_CACHE:-}" ]; then
-    PNIX_SEARCH_DEPS_CACHE="$(mktemp "${TMPDIR:-/tmp}/pnix-${prefix}-deps.XXXXXX")"
-  fi
-  export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE PNIX_SEARCH_INDEX_FILE PNIX_SEARCH_DEPS_CACHE
+  export PNIX_SEARCH_CACHE PNIX_SEARCH_ROWS_FILE
   if pnix_search_installed_cache "$PNIX_SEARCH_CACHE"; then
     export PNIX_SEARCH_INSTALLED_KNOWN=1
   else
@@ -337,7 +228,7 @@ pnix_search_session_init() {
 
 # Remove temporary files created by pnix_search_session_init.
 pnix_search_session_cleanup() {
-  rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}" "${PNIX_SEARCH_INDEX_FILE:-}" "${PNIX_SEARCH_DEPS_CACHE:-}"
+  rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}"
 }
 
 # Map pnix-core query payload IDs (<scope>:<name>[:<repo_id>]) back to standard
@@ -438,8 +329,14 @@ pnix_search_pick_interactive() {
     --multi
     --instruction "$(pnix_msg msg.ui_pick_multi_title)"
     --header "$(pnix_msg msg.search_header)"
-    --preview "\"${PNIX_ROOT}/bin/pnix-search.sh\" --preview-pick {}"
   )
+  if [ "$picker" != "plain" ]; then
+    local fallback_core=""
+    if declare -F pnix_core_bin > /dev/null 2>&1; then
+      fallback_core="$(pnix_core_bin 2> /dev/null || true)"
+    fi
+    [ -n "$fallback_core" ] && pick_args+=(--preview "\"${fallback_core}\" preview --distro \"${PNIX_DISTRO:-void}\" --kind package --target {3}")
+  fi
   if [ "$picker" = "plain" ]; then
     pick_args+=(--plain)
   else

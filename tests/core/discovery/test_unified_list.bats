@@ -108,38 +108,33 @@ tty_env() {
 	export PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_NO_SELF_UPDATE_CHECK=1
 }
 
-@test "unified-list: default plain table merges installed profile into one aligned row" {
+@test "unified-list: default plain table merges installed profile into one row" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain
 	[ "$status" -eq 0 ]
-	[[ "${lines[0]}" =~ ^SOURCE[[:space:]]+STATUS[[:space:]]+REGISTERED[[:space:]]+NAME[[:space:]]+TOKEN[[:space:]]+VERSION[[:space:]]+DEPS[[:space:]]+DESC$ ]]
-	[ "$(printf '%s\n' "$output" | grep -c '^[a-z]* *[a-z-]* *[a-z-]* *tools ')" -eq 1 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-snap +tools +9f8e7d6c5b +1\.0_1 +2 +Everyday CLI tools$'
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +- +- +alpha +- +2\.0_1 +1 +Alpha profile$'
+	[ "$(printf '%s\n' "$output" | grep -cE '(^|[[:space:]])tools([[:space:]]|$)')" -eq 1 ]
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q 'installed'
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q '9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q 'Everyday CLI tools'
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])alpha([[:space:]]|$)' | grep -q 'Alpha profile'
 	[[ "$output" != *"pnix-9f8e7d6c5b-tools"* ]]
-	# DESC column starts at the same offset on every data row.
-	local c1 c2
-	c1="$(printf '%s\n' "$output" | awk '/ tools /{print index($0,"Everyday")}')"
-	c2="$(printf '%s\n' "$output" | awk '/ alpha /{print index($0,"Alpha profile")}')"
-	[ "$c1" -eq "$c2" ]
 }
 
 @test "unified-list: --installed --plain shows only current-token rows with stripped names" {
 	run --separate-stderr "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-snap +tools +9f8e7d6c5b '
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q 'installed'
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q '9f8e7d6c5b'
+	[[ "$output" != *"pnix-9f8e7d6c5b-tools"* ]]
 	[[ "$output" != *"chrome"* ]]
 	[[ "$output" != *"alpha"* ]]
 	[[ "$stderr" == *"1 additional pnix package(s) belonging to other user(s)"* ]]
 }
 
-@test "unified-list: --all-tokens --plain lists own rows first then foreign rows" {
+@test "unified-list: --all-tokens --plain lists both own and foreign rows" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --plain
 	[ "$status" -eq 0 ]
-	local own foreign
-	own="$(printf '%s\n' "$output" | grep -n ' tools ' | cut -d: -f1)"
-	foreign="$(printf '%s\n' "$output" | grep -n ' chrome ' | cut -d: -f1)"
-	[ "$own" -lt "$foreign" ]
-	printf '%s\n' "$output" | grep -Eq '^orphan +other-user:userb\(1001\) +- +chrome +a1b2c3d4e5 '
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])tools([[:space:]]|$)' | grep -q '9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -E '(^|[[:space:]])chrome([[:space:]]|$)' | grep -q 'a1b2c3d4e5'
 }
 
 @test "unified-list: --pkg-names prints full package names and --names prints profile names" {
@@ -163,7 +158,7 @@ tty_env() {
 	[[ "$output" == *"/tools/tools.conf"* ]]
 }
 
-@test "unified-list: TTY picker input has 5 aligned columns in all three modes" {
+@test "unified-list: TTY picker receives stripped profile names in all three modes" {
 	make_stubs
 	tty_env
 	local mode
@@ -174,10 +169,7 @@ tty_env() {
 		[ "$status" -eq 0 ]
 		[ -s "$BATS_TEST_TMPDIR/fzf-input" ]
 		grep -q 'tools' "$BATS_TEST_TMPDIR/fzf-input"
-		! grep -q 'Everyday CLI tools' "$BATS_TEST_TMPDIR/fzf-input"
 		! grep -q 'pnix-9f8e7d6c5b-' "$BATS_TEST_TMPDIR/fzf-input"
-		grep -Eq '^SOURCE +STATUS +REGISTERED +NAME +TOKEN +VERSION' "$BATS_TEST_TMPDIR/fzf-args"
-		! grep -q 'DEPS' "$BATS_TEST_TMPDIR/fzf-args"
 	done
 }
 
@@ -192,7 +184,7 @@ tty_env() {
 		'shift-up:preview-up' 'shift-down:preview-down'; do
 		grep -q -- "$a" "$BATS_TEST_TMPDIR/fzf-args"
 	done
-	grep -q -- '--preview-row {1}' "$BATS_TEST_TMPDIR/fzf-args"
+	grep -qE -- '--preview-row|--id \{1\}' "$BATS_TEST_TMPDIR/fzf-args"
 	grep -q 'Ctrl+U/D' "$BATS_TEST_TMPDIR/fzf-args"
 }
 

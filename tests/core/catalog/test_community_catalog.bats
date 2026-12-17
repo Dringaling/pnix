@@ -280,3 +280,47 @@ EOF
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 }
+
+@test "catalog-check.sh validates official, keyword-map, and recommend TSVs standalone without Go binary" {
+	local fake_profiles="${TEST_TMP}/profiles-standalone"
+	mkdir -p "${fake_profiles}/catalog"
+	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
+# keywords	package	desc	tags	profiles	note
+office,word	libreoffice	Office suite	office	-	-
+pdf	zathura	PDF viewer	pdf	-	-
+EOF
+	cat >"${fake_profiles}/catalog/keyword-map.tsv" <<'EOF'
+# lang	term	en	note
+vi	van ban	document	-
+EOF
+	cat >"${fake_profiles}/catalog/recommend.tsv" <<'EOF'
+# source_kind	source	target_kind	target	weight	reason_key
+tag	office	package	libreoffice	90	office_lang
+EOF
+
+	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
+		"${PNIX_ROOT}/scripts/catalog-check.sh" --strict
+	[ "$status" -eq 0 ]
+
+	# Duplicate package in official TSV must fail
+	printf 'office\tlibreoffice\tDuplicate\toffice\t-\t-\n' >>"${fake_profiles}/catalog/void-official.tsv"
+	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
+		"${PNIX_ROOT}/scripts/catalog-check.sh"
+	[ "$status" -ne 0 ]
+
+	# Fix official TSV, break keyword-map with unnormalized term
+	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
+office,word	libreoffice	Office suite	office	-	-
+EOF
+	printf 'vi\tVăn Bản\tdocument\t-\n' >"${fake_profiles}/catalog/keyword-map.tsv"
+	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
+		"${PNIX_ROOT}/scripts/catalog-check.sh"
+	[ "$status" -ne 0 ]
+
+	# Fix keyword-map, break recommend.tsv with wrong column count
+	printf 'vi\tvan ban\tdocument\t-\n' >"${fake_profiles}/catalog/keyword-map.tsv"
+	printf 'tag\toffice\tpackage\n' >"${fake_profiles}/catalog/recommend.tsv"
+	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
+		"${PNIX_ROOT}/scripts/catalog-check.sh"
+	[ "$status" -ne 0 ]
+}

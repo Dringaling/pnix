@@ -156,7 +156,13 @@ pnix_actions_menu() {
     choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_install_profiles)" "$(pnix_msg msg.actions_details)" "$(pnix_msg msg.actions_exit)")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_install_profiles)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
-      "$(pnix_msg msg.actions_details)") for row in "${profile_rows[@]}"; do pnix_search_preview "$row"; done ;;
+      "$(pnix_msg msg.actions_details)")
+        local core_bin name
+        core_bin="$(pnix_core_bin)"
+        for name in "${profile_names[@]}"; do
+          "$core_bin" preview --distro "${PNIX_DISTRO:-void}" --id "profile:${name}"
+        done
+        ;;
       *) return 0 ;;
     esac
     return 0
