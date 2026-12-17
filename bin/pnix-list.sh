@@ -226,8 +226,8 @@ if [ "$CORE_SOURCE" = "enabled" ]; then
   CORE_SOURCE="available"
   CORE_STATE="enabled"
 fi
-awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" { print $4 }' "$ROWS_FILE" \
-  | awk 'NF && !seen[$0]++' > "$INST_FILE"
+awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" { print $4 "\t" $2 "\t" $5 "\t" $3 }' "$ROWS_FILE" \
+  | awk -F'\t' 'NF && !seen[$1]++' > "$INST_FILE"
 if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
   cut -f4 "$ROWS_FILE" | awk 'NF && !seen[$0]++' > "$CAND_FILE"
   CORE_SOURCE="all"
@@ -264,13 +264,13 @@ if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
       --mode plain
       --format table
       --width "${COLUMNS:-120}"
-      --installed-stdin
+      --installed-file "$INST_FILE"
     )
     if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
       CORE_ARGS+=(--candidates-file "$CAND_FILE")
     fi
     [ -n "$QUERY" ] && CORE_ARGS+=(--query "$QUERY")
-    "$CORE_BIN" "${CORE_ARGS[@]}" < "$INST_FILE"
+    "$CORE_BIN" "${CORE_ARGS[@]}"
   fi
   if [ "$LIST_MODE" = "installed" ] && [ "$NAMES" -eq 0 ] && [ "$PKG_NAMES" -eq 0 ] \
     && [ "${PNIX_LIST_FOREIGN_COUNT:-0}" -gt 0 ]; then
@@ -313,6 +313,7 @@ CORE_FZF_ARGS=(
   --mode fzf_list
   --format fzf
   --width "$(pnix_ui_fzf_list_width 1)"
+  --installed-file "$INST_FILE"
 )
 if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
   CORE_FZF_ARGS+=(--candidates-file "$CAND_FILE")
@@ -321,7 +322,7 @@ printf -v LIST_RELOAD_CMD '%q ' "$CORE_BIN" "${CORE_FZF_ARGS[@]}"
 LIST_RELOAD_CMD="${LIST_RELOAD_CMD}--query {q}"
 LIST_PREVIEW_CMD="\"${CORE_BIN}\" preview --distro \"${PNIX_DISTRO}\" --id {1}"
 
-LIST_INITIAL="$("$CORE_BIN" "${CORE_FZF_ARGS[@]}" --installed-stdin --query "$QUERY" < "$INST_FILE" 2> /dev/null || true)"
+LIST_INITIAL="$("$CORE_BIN" "${CORE_FZF_ARGS[@]}" --query "$QUERY" 2> /dev/null || true)"
 SELECTED=""
 if ! SELECTED="$(
   printf '%s\n' "$LIST_INITIAL" | pnix_ui_pick --multi \

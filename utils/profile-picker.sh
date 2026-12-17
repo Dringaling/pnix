@@ -105,7 +105,7 @@ _pnix_pick_payload_name() {
 pnix_pick_profiles() {
   local source="available" state="all" scope="profile" frontend="" columns="" mode="multi"
   local prompt="" header="" query="" candidates_file="" output="names"
-  local core_bin q_source q_state eff_cand="" tmp_cand="" tmp_remove=""
+  local core_bin q_source q_state eff_cand="" tmp_cand="" tmp_remove="" tmp_inst=""
   local width initial line_count reload_cmd preview_cmd selected
   local -a core_args=() pick_args=()
 
@@ -182,6 +182,7 @@ pnix_pick_profiles() {
   _pnix_pick_cleanup() {
     [ -n "$tmp_cand" ] && rm -f "$tmp_cand"
     [ -n "$tmp_remove" ] && rm -f "$tmp_remove"
+    [ -n "$tmp_inst" ] && rm -f "$tmp_inst"
   }
 
   q_source="$source"
@@ -241,7 +242,14 @@ pnix_pick_profiles() {
     fi
     core_args+=(--frontend "${frontend#pnix-}" --mode fzf_list)
   fi
+  if [ "$scope" = "profile" ]; then
+    tmp_inst="$(mktemp "${TMPDIR:-/tmp}/pnix-pick-inst.XXXXXX")"
+    pnix_list_unified_rows "${PNIX_DISTRO:-}" all 0 "" installed 2> /dev/null \
+      | awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" { print $4 "\t" $2 "\t" $5 "\t" $3 }' \
+      | awk -F'\t' 'NF && !seen[$1]++' > "$tmp_inst" || true
+  fi
   [ -n "$eff_cand" ] && core_args+=(--candidates-file "$eff_cand")
+  [ -n "$tmp_inst" ] && [ -s "$tmp_inst" ] && core_args+=(--installed-file "$tmp_inst")
 
   initial="$("$core_bin" "${core_args[@]}" --query "$query" 2> /dev/null || true)"
   line_count="$(printf '%s\n' "$initial" | awk 'NF { c++ } END { print c + 0 }')"

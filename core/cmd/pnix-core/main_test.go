@@ -231,3 +231,57 @@ func TestCmdQuerySourceNeverEnabledAndViHeadersFromXDGConfig(t *testing.T) {
 		t.Errorf("col2 (state) = %q, want enabled", fields[2])
 	}
 }
+
+func TestCmdQueryToPopulatesTokenAndSnapshotFromInstalledFile(t *testing.T) {
+	profilesRoot := t.TempDir()
+	localRoot := t.TempDir()
+	stateRoot := t.TempDir()
+	tmuxDir := filepath.Join(profilesRoot, "cached_profiles", "void", "tmux")
+	if err := os.MkdirAll(tmuxDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmuxDir, "tmux.conf"), []byte("NAME=\"tmux\"\nVERSION=\"1.0_1\"\nDESC=\"Tmux\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	instFile := filepath.Join(t.TempDir(), "inst.tsv")
+	if err := os.WriteFile(instFile, []byte("tmux\tinstalled\tabc1234567\tvalid\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_PROFILES_ROOT", profilesRoot)
+	t.Setenv("PNIX_LOCAL_PROFILES_ROOT", localRoot)
+	t.Setenv("PNIX_STATE_DIR", stateRoot)
+	t.Setenv("PNIX_LANG", "en")
+
+	var buf bytes.Buffer
+	err = cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "available",
+		"--state", "all",
+		"--frontend", "list",
+		"--mode", "plain",
+		"--format", "table",
+		"--width", "120",
+		"--installed-file", instFile,
+	}, &buf)
+	if err != nil {
+		t.Fatalf("cmdQueryTo() error = %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("expected header + row, got:\n%s", buf.String())
+	}
+	fields := strings.Fields(lines[1])
+	// Columns for plain all: name source state token snapshot desc
+	if len(fields) < 5 {
+		t.Fatalf("unexpected row: %q", lines[1])
+	}
+	if fields[2] != "installed" || fields[3] != "abc1234567" || fields[4] != "valid" {
+		t.Errorf("got state=%q token=%q snapshot=%q; want installed abc1234567 valid", fields[2], fields[3], fields[4])
+	}
+}

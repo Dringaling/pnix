@@ -446,18 +446,31 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 		for _, pe := range profiles {
 			if pe.Name == name || pe.Profile.Name == name {
 				hooksPath := strings.TrimSuffix(pe.Conf, ".conf") + "-hooks.sh"
+				snapTok, snapStat := lookupSnapshotInfo(resolveStateDir(), distro, pe.Name)
+				effToken := token
+				if effToken == "" && snapTok != "" {
+					effToken = snapTok
+				}
+				effSnap := ""
+				if snapStat == "valid" || snapStat == "corrupt" {
+					effSnap = snapStat
+				}
 				e = entry.Entry{
 					ID:        id,
 					Scope:     "profile",
 					Name:      pe.Name,
 					Sources:   slices.Clone(pe.Sources),
-					Token:     token,
+					Token:     effToken,
+					Snapshot:  effSnap,
 					Desc:      pe.Profile.Desc,
 					LongDesc:  pe.Profile.LongDesc,
 					Tags:      strings.Fields(pe.Profile.Tags),
 					Version:   pe.Profile.Version,
 					ConfPath:  pe.Conf,
 					HooksPath: hooksPath,
+				}
+				if snapStat == "valid" || snapTok != "" {
+					e.States = append(e.States, "installed")
 				}
 				if pe.IsEnabled {
 					e.States = append(e.States, "enabled")
@@ -598,6 +611,84 @@ func cmdRecommend(args []string) error {
 	return nil
 }
 
+type installedInfo struct {
+	State    string
+	Token    string
+	Snapshot string
+}
+
+func resolveStateDir() string {
+	if v := os.Getenv("PNIX_STATE_DIR"); v != "" {
+		return v
+	}
+	xdg := os.Getenv("XDG_STATE_HOME")
+	if xdg == "" {
+		home, _ := os.UserHomeDir()
+		xdg = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(xdg, "pnix")
+}
+
+func lookupSnapshotInfo(stateDir, distro, name string) (token, snapshot string) {
+	if stateDir == "" || distro == "" || name == "" {
+		return "", ""
+	}
+	metaPath := filepath.Join(stateDir, distro, "installed", name, "meta")
+	data, err := os.ReadFile(metaPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", "missing"
+		}
+		return "", "corrupt"
+	}
+	var tok, hash string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "TOKEN=") {
+			tok = strings.TrimSpace(strings.TrimPrefix(line, "TOKEN="))
+		} else if strings.HasPrefix(line, "SNAPSHOT_HASH=") {
+			hash = strings.TrimSpace(strings.TrimPrefix(line, "SNAPSHOT_HASH="))
+		}
+	}
+	if hash == "" {
+		return tok, "corrupt"
+	}
+	return tok, "valid"
+}
+
+func readInstalledLines(r io.Reader) (map[string]installedInfo, error) {
+	out := make(map[string]installedInfo)
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		raw := strings.TrimRight(sc.Text(), "\r\n")
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		parts := strings.Split(raw, "\t")
+		name := strings.TrimSpace(parts[0])
+		if name == "" {
+			continue
+		}
+		info := installedInfo{State: "installed"}
+		if len(parts) >= 2 && strings.TrimSpace(parts[1]) != "" && strings.TrimSpace(parts[1]) != "-" {
+			info.State = strings.TrimSpace(parts[1])
+		}
+		if len(parts) >= 3 && strings.TrimSpace(parts[2]) != "" && strings.TrimSpace(parts[2]) != "-" {
+			info.Token = strings.TrimSpace(parts[2])
+		}
+		if len(parts) >= 4 && strings.TrimSpace(parts[3]) != "" && strings.TrimSpace(parts[3]) != "-" {
+			info.Snapshot = strings.TrimSpace(parts[3])
+		}
+		if _, exists := out[name]; !exists {
+			out[name] = info
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("read installed lines: %w", err)
+	}
+	return out, nil
+}
+
 func readNameLines(r io.Reader) (map[string]bool, []string, error) {
 	seen := make(map[string]bool)
 	var order []string
@@ -639,7 +730,7 @@ func validateQueryFlags(distro, scope, source, state string, hasBackendData bool
 		return fmt.Errorf("invalid --state %q (expected legacy-token|old-token|installed|enabled|all)", state)
 	}
 	if (state == "installed" || state == "old-token" || state == "legacy-token") && !hasBackendData {
-		return fmt.Errorf("--state %s requires --installed-stdin or --candidates-file", state)
+		return fmt.Errorf("--state %s requires --installed-stdin, --installed-file, or --candidates-file", state)
 	}
 	return nil
 }
@@ -661,14 +752,15 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	outFormat := fs.String("format", "table", "table|fzf|tsv")
 	query := fs.String("query", "", "search query")
 	repoFilter := fs.String("repo", "", "community repo_id filter")
-	installedStdin := fs.Bool("installed-stdin", false, "read installed names from stdin")
+	installedStdin := fs.Bool("installed-stdin", false, "read installed profile info from stdin")
+	installedFile := fs.String("installed-file", "", "read installed profile info from file")
 	candidatesStdin := fs.Bool("candidates-stdin", false, "restrict candidates to names from stdin")
 	candidatesFile := fs.String("candidates-file", "", "restrict candidates to names from file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	hasBackendData := *installedStdin || *candidatesStdin || *candidatesFile != ""
+	hasBackendData := *installedStdin || *installedFile != "" || *candidatesStdin || *candidatesFile != ""
 	if err := validateQueryFlags(*distro, *scope, *sourceFilter, *stateFilter, hasBackendData); err != nil {
 		return err
 	}
@@ -707,9 +799,19 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		entries = enabledOnly
 	}
 
-	var installedSet map[string]bool
-	if *installedStdin {
-		installedSet, _, err = readNameLines(os.Stdin)
+	var installedMap map[string]installedInfo
+	if *installedFile != "" {
+		f, openErr := os.Open(*installedFile)
+		if openErr != nil {
+			return fmt.Errorf("open installed file %s: %w", *installedFile, openErr)
+		}
+		installedMap, err = readInstalledLines(f)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+	} else if *installedStdin {
+		installedMap, err = readInstalledLines(os.Stdin)
 		if err != nil {
 			return err
 		}
@@ -755,11 +857,13 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		entries = restricted
 	}
 
-	if *stateFilter == "installed" && installedSet != nil {
+	if (*stateFilter == "installed" || *stateFilter == "old-token" || *stateFilter == "legacy-token") && installedMap != nil {
 		var filtered []profile.Entry
 		for _, e := range entries {
-			if installedSet[e.Name] {
-				filtered = append(filtered, e)
+			if info, ok := installedMap[e.Name]; ok {
+				if *stateFilter == "installed" || info.State == *stateFilter {
+					filtered = append(filtered, e)
+				}
 			}
 		}
 		entries = filtered
@@ -852,16 +956,35 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		return err
 	}
 
-	tokenVal := os.Getenv("PNIX_TOKEN")
-	if tokenVal == "" {
-		tokenVal = "-"
-	}
+	envToken := os.Getenv("PNIX_TOKEN")
+	stateDir := resolveStateDir()
 
 	rows := make([]format.TableRow, 0, len(results))
 	for _, r := range results {
 		var states []string
-		if installedSet != nil && installedSet[r.Name] {
-			states = append(states, "installed")
+		rowToken := "-"
+		rowSnap := "-"
+		if installedMap != nil {
+			if info, ok := installedMap[r.Name]; ok {
+				if info.State != "" {
+					states = append(states, info.State)
+				} else {
+					states = append(states, "installed")
+				}
+				snapTok, snapStat := lookupSnapshotInfo(stateDir, *distro, r.Name)
+				if info.Token != "" {
+					rowToken = info.Token
+				} else if snapTok != "" {
+					rowToken = snapTok
+				} else if envToken != "" {
+					rowToken = envToken
+				}
+				if info.Snapshot != "" {
+					rowSnap = info.Snapshot
+				} else if snapStat != "" {
+					rowSnap = snapStat
+				}
+			}
 		}
 		if r.Source == "profile" && r.IsEnabled {
 			states = append(states, "enabled")
@@ -875,16 +998,17 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			sources = slices.Clone(r.Sources)
 		}
 		e := entry.Entry{
-			Scope:   entryScope,
-			Name:    r.Name,
-			Sources: sources,
-			States:  states,
-			Token:   tokenVal,
-			Desc:    r.Desc,
-			Tags:    strings.Fields(r.Tags),
-			Version: r.Version,
-			RepoID:  r.RepoID,
-			RepoURL: r.RepoURL,
+			Scope:    entryScope,
+			Name:     r.Name,
+			Sources:  sources,
+			States:   states,
+			Token:    rowToken,
+			Snapshot: rowSnap,
+			Desc:     r.Desc,
+			Tags:     strings.Fields(r.Tags),
+			Version:  r.Version,
+			RepoID:   r.RepoID,
+			RepoURL:  r.RepoURL,
 		}
 		e.ApplyPriorities(coreCfg)
 		if e.Version == "" {
