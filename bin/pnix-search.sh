@@ -277,14 +277,33 @@ if [ "$NAMES" -eq 1 ]; then
 fi
 
 if [ "$PLAIN" -eq 1 ] || { [ "$SELECT_TSV" -eq 0 ] && ! pnix_ui_enabled; }; then
-  printf '%s\n' "$MERGED" | pnix_search_display_plain
+  if [ "$WANT_REPO" -eq 0 ] && [ -z "$LIMIT" ]; then
+    CORE_BIN="$(pnix_core_bin)"
+    CORE_ARGS=(
+      query
+      --distro "$PNIX_DISTRO"
+      --scope "$SCOPE_FILTER"
+      --frontend pnix-search
+      --mode plain
+      --format table
+      --width "${COLUMNS:-120}"
+    )
+    [ -n "$QUERY" ] && CORE_ARGS+=(--query "$QUERY")
+    "$CORE_BIN" "${CORE_ARGS[@]}"
+  else
+    printf '%s\n' "$MERGED" | pnix_search_display_plain
+  fi
   exit 0
 fi
 
 SHOW_BANNER=1
-[ "$SELECT_TSV" -eq 1 ] && SHOW_BANNER=0
+SEARCH_FE="pnix-search"
+if [ "$SELECT_TSV" -eq 1 ]; then
+  SHOW_BANNER=0
+  SEARCH_FE="pnix-flow"
+fi
 SELECTED_TSV=""
-pnix_search_pick_interactive SELECTED_TSV "pnix-search" "$QUERY" "$MERGED" "$SHOW_BANNER" || exit 0
+pnix_search_pick_interactive SELECTED_TSV "$SEARCH_FE" "$QUERY" "$MERGED" "$SHOW_BANNER" "$SCOPE_FILTER" "$WANT_REPO" || exit 0
 if [ "$SELECT_TSV" -eq 1 ]; then
   printf '%s\n' "$SELECTED_TSV"
   exit 0

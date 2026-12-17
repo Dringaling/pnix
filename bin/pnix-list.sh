@@ -212,11 +212,26 @@ if [ "$INSTALLED" -eq 1 ] && [ ! -x "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX
 fi
 
 ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-rows.XXXXXX")"
-TTY_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-tty.XXXXXX")"
-trap 'rm -f "$ROWS_FILE" "$TTY_FILE"' EXIT
+CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-cand.XXXXXX")"
+INST_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-inst.XXXXXX")"
+trap 'rm -f "$ROWS_FILE" "$CAND_FILE" "$INST_FILE"' EXIT
 PNIX_LIST_FOREIGN_COUNT=0
 pnix_list_unified_rows "$PNIX_DISTRO" "$SOURCE_FILTER" "$ALL" "$QUERY" "$LIST_MODE" > "$ROWS_FILE"
 ROW_COUNT="$(wc -l < "$ROWS_FILE" | tr -d ' ')"
+
+CORE_BIN="$(pnix_core_bin)"
+CORE_SOURCE="$SOURCE_FILTER"
+CORE_STATE="all"
+if [ "$CORE_SOURCE" = "enabled" ]; then
+  CORE_SOURCE="available"
+  CORE_STATE="enabled"
+fi
+awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" { print $4 }' "$ROWS_FILE" \
+  | awk 'NF && !seen[$0]++' > "$INST_FILE"
+if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
+  cut -f4 "$ROWS_FILE" | awk 'NF && !seen[$0]++' > "$CAND_FILE"
+  CORE_SOURCE="all"
+fi
 
 # ------------------------------------------------------------------------------
 # 6. NON-INTERACTIVE OUTPUT (plain table, --names, --pkg-names, pipes)
@@ -236,8 +251,26 @@ if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
     fi
   elif [ "$NAMES" -eq 1 ]; then
     cut -f4 "$ROWS_FILE"
+  elif [ "$LONG" -eq 1 ]; then
+    pnix_list_format_table plain 1 < "$ROWS_FILE"
   else
-    pnix_list_format_table plain "$LONG" < "$ROWS_FILE"
+    CORE_ARGS=(
+      query
+      --distro "$PNIX_DISTRO"
+      --scope profile
+      --source "$CORE_SOURCE"
+      --state "$CORE_STATE"
+      --frontend pnix-list
+      --mode plain
+      --format table
+      --width "${COLUMNS:-120}"
+      --installed-stdin
+    )
+    if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
+      CORE_ARGS+=(--candidates-file "$CAND_FILE")
+    fi
+    [ -n "$QUERY" ] && CORE_ARGS+=(--query "$QUERY")
+    "$CORE_BIN" "${CORE_ARGS[@]}" < "$INST_FILE"
   fi
   if [ "$LIST_MODE" = "installed" ] && [ "$NAMES" -eq 0 ] && [ "$PKG_NAMES" -eq 0 ] \
     && [ "${PNIX_LIST_FOREIGN_COUNT:-0}" -gt 0 ]; then
@@ -270,18 +303,33 @@ if [ "$ROW_COUNT" -eq 0 ]; then
   exit 0
 fi
 
-pnix_list_format_table tty 0 < "$ROWS_FILE" > "$TTY_FILE"
-LIST_HEADER="$(sed -n '1p' "$TTY_FILE")"
-PNIX_LIST_ROWS_FILE="$ROWS_FILE"
-export PNIX_LIST_ROWS_FILE
+CORE_FZF_ARGS=(
+  query
+  --distro "$PNIX_DISTRO"
+  --scope profile
+  --source "$CORE_SOURCE"
+  --state "$CORE_STATE"
+  --frontend pnix-list
+  --mode fzf_list
+  --format fzf
+  --width "$(pnix_ui_fzf_list_width 1)"
+)
+if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
+  CORE_FZF_ARGS+=(--candidates-file "$CAND_FILE")
+fi
+printf -v LIST_RELOAD_CMD '%q ' "$CORE_BIN" "${CORE_FZF_ARGS[@]}"
+LIST_RELOAD_CMD="${LIST_RELOAD_CMD}--query {q}"
+LIST_PREVIEW_CMD="\"${CORE_BIN}\" preview --distro \"${PNIX_DISTRO}\" --id {1}"
 
+LIST_INITIAL="$("$CORE_BIN" "${CORE_FZF_ARGS[@]}" --installed-stdin --query "$QUERY" < "$INST_FILE" 2> /dev/null || true)"
 SELECTED=""
 if ! SELECTED="$(
-  tail -n +2 "$TTY_FILE" | pnix_ui_pick --multi \
+  printf '%s\n' "$LIST_INITIAL" | pnix_ui_pick --multi \
     --delimiter $'\t' --with-nth '2..' \
+    --header-lines 1 \
     --instruction "$(pnix_msg msg.list_pick_instruction)" \
-    --header "$LIST_HEADER" \
-    --preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --preview-row {1}"
+    --reload-cmd "$LIST_RELOAD_CMD" \
+    --preview "$LIST_PREVIEW_CMD"
 )"; then
   exit 0
 fi
@@ -303,8 +351,10 @@ ALL_CONF_INSTALLED=1
 declare -A SEEN_NAME=() SEEN_OTOK=() SEEN_MIGRATE=() SEEN_RECOVER_OLD=() ENABLED_MAP=() INSTALLED_MAP=() LOCAL_MAP=()
 # shellcheck disable=SC2034
 while IFS=$'\t' read -r sel _; do
-  case "$sel" in '' | *[!0-9]*) continue ;; esac
-  row="$(sed -n "${sel}p" "$ROWS_FILE")"
+  [ -n "$sel" ] || continue
+  sel_name="${sel#profile:}"
+  sel_name="${sel_name%%:*}"
+  row="$(awk -F'\t' -v n="$sel_name" '$4 == n { print; exit }' "$ROWS_FILE")"
   [ -n "$row" ] || continue
   IFS=$'\t' read -r src status _reg name tok _ _ _ conf pkg _ _ <<< "$row"
   case "$status" in

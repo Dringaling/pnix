@@ -78,7 +78,7 @@ teardown() {
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo "Bottles"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Bottles"* ]]
-	[[ "$output" == *"osowoso"* ]]
+	[[ "$output" == *"community"* ]]
 
 	run "$PNIX_ROOT/libexec/pnix-core" search "browser" --distro void --scope community --repo librewolf --format tsv
 	[ "$status" -eq 0 ]

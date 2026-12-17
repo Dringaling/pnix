@@ -247,6 +247,9 @@ pnix_test_setup() {
   if [ -d "$REAL_ROOT/lang" ]; then
     cp -a "$REAL_ROOT/lang" "$PNIX_ROOT/"
   fi
+  for _cfg in views.tsv .pnix.config; do
+    [ -f "$REAL_ROOT/$_cfg" ] && cp -a "$REAL_ROOT/$_cfg" "$PNIX_ROOT/"
+  done
   if [ -d "$PROFILES_ROOT/templates" ]; then
     cp -a "$PROFILES_ROOT/templates" "$PNIX_ROOT/"
   fi

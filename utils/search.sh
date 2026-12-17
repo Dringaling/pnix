@@ -340,13 +340,49 @@ pnix_search_session_cleanup() {
   rm -f "${PNIX_SEARCH_CACHE:-}" "${PNIX_SEARCH_ROWS_FILE:-}" "${PNIX_SEARCH_INDEX_FILE:-}" "${PNIX_SEARCH_DEPS_CACHE:-}"
 }
 
+# Map pnix-core query payload IDs (<scope>:<name>[:<repo_id>]) back to standard
+# 6-column search TSV rows, falling back to synthesized rows for live-reload hits.
+_pnix_search_map_payloads() {
+  local file="${1:-}" line payload p_scope rest p_name p_repo row mapped_src
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    payload="${line%%$'\t'*}"
+    [ -n "$payload" ] || continue
+    p_scope="${payload%%:*}"
+    rest="${payload#*:}"
+    p_name="${rest%%:*}"
+    p_repo=""
+    if [ "$rest" != "$p_name" ]; then
+      p_repo="${rest#*:}"
+    fi
+    [ -n "$p_name" ] || continue
+    case "$p_scope" in
+      profile) mapped_src="profile" ;;
+      community) mapped_src="community" ;;
+      *) mapped_src="catalog" ;;
+    esac
+    row=""
+    if [ -n "$file" ] && [ -f "$file" ]; then
+      row="$(awk -F'\t' -v s="$mapped_src" -v n="$p_name" '
+        $2 == n && ($1 == s || (s == "catalog" && ($1 == "catalog" || $1 == "catalog+repo"))) { print; exit }
+      ' "$file")"
+    fi
+    if [ -n "$row" ]; then
+      printf '%s\n' "$row"
+    else
+      printf '%s\t%s\t-\t-\t-\t%s\n' "$mapped_src" "$p_name" "$p_repo"
+    fi
+  done
+}
+
 # Launch the interactive search/select picker over merged TSV rows and store
 # the selected raw TSV rows in the named output variable (so the banner prints
 # directly to stdout without subshell capture).
-# Usage: pnix_search_pick_interactive <out_var> <title> <query> <merged_tsv> [show_banner=1]
+# Usage: pnix_search_pick_interactive <out_var> <title> <query> <merged_tsv> [show_banner=1] [scope=all] [want_repo=0]
 # Returns 0 on selection, 2 on cancel/empty selection.
 pnix_search_pick_interactive() {
   local out_var="${1:-}" title="${2:-pnix-search}" query="${3:-*}" merged="${4:-}" show_banner="${5:-1}"
+  local scope_filter="${6:-all}" want_repo="${7:-0}"
   local count sources picker display selected selected_tsv
   [ -n "$out_var" ] && [ -n "$merged" ] || return 2
   printf -v "$out_var" '%s' ""
@@ -357,13 +393,53 @@ pnix_search_pick_interactive() {
     pnix_ui_banner "$title" \
       "$(pnix_msg msg.ui_banner_subtitle "$query" "$count" "$sources")"
   fi
+  picker="$(pnix_search_choose_picker)" || return 2
+  if [ "$picker" = "fzf" ] && [ "$want_repo" -eq 0 ]; then
+    local core_bin width initial reload_cmd preview_cmd q_arg=""
+    local -a core_args=() fzf_pick_args=()
+    if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+      # shellcheck source=bootstrap.sh
+      . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
+    fi
+    core_bin="$(pnix_core_bin)" || return 2
+    width="$(pnix_ui_fzf_list_width 1)"
+    core_args=(
+      query
+      --distro "${PNIX_DISTRO:-void}"
+      --scope "$scope_filter"
+      --frontend "$title"
+      --mode fzf_list
+      --format fzf
+      --width "$width"
+    )
+    [ -n "$query" ] && [ "$query" != "*" ] && q_arg="$query"
+    initial="$("$core_bin" "${core_args[@]}" --query "$q_arg" 2> /dev/null || true)"
+    printf -v reload_cmd '%q ' "$core_bin" "${core_args[@]}"
+    reload_cmd="${reload_cmd}--query {q}"
+    preview_cmd="\"${core_bin}\" preview --distro \"${PNIX_DISTRO:-void}\" --id {1}"
+    fzf_pick_args=(
+      --multi
+      --tool fzf
+      --delimiter $'\t'
+      --with-nth '2..'
+      --header-lines 1
+      --instruction "$(pnix_msg msg.ui_pick_multi_title)"
+      --reload-cmd "$reload_cmd"
+      --preview "$preview_cmd"
+    )
+    [ -n "$q_arg" ] && fzf_pick_args+=(--query "$q_arg")
+    selected="$(printf '%s\n' "$initial" | pnix_ui_pick "${fzf_pick_args[@]}")" || return 2
+    selected_tsv="$(printf '%s\n' "$selected" | _pnix_search_map_payloads "$PNIX_SEARCH_ROWS_FILE")"
+    [ -n "$selected_tsv" ] || return 2
+    printf -v "$out_var" '%s' "$selected_tsv"
+    return 0
+  fi
   local -a pick_args=(
     --multi
     --instruction "$(pnix_msg msg.ui_pick_multi_title)"
     --header "$(pnix_msg msg.search_header)"
     --preview "\"${PNIX_ROOT}/bin/pnix-search.sh\" --preview-pick {}"
   )
-  picker="$(pnix_search_choose_picker)" || return 2
   if [ "$picker" = "plain" ]; then
     pick_args+=(--plain)
   else

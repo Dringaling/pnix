@@ -231,13 +231,15 @@ pnix_pick_profiles() {
   )
   if [ -n "$columns" ]; then
     core_args+=(--columns "$columns")
-  elif [ -n "$frontend" ]; then
-    core_args+=(--frontend "$frontend")
   else
-    case "$q_state" in
-      enabled | installed) core_args+=(--columns "source,name,version,desc") ;;
-      *) core_args+=(--columns "source,name,desc") ;;
-    esac
+    if [ -z "$frontend" ]; then
+      if [ "$output" = "remove-rows" ]; then
+        frontend="pnix-remove"
+      else
+        frontend="pnix-list"
+      fi
+    fi
+    core_args+=(--frontend "$frontend" --mode fzf_list)
   fi
   [ -n "$eff_cand" ] && core_args+=(--candidates-file "$eff_cand")
 
@@ -272,7 +274,7 @@ pnix_pick_profiles() {
   printf -v reload_cmd '%q ' "$core_bin" "${core_args[@]}"
   reload_cmd="${reload_cmd}--query {q}"
 
-  preview_cmd="p={1}; p=\${p#profile:}; p=\${p#catalog:}; p=\${p#community:}; p=\${p%%:*}; \"${PNIX_ROOT}/bin/pnix-list.sh\" --details \"\$p\" 2> /dev/null || printf '%s\n' \"\$p\""
+  preview_cmd="\"${core_bin}\" preview --distro \"${PNIX_DISTRO:-void}\" --id {1}"
 
   [ "$mode" = "multi" ] && pick_args+=(--multi)
   [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")

@@ -324,16 +324,21 @@ func resolveConfigDir() string {
 
 func resolvePnixRoot() string {
 	if v := os.Getenv("PNIX_ROOT"); v != "" {
-		return v
+		if _, statErr := os.Stat(filepath.Join(v, "views.tsv")); statErr == nil {
+			return v
+		}
 	}
 	if exe, err := os.Executable(); err == nil {
+		if realExe, symErr := filepath.EvalSymlinks(exe); symErr == nil {
+			exe = realExe
+		}
 		// Binary lives in <pnix-cores>/libexec/pnix-core.
 		cand := filepath.Dir(filepath.Dir(exe))
 		if _, statErr := os.Stat(filepath.Join(cand, "views.tsv")); statErr == nil {
 			return cand
 		}
 	}
-	return ""
+	return os.Getenv("PNIX_ROOT")
 }
 
 func loadCoreConfig(pnixRoot string) (config.Config, error) {
