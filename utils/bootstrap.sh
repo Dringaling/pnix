@@ -17,6 +17,12 @@ pnix_bootstrap_frontend() {
   . "${PNIX_ROOT}/utils/update.sh"
   pnix_detect_env
   pnix_trap_errors
+  if [ -z "${PNIX_CONFIG_FILE:-}" ] && declare -F pnix_config_file > /dev/null 2>&1; then
+    local _cfg_file=""
+    if _cfg_file="$(pnix_config_file 2> /dev/null)" && [ -n "$_cfg_file" ]; then
+      export PNIX_CONFIG_FILE="$_cfg_file"
+    fi
+  fi
 }
 
 # Locate the pnix-core Go read-only binary.
