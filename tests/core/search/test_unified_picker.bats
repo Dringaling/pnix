@@ -185,3 +185,79 @@ EOF
   '
 	[ "$status" -eq 1 ]
 }
+
+@test "pnix_installed_state_file writes 4-column TSV, counts foreign C/D, and never calls pnix-core or reads state dir" {
+	local out_default="$BATS_TEST_TMPDIR/inst-default.tsv"
+	local out_all="$BATS_TEST_TMPDIR/inst-all.tsv"
+	local sentinel_state="$BATS_TEST_TMPDIR/unreadable-state"
+	mkdir -p "$sentinel_state"
+
+	run bash -c '
+    . "$PNIX_ROOT/utils/bootstrap.sh"
+    pnix_bootstrap_frontend
+    . "$PNIX_ROOT/utils/list.sh"
+
+    pnix_token() { printf "a1b2c3d4e5\n"; }
+    pnix_current_uid() { printf "1000\n"; }
+    pnix_core_bin() { echo "ERROR: pnix-core must not be called" >&2; return 99; }
+    pnix_list_installed_tsv() {
+      printf "pnix-a1b2c3d4e5-appA\tappA\ta1b2c3d4e5\t1000\talice\tinstalled\n"
+      printf "pnix-a1b2c3d4e5-appF\tappF\ta1b2c3d4e5\t-\t-\tinstalled\n"
+      printf "pnix-9988776655-appB\tappB\t9988776655\t1000\talice\tinstalled\n"
+      printf "pnix-1122334455-appE\tappE\t1122334455\t-\t-\tinstalled\n"
+      printf "pnix-deadbeef01-appC\tappC\tdeadbeef01\t1001\tbob\tinstalled\n"
+      printf "pnix-a1b2c3d4e5-appD\tappD\ta1b2c3d4e5\t1001\tbob\tinstalled\n"
+    }
+
+    PNIX_STATE_DIR="'"$sentinel_state"'"
+    pnix_installed_state_file "'"$out_default"'"
+    printf "FOREIGN_DEFAULT=%s\n" "$PNIX_LIST_FOREIGN_COUNT"
+    pnix_installed_state_file "'"$out_all"'" --all-tokens
+    printf "FOREIGN_ALL=%s\n" "$PNIX_LIST_FOREIGN_COUNT"
+  '
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"FOREIGN_DEFAULT=2"* ]]
+	[[ "$output" == *"FOREIGN_ALL=2"* ]]
+
+	[ "$(head -n 1 "$out_default")" = $'name\tstate\ttoken\towner_uid' ]
+	grep -Fxq $'appA\tinstalled\ta1b2c3d4e5\t1000' "$out_default"
+	grep -Fxq $'appF\tinstalled\ta1b2c3d4e5\t-' "$out_default"
+	grep -Fxq $'appB\told-token\t9988776655\t1000' "$out_default"
+	grep -Fxq $'appE\tlegacy-token\t1122334455\t-' "$out_default"
+	! grep -q "other-user:" "$out_default"
+
+	grep -Fxq $'appC\tother-user:bob(1001)\tdeadbeef01\t1001' "$out_all"
+	grep -Fxq $'appD\tother-user:bob(1001)\ta1b2c3d4e5\t1001' "$out_all"
+}
+
+@test "profile-picker passes --installed-file to both reload and preview, supports --output payload, and rejects legacy --source enabled" {
+	local args_log="$BATS_TEST_TMPDIR/fzf-sync-args.log"
+	export PNIX_FZF_BIN
+	PNIX_FZF_BIN="$(_make_mock_fzf "$args_log")"
+	export PNIX_UI=fzf
+
+	run bash -c '
+    . "$PNIX_ROOT/utils/bootstrap.sh"
+    pnix_bootstrap_frontend
+    . "$PNIX_ROOT/utils/profile-picker.sh"
+    pnix_pick_profiles --source available --state all --output payload --single --prompt "Pick"
+  '
+	[ "$status" -eq 0 ]
+	[[ "$output" == profile:* ]]
+
+	# Both reload (query) and preview must receive --installed-file.
+	local reload_line preview_line
+	reload_line="$(grep -- "change:reload" "$args_log")"
+	preview_line="$(grep -A1 -Fx -- "--preview" "$args_log" | tail -n1)"
+	[[ "$reload_line" == *"--installed-file"* ]]
+	[[ "$preview_line" == *"--installed-file"* ]]
+
+	# Legacy --source enabled must no longer be silently translated.
+	run bash -c '
+    . "$PNIX_ROOT/utils/bootstrap.sh"
+    pnix_bootstrap_frontend
+    . "$PNIX_ROOT/utils/profile-picker.sh"
+    pnix_pick_profiles --source enabled --single
+  '
+	[ "$status" -ne 0 ]
+}

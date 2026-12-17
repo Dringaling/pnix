@@ -55,7 +55,7 @@ EOF
 	local fzf_stub="$BATS_TEST_TMPDIR/fzf_stub"
 	cat >"$fzf_stub" <<'EOF'
 #!/usr/bin/env bash
-cat | head -n 1
+sed -n '2p'
 EOF
 	chmod +x "$fzf_stub"
 	unset PNIX_NO_PROMPT
@@ -200,9 +200,9 @@ EOF
 	export MOCK_INSTALLED="pnix-1111111111-toklist"
 	export MOCK_MANUAL_PKGS="pnix-1111111111-toklist-1.0_1"
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --plain
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +old-token +no-snap +toklist +1111111111 '
+	printf '%s\n' "$output" | grep -Eq '^toklist[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111[[:space:]]+missing'
 }
 
 @test "Force-reinstall case 1: no existing token generates token, symlinks local/profiles, creates snapshot" {

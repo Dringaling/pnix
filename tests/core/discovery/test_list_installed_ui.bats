@@ -36,7 +36,11 @@ make_fzf_stub() {
 #!/usr/bin/env bash
 printf '%s\n' "\$*" > "${BATS_TEST_TMPDIR}/fzf-args"
 cat > "${BATS_TEST_TMPDIR}/fzf-input"
-sed -n "${pick_line}p" "${BATS_TEST_TMPDIR}/fzf-input"
+skip=0
+for arg in "\$@"; do
+  [ "\$arg" = "--header-lines" ] && skip=1
+done
+sed -n "\$((${pick_line} + skip))p" "${BATS_TEST_TMPDIR}/fzf-input"
 EOF
 	chmod +x "$STUB/fzf"
 	export PNIX_FZF_BIN="$STUB/fzf"
@@ -80,18 +84,13 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --plain
 	[ "$status" -eq 0 ]
 
-	# TOKEN and VERSION columns start at the same offset on header and rows.
-	local hdr_tok long_tok short_tok hdr_ver long_ver short_ver
+	# TOKEN column starts at the same offset on header and rows.
+	local hdr_tok long_tok short_tok
 	hdr_tok="$(printf '%s\n' "$output" | awk 'NR==1 { print index($0, "TOKEN") }')"
 	long_tok="$(printf '%s\n' "$output" | awk '/copy-image-to-clipboard/ { print index($0, "ed707f7481") }')"
-	short_tok="$(printf '%s\n' "$output" | awk '/ tmux / { print index($0, "ed707f7481") }')"
+	short_tok="$(printf '%s\n' "$output" | awk '/^tmux / { print index($0, "ed707f7481") }')"
 	[ "$hdr_tok" -eq "$long_tok" ]
 	[ "$hdr_tok" -eq "$short_tok" ]
-	hdr_ver="$(printf '%s\n' "$output" | awk 'NR==1 { print index($0, "VERSION") }')"
-	long_ver="$(printf '%s\n' "$output" | awk '/copy-image-to-clipboard/ { print index($0, "?") }')"
-	short_ver="$(printf '%s\n' "$output" | awk '/ tmux / { print index($0, "?") }')"
-	[ "$hdr_ver" -eq "$long_ver" ]
-	[ "$hdr_ver" -eq "$short_ver" ]
 }
 
 @test "list-installed-ui: --plain skips fzf even on a TTY" {
@@ -102,7 +101,7 @@ EOF
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 PNIX_UI=auto "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
 	[ ! -e "$BATS_TEST_TMPDIR/fzf-args" ]
-	[[ "$output" == *" tools "* ]]
+	[[ "$output" == *"tools"* ]]
 }
 
 @test "list-installed-ui: non-TTY pipe skips fzf and --pkg-names is script friendly" {
@@ -116,7 +115,7 @@ EOF
 	[ ! -e "$BATS_TEST_TMPDIR/fzf-args" ]
 }
 
-@test "list-installed-ui: --all-tokens on TTY opens fzf with --preview-row and --no-install prints selection" {
+@test "list-installed-ui: --all-tokens on TTY opens fzf with pnix-core preview and --no-install prints selection" {
 	make_fzf_stub 1
 	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-a1b2c3d4e5-chrome.meta" \
 		"pnix-a1b2c3d4e5-chrome" "chrome" "a1b2c3d4e5" "1000" "usera" "2026-01-01T00:00:00Z" "2026-01-02T00:00:00Z" "void"
@@ -126,11 +125,11 @@ EOF
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 PNIX_UI=fzf "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --no-install
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/fzf-args" ]
-	grep -q -- '--preview-row' "$BATS_TEST_TMPDIR/fzf-args"
+	grep -q -- '--id {1}' "$BATS_TEST_TMPDIR/fzf-args"
 	[[ "$output" == *"pnix-a1b2c3d4e5-chrome"* ]]
 }
 
-@test "list-installed-ui: --preview-row renders .meta fields and profile details" {
+@test "list-installed-ui: pnix-core preview renders installed metadata and profile details" {
 	mkdir -p "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/tools"
 	cat >"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/tools/tools.conf" <<'EOF'
 NAME="tools"
@@ -138,30 +137,26 @@ VERSION="1.0_1"
 DESC="Everyday CLI tools"
 DEPS="ripgrep fd"
 EOF
-	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-9f8e7d6c5b-tools.meta" \
-		"pnix-9f8e7d6c5b-tools" "tools" "9f8e7d6c5b" "1001" "userb" "2026-01-01T00:00:00Z" "2026-01-02T00:00:00Z" "void"
-	local rows="$BATS_TEST_TMPDIR/rows.txt"
-	printf 'cached\tinstalled\tno-snap\ttools\t9f8e7d6c5b\t1.0_1\t2\tEveryday CLI tools\t%s\tpnix-9f8e7d6c5b-tools\t1001\tuserb\n' \
-		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/tools/tools.conf" >"$rows"
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\ntools\tinstalled\t9f8e7d6c5b\t1001\n' >"$inst"
 
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "profile:tools:9f8e7d6c5b" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Package      : pnix-9f8e7d6c5b-tools"* ]]
-	[[ "$output" == *"Profile      : tools"* ]]
-	[[ "$output" == *"Token        : 9f8e7d6c5b (current token)"* ]]
-	[[ "$output" == *"Owner        : userb (uid=1001)"* ]]
-	[[ "$output" == *"Token Created: 2026-01-01T00:00:00Z"* ]]
+	[[ "$output" == *"tools"* ]]
+	[[ "$output" == *"9f8e7d6c5b"* ]]
 	[[ "$output" == *"Everyday CLI tools"* ]]
+	[[ "$output" == *"ripgrep"* ]]
 }
 
-@test "list-installed-ui: --preview-row handles missing .meta cleanly" {
-	local rows="$BATS_TEST_TMPDIR/rows.txt"
-	printf 'orphan\tother-user:?\t-\tlegacy\ta1b2c3d4e5\t?\t-\t-\t-\tpnix-a1b2c3d4e5-legacy\t-\t-\n' >"$rows"
+@test "list-installed-ui: pnix-core preview handles other-user read-only entry cleanly" {
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\nlegacy\tother-user:bob(1001)\ta1b2c3d4e5\t1001\n' >"$inst"
 
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "other:legacy:a1b2c3d4e5:1001" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"no .meta file"* ]]
-	[[ "$output" == *"other token"* ]]
+	[[ "$output" == *"legacy"* ]]
+	[[ "$output" == *"other-user:bob(1001)"* ]]
+	[[ "$output" == *"read-only"* ]]
 }
 
 @test "list-installed-ui: TTY action Remove calls pnix-remove for own-token selection" {

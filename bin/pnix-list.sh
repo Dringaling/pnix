@@ -21,6 +21,8 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/search.sh
 . "${PNIX_ROOT}/utils/search.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -44,7 +46,6 @@ NO_INSTALL=0
 ASSUME_YES=0
 ASSUME_NO=0
 ACTION=""
-PREVIEW_ROW=""
 PKG_NAMES=0
 QUERY=""
 
@@ -114,11 +115,6 @@ while [ "$#" -gt 0 ]; do
       ACTION="$2"
       shift 2
       ;;
-    --preview-row | --preview-pick)
-      need_value "$@"
-      PREVIEW_ROW="$2"
-      shift 2
-      ;;
     --pkg-names)
       PKG_NAMES=1
       shift
@@ -145,11 +141,6 @@ done
 
 pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
-if [ -n "$PREVIEW_ROW" ]; then
-  pnix_list_preview_row "${PREVIEW_ROW%% *}"
-  exit $?
-fi
-
 pnix_workspace_ensure --best-effort
 
 case "$SOURCE_FILTER" in
@@ -161,10 +152,7 @@ case "$SOURCE_FILTER" in
 esac
 
 case "$STATE_FILTER" in
-  all) ;;
-  enabled)
-    SOURCE_FILTER="enabled"
-    ;;
+  all | enabled) ;;
   installed)
     INSTALLED=1
     ;;
@@ -193,13 +181,21 @@ if [ "$INSTALLED" -eq 1 ] && [ -n "$DETAILS" ]; then
   exit 1
 fi
 
+CORE_BIN="$(pnix_core_bin)"
+INST_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-inst.XXXXXX")"
+trap 'rm -f "${INST_FILE:-}"' EXIT
+
 if [ -n "$DETAILS" ]; then
-  pnix_list_details "$PNIX_DISTRO" "$DETAILS" "$SOURCE_FILTER" "$ALL"
-  exit $?
+  pnix_installed_state_file "$INST_FILE" || true
+  if ! "$CORE_BIN" preview --distro "$PNIX_DISTRO" --frontend list --id "profile:${DETAILS}" --installed-file "$INST_FILE"; then
+    log_err_t msg.list_profile_not_found "$DETAILS"
+    exit 1
+  fi
+  exit 0
 fi
 
 # ------------------------------------------------------------------------------
-# 5. UNIFIED ROWS (profiles + installed packages, shared by every mode)
+# 5. INSTALLED STATE FILE (backend driver + .meta only; Go computes snapshots)
 # ------------------------------------------------------------------------------
 LIST_MODE="available"
 [ "$INSTALLED" -eq 1 ] && LIST_MODE="installed"
@@ -211,49 +207,51 @@ if [ "$INSTALLED" -eq 1 ] && [ ! -x "${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX
   exit 1
 fi
 
-ROWS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-rows.XXXXXX")"
-CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-cand.XXXXXX")"
-INST_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-list-inst.XXXXXX")"
-trap 'rm -f "$ROWS_FILE" "$CAND_FILE" "$INST_FILE"' EXIT
 PNIX_LIST_FOREIGN_COUNT=0
-pnix_list_unified_rows "$PNIX_DISTRO" "$SOURCE_FILTER" "$ALL" "$QUERY" "$LIST_MODE" > "$ROWS_FILE"
-ROW_COUNT="$(wc -l < "$ROWS_FILE" | tr -d ' ')"
-
-CORE_BIN="$(pnix_core_bin)"
-CORE_SOURCE="$SOURCE_FILTER"
-CORE_STATE="all"
-if [ "$CORE_SOURCE" = "enabled" ]; then
-  CORE_SOURCE="available"
-  CORE_STATE="enabled"
+if [ "$ALL_TOKENS" -eq 1 ]; then
+  pnix_installed_state_file "$INST_FILE" --all-tokens || true
+else
+  pnix_installed_state_file "$INST_FILE" || true
 fi
-awk -F'\t' '$2 == "installed" || $2 == "old-token" || $2 == "legacy-token" || $2 ~ /^other-user:/ { print $4 "\t" $2 "\t" $5 "\t" $3 }' "$ROWS_FILE" \
-  | awk -F'\t' 'NF && !seen[$1]++' > "$INST_FILE"
-if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
-  cut -f4 "$ROWS_FILE" | awk 'NF && !seen[$0]++' > "$CAND_FILE"
+
+CORE_SOURCE="$SOURCE_FILTER"
+[ "$ALL" -eq 1 ] && [ "$CORE_SOURCE" = "available" ] && CORE_SOURCE="all"
+CORE_STATE="$STATE_FILTER"
+CORE_EXTRA_ARGS=()
+if [ "$INSTALLED" -eq 1 ]; then
   CORE_SOURCE="all"
+  if [ "$STATE_FILTER" = "all" ]; then
+    CORE_STATE="installed"
+  fi
+  if [ "$ALL_TOKENS" -eq 1 ] && [ "$CORE_STATE" = "installed" ]; then
+    CORE_EXTRA_ARGS+=(--include-other-users)
+  fi
 fi
 
 # ------------------------------------------------------------------------------
-# 6. NON-INTERACTIVE OUTPUT (plain table, --names, --pkg-names, pipes)
+# 6. NON-INTERACTIVE OUTPUT (plain table, --long, --names, --pkg-names, pipes)
 # ------------------------------------------------------------------------------
 if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
   || [ "$SOURCE_FILTER" = "template" ] || ! pnix_ui_enabled; then
-  if [ "$ROW_COUNT" -eq 0 ] && [ -n "$QUERY" ]; then
-    log_err_t msg.list_no_results "$QUERY"
-    exit 1
-  fi
   if [ "$PKG_NAMES" -eq 1 ]; then
-    if [ "$ALL_TOKENS" -eq 1 ]; then
-      awk -F'\t' '$10 != "-" && !seen[$10]++ { print $10 }' "$ROWS_FILE"
-    else
-      awk -F'\t' -v tok="$CUR_TOKEN" \
-        '$10 != "-" && $5 == tok && $2 !~ /^other-user:/ && !seen[$10]++ { print $10 }' "$ROWS_FILE"
+    PKG_OUT=""
+    while IFS=$'\t' read -r pname pst ptok _; do
+      [ -n "$pname" ] || continue
+      if [ "$ALL_TOKENS" -eq 0 ]; then
+        case "$pst" in other-user:*) continue ;; esac
+        [ -n "$CUR_TOKEN" ] && [ "$ptok" = "$CUR_TOKEN" ] || continue
+      fi
+      [ -n "$ptok" ] && [ "$ptok" != "-" ] || continue
+      pkg="$(pnix_pkg_name "$pname" "$ptok" 2> /dev/null || true)"
+      [ -n "$pkg" ] && PKG_OUT+="${pkg}"$'\n'
+    done < <(tail -n +2 "$INST_FILE")
+    if [ -n "$PKG_OUT" ]; then
+      printf '%s' "$PKG_OUT" | awk 'NF && !seen[$0]++'
+    elif [ -n "$QUERY" ]; then
+      log_err_t msg.list_no_results "$QUERY"
+      exit 1
     fi
   elif [ "$NAMES" -eq 1 ]; then
-    cut -f4 "$ROWS_FILE"
-  elif [ "$LONG" -eq 1 ]; then
-    pnix_list_format_table plain 1 < "$ROWS_FILE"
-  else
     CORE_ARGS=(
       query
       --distro "$PNIX_DISTRO"
@@ -262,15 +260,48 @@ if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
       --state "$CORE_STATE"
       --frontend list
       --mode plain
+      --format fzf
+      --width "${COLUMNS:-120}"
+      --installed-file "$INST_FILE"
+      "${CORE_EXTRA_ARGS[@]}"
+    )
+    [ -n "$QUERY" ] && CORE_ARGS+=(--query "$QUERY")
+    RAW_FZF="$("$CORE_BIN" "${CORE_ARGS[@]}")"
+    ROW_LINES="$(printf '%s\n' "$RAW_FZF" | awk 'NF { c++ } END { print c + 0 }')"
+    if [ "$ROW_LINES" -le 1 ] && [ -n "$QUERY" ]; then
+      log_err_t msg.list_no_results "$QUERY"
+      exit 1
+    fi
+    if [ "$ROW_LINES" -gt 1 ]; then
+      printf '%s\n' "$RAW_FZF" | tail -n +2 | cut -f1 | while IFS= read -r pl; do
+        [ -n "$pl" ] || continue
+        _pnix_pick_payload_name "$pl"
+      done
+    fi
+  else
+    VIEW_MODE="plain"
+    [ "$LONG" -eq 1 ] && VIEW_MODE="plain_long"
+    CORE_ARGS=(
+      query
+      --distro "$PNIX_DISTRO"
+      --scope profile
+      --source "$CORE_SOURCE"
+      --state "$CORE_STATE"
+      --frontend list
+      --mode "$VIEW_MODE"
       --format table
       --width "${COLUMNS:-120}"
       --installed-file "$INST_FILE"
+      "${CORE_EXTRA_ARGS[@]}"
     )
-    if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
-      CORE_ARGS+=(--candidates-file "$CAND_FILE")
-    fi
     [ -n "$QUERY" ] && CORE_ARGS+=(--query "$QUERY")
-    "$CORE_BIN" "${CORE_ARGS[@]}"
+    TABLE_OUT="$("$CORE_BIN" "${CORE_ARGS[@]}")"
+    ROW_LINES="$(printf '%s\n' "$TABLE_OUT" | awk 'NF { c++ } END { print c + 0 }')"
+    if [ "$ROW_LINES" -le 1 ] && [ -n "$QUERY" ]; then
+      log_err_t msg.list_no_results "$QUERY"
+      exit 1
+    fi
+    printf '%s\n' "$TABLE_OUT"
   fi
   if [ "$LIST_MODE" = "installed" ] && [ "$NAMES" -eq 0 ] && [ "$PKG_NAMES" -eq 0 ] \
     && [ "${PNIX_LIST_FOREIGN_COUNT:-0}" -gt 0 ]; then
@@ -285,55 +316,43 @@ fi
 pnix_workspace_warn_flat_dirs
 
 # ------------------------------------------------------------------------------
-# 7. INTERACTIVE PICKER
+# 7. INTERACTIVE PICKER (via unified utils/profile-picker.sh gateway)
 # ------------------------------------------------------------------------------
-# Templates are only listed statically (--source template), never picked.
-awk -F'\t' '$1 != "template"' "$ROWS_FILE" > "${ROWS_FILE}.f" && mv "${ROWS_FILE}.f" "$ROWS_FILE"
-ROW_COUNT="$(wc -l < "$ROWS_FILE" | tr -d ' ')"
-if [ "$ROW_COUNT" -eq 0 ]; then
-  if [ -n "$QUERY" ]; then
-    log_err_t msg.list_no_results "$QUERY"
-    exit 1
-  fi
-  if [ "$INSTALLED" -eq 1 ]; then
-    log_info_t msg.list_installed_empty
-  else
-    log_info_t msg.list_empty
-  fi
-  exit 0
-fi
-
-CORE_FZF_ARGS=(
-  query
-  --distro "$PNIX_DISTRO"
+PICK_ARGS=(
+  --frontend list
   --scope profile
   --source "$CORE_SOURCE"
   --state "$CORE_STATE"
-  --frontend list
-  --mode fzf_list
-  --format fzf
-  --width "$(pnix_ui_fzf_list_width 1)"
   --installed-file "$INST_FILE"
+  --multi
+  --output payload
+  --instruction "$(pnix_msg msg.list_pick_instruction)"
 )
-if [ "$LIST_MODE" = "installed" ] || [ "$LIST_MODE" = "all-tokens" ]; then
-  CORE_FZF_ARGS+=(--candidates-file "$CAND_FILE")
-fi
-printf -v LIST_RELOAD_CMD '%q ' "$CORE_BIN" "${CORE_FZF_ARGS[@]}"
-LIST_RELOAD_CMD="${LIST_RELOAD_CMD}--query {q}"
-LIST_PREVIEW_CMD="\"${CORE_BIN}\" preview --distro \"${PNIX_DISTRO}\" --id {1}"
+[ "$ALL_TOKENS" -eq 1 ] && PICK_ARGS+=(--all-tokens)
+[ -n "$QUERY" ] && PICK_ARGS+=(--query "$QUERY")
 
-LIST_INITIAL="$("$CORE_BIN" "${CORE_FZF_ARGS[@]}" --query "$QUERY" 2> /dev/null || true)"
 SELECTED=""
-if ! SELECTED="$(
-  printf '%s\n' "$LIST_INITIAL" | pnix_ui_pick --multi \
-    --delimiter $'\t' --with-nth '2..' \
-    --header-lines 1 \
-    --instruction "$(pnix_msg msg.list_pick_instruction)" \
-    --reload-cmd "$LIST_RELOAD_CMD" \
-    --preview "$LIST_PREVIEW_CMD"
-)"; then
-  exit 0
+if SELECTED="$(pnix_pick_profiles "${PICK_ARGS[@]}")"; then
+  PICK_RC=0
+else
+  PICK_RC=$?
 fi
+case "$PICK_RC" in
+  0) ;;
+  2) exit 0 ;;
+  *)
+    if [ -n "$QUERY" ]; then
+      log_err_t msg.list_no_results "$QUERY"
+      exit 1
+    fi
+    if [ "$INSTALLED" -eq 1 ]; then
+      log_info_t msg.list_installed_empty
+    else
+      log_info_t msg.list_empty
+    fi
+    exit 0
+    ;;
+esac
 [ -n "$SELECTED" ] || exit 0
 
 CONF_NAMES=()
@@ -350,34 +369,54 @@ UPSTREAM_ONLY_NAMES=()
 PRINT_NAMES=()
 ALL_CONF_INSTALLED=1
 declare -A SEEN_NAME=() SEEN_OTOK=() SEEN_MIGRATE=() SEEN_RECOVER_OLD=() ENABLED_MAP=() INSTALLED_MAP=() LOCAL_MAP=()
-# shellcheck disable=SC2034
-while IFS=$'\t' read -r sel _; do
+PROFILES_ENABLED_DIR="$(pnix_local_profiles_dir)"
+UNUSED_DIR="$(pnix_local_unused_dir)"
+
+while IFS= read -r sel; do
   [ -n "$sel" ] || continue
-  sel_name="${sel#profile:}"
-  sel_name="${sel_name%%:*}"
-  row="$(awk -F'\t' -v n="$sel_name" '$4 == n { print; exit }' "$ROWS_FILE")"
-  [ -n "$row" ] || continue
-  IFS=$'\t' read -r src status _reg name tok _ _ _ conf pkg _ _ <<< "$row"
-  case "$status" in
-    other-user:*)
+  case "$sel" in
+    other:*)
       # Cases C & D: read-only reference rows from another user.
+      IFS=':' read -r _ name tok _ <<< "$sel"
+      pkg="$(pnix_pkg_name "$name" "$tok" 2> /dev/null || printf '%s' "$name")"
       PRINT_NAMES+=("$pkg")
       OTHER_USER_PKGS+=("$pkg")
       continue
       ;;
+  esac
+
+  name=""
+  tok=""
+  if [[ "$sel" == profile:* ]]; then
+    IFS=':' read -r _ name tok _ <<< "$sel"
+  else
+    name="$sel"
+  fi
+  [ -n "$name" ] || continue
+
+  # Look up installed state for (name, tok) in INST_FILE (ignoring other-user:*).
+  status=""
+  if [ -n "$tok" ] && [ "$tok" != "-" ]; then
+    status="$(awk -F'\t' -v n="$name" -v t="$tok" 'NR > 1 && $1 == n && $3 == t && $2 !~ /^other-user:/ { print $2; exit }' "$INST_FILE")"
+  else
+    IFS=$'\t' read -r status tok < <(awk -F'\t' -v n="$name" 'NR > 1 && $1 == n && $2 == "installed" { print $2 "\t" $3; exit }' "$INST_FILE" || true) || true
+  fi
+
+  case "$status" in
     old-token | legacy-token)
       # Cases B & E: same user or legacy without .meta, under an older token.
+      pkg="$(pnix_pkg_name "$name" "$tok" 2> /dev/null || printf '%s' "$name")"
       PRINT_NAMES+=("$pkg")
-      if [ "$tok" != "-" ] && [ -z "${SEEN_OTOK[$tok]:-}" ]; then
+      if [ -n "$tok" ] && [ "$tok" != "-" ] && [ -z "${SEEN_OTOK[$tok]:-}" ]; then
         SEEN_OTOK[$tok]=1
         OLD_TOKENS+=("$tok")
       fi
-      if [ "$tok" != "-" ] && [ -z "${SEEN_RECOVER_OLD["$tok:$name"]:-}" ] \
+      if [ -n "$tok" ] && [ "$tok" != "-" ] && [ -z "${SEEN_RECOVER_OLD["$tok:$name"]:-}" ] \
         && [ "$(pnix_list_snapshot_state "$name" "$tok")" != "valid" ]; then
         SEEN_RECOVER_OLD["$tok:$name"]=1
         RECOVER_OLD_ENTRIES+=("${tok}"$'\t'"${name}")
       fi
-      if [ "$tok" != "-" ] && pnix_resolve_conf "$name" > /dev/null 2>&1; then
+      if [ -n "$tok" ] && [ "$tok" != "-" ] && pnix_resolve_conf "$name" > /dev/null 2>&1; then
         if [ -z "${SEEN_MIGRATE[$pkg]:-}" ]; then
           SEEN_MIGRATE[$pkg]=1
           MIGRATE_ENTRIES+=("${tok}"$'\t'"${name}"$'\t'"${pkg}")
@@ -388,8 +427,11 @@ while IFS=$'\t' read -r sel _; do
       continue
       ;;
   esac
+
   PRINT_NAMES+=("$name")
-  if [ "$src" = "unused" ]; then
+  resolved_conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
+  if [ -z "$resolved_conf" ] && [ -z "$status" ] \
+    && { [ -e "${UNUSED_DIR}/${name}" ] || [ -e "${UNUSED_DIR}/${name}.conf" ]; }; then
     log_warn_t msg.list_pick_unused_hint "$name"
     continue
   fi
@@ -400,25 +442,26 @@ while IFS=$'\t' read -r sel _; do
   case "$status" in installed | unregistered) is_installed=1 ;; esac
   if [ "$is_installed" -eq 1 ]; then
     INSTALLED_MAP[$name]=1
-    [ "$(pnix_list_snapshot_state "$name" "$CUR_TOKEN")" = "valid" ] || RECOVER_NAMES+=("$name")
+    [ "$(pnix_list_snapshot_state "$name" "${tok:-$CUR_TOKEN}")" = "valid" ] || RECOVER_NAMES+=("$name")
   fi
-  case "$src" in
-    enabled | local | cached)
-      CONF_NAMES+=("$name")
-      if [ "$is_installed" -eq 1 ]; then
-        INSTALLED_CONF_NAMES+=("$name")
-      else
-        ALL_CONF_INSTALLED=0
-      fi
-      [ "$src" = "enabled" ] && ENABLED_MAP[$name]=1
-      if pnix_list_local_unit "$name" > /dev/null 2>&1; then
-        LOCAL_MAP[$name]=1
-        LOCAL_ARCHIVE_NAMES+=("$name")
-      else
-        UPSTREAM_ONLY_NAMES+=("$name")
-      fi
-      ;;
-  esac
+  if [ -n "$resolved_conf" ]; then
+    CONF_NAMES+=("$name")
+    if [ "$is_installed" -eq 1 ]; then
+      INSTALLED_CONF_NAMES+=("$name")
+    else
+      ALL_CONF_INSTALLED=0
+    fi
+    if [ -e "${PROFILES_ENABLED_DIR}/${name}" ] || [ -L "${PROFILES_ENABLED_DIR}/${name}" ] \
+      || [ -e "${PROFILES_ENABLED_DIR}/${name}.conf" ] || [ -L "${PROFILES_ENABLED_DIR}/${name}.conf" ]; then
+      ENABLED_MAP[$name]=1
+    fi
+    if pnix_list_local_unit "$name" > /dev/null 2>&1; then
+      LOCAL_MAP[$name]=1
+      LOCAL_ARCHIVE_NAMES+=("$name")
+    else
+      UPSTREAM_ONLY_NAMES+=("$name")
+    fi
+  fi
 done <<< "$SELECTED"
 
 if [ "$NO_INSTALL" -eq 1 ]; then

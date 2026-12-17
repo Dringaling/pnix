@@ -48,6 +48,28 @@ func (s SyncState) String() string {
 	}
 }
 
+// ParseSyncState maps a canonical sync-state label back to SyncState.
+func ParseSyncState(s string) SyncState {
+	switch strings.TrimSpace(s) {
+	case "up-to-date":
+		return SyncStateUpToDate
+	case "local-changed":
+		return SyncStateLocalChanged
+	case "upstream-changed":
+		return SyncStateUpstreamChanged
+	case "both-changed":
+		return SyncStateBothChanged
+	case "removed":
+		return SyncStateRemoved
+	case "unknown":
+		return SyncStateUnknown
+	case "local-only":
+		return SyncStateLocalOnly
+	default:
+		return SyncStateNone
+	}
+}
+
 // Entry is the unified data model shared by all pnix frontends.
 type Entry struct {
 	// Group 1: Identity & Source
@@ -100,7 +122,9 @@ func (e *Entry) ApplyPriorities(cfg config.Config) {
 	if e.State == "" {
 		e.State = "-"
 	}
-	e.IsInstalled = slices.Contains(e.States, "installed")
+	e.IsInstalled = slices.Contains(e.States, "installed") ||
+		slices.Contains(e.States, "old-token") ||
+		slices.Contains(e.States, "legacy-token")
 	e.IsEnabled = slices.Contains(e.States, "enabled")
 	if e.Token == "" {
 		e.Token = "-"

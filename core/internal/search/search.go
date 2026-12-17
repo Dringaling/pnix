@@ -13,19 +13,20 @@ import (
 
 // Result represents one unified search match across profiles, catalog, or community.
 type Result struct {
-	Source    string // profile, catalog, community
-	Name      string
-	Version   string
-	DepsCount int
-	Desc      string
-	Tags      string
-	Installed string   // for profile: primary source (local/cached/template/unused); for pkg: "-" or repo_id
-	Sources   []string // for profile: aggregated directory sources (never includes "enabled")
-	IsEnabled bool     // for profile: true when present in local/profiles/<distro>/
-	Extra     string   // for profile: conf path; for catalog: note+profiles; for community: repo_url
-	RepoID    string
-	RepoURL   string
-	Score     int
+	Source       string // profile, catalog, community
+	Name         string
+	Version      string
+	DepsCount    int
+	Desc         string
+	Tags         string
+	Installed    string   // for profile: primary source (local/cached/template/unused); for pkg: "-" or repo_id
+	Sources      []string // for profile: aggregated directory sources (never includes "enabled")
+	IsEnabled    bool     // for profile: true when present in local/profiles/<distro>/
+	Extra        string   // for profile: conf path; for catalog: note+profiles; for community: repo_url
+	RepoID       string
+	RepoURL      string
+	Score        int
+	ProfileIndex int
 }
 
 // Options configures a unified search query.
@@ -207,7 +208,7 @@ func Run(opts Options) []Result {
 	var results []Result
 
 	if (scope == "all" || scope == "profiles" || scope == "profile") && opts.RepoFilter == "" {
-		for _, e := range opts.Profiles {
+		for idx, e := range opts.Profiles {
 			depsStr := strings.Join(e.Profile.Deps, " ")
 			score, ok := scoreItem(e.Name, e.Profile.Tags, "", e.Profile.Desc, e.Profile.LongDesc, depsStr, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
@@ -218,17 +219,18 @@ func Run(opts Options) []Result {
 				depsCount = e.Profile.DepsCount
 			}
 			results = append(results, Result{
-				Source:    "profile",
-				Name:      e.Name,
-				Version:   e.Profile.Version,
-				DepsCount: depsCount,
-				Desc:      e.Profile.Desc,
-				Tags:      e.Profile.Tags,
-				Installed: e.Source,
-				Sources:   e.Sources,
-				IsEnabled: e.IsEnabled,
-				Extra:     e.Conf,
-				Score:     score,
+				Source:       "profile",
+				Name:         e.Name,
+				Version:      e.Profile.Version,
+				DepsCount:    depsCount,
+				Desc:         e.Profile.Desc,
+				Tags:         e.Profile.Tags,
+				Installed:    e.Source,
+				Sources:      e.Sources,
+				IsEnabled:    e.IsEnabled,
+				Extra:        e.Conf,
+				Score:        score,
+				ProfileIndex: idx,
 			})
 		}
 	}
@@ -244,13 +246,14 @@ func Run(opts Options) []Result {
 				extra = extra + " profiles:" + p.Profiles
 			}
 			results = append(results, Result{
-				Source:    "catalog",
-				Name:      p.Package,
-				Desc:      p.Desc,
-				Tags:      p.Tags,
-				Installed: "-",
-				Extra:     strings.TrimSpace(extra),
-				Score:     score,
+				Source:       "catalog",
+				Name:         p.Package,
+				Desc:         p.Desc,
+				Tags:         p.Tags,
+				Installed:    "-",
+				Extra:        strings.TrimSpace(extra),
+				Score:        score,
+				ProfileIndex: -1,
 			})
 		}
 	}
@@ -269,20 +272,21 @@ func Run(opts Options) []Result {
 				extra = p.RepoID + " " + p.RepoURL
 			}
 			results = append(results, Result{
-				Source:    "community",
-				Name:      p.Package,
-				Desc:      p.Desc,
-				Tags:      p.Tags,
-				Installed: p.RepoID,
-				Extra:     extra,
-				RepoID:    p.RepoID,
-				RepoURL:   p.RepoURL,
-				Score:     score,
+				Source:       "community",
+				Name:         p.Package,
+				Desc:         p.Desc,
+				Tags:         p.Tags,
+				Installed:    p.RepoID,
+				Extra:        extra,
+				RepoID:       p.RepoID,
+				RepoURL:      p.RepoURL,
+				Score:        score,
+				ProfileIndex: -1,
 			})
 		}
 	}
 
-	sort.Slice(results, func(i, j int) bool {
+	sort.SliceStable(results, func(i, j int) bool {
 		// pnix profiles always rank above raw catalog/community packages.
 		pi := results[i].Source == "profile"
 		pj := results[j].Source == "profile"

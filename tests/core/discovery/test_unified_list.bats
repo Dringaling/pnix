@@ -151,10 +151,10 @@ tty_env() {
 	[ "$output" = "tools" ]
 }
 
-@test "unified-list: --long adds a PATH column" {
+@test "unified-list: --long adds a CONF PATH column before DESC without truncation" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain --long
 	[ "$status" -eq 0 ]
-	[[ "${lines[0]}" == *"DESC"*"PATH" ]]
+	[[ "${lines[0]}" == *"CONF PATH"*"DESC"* ]]
 	[[ "$output" == *"/tools/tools.conf"* ]]
 }
 
@@ -189,43 +189,37 @@ tty_env() {
 }
 
 @test "unified-list: preview shows metadata, details with hooks and raw conf" {
-	local rows="$BATS_TEST_TMPDIR/rows.tsv"
-	local conf="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/tools/tools.conf"
-	printf 'cached\tinstalled\tno-snap\ttools\t9f8e7d6c5b\t1.0_1\t2\tEveryday CLI tools\t%s\tpnix-9f8e7d6c5b-tools\t1000\tusera\n' "$conf" >"$rows"
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\ntools\tinstalled\t9f8e7d6c5b\t1000\n' >"$inst"
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "profile:tools:9f8e7d6c5b" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Package      : pnix-9f8e7d6c5b-tools"* ]]
-	[[ "$output" == *"Profile      : tools"* ]]
-	[[ "$output" == *"Source       : cached"* ]]
-	[[ "$output" == *"Status       : installed"* ]]
-	[[ "$output" == *"Token        : 9f8e7d6c5b (current token)"* ]]
-	[[ "$output" == *"Owner        : usera (uid=1000)"* ]]
-	[[ "$output" == *"Snapshot     : missing"* ]]
-	[[ "$output" == *"Dependencies:"* ]]
-	[[ "$output" == *"Hooks:"* ]]
+	[[ "$output" == *"tools"* ]]
+	[[ "$output" == *"local"* || "$output" == *"cached"* ]]
+	[[ "$output" == *"installed"* ]]
+	[[ "$output" == *"9f8e7d6c5b"* ]]
+	[[ "$output" == *"missing"* ]]
+	[[ "$output" == *"ripgrep"* ]]
 	[[ "$output" == *'DEPS="ripgrep fd"'* ]]
 }
 
-@test "unified-list: preview of an uninstalled profile hides owner and snapshot lines" {
-	local rows="$BATS_TEST_TMPDIR/rows.tsv"
-	local conf="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/alpha/alpha.conf"
-	printf 'cached\t-\t-\talpha\t-\t2.0_1\t1\tAlpha profile\t%s\t-\t-\t-\n' "$conf" >"$rows"
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+@test "unified-list: preview of an uninstalled profile hides installed token and shows raw conf" {
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\n' >"$inst"
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "profile:alpha" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Status       : -"* ]]
-	[[ "$output" != *"Owner"* ]]
-	[[ "$output" != *"Snapshot"* ]]
+	[[ "$output" == *"alpha"* ]]
+	[[ "$output" != *"9f8e7d6c5b"* ]]
 	[[ "$output" == *'NAME="alpha"'* ]]
 }
 
 @test "unified-list: preview of a foreign orphan without meta does not fail" {
-	local rows="$BATS_TEST_TMPDIR/rows.tsv"
-	rm -f "$PNIX_PKG_META_DIR/pnix-a1b2c3d4e5-chrome.meta"
-	printf 'orphan\tother-user:?\t-\tchrome\ta1b2c3d4e5\t?\t-\t-\t-\tpnix-a1b2c3d4e5-chrome\t-\t-\n' >"$rows"
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\nchrome\tother-user:userb(1001)\ta1b2c3d4e5\t1001\n' >"$inst"
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "other:chrome:a1b2c3d4e5:1001" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"other token"* ]]
-	[[ "$output" == *"no .meta file"* ]]
+	[[ "$output" == *"chrome"* ]]
+	[[ "$output" == *"other-user:userb(1001)"* ]]
+	[[ "$output" == *"read-only"* ]]
 }
 
 @test "unified-list: menu for an uninstalled profile offers Install and Edit but not Remove" {
@@ -307,6 +301,6 @@ tty_env() {
 	local f
 	for f in bin/pnix-gc.sh bin/pnix-recover.sh bin/pnix-remove.sh uninstall.sh utils/profile-picker.sh; do
 		! grep -n "awk 'NR > 2" "$root/$f"
-		grep -qE -- '--installed --pkg-names|pnix_ownership_inventory' "$root/$f"
+		grep -qE -- '--installed --pkg-names|pnix_ownership_inventory|pnix_installed_state_file' "$root/$f"
 	done
 }

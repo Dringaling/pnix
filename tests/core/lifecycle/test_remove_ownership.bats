@@ -310,7 +310,7 @@ EOF
 	cat >"$STUB/fzf" <<EOF
 #!/usr/bin/env bash
 cat >"${BATS_TEST_TMPDIR}/fzf-input"
-awk -F'\t' '\$1 == "alpha" || \$1 == "beta" || \$1 == "nofile"' "${BATS_TEST_TMPDIR}/fzf-input"
+awk -F'\t' '\$1 ~ /^profile:(alpha|beta|nofile)(:|\$)/' "${BATS_TEST_TMPDIR}/fzf-input"
 EOF
 	chmod +x "$STUB/fzf"
 	export PNIX_FZF_BIN="$STUB/fzf"
@@ -322,15 +322,11 @@ EOF
 	# 1) Choice (a) Skip (Enter): alpha removed; beta & nofile skipped
 	run bash -c 'printf "\n" | "$1/bin/pnix-remove.sh"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	# Assert missing-snapshot rows were sorted after valid-snapshot row alpha
-	local line_alpha line_beta line_nofile
-	line_alpha=$(grep -n '^alpha	' "$BATS_TEST_TMPDIR/fzf-input" | cut -d: -f1)
-	line_beta=$(grep -n '^beta	' "$BATS_TEST_TMPDIR/fzf-input" | cut -d: -f1)
-	line_nofile=$(grep -n '^nofile	' "$BATS_TEST_TMPDIR/fzf-input" | cut -d: -f1)
-	[ "$line_alpha" -lt "$line_beta" ]
-	[ "$line_alpha" -lt "$line_nofile" ]
-	grep -q '	1111111111	\[old-token, no-snapshot\]$' "$BATS_TEST_TMPDIR/fzf-input"
-	grep -q '	deadbeef00	\[installed, no-snapshot, orphan\]$' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -q '^profile:alpha:deadbeef00	' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -q '^profile:beta:1111111111	' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -q '^profile:nofile:deadbeef00	' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -q 'old-token' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -q 'orphan' "$BATS_TEST_TMPDIR/fzf-input"
 	grep -q 'xbps-remove -y pnix-deadbeef00-alpha$' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pnix-1111111111-beta' "$BATS_TEST_TMPDIR/backend-args"
 	! grep -q 'pnix-deadbeef00-nofile' "$BATS_TEST_TMPDIR/backend-args"
@@ -360,7 +356,7 @@ EOF
 	cat >"$STUB/fzf" <<EOF
 #!/usr/bin/env bash
 cat >"${BATS_TEST_TMPDIR}/fzf-input"
-awk -F'\t' '\$1 == "beta"' "${BATS_TEST_TMPDIR}/fzf-input"
+awk -F'\t' '\$1 ~ /^profile:beta(:|\$)/' "${BATS_TEST_TMPDIR}/fzf-input"
 EOF
 	chmod +x "$STUB/fzf"
 	export PNIX_FZF_BIN="$STUB/fzf"

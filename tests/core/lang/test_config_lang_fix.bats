@@ -130,10 +130,10 @@ EOF
 
 	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix-list.sh" --details demo
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Phụ thuộc:"* ]]
-	[[ "$output" == *"Tệp cấu hình:"* ]]
-	[[ "$output" == *"Ghi chú:"* ]]
-	[[ "$output" != *"Configuration files:"* ]]
+	[[ "$output" == *"PHỤ THUỘC"* ]]
+	[[ "$output" == *"GHI CHÚ"* ]]
+	[[ "$output" == *"MÔ TẢ"* ]]
+	[[ "$output" != *"NOTES:"* ]]
 }
 
 @test "config-lang: pnix_header_show keeps English brand header even when PNIX_LANG=vi" {

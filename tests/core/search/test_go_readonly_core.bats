@@ -60,7 +60,7 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "7. unified tag/keyword search across pnix-search, pnix-list, and pnix-core pick" {
+@test "7. unified tag/keyword search across pnix-search, pnix-list, and pnix-core query" {
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo "gõ tiếng việt"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
@@ -69,7 +69,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
 
-	run "$PNIX_ROOT/libexec/pnix-core" pick --source enabled --query "gõ tiếng việt" --format fzf
+	run "$PNIX_ROOT/libexec/pnix-core" query --distro void --scope profile --source available --state enabled --query "gõ tiếng việt" --format fzf
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
 }
@@ -80,7 +80,7 @@ teardown() {
 	[[ "$output" == *"Bottles"* ]]
 	[[ "$output" == *"community"* ]]
 
-	run "$PNIX_ROOT/libexec/pnix-core" search "browser" --distro void --scope community --repo librewolf --format tsv
+	run "$PNIX_ROOT/libexec/pnix-core" query --distro void --scope community --repo librewolf --query "browser" --format tsv
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"librewolf"* ]]
 	[[ "$output" != *"Bottles"* ]]

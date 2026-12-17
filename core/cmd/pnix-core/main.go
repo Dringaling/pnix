@@ -75,243 +75,36 @@ func loadKeywordMap(profilesRoot string) *catalog.KeywordMap {
 	return km
 }
 
+func dispatch(cmd string, args []string) (int, error) {
+	switch cmd {
+	case "query":
+		return 0, cmdQuery(args)
+	case "preview":
+		return 0, cmdPreview(args)
+	case "recommend":
+		return 0, cmdRecommend(args)
+	default:
+		return 2, fmt.Errorf("pnix-core: unknown subcommand %q", cmd)
+	}
+}
+
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|list|search|pick|preview|recommend> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|preview|recommend> [flags]")
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
 	args := os.Args[2:]
 
-	var err error
-	switch cmd {
-	case "query":
-		err = cmdQuery(args)
-	case "list":
-		err = cmdList(args)
-	case "search":
-		err = cmdSearch(args)
-	case "pick":
-		err = cmdPick(args)
-	case "preview":
-		err = cmdPreview(args)
-	case "recommend":
-		err = cmdRecommend(args)
-	default:
-		fmt.Fprintf(os.Stderr, "pnix-core: unknown subcommand %q\n", cmd)
-		os.Exit(2)
-	}
+	code, err := dispatch(cmd, args)
 	if err != nil {
+		if code == 2 {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
 		fmt.Fprintf(os.Stderr, "pnix-core %s: %v\n", cmd, err)
 		os.Exit(1)
 	}
-}
-
-func cmdList(args []string) error {
-	fs := flag.NewFlagSet("list", flag.ContinueOnError)
-	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
-	sourceFilter := fs.String("source", "available", "source filter")
-	includeAll := fs.Bool("all", false, "include shadowed entries")
-	query := fs.String("query", "", "search query")
-	outFormat := fs.String("format", "tsv", "output format: tsv|table|fzf")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	profilesRoot := resolveProfilesRoot()
-	localRoot := resolveLocalRoot()
-	entries, err := profile.Discover(profile.DiscoverOptions{
-		Distro:       *distro,
-		ProfilesRoot: profilesRoot,
-		LocalRoot:    localRoot,
-		SourceFilter: *sourceFilter,
-		IncludeAll:   *includeAll,
-	})
-	if err != nil {
-		return err
-	}
-
-	if *query != "" {
-		km := loadKeywordMap(profilesRoot)
-		results := search.Run(search.Options{
-			Query:      *query,
-			Scope:      "profiles",
-			Profiles:   entries,
-			KeywordMap: km,
-		})
-		byKey := make(map[string]profile.Entry, len(entries))
-		for _, e := range entries {
-			byKey[e.Source+"\t"+e.Name] = e
-		}
-		var filtered []profile.Entry
-		for _, r := range results {
-			if e, ok := byKey[r.Installed+"\t"+r.Name]; ok {
-				filtered = append(filtered, e)
-			}
-		}
-		entries = filtered
-	}
-
-	switch *outFormat {
-	case "tsv":
-		for _, e := range entries {
-			fmt.Printf("%s\t%s\t%s\t%s\n", e.Source, e.Name, e.Path, e.Conf)
-		}
-	case "fzf":
-		for _, e := range entries {
-			fmt.Printf("%s\t%s\t%s\t%s\t%s\n", e.Name, e.Source, e.Profile.Desc, e.Profile.Tags, e.Conf)
-		}
-	case "table":
-		headers := []string{"SOURCE", "NAME", "VERSION", "DEPS", "DESC"}
-		var rows [][]string
-		for _, e := range entries {
-			ver := e.Profile.Version
-			if ver == "" {
-				ver = "-"
-			}
-			desc := e.Profile.Desc
-			if desc == "" {
-				desc = "-"
-			}
-			rows = append(rows, []string{
-				e.Source, e.Name, ver, fmt.Sprintf("%d", len(e.Profile.Deps)), desc,
-			})
-		}
-		fmt.Print(format.AlignTable(headers, rows, true))
-	}
-	return nil
-}
-
-func cmdSearch(args []string) error {
-	// Allow positional query before flags (e.g. `pnix-core search "browser" --repo librewolf`).
-	var flagArgs, posArgs []string
-	for i := 0; i < len(args); i++ {
-		if strings.HasPrefix(args[i], "-") {
-			flagArgs = append(flagArgs, args[i])
-			if !strings.Contains(args[i], "=") && args[i] != "--all" && args[i] != "-all" && i+1 < len(args) {
-				i++
-				flagArgs = append(flagArgs, args[i])
-			}
-		} else {
-			posArgs = append(posArgs, args[i])
-		}
-	}
-	fs := flag.NewFlagSet("search", flag.ContinueOnError)
-	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
-	scope := fs.String("scope", "all", "all|profiles|catalog|community")
-	repoFilter := fs.String("repo", "", "community repo_id filter")
-	includeAll := fs.Bool("all", false, "include shadowed profiles")
-	outFormat := fs.String("format", "tsv", "tsv|table|fzf")
-	queryFlag := fs.String("query", "", "query string")
-	if err := fs.Parse(flagArgs); err != nil {
-		return err
-	}
-
-	query := *queryFlag
-	if query == "" && len(posArgs) > 0 {
-		query = strings.Join(posArgs, " ")
-	}
-
-	profilesRoot := resolveProfilesRoot()
-	localRoot := resolveLocalRoot()
-	entries, err := profile.Discover(profile.DiscoverOptions{
-		Distro:       *distro,
-		ProfilesRoot: profilesRoot,
-		LocalRoot:    localRoot,
-		SourceFilter: "available",
-		IncludeAll:   *includeAll,
-	})
-	if err != nil {
-		return err
-	}
-	cat, err := catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
-	if err != nil {
-		return err
-	}
-	km := loadKeywordMap(profilesRoot)
-
-	results := search.Run(search.Options{
-		Query:      query,
-		Scope:      *scope,
-		RepoFilter: *repoFilter,
-		Profiles:   entries,
-		Catalog:    cat,
-		KeywordMap: km,
-	})
-
-	switch *outFormat {
-	case "tsv":
-		for _, r := range results {
-			fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\n", r.Source, r.Name, r.Desc, r.Tags, r.Installed, r.Extra)
-		}
-	case "fzf":
-		for _, r := range results {
-			fmt.Printf("[%s]\t%s\t%s\t%s\t%s\t%s\n", r.Source, r.Name, r.Desc, r.Tags, r.Installed, r.Extra)
-		}
-	case "table":
-		headers := []string{"SOURCE", "NAME", "DESC", "TAGS", "STATUS"}
-		var rows [][]string
-		for _, r := range results {
-			rows = append(rows, []string{r.Source, r.Name, r.Desc, r.Tags, r.Installed})
-		}
-		fmt.Print(format.AlignTable(headers, rows, true))
-	}
-	return nil
-}
-
-func cmdPick(args []string) error {
-	fs := flag.NewFlagSet("pick", flag.ContinueOnError)
-	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
-	sourceFilter := fs.String("source", "enabled", "enabled|available|all|local|cached")
-	query := fs.String("query", "", "search query")
-	outFormat := fs.String("format", "fzf", "fzf|tsv")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	profilesRoot := resolveProfilesRoot()
-	localRoot := resolveLocalRoot()
-	entries, err := profile.Discover(profile.DiscoverOptions{
-		Distro:       *distro,
-		ProfilesRoot: profilesRoot,
-		LocalRoot:    localRoot,
-		SourceFilter: *sourceFilter,
-		IncludeAll:   false,
-	})
-	if err != nil {
-		return err
-	}
-
-	km := loadKeywordMap(profilesRoot)
-	if *query != "" {
-		results := search.Run(search.Options{
-			Query:      *query,
-			Scope:      "profiles",
-			Profiles:   entries,
-			KeywordMap: km,
-		})
-		byKey := make(map[string]profile.Entry, len(entries))
-		for _, e := range entries {
-			byKey[e.Source+"\t"+e.Name] = e
-		}
-		var filtered []profile.Entry
-		for _, r := range results {
-			if e, ok := byKey[r.Installed+"\t"+r.Name]; ok {
-				filtered = append(filtered, e)
-			}
-		}
-		entries = filtered
-	}
-
-	for _, e := range entries {
-		if *outFormat == "fzf" {
-			// Columns 1..2 visible (name, source); column 3 hidden searchable tags+desc
-			fmt.Printf("%s\t%s\t%s %s\n", e.Name, e.Source, e.Profile.Tags, e.Profile.Desc)
-		} else {
-			fmt.Printf("%s\t%s\t%s\t%s\n", e.Source, e.Name, e.Path, e.Conf)
-		}
-	}
-	return nil
 }
 
 func resolveConfigDir() string {
@@ -370,6 +163,10 @@ func loadCoreViews(pnixRoot string) (*views.Config, error) {
 }
 
 func cmdPreview(args []string) error {
+	return cmdPreviewTo(args, os.Stdout)
+}
+
+func cmdPreviewTo(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("preview", flag.ContinueOnError)
 	idFlag := fs.String("id", "", "entry payload ID (scope:name[:token[:repo_id]])")
 	frontend := fs.String("frontend", "all", "frontend name for views.tsv")
@@ -378,8 +175,45 @@ func cmdPreview(args []string) error {
 	repoURL := fs.String("repo-url", "", "community repo URL")
 	cfg := fs.String("config", "", "pnix.fzf.conf path")
 	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
+	installedFile := fs.String("installed-file", "", "read installed profile info from file")
+	syncStateFile := fs.String("sync-state-file", "", "read profile sync-state mapping from file")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	var instRecords []installedRecord
+	if *installedFile != "" {
+		f, openErr := os.Open(*installedFile)
+		if openErr != nil {
+			return fmt.Errorf("open installed file %s: %w", *installedFile, openErr)
+		}
+		var err error
+		instRecords, err = readInstalledRecords(f)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	var syncMap map[string]string
+	if *syncStateFile != "" {
+		f, openErr := os.Open(*syncStateFile)
+		if openErr != nil {
+			return fmt.Errorf("open sync-state file %s: %w", *syncStateFile, openErr)
+		}
+		var err error
+		syncMap, err = readSyncStateLines(f)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+	}
+
+	if *idFlag != "" {
+		scope, _, _, _ := entry.ParseID(*idFlag)
+		// For other:<name>:<token>:<uid>, never open .conf or touch $PNIX_STATE_DIR.
+		if scope == "other" {
+			return cmdPreviewByID(*idFlag, *frontend, *distro, nil, nil, instRecords, syncMap, out)
+		}
 	}
 
 	profilesRoot := resolveProfilesRoot()
@@ -394,10 +228,10 @@ func cmdPreview(args []string) error {
 	cat, _ := catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
 
 	if *idFlag != "" {
-		return cmdPreviewByID(*idFlag, *frontend, *distro, entries, cat)
+		return cmdPreviewByID(*idFlag, *frontend, *distro, entries, cat, instRecords, syncMap, out)
 	}
 
-	out, err := preview.Render(preview.Options{
+	rendered, err := preview.Render(preview.Options{
 		Kind:       *kind,
 		Target:     *target,
 		RepoURL:    *repoURL,
@@ -410,11 +244,11 @@ func cmdPreview(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Print(out)
+	fmt.Fprint(out, rendered)
 	return nil
 }
 
-func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *catalog.Catalog) error {
+func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *catalog.Catalog, instRecords []installedRecord, syncMap map[string]string, out io.Writer) error {
 	pnixRoot := resolvePnixRoot()
 	coreCfg, err := loadCoreConfig(pnixRoot)
 	if err != nil {
@@ -428,11 +262,16 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 	if err != nil {
 		return err
 	}
-	reqKeys := make([]string, 0, len(fields)+2)
+	reqKeys := make([]string, 0, len(fields)+4)
 	for _, f := range fields {
 		reqKeys = append(reqKeys, i18n.FieldKey(f))
 	}
-	reqKeys = append(reqKeys, "msg.core_bool_yes", "msg.core_bool_no")
+	reqKeys = append(reqKeys,
+		"msg.core_bool_yes",
+		"msg.core_bool_no",
+		"msg.core_preview_orphan_warning",
+		"msg.core_preview_other_user_note",
+	)
 	langCat, err := i18n.Load(filepath.Join(pnixRoot, "lang"), coreCfg.Lang, reqKeys)
 	if err != nil {
 		return err
@@ -442,82 +281,192 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 	var e entry.Entry
 	found := false
 
-	if scope == "profile" {
-		for _, pe := range profiles {
-			if pe.Name == name || pe.Profile.Name == name {
-				hooksPath := strings.TrimSuffix(pe.Conf, ".conf") + "-hooks.sh"
-				snapTok, snapStat := lookupSnapshotInfo(resolveStateDir(), distro, pe.Name)
-				effToken := token
-				if effToken == "" && snapTok != "" {
-					effToken = snapTok
+	switch scope {
+	case "other":
+		ownerUID := repoID
+		stateStr := "other-user"
+		if ownerUID != "" && ownerUID != "-" {
+			stateStr = "other-user:uid(" + ownerUID + ")"
+		}
+		for _, rec := range instRecords {
+			if !isOtherUserState(rec.State) || rec.Name != name {
+				continue
+			}
+			tokMatch := token == "" || token == "-" || rec.Token == token
+			uidMatch := ownerUID == "" || ownerUID == "-" || rec.OwnerUID == ownerUID
+			if tokMatch && uidMatch {
+				stateStr = rec.State
+				if token == "" || token == "-" {
+					token = rec.Token
 				}
-				effSnap := ""
-				if snapStat == "valid" || snapStat == "corrupt" {
-					effSnap = snapStat
-				}
-				e = entry.Entry{
-					ID:        id,
-					Scope:     "profile",
-					Name:      pe.Name,
-					Sources:   slices.Clone(pe.Sources),
-					Token:     effToken,
-					Snapshot:  effSnap,
-					Desc:      pe.Profile.Desc,
-					LongDesc:  pe.Profile.LongDesc,
-					Tags:      strings.Fields(pe.Profile.Tags),
-					Version:   pe.Profile.Version,
-					ConfPath:  pe.Conf,
-					HooksPath: hooksPath,
-				}
-				if snapStat == "valid" || snapTok != "" {
-					e.States = append(e.States, "installed")
-				}
-				if pe.IsEnabled {
-					e.States = append(e.States, "enabled")
-				}
-				e.ApplyPriorities(coreCfg)
-				if err := preview.LoadDetails(&e); err != nil {
-					return err
-				}
-				found = true
 				break
 			}
 		}
-	} else if cat != nil {
-		if scope == "community" {
-			for _, cp := range cat.Community {
-				if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
-					e = entry.Entry{
-						ID:       id,
-						Scope:    "community",
-						Name:     cp.Package,
-						Desc:     cp.Desc,
-						LongDesc: cp.LongDesc,
-						Tags:     strings.Fields(cp.Tags),
-						Version:  "-",
-						RepoID:   cp.RepoID,
-						RepoURL:  cp.RepoURL,
-					}
-					e.ApplyPriorities(coreCfg)
-					found = true
+		note, _ := langCat.Get("msg.core_preview_other_user_note")
+		e = entry.Entry{
+			ID:       id,
+			Scope:    "profile",
+			Name:     name,
+			States:   []string{stateStr},
+			Token:    token,
+			Snapshot: "-",
+			Notes:    note,
+		}
+		e.ApplyPriorities(coreCfg)
+		found = true
+
+	case "profile":
+		// Match installed record (ignoring other-user:* entries).
+		var matchedRec *installedRecord
+		for i := range instRecords {
+			rec := &instRecords[i]
+			if isOtherUserState(rec.State) || rec.Name != name {
+				continue
+			}
+			if token != "" && token != "-" {
+				if rec.Token == token {
+					matchedRec = rec
 					break
 				}
+			} else if rec.State == "installed" {
+				matchedRec = rec
+				break
 			}
-		} else {
-			for _, pk := range cat.Packages {
-				if pk.Package == name {
-					e = entry.Entry{
-						ID:      id,
-						Scope:   distro,
-						Name:    pk.Package,
-						Desc:    pk.Desc,
-						Tags:    strings.Fields(pk.Tags),
-						Version: "-",
-						Notes:   pk.Note,
+		}
+
+		var matchedConf *profile.Entry
+		for i := range profiles {
+			if profiles[i].Name == name || profiles[i].Profile.Name == name {
+				matchedConf = &profiles[i]
+				break
+			}
+		}
+
+		if matchedConf != nil {
+			hooksPath := strings.TrimSuffix(matchedConf.Conf, ".conf") + "-hooks.sh"
+			effToken := token
+			if effToken == "" && matchedRec != nil {
+				effToken = matchedRec.Token
+			}
+			var states []string
+			effSnap := ""
+			if matchedRec != nil {
+				states = append(states, matchedRec.State)
+				snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, matchedConf.Name, effToken)
+				if effToken == "" && snapTok != "" {
+					effToken = snapTok
+				}
+				effSnap = snapStat
+			} else if token != "" && token != "-" {
+				states = append(states, "installed")
+				_, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, matchedConf.Name, effToken)
+				effSnap = snapStat
+			} else if len(instRecords) == 0 {
+				// No installed-file provided: fall back to state dir lookup for bare profile:<name>.
+				snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, matchedConf.Name, "")
+				if snapStat == "valid" || snapStat == "corrupt" {
+					effToken = snapTok
+					effSnap = snapStat
+					states = append(states, "installed")
+				}
+			}
+			if matchedConf.IsEnabled && (matchedRec == nil || !isTokenVariantState(matchedRec.State)) {
+				states = append(states, "enabled")
+			}
+			e = entry.Entry{
+				ID:        id,
+				Scope:     "profile",
+				Name:      matchedConf.Name,
+				Sources:   slices.Clone(matchedConf.Sources),
+				States:    states,
+				Token:     effToken,
+				Snapshot:  effSnap,
+				Desc:      matchedConf.Profile.Desc,
+				LongDesc:  matchedConf.Profile.LongDesc,
+				Tags:      strings.Fields(matchedConf.Profile.Tags),
+				Version:   matchedConf.Profile.Version,
+				ConfPath:  matchedConf.Conf,
+				HooksPath: hooksPath,
+			}
+			if syncMap != nil {
+				e.SyncState = entry.ParseSyncState(syncMap[matchedConf.Name])
+			}
+			e.ApplyPriorities(coreCfg)
+			if err := preview.LoadDetails(&e); err != nil {
+				return err
+			}
+			found = true
+		} else if matchedRec != nil || (token != "" && token != "-") {
+			// Orphan installed profile (A/F/B/E with missing .conf): exit 0 with metadata + warning.
+			effToken := token
+			stateStr := "installed"
+			if matchedRec != nil {
+				if matchedRec.State != "" {
+					stateStr = matchedRec.State
+				}
+				if effToken == "" {
+					effToken = matchedRec.Token
+				}
+			}
+			snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, name, effToken)
+			if effToken == "" && snapTok != "" {
+				effToken = snapTok
+			}
+			warnMsg, _ := langCat.Get("msg.core_preview_orphan_warning")
+			e = entry.Entry{
+				ID:       id,
+				Scope:    "profile",
+				Name:     name,
+				Sources:  []string{"orphan"},
+				States:   []string{stateStr},
+				Token:    effToken,
+				Snapshot: snapStat,
+				Warning:  warnMsg,
+			}
+			if syncMap != nil {
+				e.SyncState = entry.ParseSyncState(syncMap[name])
+			}
+			e.ApplyPriorities(coreCfg)
+			found = true
+		}
+
+	default:
+		if cat != nil {
+			if scope == "community" {
+				for _, cp := range cat.Community {
+					if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
+						e = entry.Entry{
+							ID:       id,
+							Scope:    "community",
+							Name:     cp.Package,
+							Desc:     cp.Desc,
+							LongDesc: cp.LongDesc,
+							Tags:     strings.Fields(cp.Tags),
+							Version:  "-",
+							RepoID:   cp.RepoID,
+							RepoURL:  cp.RepoURL,
+						}
+						e.ApplyPriorities(coreCfg)
+						found = true
+						break
 					}
-					e.ApplyPriorities(coreCfg)
-					found = true
-					break
+				}
+			} else {
+				for _, pk := range cat.Packages {
+					if pk.Package == name {
+						e = entry.Entry{
+							ID:      id,
+							Scope:   distro,
+							Name:    pk.Package,
+							Desc:    pk.Desc,
+							Tags:    strings.Fields(pk.Tags),
+							Version: "-",
+							Notes:   pk.Note,
+						}
+						e.ApplyPriorities(coreCfg)
+						found = true
+						break
+					}
 				}
 			}
 		}
@@ -526,7 +475,7 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 	if !found {
 		return fmt.Errorf("entry not found: %s", id)
 	}
-	return preview.RenderEntry(os.Stdout, e, fields, langCat)
+	return preview.RenderEntry(out, e, fields, langCat)
 }
 
 func cmdRecommend(args []string) error {
@@ -611,10 +560,38 @@ func cmdRecommend(args []string) error {
 	return nil
 }
 
-type installedInfo struct {
+type installedRecord struct {
+	Name     string
 	State    string
 	Token    string
-	Snapshot string
+	OwnerUID string
+}
+
+type profileRow struct {
+	entry        profile.Entry
+	hasInstalled bool
+	rec          installedRecord
+	isOther      bool
+}
+
+func isOtherUserState(s string) bool {
+	return strings.HasPrefix(s, "other-user:")
+}
+
+func isTokenVariantState(s string) bool {
+	return s == "old-token" || s == "legacy-token"
+}
+
+func formatOtherID(name, token, ownerUID string) string {
+	tok := token
+	if tok == "" {
+		tok = "-"
+	}
+	uid := ownerUID
+	if uid == "" {
+		uid = "-"
+	}
+	return "other:" + name + ":" + tok + ":" + uid
 }
 
 func resolveStateDir() string {
@@ -629,9 +606,9 @@ func resolveStateDir() string {
 	return filepath.Join(xdg, "pnix")
 }
 
-func lookupSnapshotInfo(stateDir, distro, name string) (token, snapshot string) {
+func lookupSnapshotForToken(stateDir, distro, name, expectedToken string) (token, snapshot string) {
 	if stateDir == "" || distro == "" || name == "" {
-		return "", ""
+		return "", "missing"
 	}
 	metaPath := filepath.Join(stateDir, distro, "installed", name, "meta")
 	data, err := os.ReadFile(metaPath)
@@ -653,12 +630,16 @@ func lookupSnapshotInfo(stateDir, distro, name string) (token, snapshot string) 
 	if hash == "" {
 		return tok, "corrupt"
 	}
+	if expectedToken != "" && expectedToken != "-" && tok != "" && tok != expectedToken {
+		return tok, "missing"
+	}
 	return tok, "valid"
 }
 
-func readInstalledLines(r io.Reader) (map[string]installedInfo, error) {
-	out := make(map[string]installedInfo)
+func readInstalledRecords(r io.Reader) ([]installedRecord, error) {
+	var out []installedRecord
 	sc := bufio.NewScanner(r)
+	first := true
 	for sc.Scan() {
 		raw := strings.TrimRight(sc.Text(), "\r\n")
 		if strings.TrimSpace(raw) == "" {
@@ -669,22 +650,54 @@ func readInstalledLines(r io.Reader) (map[string]installedInfo, error) {
 		if name == "" {
 			continue
 		}
-		info := installedInfo{State: "installed"}
+		state := "installed"
 		if len(parts) >= 2 && strings.TrimSpace(parts[1]) != "" && strings.TrimSpace(parts[1]) != "-" {
-			info.State = strings.TrimSpace(parts[1])
+			state = strings.TrimSpace(parts[1])
+		}
+		if first {
+			first = false
+			if name == "name" && state == "state" {
+				continue
+			}
+		}
+		rec := installedRecord{
+			Name:  name,
+			State: state,
 		}
 		if len(parts) >= 3 && strings.TrimSpace(parts[2]) != "" && strings.TrimSpace(parts[2]) != "-" {
-			info.Token = strings.TrimSpace(parts[2])
+			rec.Token = strings.TrimSpace(parts[2])
 		}
 		if len(parts) >= 4 && strings.TrimSpace(parts[3]) != "" && strings.TrimSpace(parts[3]) != "-" {
-			info.Snapshot = strings.TrimSpace(parts[3])
+			rec.OwnerUID = strings.TrimSpace(parts[3])
 		}
-		if _, exists := out[name]; !exists {
-			out[name] = info
-		}
+		out = append(out, rec)
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("read installed lines: %w", err)
+	}
+	return out, nil
+}
+
+func readSyncStateLines(r io.Reader) (map[string]string, error) {
+	out := make(map[string]string)
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		raw := strings.TrimRight(sc.Text(), "\r\n")
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		parts := strings.Split(raw, "\t")
+		if len(parts) < 2 {
+			continue
+		}
+		name := strings.TrimSpace(parts[0])
+		st := strings.TrimSpace(parts[1])
+		if name != "" && st != "" {
+			out[name] = st
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("read sync-state lines: %w", err)
 	}
 	return out, nil
 }
@@ -746,7 +759,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	sourceFilter := fs.String("source", "available", "local|cached|template|unused|available|all")
 	stateFilter := fs.String("state", "all", "legacy-token|old-token|installed|enabled|all")
 	frontend := fs.String("frontend", "", "frontend name for views.tsv (e.g. list, search)")
-	mode := fs.String("mode", "", "view mode (fzf_list|plain)")
+	mode := fs.String("mode", "", "view mode (fzf_list|plain|plain_long)")
 	columnsFlag := fs.String("columns", "", "comma-separated columns (overrides views.tsv)")
 	width := fs.Int("width", 120, "terminal width for table rendering")
 	outFormat := fs.String("format", "table", "table|fzf|tsv")
@@ -756,6 +769,8 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	installedFile := fs.String("installed-file", "", "read installed profile info from file")
 	candidatesStdin := fs.Bool("candidates-stdin", false, "restrict candidates to names from stdin")
 	candidatesFile := fs.String("candidates-file", "", "restrict candidates to names from file")
+	syncStateFile := fs.String("sync-state-file", "", "read profile sync-state mapping from file")
+	includeOtherUsers := fs.Bool("include-other-users", false, "include other-user entries when --state installed")
 	expandTerms := fs.Bool("expand-terms", false, "print expanded English keywords from keyword-map.tsv and exit")
 	explain := fs.Bool("explain", false, "print normalized query and expanded English terms and exit")
 	noMap := fs.Bool("no-map", false, "disable keyword-map.tsv expansion")
@@ -827,44 +842,46 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	profilesRoot := resolveProfilesRoot()
 	localRoot := resolveLocalRoot()
 
-	discoverSource := *sourceFilter
-	if *stateFilter == "installed" && discoverSource == "available" {
-		discoverSource = "all"
-	}
-	entries, err := profile.Discover(profile.DiscoverOptions{
+	confEntries, err := profile.Discover(profile.DiscoverOptions{
 		Distro:       *distro,
 		ProfilesRoot: profilesRoot,
 		LocalRoot:    localRoot,
-		SourceFilter: discoverSource,
+		SourceFilter: *sourceFilter,
 		IncludeAll:   false,
 	})
 	if err != nil {
 		return fmt.Errorf("discover profiles: %w", err)
 	}
 
-	if *stateFilter == "enabled" {
-		var enabledOnly []profile.Entry
-		for _, e := range entries {
-			if e.IsEnabled {
-				enabledOnly = append(enabledOnly, e)
-			}
-		}
-		entries = enabledOnly
-	}
-
-	var installedMap map[string]installedInfo
+	var instRecords []installedRecord
+	hasInstalledRecords := false
 	if *installedFile != "" {
 		f, openErr := os.Open(*installedFile)
 		if openErr != nil {
 			return fmt.Errorf("open installed file %s: %w", *installedFile, openErr)
 		}
-		installedMap, err = readInstalledLines(f)
+		instRecords, err = readInstalledRecords(f)
 		_ = f.Close()
 		if err != nil {
 			return err
 		}
+		hasInstalledRecords = true
 	} else if *installedStdin {
-		installedMap, err = readInstalledLines(os.Stdin)
+		instRecords, err = readInstalledRecords(os.Stdin)
+		if err != nil {
+			return err
+		}
+		hasInstalledRecords = true
+	}
+
+	var syncMap map[string]string
+	if *syncStateFile != "" {
+		f, openErr := os.Open(*syncStateFile)
+		if openErr != nil {
+			return fmt.Errorf("open sync-state file %s: %w", *syncStateFile, openErr)
+		}
+		syncMap, err = readSyncStateLines(f)
+		_ = f.Close()
 		if err != nil {
 			return err
 		}
@@ -889,37 +906,147 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		}
 	}
 
-	if candSet != nil {
-		byName := make(map[string]profile.Entry, len(entries))
-		for _, e := range entries {
-			if _, exists := byName[e.Name]; !exists {
-				byName[e.Name] = e
-			}
-		}
-		var restricted []profile.Entry
-		for _, name := range candOrder {
-			if e, ok := byName[name]; ok {
-				restricted = append(restricted, e)
-			} else {
-				restricted = append(restricted, profile.Entry{
-					Name:    name,
-					Profile: profile.Profile{Name: name},
-				})
-			}
-		}
-		entries = restricted
+	// Build unified 6-case A/F/B/E/C/D profileRows.
+	allowExtraInstalledRows := (*sourceFilter == "all" && *stateFilter != "enabled")
+	rowsMeta := make([]profileRow, 0, len(confEntries)+len(instRecords))
+	confIdxByName := make(map[string]int, len(confEntries))
+	for _, ce := range confEntries {
+		confIdxByName[ce.Name] = len(rowsMeta)
+		rowsMeta = append(rowsMeta, profileRow{entry: ce})
 	}
 
-	if (*stateFilter == "installed" || *stateFilter == "old-token" || *stateFilter == "legacy-token") && installedMap != nil {
-		var filtered []profile.Entry
-		for _, e := range entries {
-			if info, ok := installedMap[e.Name]; ok {
-				if *stateFilter == "installed" || info.State == *stateFilter {
-					filtered = append(filtered, e)
+	if hasInstalledRecords {
+		for _, rec := range instRecords {
+			switch {
+			case isOtherUserState(rec.State):
+				// Case C / D: ALWAYS a separate row, NEVER merge with .conf, even on token match.
+				if !allowExtraInstalledRows {
+					continue
+				}
+				rowsMeta = append(rowsMeta, profileRow{
+					entry: profile.Entry{
+						Name:    rec.Name,
+						Source:  "-",
+						Profile: profile.Profile{Name: rec.Name},
+					},
+					hasInstalled: true,
+					rec:          rec,
+					isOther:      true,
+				})
+			case isTokenVariantState(rec.State):
+				// Case B / E: ALWAYS a separate row; inherit source/desc from .conf if present, else orphan.
+				if !allowExtraInstalledRows {
+					continue
+				}
+				if idx, ok := confIdxByName[rec.Name]; ok {
+					base := rowsMeta[idx].entry
+					base.IsEnabled = false
+					base.Sources = slices.Clone(base.Sources)
+					rowsMeta = append(rowsMeta, profileRow{
+						entry:        base,
+						hasInstalled: true,
+						rec:          rec,
+					})
+				} else {
+					rowsMeta = append(rowsMeta, profileRow{
+						entry: profile.Entry{
+							Name:    rec.Name,
+							Source:  "orphan",
+							Sources: []string{"orphan"},
+							Profile: profile.Profile{Name: rec.Name},
+						},
+						hasInstalled: true,
+						rec:          rec,
+					})
+				}
+			default:
+				// Case A / F (state == "installed"): merge directly into .conf if present, else orphan synthetic row.
+				if idx, ok := confIdxByName[rec.Name]; ok && !rowsMeta[idx].hasInstalled {
+					rowsMeta[idx].hasInstalled = true
+					rowsMeta[idx].rec = rec
+				} else if allowExtraInstalledRows {
+					rowsMeta = append(rowsMeta, profileRow{
+						entry: profile.Entry{
+							Name:    rec.Name,
+							Source:  "orphan",
+							Sources: []string{"orphan"},
+							Profile: profile.Profile{Name: rec.Name},
+						},
+						hasInstalled: true,
+						rec:          rec,
+					})
 				}
 			}
 		}
-		entries = filtered
+	}
+
+	if candSet != nil {
+		byName := make(map[string][]profileRow, len(rowsMeta))
+		for _, rm := range rowsMeta {
+			byName[rm.entry.Name] = append(byName[rm.entry.Name], rm)
+		}
+		var restricted []profileRow
+		for _, name := range candOrder {
+			if list, ok := byName[name]; ok {
+				restricted = append(restricted, list...)
+			} else {
+				restricted = append(restricted, profileRow{
+					entry: profile.Entry{
+						Name:    name,
+						Profile: profile.Profile{Name: name},
+					},
+				})
+			}
+		}
+		rowsMeta = restricted
+	}
+
+	// Apply orthogonal --state filter.
+	switch *stateFilter {
+	case "enabled":
+		var filtered []profileRow
+		for _, rm := range rowsMeta {
+			if rm.entry.IsEnabled && !rm.isOther && !isTokenVariantState(rm.rec.State) && rm.entry.Source != "orphan" {
+				filtered = append(filtered, rm)
+			}
+		}
+		rowsMeta = filtered
+	case "installed":
+		if hasInstalledRecords {
+			var filtered []profileRow
+			for _, rm := range rowsMeta {
+				if rm.hasInstalled && (!rm.isOther || *includeOtherUsers) {
+					filtered = append(filtered, rm)
+				}
+			}
+			rowsMeta = filtered
+		}
+	case "old-token", "legacy-token":
+		if hasInstalledRecords {
+			var filtered []profileRow
+			for _, rm := range rowsMeta {
+				if rm.hasInstalled && rm.rec.State == *stateFilter {
+					filtered = append(filtered, rm)
+				}
+			}
+			rowsMeta = filtered
+		}
+	}
+
+	entries := make([]profile.Entry, len(rowsMeta))
+	for i, rm := range rowsMeta {
+		e := rm.entry
+		if rm.hasInstalled {
+			extra := strings.TrimSpace(rm.rec.Token + " " + rm.rec.State)
+			if extra != "" {
+				if e.Profile.Tags != "" {
+					e.Profile.Tags = e.Profile.Tags + " " + extra
+				} else {
+					e.Profile.Tags = extra
+				}
+			}
+		}
+		entries[i] = e
 	}
 
 	var cat *catalog.Catalog
@@ -1018,42 +1145,66 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	rows := make([]format.TableRow, 0, len(results))
 	for _, r := range results {
 		var states []string
+		var sources []string
 		rowToken := "-"
 		rowSnap := "-"
-		if installedMap != nil {
-			if info, ok := installedMap[r.Name]; ok {
-				if info.State != "" {
-					states = append(states, info.State)
-				} else {
-					states = append(states, "installed")
-				}
-				snapTok, snapStat := lookupSnapshotInfo(stateDir, *distro, r.Name)
-				if info.Token != "" {
-					rowToken = info.Token
-				} else if snapTok != "" {
-					rowToken = snapTok
-				} else if envToken != "" {
-					rowToken = envToken
-				}
-				if info.Snapshot != "" {
-					rowSnap = info.Snapshot
-				} else if snapStat != "" {
-					rowSnap = snapStat
-				}
-			}
-		}
-		if r.Source == "profile" && r.IsEnabled {
-			states = append(states, "enabled")
-		}
+		confPath := ""
+		payload := ""
+
 		entryScope := r.Source
 		if entryScope == "catalog" {
 			entryScope = *distro
 		}
-		var sources []string
-		if r.Source == "profile" {
-			sources = slices.Clone(r.Sources)
+
+		if r.Source == "profile" && r.ProfileIndex >= 0 && r.ProfileIndex < len(rowsMeta) {
+			rm := rowsMeta[r.ProfileIndex]
+			if rm.isOther {
+				// Case C / D: never merge .conf, never touch $PNIX_STATE_DIR.
+				states = append(states, rm.rec.State)
+				if rm.rec.Token != "" {
+					rowToken = rm.rec.Token
+				}
+				rowSnap = "-"
+				payload = formatOtherID(r.Name, rm.rec.Token, rm.rec.OwnerUID)
+			} else {
+				sources = slices.Clone(rm.entry.Sources)
+				confPath = rm.entry.Conf
+				if rm.hasInstalled {
+					st := rm.rec.State
+					if st == "" {
+						st = "installed"
+					}
+					states = append(states, st)
+					tok := rm.rec.Token
+					snapTok, snapStat := lookupSnapshotForToken(stateDir, *distro, r.Name, tok)
+					if tok == "" && snapTok != "" {
+						tok = snapTok
+					} else if tok == "" && envToken != "" {
+						tok = envToken
+					}
+					if tok != "" {
+						rowToken = tok
+					}
+					if snapStat != "" {
+						rowSnap = snapStat
+					}
+					payload = entry.FormatID("profile", r.Name, rowToken, "")
+				} else {
+					payload = "profile:" + r.Name
+				}
+				if rm.entry.IsEnabled {
+					states = append(states, "enabled")
+				}
+			}
+		} else {
+			payload = entryScope + ":" + r.Name
+			if r.RepoID != "" {
+				payload += ":" + r.RepoID
+			}
 		}
+
 		e := entry.Entry{
+			ID:       payload,
 			Scope:    entryScope,
 			Name:     r.Name,
 			Sources:  sources,
@@ -1065,6 +1216,10 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			Version:  r.Version,
 			RepoID:   r.RepoID,
 			RepoURL:  r.RepoURL,
+			ConfPath: confPath,
+		}
+		if r.Source == "profile" && syncMap != nil {
+			e.SyncState = entry.ParseSyncState(syncMap[r.Name])
 		}
 		e.ApplyPriorities(coreCfg)
 		if e.Version == "" {
@@ -1113,13 +1268,6 @@ func cmdQueryTo(args []string, out io.Writer) error {
 					}
 				}
 			}
-		}
-		payload := entryScope + ":" + r.Name
-		if r.Source == "profile" {
-			payload = "profile:" + r.Name
-		}
-		if r.RepoID != "" {
-			payload += ":" + r.RepoID
 		}
 		rows = append(rows, format.TableRow{
 			Payload: payload,

@@ -187,7 +187,7 @@ write_meta() {
 
 	local out_file="$BATS_TEST_TMPDIR/list.out" err_file="$BATS_TEST_TMPDIR/list.err"
 	"$PNIX_ROOT/bin/pnix-list.sh" --installed >"$out_file" 2>"$err_file"
-	grep -q ' tools ' "$out_file"
+	grep -Eq '^tools[[:space:]]' "$out_file"
 	! grep -q 'chrome' "$out_file"
 	grep -q -- '--all-tokens' "$err_file"
 }
@@ -203,11 +203,11 @@ write_meta() {
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"STATUS"* ]]
+	[[ "$output" == *"STATE"* ]]
 	[[ "$output" == *"TOKEN"* ]]
 	[[ "$output" == *"other-user:userb(1001)"* ]]
 	[[ "$output" == *"other-user:usera(1000)"* ]]
-	[[ "$output" == *" chrome "* ]]
+	[[ "$output" == *"chrome"* ]]
 	[[ "$output" != *"chrome-r1"* ]]
 }
 

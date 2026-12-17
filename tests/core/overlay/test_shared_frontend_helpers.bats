@@ -52,7 +52,11 @@ if [ -n "${MOCK_FZF_PICK:-}" ]; then
   printf '%b' "$MOCK_FZF_PICK"
   exit 0
 fi
-head -n 1 "${FZF_INPUT:?}"
+skip=0
+for arg in "$@"; do
+  [ "$arg" = "--header-lines" ] && skip=1
+done
+sed -n "$((1 + skip))p" "${FZF_INPUT:?}"
 EOF
 	chmod +x "$STUB/fzf"
 	export PNIX_FZF_BIN="$STUB/fzf"
@@ -106,18 +110,18 @@ EOF
 	make_profile_unit "$PNIX_PROFILES_ROOT/cached_profiles/void/up-b" up-b "Upstream B"
 	ln -s "$PNIX_PROFILES_ROOT/cached_profiles/void/up-a" "$PNIX_LOCAL_PROFILES_ROOT/profiles/void/up-a"
 
-	export MOCK_FZF_PICK='up-a\tenabled\n'
+	export MOCK_FZF_PICK='profile:up-a\tup-a\n'
 	run bash -c '
     . "$PNIX_ROOT/utils/detect.sh"
     . "$PNIX_ROOT/utils/common.sh"
     . "$PNIX_ROOT/utils/profile-picker.sh"
     pnix_detect_env
-    pnix_pick_profiles --source enabled --multi
+    pnix_pick_profiles --source available --state enabled --multi
   '
 	[ "$status" -eq 0 ]
 	[ "$output" = "up-a" ]
 	grep -q -- '--multi' "$FZF_LOG"
-	grep -q '^up-a	enabled$' "$FZF_INPUT"
+	grep -q '^profile:up-a	' "$FZF_INPUT"
 	! grep -q 'up-b' "$FZF_INPUT"
 }
 
@@ -144,10 +148,10 @@ EOF
 	[ "$status" -eq 1 ]
 }
 
-@test "picker: --candidates-file attaches --details preview for recover flow" {
+@test "picker: --candidates-file attaches pnix-core preview for recover flow" {
 	local cands="$BATS_TEST_TMPDIR/cands.txt"
 	printf 'broken-a\nbroken-b\n' >"$cands"
-	export MOCK_FZF_PICK='broken-a\nbroken-b\n'
+	export MOCK_FZF_PICK='profile:broken-a\tbroken-a\nprofile:broken-b\tbroken-b\n'
 
 	run bash -c '
     . "$PNIX_ROOT/utils/detect.sh"
@@ -158,7 +162,7 @@ EOF
   ' _ "$cands"
 	[ "$status" -eq 0 ]
 	[ "$output" = $'broken-a\nbroken-b' ]
-	grep -q -- '--details {1}' "$FZF_LOG"
+	grep -q -- '--id {1}' "$FZF_LOG"
 }
 
 @test "cli: pnix_is_interactive honors PNIX_NO_PROMPT and PNIX_ASSUME_TTY" {
@@ -257,62 +261,59 @@ EOF
 	[ "$status" -eq 0 ]
 }
 
-@test "picker: Mode 4 --source available writes 12-col TSV and preview renders selected conf" {
+@test "picker: --source available uses pnix-core preview and renders selected conf" {
 	make_profile_unit "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/alpha" alpha "Local alpha desc"
 	export FZF_PREVIEW_LOG="$BATS_TEST_TMPDIR/fzf.preview"
-	export FZF_ROWS_COPY="$BATS_TEST_TMPDIR/rows.tsv"
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\n' >"$inst"
 
 	run bash -c '
     . "$PNIX_ROOT/utils/detect.sh"
     . "$PNIX_ROOT/utils/common.sh"
     . "$PNIX_ROOT/utils/profile-picker.sh"
     pnix_detect_env
-    pnix_pick_profiles --source available --single
-  '
+    pnix_pick_profiles --source available --installed-file "$1" --single
+  ' _ "$inst"
 	[ "$status" -eq 0 ]
 	[ "$output" = "alpha" ]
 	[ -s "$FZF_PREVIEW_LOG" ]
-	[ -s "$FZF_ROWS_COPY" ]
 
-	local col_count
-	col_count="$(head -n 1 "$FZF_ROWS_COPY" | awk -F'\t' '{ print NF }')"
-	[ "$col_count" -eq 12 ]
-
-	local preview_cmd row1 cmd
+	local preview_cmd payload cmd
 	preview_cmd="$(cat "$FZF_PREVIEW_LOG")"
-	row1="$(head -n 1 "$FZF_INPUT")"
-	cmd="${preview_cmd//\{\}/\"$row1\"}"
+	payload="$(sed -n '2p' "$FZF_INPUT" | cut -f1)"
+	cmd="${preview_cmd//\{1\}/\"$payload\"}"
 
-	PNIX_LIST_ROWS_FILE="$FZF_ROWS_COPY" run bash -c "$cmd"
+	run bash -c "$cmd"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'DESC="Local alpha desc"'* ]]
 	[[ "$output" == *'DEPS="git"'* ]]
 	[[ "$output" == *'NAME="alpha"'* ]]
 }
 
-@test "picker: Mode 4 --preview quotes PNIX_ROOT containing spaces" {
+@test "picker: --preview quotes PNIX_ROOT containing spaces" {
 	make_profile_unit "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/alpha" alpha "Spaced root desc"
 	local spaced_root="$BATS_TEST_TMPDIR/pnix with spaces"
 	ln -s "$PNIX_ROOT" "$spaced_root"
 	export FZF_PREVIEW_LOG="$BATS_TEST_TMPDIR/fzf.preview"
-	export FZF_ROWS_COPY="$BATS_TEST_TMPDIR/rows.tsv"
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\n' >"$inst"
 
 	PNIX_ROOT="$spaced_root" run bash -c '
     . "$PNIX_ROOT/utils/detect.sh"
     . "$PNIX_ROOT/utils/common.sh"
     . "$PNIX_ROOT/utils/profile-picker.sh"
     pnix_detect_env
-    pnix_pick_profiles --source available --single
-  '
+    pnix_pick_profiles --source available --installed-file "$1" --single
+  ' _ "$inst"
 	[ "$status" -eq 0 ]
 	[ "$output" = "alpha" ]
 
-	local preview_cmd row1 cmd
+	local preview_cmd payload cmd
 	preview_cmd="$(cat "$FZF_PREVIEW_LOG")"
-	row1="$(head -n 1 "$FZF_INPUT")"
-	cmd="${preview_cmd//\{\}/\"$row1\"}"
+	payload="$(sed -n '2p' "$FZF_INPUT" | cut -f1)"
+	cmd="${preview_cmd//\{1\}/\"$payload\"}"
 
-	PNIX_ROOT="$spaced_root" PNIX_LIST_ROWS_FILE="$FZF_ROWS_COPY" run bash -c "$cmd"
+	PNIX_ROOT="$spaced_root" run bash -c "$cmd"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'DESC="Spaced root desc"'* ]]
 	[[ "$output" == *'DEPS="git"'* ]]

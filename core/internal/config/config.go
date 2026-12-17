@@ -30,7 +30,7 @@ func Default() Config {
 	return Config{
 		Lang:           "en",
 		SourcePriority: []string{"local", "cached", "template", "unused"},
-		StatePriority:  []string{"legacy-token", "old-token", "installed", "enabled"},
+		StatePriority:  []string{"legacy-token", "old-token", "installed", "unregistered", "enabled"},
 	}
 }
 

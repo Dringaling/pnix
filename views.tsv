@@ -12,6 +12,7 @@ fzf_list	contribute	name source state desc
 fzf_list	profile-sync	name source state sync-state desc
 fzf_list	recover	name source state snapshot token desc
 fzf_list	list	name source state token snapshot desc
+fzf_list	select	name scope source state repo_id desc
 
 fzf_preview	all	name version desc tags notes warning repo_url sources states token snapshot sync-state deps src_deps vup_deps pre_dep_profiles pre_deps repos hooks conf_path hooks_path long_desc conf_details hooks_details
 
@@ -19,3 +20,6 @@ plain	all	name source state token snapshot desc
 plain	flow	name scope source state repo_id desc
 plain	search	name scope source state repo_id desc
 plain	profile-sync	name source state sync-state desc
+plain	select	name scope source state repo_id desc
+
+plain_long	all	name source state token snapshot conf_path desc

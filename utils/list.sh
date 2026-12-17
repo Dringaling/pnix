@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# utils/list.sh - Backend-neutral discovery of profiles and templates.
+# utils/list.sh - Backend-neutral profile parsing and installed-state helpers.
 #
-# This file is sourced by bin/pnix-list.sh. It only reads files: it must not
-# source a profile (a community .conf is Bash and can run arbitrary code).
+# This file only reads files: it must not source a profile (a community .conf
+# is Bash and can run arbitrary code).
 
 # shellcheck source=ownership.sh
 . "${BASH_SOURCE[0]%/*}/ownership.sh"
@@ -112,23 +112,6 @@ pnix_list_matches() {
   return 0
 }
 
-# Print source<TAB>name<TAB>path<TAB>conf rows via pnix-core.
-# Usage: pnix_list_entries <distro> <source_filter> <include_all> <query>
-pnix_list_entries() {
-  local distro="$1" source_filter="$2" include_all="$3" query="$4"
-  local core_bin
-  local -a args=()
-  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
-    # shellcheck source=bootstrap.sh
-    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
-  fi
-  core_bin="$(pnix_core_bin)" || return 1
-  args=(list --distro "${distro:-void}" --source "${source_filter:-available}" --format tsv)
-  [ "${include_all:-0}" -eq 1 ] && args+=(--all)
-  [ -n "$query" ] && args+=(--query "$query")
-  "$core_bin" "${args[@]}"
-}
-
 # Print the local profile directory (or flat .conf) in local/cached_profiles/
 # when the profile has a writable local definition. Returns 1 for upstream-only.
 pnix_list_local_unit() {
@@ -233,151 +216,8 @@ pnix_list_hook_defined() {
   grep -Eq "^[[:space:]]*${hook}[[:space:]]*\(\)" "$file"
 }
 
-# Print the full detail view for one entry. Never executes the profile/hooks.
-pnix_list_details() {
-  local distro="$1" target="$2" source_filter="$3" include_all="$4"
-  local line source name path conf version desc warning config_paths notes
-  local -a rows=() exact=()
-  while IFS=$'\t' read -r source name path conf; do
-    [ -n "$name" ] || continue
-    rows+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
-    if [ "$name" = "$target" ]; then
-      exact+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
-    fi
-  done < <(pnix_list_entries "$distro" "$source_filter" "$include_all" "$target")
-
-  if [ ${#rows[@]} -eq 0 ] && [ "$source_filter" = "available" ]; then
-    while IFS=$'\t' read -r source name path conf; do
-      [ -n "$name" ] || continue
-      rows+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
-      if [ "$name" = "$target" ]; then
-        exact+=("$source"$'\t'"$name"$'\t'"$path"$'\t'"$conf")
-      fi
-    done < <(pnix_list_entries "$distro" template "$include_all" "$target")
-  fi
-
-  if [ ${#exact[@]} -eq 1 ]; then
-    rows=("${exact[0]}")
-  elif [ ${#exact[@]} -gt 1 ]; then
-    log_err_t msg.list_ambiguous "$target" "${exact[*]}"
-    return 1
-  elif [ ${#rows[@]} -eq 0 ]; then
-    log_err_t msg.list_no_results "$target"
-    return 1
-  elif [ ${#rows[@]} -gt 1 ]; then
-    log_err_t msg.list_ambiguous "$target" "${rows[*]}"
-    return 1
-  fi
-
-  IFS=$'\t' read -r source name path conf <<< "${rows[0]}"
-  _pnix_list_render_details "$source" "$name" "$conf"
-}
-
-# Render the full detail view for an already-resolved profile entry.
-# Never executes the profile/hooks.
-_pnix_list_render_details() {
-  local source="$1" name="$2" conf="$3"
-  local line version desc warning config_paths notes
-  version="$(pnix_list_field "$conf" VERSION || true)"
-  desc="$(pnix_list_field "$conf" DESC || true)"
-
-  pnix_msg msg.list_detail_profile "$name"
-  pnix_msg msg.list_detail_source "$source"
-  pnix_msg msg.list_detail_path "$(readlink -f "$conf" 2> /dev/null || printf '%s' "$conf")"
-  [ -n "$version" ] && pnix_msg msg.list_detail_version "$version"
-  [ -n "$desc" ] && pnix_msg msg.list_detail_desc "$desc"
-
-  if [ "$source" = "template" ]; then
-    printf '\n'
-    log_info_t msg.list_template_hint "$name"
-    return 0
-  fi
-
-  pnix_msg msg.list_detail_install "$name"
-  pnix_msg msg.list_detail_remove "$name"
-
-  warning="$(pnix_list_block "$conf" WARNING || true)"
-  if [ -n "${warning//[[:space:]]/}" ]; then
-    printf '\n%s\n' "$(pnix_msg msg.list_detail_warning)"
-    while IFS= read -r line; do
-      [ -n "$line" ] && printf '  %s\n' "$line"
-    done <<< "$warning"
-  fi
-
-  local repos
-  repos="$(pnix_list_block "$conf" REPOS || true)"
-  if [ -n "${repos//[[:space:]]/}" ]; then
-    printf '\n%s\n' "$(pnix_msg msg.list_detail_repos)"
-    while IFS= read -r line; do
-      [ -n "$line" ] && printf '  %s\n' "$line"
-    done <<< "$repos"
-  fi
-
-  printf '\n%s\n' "$(pnix_msg msg.list_detail_deps)"
-  printf '  %-12s %-24s %s\n' "SOURCE" "PACKAGE" "REASON"
-  {
-    pnix_list_dep_rows "$conf" DEPS "DEPS"
-    pnix_list_dep_rows "$conf" PRE_DEPS "PRE_DEPS"
-    pnix_list_dep_rows "$conf" SRC_DEPS "SRC_DEPS"
-    pnix_list_dep_rows "$conf" NIX_INSTALLABLES "NIX"
-  } | while IFS=$'\t' read -r source name reason; do
-    [ -n "$name" ] || continue
-    printf '  %-12s %-24s %s\n' "$source" "$name" "$reason"
-  done
-
-  config_paths="$(pnix_config_paths "$conf")"
-  notes="$(pnix_profile_notes "$conf")"
-  if [ -n "$config_paths" ]; then
-    printf '\n%s\n' "$(pnix_msg msg.list_detail_config_paths)"
-    printf '%s\n' "$config_paths" | sed 's/^/  /'
-  fi
-  if [ -n "$notes" ]; then
-    printf '\n%s\n' "$(pnix_msg msg.list_detail_notes)"
-    printf '%s\n' "$notes" | sed 's/^/  /'
-  fi
-
-  local hooks hooks_setting hooks_disable hook state
-  hooks="$(pnix_conf_hooks "$conf")"
-  hooks_setting="$(pnix_list_field "$conf" HOOKS || true)"
-  hooks_disable="$(pnix_list_field "$conf" HOOKS_DISABLE || true)"
-  printf '\n%s\n' "$(pnix_msg msg.list_detail_hooks)"
-  printf '  HOOKS=%s\n' "${hooks_setting:-true (default)}"
-  printf '  %s\n' "$(pnix_msg msg.list_hooks_disable "${hooks_disable:-(none)}")"
-  if ! pnix_hooks_enabled "$hooks_setting"; then
-    pnix_msg msg.list_detail_hooks_disabled
-  fi
-  for hook in pre_install post_install pre_remove post_remove pre_upgrade post_upgrade final_cleanup; do
-    if pnix_list_hook_defined "$hooks" "$hook" || pnix_list_hook_defined "$conf" "$hook"; then
-      if HOOKS_DISABLE="$hooks_disable" pnix_hook_disabled "$hook"; then
-        state="$(pnix_msg msg.list_hook_disabled_by_list)"
-      else
-        state="$(pnix_msg msg.list_hook_enabled)"
-      fi
-    else
-      state="$(pnix_msg msg.list_hook_not_defined)"
-    fi
-    printf '  %-15s %s\n' "$hook" "$state"
-  done
-  if [ -f "$hooks" ] || pnix_conf_has_inline_hooks "$conf"; then
-    printf '  %s\n' "$(pnix_msg msg.list_hook_install)"
-    printf '  %s\n' "$(pnix_msg msg.list_hook_remove)"
-    if [ -f "$hooks" ]; then
-      printf '  --- %s ---\n' "$hooks"
-      sed 's/^/  /' "$hooks"
-    else
-      printf '  --- inline hooks in %s ---\n' "$conf"
-      pnix_list_inline_hooks "$conf" | sed 's/^/  /'
-    fi
-    printf '  --- end hooks ---\n'
-    printf '\n'
-    pnix_msg msg.list_hooks_safety
-  else
-    pnix_msg msg.list_no_hooks
-  fi
-}
-
 # ------------------------------------------------------------------------------
-# Unified rows (profiles + installed packages) shared by every pnix-list mode.
+# Installed-state helpers shared across frontends.
 # ------------------------------------------------------------------------------
 
 # Print installed rows from the backend driver:
@@ -387,6 +227,54 @@ pnix_list_installed_tsv() {
   local driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND:-}/${PNIX_BACKEND:-}ix-list.sh"
   [ -x "$driver" ] || return 1
   "$driver" --tsv --all-tokens 2> /dev/null
+}
+
+# Write a 4-column installed-state TSV for pnix-core (name, state, token, owner_uid).
+# Classifies ownership cases A/F/B/E/C/D using only the backend list driver + .meta.
+# Updates PNIX_LIST_FOREIGN_COUNT with the number of other-user packages (C/D).
+# Never calls pnix-core and never reads $PNIX_STATE_DIR.
+# Usage: pnix_installed_state_file <out_file> [--all-tokens]
+pnix_installed_state_file() {
+  local out_file="${1:-}" include_all=0
+  shift || true
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --all-tokens) include_all=1 ;;
+    esac
+    shift
+  done
+  [ -n "$out_file" ] || return 1
+
+  local cur_tok cur_uid pkg profile tok uid user st state
+  cur_tok="$(pnix_token 2> /dev/null || true)"
+  cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+  PNIX_LIST_FOREIGN_COUNT=0
+
+  {
+    printf 'name\tstate\ttoken\towner_uid\n'
+    while IFS=$'\t' read -r pkg profile tok uid user st; do
+      [ -n "$pkg" ] && [ -n "$st" ] || continue
+      [ -n "$profile" ] && [ "$profile" != "-" ] || profile="$pkg"
+      tok="${tok:--}"
+      uid="${uid:--}"
+      user="${user:--}"
+
+      if pnix_uid_is_other_user "$uid" "$cur_uid"; then
+        PNIX_LIST_FOREIGN_COUNT=$((PNIX_LIST_FOREIGN_COUNT + 1))
+        [ "$include_all" -eq 1 ] || continue
+        state="other-user:${user}(${uid})"
+      elif [ -n "$cur_tok" ] && [ "$tok" = "$cur_tok" ]; then
+        state="$st"
+      else
+        if [ "$uid" != "-" ]; then
+          state="old-token"
+        else
+          state="legacy-token"
+        fi
+      fi
+      printf '%s\t%s\t%s\t%s\n' "$profile" "$state" "$tok" "$uid"
+    done < <(pnix_list_installed_tsv || true)
+  } > "$out_file"
 }
 
 # Print installed stage helper rows ("<parent>-rN") in the same shape as
@@ -454,281 +342,5 @@ pnix_list_registered_state() {
     printf 'no-snap\n'
   else
     printf 'no\n'
-  fi
-}
-
-# Print unified rows (12 non-empty TAB fields, "-" marks empty):
-#   source status registered name token version deps desc conf pkg owner_uid owner_user
-# Usage: pnix_list_unified_rows <distro> <source_filter> <include_all> <query> <mode>
-# Ownership matrix (A-F):
-#   A: same UID + cur_tok    -> always shown, merges with .conf (STATUS=installed)
-#   F: no .meta + cur_tok    -> always shown, merges with .conf (STATUS=installed)
-#   B: same UID + other tok  -> always shown as separate row (STATUS=old-token)
-#   E: no .meta + other tok  -> always shown as separate row (STATUS=legacy-token)
-#   C: other UID + other tok -> hidden in default/--installed; read-only in --all-tokens
-#   D: other UID + cur_tok   -> hidden in default/--installed; read-only in --all-tokens
-pnix_list_unified_rows() {
-  local distro="$1" source_filter="$2" include_all="$3" query="${4:-}" mode="${5:-available}"
-  if ! declare -F pnix_core_bin > /dev/null 2>&1; then
-    # shellcheck source=bootstrap.sh
-    . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
-  fi
-  pnix_core_bin > /dev/null || return 1
-  local cur_tok cur_uid src name path conf version desc deps pkg exp tok st uid user profile
-  local status reg token group key snap seq=0 lname row_src resolved
-  local -A inst_st=() inst_tok=() inst_uid=() inst_user=() inst_prof=() matched=()
-  local -a inst_list=() lines=()
-
-  cur_tok="$(pnix_token 2> /dev/null || true)"
-  cur_uid="$(pnix_current_uid 2> /dev/null || true)"
-  while IFS=$'\t' read -r pkg profile tok uid user st; do
-    [ -n "$pkg" ] && [ -n "$st" ] || continue
-    inst_list+=("$pkg")
-    inst_st[$pkg]="$st"
-    inst_tok[$pkg]="${tok:--}"
-    inst_uid[$pkg]="${uid:--}"
-    inst_user[$pkg]="${user:--}"
-    inst_prof[$pkg]="${profile:--}"
-  done < <(pnix_list_installed_tsv || true)
-
-  # Count only other-user packages (Cases C and D) hidden from default/--installed.
-  PNIX_LIST_FOREIGN_COUNT=0
-  for pkg in "${inst_list[@]}"; do
-    if pnix_uid_is_other_user "${inst_uid[$pkg]:--}" "$cur_uid"; then
-      PNIX_LIST_FOREIGN_COUNT=$((PNIX_LIST_FOREIGN_COUNT + 1))
-    fi
-  done
-
-  _pnix_list_clean() {
-    local v="${1//$'\t'/ }"
-    v="${v//$'\n'/ }"
-    printf '%s' "${v:--}"
-  }
-
-  while IFS=$'\t' read -r src name path conf; do
-    [ -n "$name" ] || continue
-    pkg="-"
-    status="-"
-    token="-"
-    uid="-"
-    user="-"
-    if [ -n "$cur_tok" ] && exp="$(pnix_pkg_name "$name" "$cur_tok" 2> /dev/null)" \
-      && [ -n "${inst_st[$exp]:-}" ] \
-      && ! pnix_uid_is_other_user "${inst_uid[$exp]:--}" "$cur_uid"; then
-      pkg="$exp"
-      status="${inst_st[$exp]}"
-      token="$cur_tok"
-      uid="${inst_uid[$exp]}"
-      user="${inst_user[$exp]}"
-      matched[$exp]=1
-    fi
-    if [ "$mode" != "available" ] && [ "$pkg" = "-" ]; then
-      continue
-    fi
-    IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-    deps="$(pnix_list_dep_count "$conf")"
-    reg="$(pnix_list_registered_state "$pkg" "$name" "$status" "$uid" "$token")"
-    seq=$((seq + 1))
-    key="$(printf '%06d' "$seq")"
-    group=0
-    [ "$mode" = "available" ] || key="${name,,}"
-    lines+=("${group}"$'\t'"${key}"$'\t'"$(_pnix_list_clean "$src")"$'\t'"$(_pnix_list_clean "$status")"$'\t'"$(_pnix_list_clean "$reg")"$'\t'"$(_pnix_list_clean "$name")"$'\t'"$(_pnix_list_clean "$token")"$'\t'"$(_pnix_list_clean "$version")"$'\t'"$(_pnix_list_clean "$deps")"$'\t'"$(_pnix_list_clean "$desc")"$'\t'"$(_pnix_list_clean "$conf")"$'\t'"$(_pnix_list_clean "$pkg")"$'\t'"$(_pnix_list_clean "$uid")"$'\t'"$(_pnix_list_clean "$user")")
-  done < <(pnix_list_entries "$distro" "$source_filter" "$include_all" "$query")
-
-  # Installed packages not merged into a current-token .conf row:
-  #   group 1: A/F orphans (cur_tok, no .conf)
-  #   group 2: B/E packages (old-token / legacy-token, always visible)
-  #   group 3: C/D packages (other-user, visible only in --all-tokens as read-only)
-  local extras_ok=0
-  case "$mode" in
-    available)
-      case "$source_filter" in available | all) extras_ok=1 ;; esac
-      ;;
-    *) extras_ok=1 ;;
-  esac
-  if [ "$extras_ok" -eq 1 ]; then
-    for pkg in "${inst_list[@]}"; do
-      [ -z "${matched[$pkg]:-}" ] || continue
-      tok="${inst_tok[$pkg]}"
-      profile="${inst_prof[$pkg]}"
-      [ "$profile" != "-" ] || profile="$pkg"
-      uid="${inst_uid[$pkg]}"
-      user="${inst_user[$pkg]}"
-      row_src="orphan"
-      conf="-"
-      version="?"
-      desc="-"
-      deps="-"
-
-      if pnix_uid_is_other_user "$uid" "$cur_uid"; then
-        [ "$mode" = "all-tokens" ] || continue
-        group=3
-        status="other-user:${user}(${uid})"
-      elif [ -n "$cur_tok" ] && [ "$tok" = "$cur_tok" ]; then
-        group=1
-        status="${inst_st[$pkg]}"
-        snap="$(pnix_state_distro_dir 2> /dev/null || true)/installed/${profile}/${profile}.conf"
-        if [ -f "$snap" ]; then
-          conf="$snap"
-          IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-          deps="$(pnix_list_dep_count "$conf")"
-        fi
-      else
-        group=2
-        if [ "$uid" != "-" ]; then
-          status="old-token"
-        else
-          status="legacy-token"
-        fi
-        resolved="$(pnix_resolve_conf "$profile" 2> /dev/null || true)"
-        if [ -n "$resolved" ] && [ -f "$resolved" ]; then
-          conf="$resolved"
-          if pnix_list_local_unit "$profile" > /dev/null 2>&1; then
-            row_src="local"
-          else
-            row_src="cached"
-          fi
-          IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-          deps="$(pnix_list_dep_count "$conf")"
-        else
-          snap="$(pnix_state_distro_dir 2> /dev/null || true)/installed/${profile}/${profile}.conf"
-          if [ -f "$snap" ]; then
-            conf="$snap"
-            IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-            deps="$(pnix_list_dep_count "$conf")"
-          fi
-        fi
-      fi
-
-      reg="$(pnix_list_registered_state "$pkg" "$profile" "$status" "$uid" "$tok")"
-      if ! pnix_list_matches "$profile $pkg $tok $status $reg $row_src" "" "$conf" "$query"; then
-        continue
-      fi
-      lname="${profile,,}"
-      lines+=("${group}"$'\t'"${lname}"$'\t'"$(_pnix_list_clean "$row_src")"$'\t'"$(_pnix_list_clean "$status")"$'\t'"$(_pnix_list_clean "$reg")"$'\t'"$(_pnix_list_clean "$profile")"$'\t'"$(_pnix_list_clean "$tok")"$'\t'"$(_pnix_list_clean "$version")"$'\t'"$(_pnix_list_clean "$deps")"$'\t'"$(_pnix_list_clean "$desc")"$'\t'"$(_pnix_list_clean "$conf")"$'\t'"$(_pnix_list_clean "$pkg")"$'\t'"$(_pnix_list_clean "$uid")"$'\t'"$(_pnix_list_clean "$user")")
-    done
-  fi
-
-  [ "${#lines[@]}" -gt 0 ] || return 0
-  printf '%s\n' "${lines[@]}" | sort -t $'\t' -k1,1n -k2,2 | cut -f3-
-}
-
-# Format unified rows (stdin) as an aligned table.
-# Usage: pnix_list_format_table <plain|tty> [long]
-# plain: SOURCE STATUS REGISTERED NAME TOKEN VERSION DEPS DESC [PATH] with a 2-line header.
-# tty:   SOURCE STATUS REGISTERED NAME TOKEN VERSION; first line is the header,
-#        other lines are prefixed with "<index><TAB>" for the picker.
-pnix_list_format_table() {
-  local mode="${1:-plain}" long="${2:-0}"
-  awk -F'\t' -v mode="$mode" -v long="$long" '
-    BEGIN {
-      split("SOURCE STATUS REGISTERED NAME TOKEN VERSION DEPS DESC PATH", H, " ")
-      ncol = (mode == "tty") ? 6 : (long == 1 ? 9 : 8)
-      for (c = 1; c <= ncol; c++) W[c] = length(H[c])
-    }
-    {
-      n = NR
-      for (c = 1; c <= ncol; c++) {
-        v = $c
-        if (v == "") v = "-"
-        R[n, c] = v
-        if (length(v) > W[c]) W[c] = length(v)
-      }
-    }
-    function line(vals, last,   c, out, pad) {
-      out = ""
-      for (c = 1; c <= last; c++) {
-        if (c < last) out = out sprintf("%-" W[c] "s  ", vals[c])
-        else out = out vals[c]
-      }
-      return out
-    }
-    END {
-      for (c = 1; c <= ncol; c++) { hv[c] = H[c]; dv[c] = "" }
-      for (c = 1; c <= ncol; c++) { d = ""; for (k = 0; k < length(H[c]); k++) d = d "-"; dv[c] = d }
-      print line(hv, ncol)
-      if (mode != "tty") print line(dv, ncol)
-      for (i = 1; i <= n; i++) {
-        for (c = 1; c <= ncol; c++) rv[c] = R[i, c]
-        if (mode == "tty") print i "\t" line(rv, ncol)
-        else print line(rv, ncol)
-      }
-    }'
-}
-
-# Render the unified three-part preview for one row of PNIX_LIST_ROWS_FILE.
-# Usage: pnix_list_preview_row <index>
-pnix_list_preview_row() {
-  local idx="${1:-}" file="${PNIX_LIST_ROWS_FILE:-}" row rule
-  local src status reg name tok version deps desc conf pkg uid user
-  local cur_tok state created installed_at distro meta_uid meta_user meta_file line
-  case "$idx" in '' | *[!0-9]*) return 1 ;; esac
-  [ -f "$file" ] || return 1
-  row="$(sed -n "${idx}p" "$file")"
-  [ -n "$row" ] || return 1
-  IFS=$'\t' read -r src status reg name tok version deps desc conf pkg uid user <<< "$row"
-  rule='──────────────────────────────────────────────────'
-  cur_tok="$(pnix_token 2> /dev/null || true)"
-
-  # Part 1: metadata and state.
-  if [ "$pkg" != "-" ]; then
-    pnix_msg msg.list_installed_preview_package "$pkg"
-  fi
-  pnix_msg msg.list_installed_preview_profile "$name"
-  pnix_msg msg.list_preview_source "$src"
-  pnix_msg msg.list_preview_status "$status"
-  [ "$reg" != "-" ] && pnix_msg msg.list_preview_registered "$reg"
-  if [ "$tok" != "-" ]; then
-    if [ -n "$cur_tok" ] && [ "$tok" = "$cur_tok" ]; then
-      state="$(pnix_msg msg.list_installed_preview_token_current)"
-    else
-      state="$(pnix_msg msg.list_installed_preview_token_other)"
-    fi
-    pnix_msg msg.list_installed_preview_token "$tok" "$state"
-  fi
-  if [ "$pkg" != "-" ]; then
-    meta_uid=""
-    meta_user=""
-    created=""
-    installed_at=""
-    distro=""
-    meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
-    if [ -n "$meta_file" ] && [ -f "$meta_file" ] && [ -r "$meta_file" ]; then
-      while IFS= read -r line || [ -n "$line" ]; do
-        line="${line%$'\r'}"
-        case "$line" in
-          OWNER_UID=*) [ -z "$meta_uid" ] && meta_uid="${line#OWNER_UID=}" ;;
-          OWNER_USER=*) [ -z "$meta_user" ] && meta_user="${line#OWNER_USER=}" ;;
-          TOKEN_CREATED=*) [ -z "$created" ] && created="${line#TOKEN_CREATED=}" ;;
-          INSTALLED_AT=*) [ -z "$installed_at" ] && installed_at="${line#INSTALLED_AT=}" ;;
-          DISTRO=*) [ -z "$distro" ] && distro="${line#DISTRO=}" ;;
-        esac
-      done < "$meta_file"
-    fi
-    if [ -n "$meta_uid" ]; then
-      pnix_msg msg.list_installed_preview_owner "${meta_user:-?}" "$meta_uid"
-    else
-      pnix_msg msg.list_installed_preview_owner_missing
-    fi
-    [ -n "$created" ] && pnix_msg msg.list_installed_preview_created "$created"
-    [ -n "$installed_at" ] && pnix_msg msg.list_installed_preview_installed_at "$installed_at"
-    [ -n "$distro" ] && pnix_msg msg.list_installed_preview_distro "$distro"
-    case "$status" in
-      other-user:*) ;;
-      *) pnix_msg msg.list_preview_snapshot "$(pnix_list_snapshot_state "$name" "$tok")" ;;
-    esac
-  fi
-
-  # Part 2: summary, dependencies and hooks.
-  if [ "$src" != "orphan" ] && [ "$conf" != "-" ] && [ -f "$conf" ]; then
-    printf '\n%s\n' "$rule"
-    _pnix_list_render_details "$src" "$name" "$conf" 2> /dev/null || true
-  fi
-
-  # Part 3: raw profile file.
-  if [ "$conf" != "-" ] && [ -f "$conf" ]; then
-    printf '\n%s\n' "$rule"
-    pnix_msg msg.list_preview_conf_title "$conf"
-    cat -- "$conf"
   fi
 }

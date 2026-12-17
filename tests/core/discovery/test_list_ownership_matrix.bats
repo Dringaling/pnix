@@ -162,43 +162,37 @@ setup_all_six_cases() {
 @test "matrix: default pnix-list and --installed show A, F, B, E and hide C, D (without merging D into .conf)" {
 	setup_all_six_cases
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --plain
+	run "$PNIX_ROOT/bin/pnix-list.sh" --plain -s all
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-snap +casea +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no +casef +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +old-token +no-snap +caseb +1111111111 '
-	printf '%s\n' "$output" | grep -Eq '^orphan +legacy-token +no +casee +2222222222 '
+	printf '%s\n' "$output" | grep -Eq '^casea[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^caseb[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token[[:space:]]+2222222222[[:space:]]+missing'
 	# Case D must NOT merge into usera's cased .conf row; Case C must be hidden.
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +- +- +cased +- '
+	printf '%s\n' "$output" | grep -Eq '^cased[[:space:]]+(local|cached)[[:space:]]+-[[:space:]]+-[[:space:]]+-'
 	[[ "$output" != *"casec"* ]]
 	[[ "$output" != *"other-user:"* ]]
 
 	run --separate-stderr "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-snap +casea +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no +casef +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +old-token +no-snap +caseb +1111111111 '
-	printf '%s\n' "$output" | grep -Eq '^orphan +legacy-token +no +casee +2222222222 '
+	printf '%s\n' "$output" | grep -Eq '^casea[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -Eq '^caseb[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111'
+	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token[[:space:]]+2222222222'
 	[[ "$output" != *"casec"* ]]
 	[[ "$output" != *"cased"* ]]
 	[[ "$stderr" == *"2 additional pnix package(s) belonging to other user(s)"* ]]
 }
 
-@test "matrix: --all-tokens appends C and D as other-user:<user>(<uid>) at the bottom" {
+@test "matrix: --all-tokens includes C and D as other-user:<user>(<uid>) with source=- and snapshot=-" {
 	setup_all_six_cases
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --plain
 	[ "$status" -eq 0 ]
-	local l_a l_b l_c l_d
-	l_a="$(printf '%s\n' "$output" | grep -n ' casea ' | cut -d: -f1)"
-	l_b="$(printf '%s\n' "$output" | grep -n ' caseb ' | cut -d: -f1)"
-	l_c="$(printf '%s\n' "$output" | grep -n ' casec ' | cut -d: -f1)"
-	l_d="$(printf '%s\n' "$output" | grep -n ' cased ' | cut -d: -f1)"
-	[ "$l_a" -lt "$l_b" ]
-	[ "$l_b" -lt "$l_c" ]
-	[ "$l_b" -lt "$l_d" ]
-	printf '%s\n' "$output" | grep -Eq '^orphan +other-user:userb\(1001\) +- +casec +3333333333 '
-	printf '%s\n' "$output" | grep -Eq '^orphan +other-user:userb\(1001\) +- +cased +9f8e7d6c5b '
+	printf '%s\n' "$output" | grep -Eq '^casea[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -Eq '^caseb[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111'
+	printf '%s\n' "$output" | grep -Eq '^casec[[:space:]]+-[[:space:]]+other-user:userb\(1001\)[[:space:]]+3333333333[[:space:]]+-'
+	printf '%s\n' "$output" | grep -Eq '^cased[[:space:]]+-[[:space:]]+other-user:userb\(1001\)[[:space:]]+9f8e7d6c5b[[:space:]]+-'
 }
 
 @test "matrix: --installed --pkg-names returns ONLY A and F (safe for internal scripts)" {
@@ -218,32 +212,32 @@ setup_all_six_cases() {
 @test "matrix: multi-word QUERY matches token + name on installed old/legacy packages" {
 	setup_all_six_cases
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --plain 2222222222 casee
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain 2222222222 casee
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"casee"* ]]
 	[[ "$output" != *"casea"* ]]
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --plain 2222222222 nonexistent
+	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain 2222222222 nonexistent
 	[ "$status" -eq 1 ]
 }
 
-@test "matrix: preview shows Snapshot for A/F/B/E and hides Snapshot for C/D" {
-	local rows="$BATS_TEST_TMPDIR/rows.tsv"
-	printf 'cached\told-token\tno-snap\tcaseb\t1111111111\t1.0_1\t1\tProfile caseb\t-\tpnix-1111111111-caseb\t1000\tusera\n' >"$rows"
-	printf 'orphan\tother-user:userb(1001)\t-\tcasec\t3333333333\t?\t-\t-\t-\tpnix-3333333333-casec\t1001\tuserb\n' >>"$rows"
+@test "matrix: preview shows Snapshot for A/F/B/E and hardcodes snapshot=- for C/D" {
+	local inst="$BATS_TEST_TMPDIR/inst.tsv"
+	printf 'name\tstate\ttoken\towner_uid\ncaseb\told-token\t1111111111\t1000\ncasec\tother-user:userb(1001)\t3333333333\t1001\n' >"$inst"
 
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 1
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "profile:caseb:1111111111" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Registered   : no-snap"* ]]
-	[[ "$output" == *"Snapshot     : missing"* ]]
+	[[ "$output" == *"old-token"* ]]
+	[[ "$output" == *"missing"* ]]
 
-	run env PNIX_LIST_ROWS_FILE="$rows" "$PNIX_ROOT/bin/pnix-list.sh" --preview-row 2
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "other:casec:3333333333:1001" --installed-file "$inst"
 	[ "$status" -eq 0 ]
-	[[ "$output" != *"Registered"* ]]
-	[[ "$output" != *"Snapshot"* ]]
+	[[ "$output" == *"other-user:userb(1001)"* ]]
+	[[ "$output" == *"SNAPSHOT: -"* ]]
+	[[ "$output" == *"read-only"* ]]
 }
 
-@test "matrix: REGISTERED column reports yes, no-meta, no-snap, no, and - in both plain and TTY modes" {
+@test "matrix: SNAPSHOT column reports valid, missing, and - in both plain and TTY modes" {
 	make_profile regyes
 	make_profile regnometa
 	make_profile regnosnap
@@ -266,25 +260,24 @@ setup_all_six_cases() {
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +yes +regyes +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-meta +regnometa +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no-snap +regnosnap +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +installed +no +regno +9f8e7d6c5b '
-	printf '%s\n' "$output" | grep -Eq '^(local|cached) +- +- +reguninst +- '
+	printf '%s\n' "$output" | grep -Eq '^regyes[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+valid'
+	printf '%s\n' "$output" | grep -Eq '^regnometa[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+valid'
+	printf '%s\n' "$output" | grep -Eq '^regnosnap[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^regno[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^reguninst[[:space:]]+(local|cached)[[:space:]]+-[[:space:]]+-[[:space:]]+-'
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^orphan +other-user:userb\(1001\) +- +otheru +3333333333 '
+	printf '%s\n' "$output" | grep -Eq '^otheru[[:space:]]+-[[:space:]]+other-user:userb\(1001\)[[:space:]]+3333333333[[:space:]]+-'
 
-	# TTY picker also exposes REGISTERED so fzf can filter by no-meta / no-snap.
+	# TTY picker also exposes SNAPSHOT values in fzf input.
 	make_stubs
 	tty_env
 	MOCK_FZF_MATCH="regnometa" run "$PNIX_ROOT/bin/pnix-list.sh" --installed --no-install
 	[ "$status" -eq 0 ]
-	grep -Eq 'installed +yes +regyes ' "$BATS_TEST_TMPDIR/fzf-input"
-	grep -Eq 'installed +no-meta +regnometa ' "$BATS_TEST_TMPDIR/fzf-input"
-	grep -Eq 'installed +no-snap +regnosnap ' "$BATS_TEST_TMPDIR/fzf-input"
-	grep -Eq 'installed +no +regno ' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -Eq 'regyes.*installed.*valid' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -Eq 'regnosnap.*installed.*missing' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -Eq 'regno[[:space:]].*installed.*missing' "$BATS_TEST_TMPDIR/fzf-input"
 }
 
 @test "matrix: Reinstall (--force) on B/E with .conf removes old package (--no-hooks --no-cleanup) then installs under cur_tok" {

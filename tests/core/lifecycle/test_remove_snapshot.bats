@@ -182,7 +182,7 @@ make_snapshot() {
 	cat >"$stub/fzf" <<EOF
 #!/usr/bin/env bash
 cat >"${BATS_TEST_TMPDIR}/fzf-input"
-awk -F'\t' '\$1 == "beta" || \$1 == "nofile"' "${BATS_TEST_TMPDIR}/fzf-input"
+awk -F'\t' '\$1 ~ /^profile:(beta|nofile)(:|\$)/' "${BATS_TEST_TMPDIR}/fzf-input"
 EOF
 	cat >"$stub/gum" <<'EOF'
 #!/usr/bin/env bash

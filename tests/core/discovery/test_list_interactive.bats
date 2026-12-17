@@ -138,8 +138,8 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q -- '--multi' "$FZF_LOG"
 	grep -q -- '--preview' "$FZF_LOG"
-	grep -q -- '--preview-row {1}' "$FZF_LOG"
-	grep -qx -- '-y office brave' "$INSTALL_LOG"
+	grep -q -- '--id {1}' "$FZF_LOG"
+	grep -qE -- '^-y (brave office|office brave)$' "$INSTALL_LOG"
 	[[ "$output" == *"2 profile(s) succeeded, 0 failed."* ]]
 }
 
@@ -208,17 +208,13 @@ teardown() {
 	[[ "$output" == *"basic"* ]]
 }
 
-@test "list-interactive: --preview-row renders profile preview without brand header or errors" {
-	local rows_file="$BATS_TEST_TMPDIR/rows.tsv"
-	printf 'cached\t-\t-\toffice\t-\t2.0_1\t1\tOffice productivity suite\t%s\t-\t-\t-\n' \
-		"$PNIX_PROFILES_ROOT/cached_profiles/void/office/office.conf" >"$rows_file"
-	export PNIX_LIST_ROWS_FILE="$rows_file"
+@test "list-interactive: pnix-core preview renders profile details without brand header or errors" {
 	export PNIX_HEADER=always
 
-	run "$PNIX_ROOT/bin/pnix-list.sh" --preview-row "1"
+	run "$PNIX_ROOT/libexec/pnix-core" preview --distro void --id "profile:office"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Source       : cached"* ]]
-	[[ "$output" == *"Profile      : office"* ]]
+	[[ "$output" == *"office"* ]]
+	[[ "$output" == *"cached"* ]]
 	[[ "$output" == *"Office productivity suite"* ]]
 	[[ "$output" == *"libreoffice"* ]]
 	[[ "$output" != *"Poor Man's Nix"* ]]
@@ -228,7 +224,7 @@ teardown() {
 @test "list-interactive: install failure propagates to batch summary and exits 1" {
 	MOCK_INSTALL_FAIL="brave" MOCK_FZF_MATCH="brave,office" run "$PNIX_ROOT/bin/pnix-list.sh" --action install -y
 	[ "$status" -eq 1 ]
-	grep -qx -- '-y office brave' "$INSTALL_LOG"
+	grep -qE -- '^-y (brave office|office brave)$' "$INSTALL_LOG"
 	[[ "$output" == *"0 profile(s) succeeded, 2 failed."* ]]
 }
 
@@ -254,12 +250,12 @@ EOF
 	export PNIX_TOKEN=deadbeef00
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"SOURCE"*"STATUS"*"NAME"* ]]
+	[[ "$output" == *"NAME"*"SOURCE"*"STATE"* ]]
 	[ ! -s "$FZF_LOG" ]
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details office
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Profile: office"* ]]
+	[[ "$output" == *"office"* ]]
 	[ ! -s "$FZF_LOG" ]
 }
 

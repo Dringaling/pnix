@@ -15,6 +15,8 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/search.sh
 . "${PNIX_ROOT}/utils/search.sh"
+# shellcheck source=../utils/profile-picker.sh
+. "${PNIX_ROOT}/utils/profile-picker.sh"
 # shellcheck source=../utils/actions.sh
 . "${PNIX_ROOT}/utils/actions.sh"
 
@@ -99,52 +101,92 @@ case "$STATE_FILTER" in
     ;;
 esac
 
-pnix_search_session_init select
-trap 'pnix_search_session_cleanup' EXIT
+CORE_BIN="$(pnix_core_bin)"
+INST_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-select-inst.XXXXXX")"
+trap 'rm -f "${INST_FILE:-}"' EXIT
+pnix_installed_state_file "$INST_FILE" || true
 
-ROWS=""
-if [ "$STATE_FILTER" != "installed" ] && { [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ] || [ "$SCOPE_FILTER" = "community" ]; }; then
-  CATALOG_ROWS="$(pnix_search_catalog_rows "")" || exit 1
-  if [ "$SCOPE_FILTER" = "community" ]; then
-    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 == "community"')"
-  elif [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ]; then
-    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 != "community"')"
-  fi
-  [ -n "$CATALOG_ROWS" ] && ROWS="${ROWS}${CATALOG_ROWS}"$'\n'
-fi
-if [ "$STATE_FILTER" != "installed" ] && { [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "profile" ]; }; then
-  for dir in \
-    "$(pnix_local_profiles_dir)" \
-    "$(pnix_local_cached_dir)" \
-    "$(pnix_upstream_cached_dir)"; do
-    while IFS= read -r conf; do
-      [ -n "$conf" ] || continue
-      name="$(pnix_conf_stem "$conf")"
-      while IFS= read -r package; do
-        [ -n "$package" ] && ROWS="${ROWS}catalog"$'\t'"${package}"$'\t'"from profile ${name}"$'\t'"-"$'\t'"-"$'\t'"profiles:${name}"$'\n'
-      done < <(pnix_list_block "$conf" DEPS | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-    done < <(pnix_profile_confs "$dir")
-  done
-fi
-if [ "$STATE_FILTER" = "installed" ] || { [ "$STATE_FILTER" = "all" ] && [ "$SCOPE_FILTER" = "all" ]; }; then
-  while IFS= read -r package; do
-    [ -n "$package" ] && ROWS="${ROWS}repo"$'\t'"${package}"$'\t'"installed"$'\t'"-"$'\t'"yes"$'\t'"-"$'\n'
-  done < <(pnix_search_installed_manual || true)
-fi
-
-MERGED="$(printf '%s' "$ROWS" | pnix_search_merge)"
-if [ -z "$MERGED" ]; then
-  log_err_t msg.search_no_results "*"
-  exit 1
+if [ "$STATE_FILTER" = "installed" ] && [ "$SRC_FILTER" = "available" ]; then
+  SRC_FILTER="all"
 fi
 
 if [ "$PLAIN" -eq 1 ] || ! pnix_ui_enabled; then
-  printf '%s\n' "$MERGED" | pnix_search_display_plain
+  TABLE_OUT="$("$CORE_BIN" query \
+    --distro "$PNIX_DISTRO" \
+    --scope "$SCOPE_FILTER" \
+    --source "$SRC_FILTER" \
+    --state "$STATE_FILTER" \
+    --frontend select \
+    --mode plain \
+    --format table \
+    --width "${COLUMNS:-120}" \
+    --installed-file "$INST_FILE")"
+  ROW_LINES="$(printf '%s\n' "$TABLE_OUT" | awk 'NF { c++ } END { print c + 0 }')"
+  if [ "$ROW_LINES" -le 1 ]; then
+    log_err_t msg.search_no_results "*"
+    exit 1
+  fi
+  printf '%s\n' "$TABLE_OUT"
   exit 0
 fi
 
-SELECTED_TSV=""
-pnix_search_pick_interactive SELECTED_TSV "pnix-select" "*" "$MERGED" 1 || exit 0
+pnix_ui_banner "pnix-select" "*"
 
-mapfile -t ROWS_SELECTED <<< "$SELECTED_TSV"
+SELECTED_PAYLOADS=""
+if SELECTED_PAYLOADS="$(pnix_pick_profiles \
+  --frontend select \
+  --scope "$SCOPE_FILTER" \
+  --source "$SRC_FILTER" \
+  --state "$STATE_FILTER" \
+  --installed-file "$INST_FILE" \
+  --multi \
+  --output payload \
+  --instruction "$(pnix_msg msg.ui_pick_multi_title)" \
+  --prompt "select> ")"; then
+  PICK_RC=0
+else
+  PICK_RC=$?
+fi
+case "$PICK_RC" in
+  0) ;;
+  2) exit 0 ;;
+  *)
+    log_err_t msg.search_no_results "*"
+    exit 1
+    ;;
+esac
+
+ROWS_SELECTED=()
+while IFS= read -r payload; do
+  [ -n "$payload" ] || continue
+  case "$payload" in
+    other:*)
+      # Read-only other-user packages are ignored by pnix-select actions.
+      continue
+      ;;
+    profile:*)
+      rest="${payload#profile:}"
+      name="${rest%%:*}"
+      [ -n "$name" ] && ROWS_SELECTED+=("profile"$'\t'"${name}"$'\t'"-"$'\t'"-"$'\t'"-"$'\t'"-")
+      ;;
+    community:*)
+      rest="${payload#community:}"
+      name="${rest%%:*}"
+      repo="${rest#*:}"
+      [ "$repo" = "$rest" ] && repo="-"
+      [ -n "$name" ] && ROWS_SELECTED+=("community"$'\t'"${name}"$'\t'"-"$'\t'"-"$'\t'"-"$'\t'"${repo}")
+      ;;
+    *:*)
+      scope="${payload%%:*}"
+      rest="${payload#*:}"
+      name="${rest%%:*}"
+      [ -n "$name" ] && ROWS_SELECTED+=("catalog"$'\t'"${name}"$'\t'"-"$'\t'"-"$'\t'"-"$'\t'"${scope}")
+      ;;
+    *)
+      ROWS_SELECTED+=("catalog"$'\t'"${payload}"$'\t'"-"$'\t'"-"$'\t'"-"$'\t'"-")
+      ;;
+  esac
+done <<< "$SELECTED_PAYLOADS"
+
+[ "${#ROWS_SELECTED[@]}" -gt 0 ] || exit 0
 pnix_actions_menu "$ASSUME_YES" "$NO_INSTALL" "${ROWS_SELECTED[@]}"

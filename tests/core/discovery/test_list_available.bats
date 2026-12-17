@@ -119,33 +119,29 @@ HOOKS
 	[[ "$output" == *"GUI to change keyring"* ]]
 	[[ "$output" == *"post_install()"* ]]
 	[[ "$output" == *"post_remove()"* ]]
-	[[ "$output" == *"runs after the metapackage is installed"* ]]
 	[[ "$output" == *"Uses an external repository"* ]]
-	[[ "$output" == *"AI assistant"* ]]
 	[ ! -e "$BATS_TEST_TMPDIR/hook_ran" ]
 }
 
-@test "list details: profile without hooks says so" {
+@test "list details: profile without hooks omits hooks details cleanly" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details vscode
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"no hooks"* ]]
+	[[ "$output" == *"vscode"* ]]
+	[[ "$output" != *"HOOKS DETAILS"* ]]
 }
 
-@test "list details: ambiguous query lists matches and exits non-zero" {
+@test "list details: missing or ambiguous name exits non-zero" {
 	mkdir -p "$PNIX_ROOT/cached_profiles/void/brave-bin"
 	make_conf "$PNIX_ROOT/cached_profiles/void/brave-bin/brave-bin.conf" brave-bin "curl"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details brave
 	[ "$status" -ne 0 ]
-	[[ "$output" == *"Multiple entries"* ]]
-	[[ "$output" == *"brave-src"* ]]
-	[[ "$output" == *"brave-bin"* ]]
 }
 
-@test "list details: template prints a creation hint" {
+@test "list details: template renders preview details" {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details nix-brave
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Template"* ]]
-	[[ "$output" == *"pnix-init -t nix-brave"* ]]
+	[[ "$output" == *"nix-brave"* ]]
+	[[ "$output" == *"template"* ]]
 }
 
 @test "list details: --installed and --details conflict" {

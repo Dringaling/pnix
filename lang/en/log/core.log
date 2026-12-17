@@ -36,3 +36,5 @@ msg.core_field_conf_details|CONF DETAILS
 msg.core_field_hooks_details|HOOKS DETAILS
 msg.core_bool_yes|yes
 msg.core_bool_no|no
+msg.core_preview_orphan_warning|Profile .conf file is missing (orphan package)
+msg.core_preview_other_user_note|Installed by another user (read-only)

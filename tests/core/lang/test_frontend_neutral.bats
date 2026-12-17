@@ -98,37 +98,36 @@ EOF
 #!/usr/bin/env bash
 printf 'installed-pkg\t1.0-1\tii \n'
 EOF
-	cat >"$STUB/apt-mark" <<'EOF'
+	cat >"$PNIX_ROOT/drivers/apt/aptix-list.sh" <<'EOF'
 #!/usr/bin/env bash
-[ "$1" = "showmanual" ] || exit 1
-printf 'installed-pkg\n'
+printf 'pnix-deadbeef00-demo\tdemo\tdeadbeef00\t1000\tusera\tinstalled\n'
 EOF
 	cat >"$STUB/xbps-query" <<'EOF'
 #!/usr/bin/env bash
 printf 'called\n' >>"${MOCK_XBPS_LOG:?}"
 exit 1
 EOF
-	chmod +x "$STUB"/*
+	chmod +x "$STUB"/* "$PNIX_ROOT/drivers/apt/aptix-list.sh"
 	export MOCK_XBPS_LOG="$BATS_TEST_TMPDIR/xbps.log"
+	export PNIX_TOKEN=deadbeef00
+	export PNIX_TEST_UID=1000
 	run env PNIX_FORCE_DISTRO=debian PNIX_FORCE_BACKEND=apt \
-		"$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
+		"$PNIX_ROOT/bin/pnix-select.sh" --plain --scope profile --state installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"installed-pkg"* ]]
+	[[ "$output" == *"demo"* ]]
 	[ ! -e "$MOCK_XBPS_LOG" ]
 }
 
-@test "select --state installed on pacman uses pacman -Qeq" {
-	cat >"$STUB/pacman" <<'EOF'
+@test "select --state installed on pacman uses pacmanix-list driver" {
+	cat >"$PNIX_ROOT/drivers/pacman/pacmanix-list.sh" <<'EOF'
 #!/usr/bin/env bash
-case "$1" in
-  -Q) printf 'installed-pkg 1.0-1\n' ;;
-  -Qeq) printf 'installed-pkg\n' ;;
-  *) exit 1 ;;
-esac
+printf 'pnix-deadbeef00-archdemo\tarchdemo\tdeadbeef00\t1000\tusera\tinstalled\n'
 EOF
-	chmod +x "$STUB/pacman"
+	chmod +x "$PNIX_ROOT/drivers/pacman/pacmanix-list.sh"
+	export PNIX_TOKEN=deadbeef00
+	export PNIX_TEST_UID=1000
 	run env PNIX_FORCE_DISTRO=arch PNIX_FORCE_BACKEND=pacman \
-		"$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
+		"$PNIX_ROOT/bin/pnix-select.sh" --plain --scope profile --state installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"installed-pkg"* ]]
+	[[ "$output" == *"archdemo"* ]]
 }

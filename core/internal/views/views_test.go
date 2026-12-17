@@ -118,4 +118,22 @@ func TestRepoViewsTSVSpecCompliance(t *testing.T) {
 			t.Errorf("fzf_preview all missing %q: %v", req, prev)
 		}
 	}
+
+	plainLong, err := cfg.Resolve("plain_long", "all")
+	if err != nil {
+		t.Fatalf("Resolve(plain_long, all) error = %v", err)
+	}
+	if got, want := strings.Join(plainLong, " "), "name source state token snapshot conf_path desc"; got != want {
+		t.Errorf("Resolve(plain_long, all) = %q, want %q", got, want)
+	}
+
+	for _, mode := range []string{"fzf_list", "plain"} {
+		sel, err := cfg.Resolve(mode, "select")
+		if err != nil {
+			t.Fatalf("Resolve(%s, select) error = %v", mode, err)
+		}
+		if got, want := strings.Join(sel, " "), "name scope source state repo_id desc"; got != want {
+			t.Errorf("Resolve(%s, select) = %q, want %q", mode, got, want)
+		}
+	}
 }

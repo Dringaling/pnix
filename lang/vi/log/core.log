@@ -36,3 +36,5 @@ msg.core_field_conf_details|CHI TIẾT CONF
 msg.core_field_hooks_details|CHI TIẾT HOOK
 msg.core_bool_yes|có
 msg.core_bool_no|không
+msg.core_preview_orphan_warning|Thiếu tệp .conf của profile (gói orphan)
+msg.core_preview_other_user_note|Được cài đặt bởi người dùng khác (chỉ đọc)

@@ -43,9 +43,13 @@ exit 0
 EOF
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
+skip=0
+for arg in "$@"; do
+	[ "$arg" = "--header-lines" ] && skip=1
+done
 mapfile -t lines
-[ ${#lines[@]} -gt 0 ] || exit 1
-printf '%s\n' "${lines[0]}"
+[ ${#lines[@]} -gt "$skip" ] || exit 1
+printf '%s\n' "${lines[$skip]}"
 EOF
 	cat >"$PNIX_ROOT/bin/pnix-create-profile.sh" <<'EOF'
 #!/usr/bin/env bash

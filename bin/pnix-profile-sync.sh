@@ -115,8 +115,13 @@ if [ "$TAKE" -eq 1 ] && [ ${#NAMES[@]} -eq 0 ] && [ "$ALL" -eq 0 ]; then
       exit 0
     fi
     ACTIONABLE_NAMES=()
+    SYNC_STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-sync-states.XXXXXX")"
+    SYNC_CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-sync-cands.XXXXXX")"
+    trap 'rm -f "${SYNC_CAND_FILE:-}" "${SYNC_STATE_FILE:-}"' EXIT
     for name in "${ALL_LOCAL[@]}"; do
       st="$(pnix_sync_classify "$name" || true)"
+      [ -n "$st" ] || st="unknown"
+      printf '%s\t%s\n' "$name" "$st" >> "$SYNC_STATE_FILE"
       case "$st" in
         upstream-changed | both-changed) ACTIONABLE_NAMES+=("$name") ;;
       esac
@@ -125,22 +130,20 @@ if [ "$TAKE" -eq 1 ] && [ ${#NAMES[@]} -eq 0 ] && [ "$ALL" -eq 0 ]; then
       log_info_t msg.sync_nothing_actionable
       exit 0
     fi
-    SYNC_CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-sync-cands.XXXXXX")"
-    trap 'rm -f "${SYNC_CAND_FILE:-}"' EXIT
     printf '%s\n' "${ACTIONABLE_NAMES[@]}" > "$SYNC_CAND_FILE"
-    if PICKED="$(pnix_pick_profiles --candidates-file "$SYNC_CAND_FILE" --frontend profile-sync --multi \
+    if PICKED="$(pnix_pick_profiles --candidates-file "$SYNC_CAND_FILE" --sync-state-file "$SYNC_STATE_FILE" --frontend profile-sync --multi \
       --prompt "$(pnix_msg msg.sync_pick_take_prompt)")"; then
       mapfile -t NAMES <<< "$PICKED"
     else
       PICK_RC=$?
-      rm -f "$SYNC_CAND_FILE"
+      rm -f "$SYNC_CAND_FILE" "$SYNC_STATE_FILE"
       if [ "$PICK_RC" -eq 2 ]; then
         log_info_t msg.ui_cancelled
         exit 0
       fi
       exit 0
     fi
-    rm -f "$SYNC_CAND_FILE"
+    rm -f "$SYNC_CAND_FILE" "$SYNC_STATE_FILE"
   else
     log_err_t msg.sync_requires_selection
     exit 1
@@ -161,17 +164,22 @@ if [ "$INTERACTIVE_MENU" -eq 1 ]; then
       log_info_t msg.sync_no_profiles
       exit 0
     fi
+    SYNC_STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-sync-states.XXXXXX")"
+    trap 'rm -f "${SYNC_STATE_FILE:-}"' EXIT
     for name in "${ALL_LOCAL[@]}"; do
       st="$(pnix_sync_classify "$name" || true)"
       [ -n "$st" ] || st="unknown"
+      printf '%s\t%s\n' "$name" "$st" >> "$SYNC_STATE_FILE"
       log_info_t msg.message_2 "$(sync_status_label "$name" "$st")"
     done
-    if PICKED="$(pnix_pick_profiles --source local --frontend profile-sync --multi \
+    if PICKED="$(pnix_pick_profiles --source local --sync-state-file "$SYNC_STATE_FILE" --frontend profile-sync --multi \
       --prompt "$(pnix_msg msg.sync_pick_prompt)" \
       --header "$(pnix_msg msg.list_pick_header)")"; then
+      rm -f "$SYNC_STATE_FILE"
       mapfile -t NAMES <<< "$PICKED"
     else
       PICK_RC=$?
+      rm -f "$SYNC_STATE_FILE"
       if [ "$PICK_RC" -eq 2 ]; then
         log_info_t msg.ui_cancelled
         exit 0

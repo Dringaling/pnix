@@ -55,11 +55,11 @@ EOF
 	[[ "$output" != *"pnix-0123456789-baz"* ]]
 }
 
-@test "list backend: counts DEPS" {
+@test "list backend: counts DEPS in details preview" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo "a b c"
-	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
-	[[ "$output" == *"3"* ]]
+	run "$PNIX_ROOT/bin/pnix-list.sh" --details foo
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"(3)"* ]]
 }
 
 @test "list backend: ignores blank lines and comments in DEPS" {
@@ -73,9 +73,9 @@ DEPS="a
 b"
 TAGS="pnix"
 EOF
-	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
-	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
-	[[ "$output" == *"2"* ]]
+	run "$PNIX_ROOT/bin/pnix-list.sh" --details foo
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"(2)"* ]]
 }
 
 @test "list backend: Active status" {
@@ -110,9 +110,9 @@ EOF
 	export MOCK_MANUAL_PKGS=""
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[[ "$output" == *"NAME"* ]]
-	[[ "$output" == *"STATUS"* ]]
-	[[ "$output" == *"VERSION"* ]]
-	[[ "$output" == *"DEPS"* ]]
+	[[ "$output" == *"SOURCE"* ]]
+	[[ "$output" == *"STATE"* ]]
+	[[ "$output" == *"TOKEN"* ]]
 	[[ "$output" == *"DESC"* ]]
 }
 
@@ -237,9 +237,8 @@ EOF
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *" foo "* ]]
+	[[ "$output" == *"foo"* ]]
 	[[ "$output" == *"test profile"* ]]
-	[[ "$output" == *"2"* ]]
 }
 
 @test "why backend: finds profiles stored in directories" {

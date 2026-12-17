@@ -144,3 +144,34 @@ func TestRenderTableFzfTabPayloadAndEmptyResult(t *testing.T) {
 		t.Errorf("empty fzf output should print 1 header line starting with TAB, got %q", empty.String())
 	}
 }
+
+func TestRenderTableConfPathAutoWidthNonTTY(t *testing.T) {
+	longPath := "/home/void/.config/pnix/local/cached_profiles/void/very-long-profile-name-directory/very-long-profile-name.conf"
+	if len(longPath) <= 80 {
+		t.Fatalf("test path must be > 80 chars, got %d", len(longPath))
+	}
+	var b strings.Builder
+	err := RenderTable(&b, TableOptions{
+		Columns: []string{"name", "source", "state", "token", "snapshot", "conf_path", "desc"},
+		Width:   120,
+		Format:  "table",
+		Rows: []TableRow{
+			{Cells: []string{"tmux", "local", "installed", "a1b2c3d4e5", "valid", longPath, "Terminal multiplexer"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderTable(plain_long) error: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 lines, got %d:\n%s", len(lines), b.String())
+	}
+	if !strings.Contains(lines[1], longPath) {
+		t.Errorf("conf_path was truncated in non-TTY table:\n%s", lines[1])
+	}
+	idxPath := strings.Index(lines[1], longPath)
+	idxDesc := strings.Index(lines[1], "Terminal")
+	if idxPath < 0 || idxDesc < 0 || idxPath >= idxDesc {
+		t.Errorf("expected conf_path before desc in row: %q", lines[1])
+	}
+}

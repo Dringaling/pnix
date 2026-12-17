@@ -7,22 +7,22 @@ if ! declare -F pnix_profile_read_deps > /dev/null 2>&1; then
   # shellcheck source=./profile.sh
   . "$(dirname "${BASH_SOURCE[0]}")/profile.sh"
 fi
-if ! declare -F pnix_list_entries > /dev/null 2>&1; then
-  # shellcheck source=./list.sh
-  . "$(dirname "${BASH_SOURCE[0]}")/list.sh"
+if ! declare -F pnix_pick_profiles > /dev/null 2>&1; then
+  # shellcheck source=./profile-picker.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/profile-picker.sh"
 fi
 
 pnix_actions_pick_profile() {
-  local rows
-  rows="$(pnix_list_entries "$PNIX_DISTRO" available 0 "" \
-    | awk -F'\t' '{ print $2 "\t" $1 }')"
-  [ -n "$rows" ] || {
-    log_err_t msg.actions_no_profiles
-    return 1
-  }
-  printf '%s\n' "$rows" \
-    | pnix_ui_pick --prompt "$(pnix_msg msg.actions_pick_profile)" \
-    | cut -f1
+  local picked rc=0
+  if picked="$(pnix_pick_profiles --source available --frontend edit --single \
+    --prompt "$(pnix_msg msg.actions_pick_profile)")"; then
+    printf '%s\n' "$picked"
+    return 0
+  else
+    rc=$?
+  fi
+  [ "$rc" -eq 1 ] && log_err_t msg.actions_no_profiles
+  return 1
 }
 
 pnix_actions_join_packages() {

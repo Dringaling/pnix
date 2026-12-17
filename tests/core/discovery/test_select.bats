@@ -61,16 +61,24 @@ teardown() {
 	[[ "$output" == *"libreoffice"* ]]
 }
 
-@test "select: --scope profile lists profile DEPS" {
+@test "select: --scope profile lists profiles directly without extracting DEPS" {
 	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope profile
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"git"* ]]
+	[[ "$output" == *"office"* ]]
+	[[ "$output" != *"git"* ]]
 }
 
-@test "select: --state installed lists installed packages" {
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
+@test "select: --state installed lists installed pnix profiles" {
+	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-list.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'pnix-deadbeef00-office\toffice\tdeadbeef00\t1000\tusera\tinstalled\n'
+EOF
+	chmod +x "$PNIX_ROOT/drivers/xbps/xbpsix-list.sh"
+	export PNIX_TOKEN=deadbeef00
+	export PNIX_TEST_UID=1000
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope profile --state installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"installed-pkg"* ]]
+	[[ "$output" == *"office"* ]]
 }
 
 @test "select: invalid --scope, --source, or --state fails fast" {
@@ -87,4 +95,36 @@ teardown() {
 	rm -rf "$PNIX_ROOT/cached_profiles/void/office"
 	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope void
 	[ "$status" -eq 1 ]
+}
+
+@test "select: interactive mixed profile and package selection ignores other:* and passes clean rows to actions menu" {
+	cat >"$STUB/fzf" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf 'profile:office\toffice\n'
+printf 'void:libreoffice\tlibreoffice\n'
+printf 'other:foreign-app:deadbeef01:1001\tforeign-app\n'
+EOF
+	cat >"$STUB/gum" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = "choose" ]; then
+  printf '%s\n' "$*" >"${MOCK_GUM_ARGS:?}"
+  printf 'Exit\n'
+  exit 0
+fi
+exit 0
+EOF
+	chmod +x "$STUB/fzf" "$STUB/gum"
+	export PNIX_FZF_BIN="$STUB/fzf"
+	export PNIX_GUM_BIN="$STUB/gum"
+	export MOCK_GUM_ARGS="$BATS_TEST_TMPDIR/gum.args"
+	export PNIX_UI=auto
+	export PNIX_ASSUME_TTY=1
+	unset PNIX_NO_PROMPT
+
+	run "$PNIX_ROOT/bin/pnix-select.sh" --scope all
+	[ "$status" -eq 0 ]
+	# Mixed profiles + packages menu should appear, and foreign-app must not leak.
+	[ -s "$MOCK_GUM_ARGS" ]
+	! grep -q 'foreign-app' "$MOCK_GUM_ARGS"
 }

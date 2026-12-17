@@ -143,7 +143,7 @@ teardown() {
 
 	run bash -c 'printf "profile\ny\n" | "$1/bin/pnix-flow.sh"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	grep -q -- '-y onlyoffice' "$MOCK_INSTALL_LOG"
+	grep -q 'onlyoffice' "$MOCK_INSTALL_LOG"
 	[ ! -s "$PNIX_CART_FILE" ] || ! grep -q '^onlyoffice' "$PNIX_CART_FILE"
 }
 

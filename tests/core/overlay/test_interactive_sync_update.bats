@@ -201,8 +201,9 @@ upstream_change() {
 	upstream_change office "upstream-v2"
 	MOCK_FZF_MATCH="office" MOCK_GUM_CONFIRM=0 run "$PNIX_ROOT/bin/pnix-profile-sync.sh" --take-upstream
 	[ "$status" -eq 0 ]
-	grep -qx "office" "$FZF_INPUT"
-	! grep -qx "dev" "$FZF_INPUT"
+	grep -q "^profile:office	" "$FZF_INPUT"
+	grep -q "upstream-changed" "$FZF_INPUT"
+	! grep -q "^profile:dev	" "$FZF_INPUT"
 	grep -q 'upstream-v2' "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office/office.conf"
 }
 

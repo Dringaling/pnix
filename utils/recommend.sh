@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # utils/recommend.sh - Directed recommendations for profiles and packages.
 
-if ! declare -F pnix_list_entries > /dev/null 2>&1; then
+if ! declare -F pnix_list_field > /dev/null 2>&1; then
   # shellcheck source=./list.sh
   . "${BASH_SOURCE[0]%/*}/list.sh"
 fi

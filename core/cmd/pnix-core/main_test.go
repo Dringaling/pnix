@@ -244,7 +244,14 @@ func TestCmdQueryToPopulatesTokenAndSnapshotFromInstalledFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	instFile := filepath.Join(t.TempDir(), "inst.tsv")
-	if err := os.WriteFile(instFile, []byte("tmux\tinstalled\tabc1234567\tvalid\n"), 0o644); err != nil {
+	if err := os.WriteFile(instFile, []byte("name\tstate\ttoken\towner_uid\ntmux\tinstalled\tabc1234567\t1000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	snapDir := filepath.Join(stateRoot, "void", "installed", "tmux")
+	if err := os.MkdirAll(snapDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(snapDir, "meta"), []byte("TOKEN=abc1234567\nSNAPSHOT_HASH=deadbeef\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -387,4 +394,334 @@ func TestCmdQueryExplain(t *testing.T) {
 			t.Errorf("output %q missing %q", buf.String(), "english: -")
 		}
 	})
+}
+
+func setupSixCaseFixture(t *testing.T) (string, string, string) {
+	t.Helper()
+	profilesRoot := t.TempDir()
+	localRoot := t.TempDir()
+	stateRoot := t.TempDir()
+
+	// Create local profile "fcitx5-lotus" (enabled) and cached profile "tmux" (not enabled).
+	localFcitx := filepath.Join(localRoot, "cached_profiles", "void", "fcitx5-lotus")
+	if err := os.MkdirAll(localFcitx, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(localFcitx, "fcitx5-lotus.conf"), []byte("NAME=\"fcitx5-lotus\"\nDESC=\"Vietnamese IME\"\nDEPS=\"fcitx5\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(localRoot, "profiles", "void"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(localFcitx, filepath.Join(localRoot, "profiles", "void", "fcitx5-lotus")); err != nil {
+		t.Fatal(err)
+	}
+
+	cachedTmux := filepath.Join(profilesRoot, "cached_profiles", "void", "tmux")
+	if err := os.MkdirAll(cachedTmux, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cachedTmux, "tmux.conf"), []byte("NAME=\"tmux\"\nDESC=\"Terminal multiplexer\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Snapshots in PNIX_STATE_DIR:
+	// - fcitx5-lotus has valid snapshot for token a1b2c3d4e5 (matches Case A, NOT Case B 9988776655, and MUST NOT leak to Case D!)
+	// - orphan-app has valid snapshot for token a1b2c3d4e5
+	// - legacy-tool has valid snapshot for token 1122334455
+	for _, snap := range []struct {
+		name string
+		tok  string
+	}{
+		{"fcitx5-lotus", "a1b2c3d4e5"},
+		{"orphan-app", "a1b2c3d4e5"},
+		{"legacy-tool", "1122334455"},
+	} {
+		dir := filepath.Join(stateRoot, "void", "installed", snap.name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "meta"), []byte("TOKEN="+snap.tok+"\nSNAPSHOT_HASH=cafebabe\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	instFile := filepath.Join(t.TempDir(), "inst.tsv")
+	instContent := strings.Join([]string{
+		"name\tstate\ttoken\towner_uid",
+		"fcitx5-lotus\tinstalled\ta1b2c3d4e5\t1000",            // Case A (with .conf)
+		"orphan-app\tinstalled\ta1b2c3d4e5\t-",                 // Case F (no .conf -> orphan)
+		"fcitx5-lotus\told-token\t9988776655\t1000",            // Case B (with .conf -> separate row, inherits source/desc)
+		"legacy-tool\tlegacy-token\t1122334455\t-",             // Case E (no .conf -> orphan separate row)
+		"dev-tools\tother-user:bob(1001)\tdeadbeef01\t1001",    // Case C (other user)
+		"fcitx5-lotus\tother-user:bob(1001)\ta1b2c3d4e5\t1001", // Case D (other user, SAME name & SAME token as Case A!)
+	}, "\n") + "\n"
+	if err := os.WriteFile(instFile, []byte(instContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_PROFILES_ROOT", profilesRoot)
+	t.Setenv("PNIX_LOCAL_PROFILES_ROOT", localRoot)
+	t.Setenv("PNIX_STATE_DIR", stateRoot)
+	t.Setenv("PNIX_LANG", "en")
+	return instFile, profilesRoot, localRoot
+}
+
+func TestCmdQuerySixCaseInstalledMatrix(t *testing.T) {
+	instFile, _, _ := setupSixCaseFixture(t)
+
+	var buf bytes.Buffer
+	err := cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "all",
+		"--state", "all",
+		"--columns", "name,source,state,token,snapshot,is_installed,desc",
+		"--format", "fzf",
+		"--width", "200",
+		"--installed-file", instFile,
+	}, &buf)
+	if err != nil {
+		t.Fatalf("cmdQueryTo() error = %v", err)
+	}
+
+	rowsByPayload := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")[1:] {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) != 2 {
+			t.Fatalf("malformed fzf line: %q", line)
+		}
+		rowsByPayload[parts[0]] = parts[1]
+	}
+
+	wantRows := []struct {
+		payload string
+		checks  []string
+	}{
+		{
+			payload: "profile:fcitx5-lotus:a1b2c3d4e5",
+			checks:  []string{"local", "installed", "a1b2c3d4e5", "valid", "yes", "Vietnamese IME"},
+		},
+		{
+			payload: "profile:orphan-app:a1b2c3d4e5",
+			checks:  []string{"orphan", "installed", "a1b2c3d4e5", "valid", "yes"},
+		},
+		{
+			payload: "profile:fcitx5-lotus:9988776655",
+			checks:  []string{"local", "old-token", "9988776655", "missing", "yes", "Vietnamese IME"},
+		},
+		{
+			payload: "profile:legacy-tool:1122334455",
+			checks:  []string{"orphan", "legacy-token", "1122334455", "valid", "yes"},
+		},
+		{
+			payload: "other:dev-tools:deadbeef01:1001",
+			checks:  []string{"other-user:", "deadbeef01", "no"},
+		},
+		{
+			payload: "other:fcitx5-lotus:a1b2c3d4e5:1001",
+			checks:  []string{"other-user:", "a1b2c3d4e5", "no"},
+		},
+		{
+			payload: "profile:tmux",
+			checks:  []string{"cached", "Terminal multiplexer"},
+		},
+	}
+
+	for _, tc := range wantRows {
+		row, ok := rowsByPayload[tc.payload]
+		if !ok {
+			t.Errorf("missing payload %q; got payloads: %v", tc.payload, rowsByPayload)
+			continue
+		}
+		for _, want := range tc.checks {
+			if !strings.Contains(row, want) {
+				t.Errorf("payload %q row %q missing %q", tc.payload, row, want)
+			}
+		}
+	}
+
+	// Case D MUST NOT leak local source, snapshot "valid", or .conf description.
+	caseDRow := rowsByPayload["other:fcitx5-lotus:a1b2c3d4e5:1001"]
+	for _, forbid := range []string{"local", "valid", "Vietnamese IME"} {
+		if strings.Contains(caseDRow, forbid) {
+			t.Errorf("Case D row %q must not contain %q", caseDRow, forbid)
+		}
+	}
+
+	// Non-TTY plain table must display full other-user:bob(1001) without truncation.
+	var plainBuf bytes.Buffer
+	if err := cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "all",
+		"--state", "all",
+		"--frontend", "list",
+		"--mode", "plain",
+		"--format", "table",
+		"--width", "160",
+		"--installed-file", instFile,
+	}, &plainBuf); err != nil {
+		t.Fatalf("cmdQueryTo(plain) error = %v", err)
+	}
+	if !strings.Contains(plainBuf.String(), "other-user:bob(1001)") {
+		t.Errorf("plain table truncated other-user state:\n%s", plainBuf.String())
+	}
+}
+
+func TestCmdQuerySixCaseFilters(t *testing.T) {
+	instFile, _, _ := setupSixCaseFixture(t)
+
+	cases := []struct {
+		name      string
+		args      []string
+		wantIDs   []string
+		forbidIDs []string
+	}{
+		{
+			name: "state installed includes A/F and B/E, excludes C/D and uninstalled",
+			args: []string{"--distro", "void", "--scope", "profile", "--source", "all", "--state", "installed", "--format", "fzf", "--installed-file", instFile},
+			wantIDs: []string{
+				"profile:fcitx5-lotus:a1b2c3d4e5",
+				"profile:orphan-app:a1b2c3d4e5",
+				"profile:fcitx5-lotus:9988776655",
+				"profile:legacy-tool:1122334455",
+			},
+			forbidIDs: []string{
+				"other:dev-tools:deadbeef01:1001",
+				"other:fcitx5-lotus:a1b2c3d4e5:1001",
+				"profile:tmux",
+			},
+		},
+		{
+			name: "source available excludes orphan, B/E, and C/D",
+			args: []string{"--distro", "void", "--scope", "profile", "--source", "available", "--state", "all", "--format", "fzf", "--installed-file", instFile},
+			wantIDs: []string{
+				"profile:fcitx5-lotus:a1b2c3d4e5",
+				"profile:tmux",
+			},
+			forbidIDs: []string{
+				"profile:orphan-app:a1b2c3d4e5",
+				"profile:fcitx5-lotus:9988776655",
+				"profile:legacy-tool:1122334455",
+				"other:dev-tools:deadbeef01:1001",
+				"other:fcitx5-lotus:a1b2c3d4e5:1001",
+			},
+		},
+		{
+			name: "state enabled excludes orphan, B/E, C/D, and non-enabled",
+			args: []string{"--distro", "void", "--scope", "profile", "--source", "available", "--state", "enabled", "--format", "fzf", "--installed-file", instFile},
+			wantIDs: []string{
+				"profile:fcitx5-lotus:a1b2c3d4e5",
+			},
+			forbidIDs: []string{
+				"profile:tmux",
+				"profile:orphan-app:a1b2c3d4e5",
+				"profile:fcitx5-lotus:9988776655",
+				"other:fcitx5-lotus:a1b2c3d4e5:1001",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := cmdQueryTo(tc.args, &buf); err != nil {
+				t.Fatalf("cmdQueryTo(%v) error = %v", tc.args, err)
+			}
+			got := make(map[string]bool)
+			for _, line := range strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")[1:] {
+				if idx := strings.IndexByte(line, '\t'); idx > 0 {
+					got[line[:idx]] = true
+				}
+			}
+			for _, id := range tc.wantIDs {
+				if !got[id] {
+					t.Errorf("missing expected payload %q; got %v", id, got)
+				}
+			}
+			for _, id := range tc.forbidIDs {
+				if got[id] {
+					t.Errorf("unexpected forbidden payload %q; got %v", id, got)
+				}
+			}
+		})
+	}
+}
+
+func TestCmdPreviewThreePayloadForms(t *testing.T) {
+	instFile, _, _ := setupSixCaseFixture(t)
+
+	cases := []struct {
+		name      string
+		id        string
+		wantSub   []string
+		forbidSub []string
+	}{
+		{
+			name:    "uninstalled profile:<name>",
+			id:      "profile:tmux",
+			wantSub: []string{"tmux", "Terminal multiplexer"},
+		},
+		{
+			name:    "installed Case A profile:<name>:<token>",
+			id:      "profile:fcitx5-lotus:a1b2c3d4e5",
+			wantSub: []string{"fcitx5-lotus", "a1b2c3d4e5", "valid", "fcitx5"},
+		},
+		{
+			name:    "old-token Case B profile:<name>:<token> uses token-specific snapshot",
+			id:      "profile:fcitx5-lotus:9988776655",
+			wantSub: []string{"fcitx5-lotus", "9988776655", "missing", "old-token", "Vietnamese IME"},
+		},
+		{
+			name:    "orphan Case F profile:<name>:<token> exits 0 without conf",
+			id:      "profile:orphan-app:a1b2c3d4e5",
+			wantSub: []string{"orphan-app", "orphan", "a1b2c3d4e5", "valid"},
+		},
+		{
+			name:      "other-user Case D other:<name>:<token>:<uid> is read-only and never leaks conf or snapshot",
+			id:        "other:fcitx5-lotus:a1b2c3d4e5:1001",
+			wantSub:   []string{"fcitx5-lotus", "other-user:bob(1001)", "a1b2c3d4e5"},
+			forbidSub: []string{"Vietnamese IME", "valid", "fcitx5-lotus.conf"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			err := cmdPreviewTo([]string{
+				"--distro", "void",
+				"--id", tc.id,
+				"--installed-file", instFile,
+			}, &buf)
+			if err != nil {
+				t.Fatalf("cmdPreviewTo(%q) error = %v", tc.id, err)
+			}
+			out := buf.String()
+			for _, w := range tc.wantSub {
+				if !strings.Contains(out, w) {
+					t.Errorf("preview(%q) output missing %q:\n%s", tc.id, w, out)
+				}
+			}
+			for _, f := range tc.forbidSub {
+				if strings.Contains(out, f) {
+					t.Errorf("preview(%q) output must not contain %q:\n%s", tc.id, f, out)
+				}
+			}
+		})
+	}
+}
+
+func TestLegacySubcommandsRejected(t *testing.T) {
+	for _, legacy := range []string{"list", "search", "pick"} {
+		code, err := dispatch(legacy, nil)
+		if code != 2 || err == nil {
+			t.Errorf("dispatch(%q) = (code=%d, err=%v), want (2, unknown subcommand error)", legacy, code, err)
+		}
+	}
 }

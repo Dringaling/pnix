@@ -230,10 +230,35 @@ func RenderTable(w io.Writer, opts TableOptions) error {
 		totalWidth = 120
 	}
 	ncol := len(opts.Columns)
+	headers := make([]string, ncol)
+	for c, col := range opts.Columns {
+		if c < len(opts.Headers) && strings.TrimSpace(opts.Headers[c]) != "" {
+			headers[c] = opts.Headers[c]
+		} else {
+			headers[c] = strings.ToUpper(strings.TrimSpace(col))
+		}
+	}
+
 	widths := make([]int, ncol)
 	used := 0
 	for c := 0; c < ncol-1; c++ {
-		widths[c] = fixedColumnWidth(opts.Columns[c])
+		colKey := strings.ToLower(strings.TrimSpace(opts.Columns[c]))
+		if opts.Format != "fzf" && (colKey == "conf_path" || colKey == "state" || colKey == "status") {
+			w := DisplayWidth(headers[c])
+			if minW := fixedColumnWidth(opts.Columns[c]); minW > w {
+				w = minW
+			}
+			for _, row := range opts.Rows {
+				if c < len(row.Cells) && row.Cells[c] != "" {
+					if dw := DisplayWidth(row.Cells[c]); dw > w {
+						w = dw
+					}
+				}
+			}
+			widths[c] = w
+		} else {
+			widths[c] = fixedColumnWidth(opts.Columns[c])
+		}
 		used += widths[c] + 2
 	}
 	lastWidth := totalWidth - used
@@ -260,14 +285,6 @@ func RenderTable(w io.Writer, opts TableOptions) error {
 		return b.String()
 	}
 
-	headers := make([]string, ncol)
-	for c, col := range opts.Columns {
-		if c < len(opts.Headers) && strings.TrimSpace(opts.Headers[c]) != "" {
-			headers[c] = opts.Headers[c]
-		} else {
-			headers[c] = strings.ToUpper(strings.TrimSpace(col))
-		}
-	}
 	headerLine := renderCells(headers)
 	if opts.Format == "fzf" {
 		if _, err := fmt.Fprintf(w, "\t%s\n", headerLine); err != nil {

@@ -62,7 +62,7 @@ commit_upstream() {
 	make_profile "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office" office "local"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details office
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Source : local"* ]]
+	[[ "$output" == *"local"* ]]
 	[[ "$output" == *"local/cached_profiles/void/office"* ]]
 }
 
