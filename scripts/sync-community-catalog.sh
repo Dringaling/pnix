@@ -133,7 +133,8 @@ while IFS=$'\t' read -r repo_id repo_url _crc_profile _arch _notes; do
       pkgver = substr(line, RSTART, RLENGTH)
       desc = substr(line, RSTART + RLENGTH)
       desc = sanitize(desc)
-      if (desc == "") desc = "-"
+      gsub(/^"|"$/, "", desc)
+      if (desc == "" || desc == "-") desc = pkg
 
       # Strip trailing -<version>_<rev> from pkgver
       pkg = pkgver
@@ -142,7 +143,7 @@ while IFS=$'\t' read -r repo_id repo_url _crc_profile _arch _notes; do
 
       key = pkg "\t" repo_id
       if (seen[key]++) next
-      printf "%s\t%s\t%s\t%s\t-\t%s\n", pkg, repo_id, repo_url, desc, repo_id
+      printf "%s\t%s\t%s\t%s\t%s\t\n", pkg, desc, repo_id, tolower(repo_id), repo_url
     }
   ' "$raw_file" >> "$ROWS_FILE"
 done < "$REPOS_FILE"
@@ -159,14 +160,14 @@ fi
 if [ -n "$ONLY_REPO" ] && [ -f "$OUT_FILE" ]; then
   awk -F'\t' -v target="$ONLY_REPO" '
     NR == 1 && $1 == "pkg" { next }
-    NF == 6 && $2 != target { print }
+    NF == 6 && $3 != target { print }
   ' "$OUT_FILE" >> "$ROWS_FILE"
 fi
 
 SORTED_FILE="${WORK_DIR}/sorted.tsv"
 {
-  printf 'pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags\n'
-  LC_ALL=C sort -t $'\t' -k1,1 -k2,2 -u "$ROWS_FILE"
+  printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n'
+  LC_ALL=C sort -t $'\t' -k1,1 -k3,3 -u "$ROWS_FILE"
 } > "$SORTED_FILE"
 
 mkdir -p "$(dirname "$OUT_FILE")"

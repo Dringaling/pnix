@@ -6,25 +6,34 @@ package catalog
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
-func TestLoadCatalogAndCommunity(t *testing.T) {
+func TestLoadPkgTSVUnifiedSchema(t *testing.T) {
 	dir := t.TempDir()
 	catDir := filepath.Join(dir, "catalog")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	mainTSV := "# keywords\tpackage\tdesc\ttags\tprofiles\tnote\n" +
-		"gõ tiếng việt,unikey\tfcitx5-unikey\tBộ gõ Unikey\tinput,vi\tfcitx5-lotus\tcần logout\n"
-	commTSV := "pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags\n" +
-		"Bottles\tosowoso\thttps://repo.osowoso.org/x86_64\tRun Windows software\t-\tosowoso\n" +
-		"librewolf\tlibrewolf\thttps://example.org/lw\tPrivacy browser\t-\tbrowser,librewolf\n"
-	reposTSV := "repo_id\trepo_url\tcrc_profile\tarch\tnotes\n" +
-		"osowoso\thttps://repo.osowoso.org/x86_64\t-\tx86_64\toSoWoSo repo\n"
+	// 4-row fixture from discussions/046 + embedded quotes + empty optional columns.
+	officialTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
+		"libreoffice\tProductivity suite compatible with \"Microsoft Office\"\tvoid\toffice,doc\t\tFull-featured open-source office suite - Writer, Calc, Impress.\n" +
+		"onlyoffice-bin\tModern office suite for text documents, spreadsheets, and presentations\tvoid\toffice,doc\t\tDesktop editors with high compatibility for DOCX, XLSX, and PPTX formats.\n" +
+		"wps-office\tWPS Office suite for documents, spreadsheets, and presentations\tvoid\toffice,doc\t\tLightweight office productivity suite with a familiar ribbon interface.\n" +
+		"fcitx5-unikey\tUnikey Vietnamese input method engine for Fcitx5\tvoid\tinput,vi\t\tProvides Telex, VNI, and VIQR Vietnamese typing methods under Fcitx5.\n" +
+		"bare-pkg\tPackage with empty optional fields\tvoid\t\t\t\n"
 
-	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(mainTSV), 0o644); err != nil {
+	commTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
+		"Bottles\tRun \"Windows\" software and games on Linux\tosowoso\tosowoso\thttps://repo.osowoso.org/x86_64\t\n" +
+		"librewolf\tPrivacy browser\tlibrewolf\tbrowser,librewolf\thttps://example.org/lw\tFork of Firefox - privacy focused\n"
+
+	reposTSV := "repo_id\trepo_url\tcrc_profile\tarch\tnotes\n" +
+		"osowoso\thttps://repo.osowoso.org/x86_64\t\tx86_64\toSoWoSo repo\n"
+
+	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(officialTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(catDir, "void-community.tsv"), []byte(commTSV), 0o644); err != nil {
@@ -38,14 +47,75 @@ func TestLoadCatalogAndCommunity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load failed: %v", err)
 	}
-	if len(c.Packages) != 1 || c.Packages[0].Package != "fcitx5-unikey" {
-		t.Errorf("Packages = %+v", c.Packages)
+	if len(c.Packages) != 5 {
+		t.Fatalf("len(Packages) = %d, want 5", len(c.Packages))
 	}
+	if c.Packages[0].Package != "libreoffice" || !strings.Contains(c.Packages[0].Desc, `"Microsoft Office"`) {
+		t.Errorf("Packages[0] = %+v", c.Packages[0])
+	}
+	if !slices.Equal(c.Packages[0].Tags, []string{"office", "doc"}) {
+		t.Errorf("Packages[0].Tags = %v, want [office doc]", c.Packages[0].Tags)
+	}
+	if c.Packages[0].RepoURL != "" {
+		t.Errorf("Packages[0].RepoURL = %q, want empty", c.Packages[0].RepoURL)
+	}
+	// Empty optional columns: tags must be empty slice (no "-").
+	bare := c.Packages[4]
+	if bare.Package != "bare-pkg" || len(bare.Tags) != 0 || bare.RepoURL != "" || bare.LongDesc != "" {
+		t.Errorf("bare-pkg = %+v, want empty Tags/RepoURL/LongDesc", bare)
+	}
+
 	if len(c.Community) != 2 || c.Community[0].Package != "Bottles" {
 		t.Errorf("Community = %+v", c.Community)
 	}
+	if !strings.Contains(c.Community[0].Desc, `"Windows"`) || c.Community[0].LongDesc != "" {
+		t.Errorf("Community[0] = %+v", c.Community[0])
+	}
+	if !slices.Equal(c.Community[1].Tags, []string{"browser", "librewolf"}) {
+		t.Errorf("Community[1].Tags = %v, want [browser librewolf]", c.Community[1].Tags)
+	}
 	if len(c.Repos) != 1 || c.Repos["osowoso"].URL != "https://repo.osowoso.org/x86_64" {
 		t.Errorf("Repos = %+v", c.Repos)
+	}
+}
+
+func TestLoadPkgTSVBadHeaderFailFast(t *testing.T) {
+	cases := []struct {
+		name    string
+		content string
+	}{
+		{
+			name:    "old official schema with hash header",
+			content: "# keywords\tpackage\tdesc\ttags\tprofiles\tnote\npdf\tzathura\tPDF viewer\tpdf\t-\t-\n",
+		},
+		{
+			name:    "old community column order",
+			content: "pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags\nBottles\tosowoso\thttps://example.org\tDesc\t-\tosowoso\n",
+		},
+		{
+			name:    "missing header",
+			content: "zathura\tPDF viewer\tvoid\tpdf\t\t\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			catDir := filepath.Join(dir, "catalog")
+			if err := os.MkdirAll(catDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(tc.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(dir, "void", "")
+			if err == nil {
+				t.Fatalf("expected fail-fast error for %s, got nil", tc.name)
+			}
+			if !strings.Contains(err.Error(), "pnix-update") {
+				t.Errorf("error %q should mention pnix-update", err.Error())
+			}
+		})
 	}
 }
 
@@ -55,7 +125,8 @@ func TestLoadMissingCommunityNoError(t *testing.T) {
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mainTSV := "pdf\tzathura\tPDF viewer\tpdf\t-\t-\n"
+	mainTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
+		"zathura\tPDF viewer\tvoid\tpdf\t\t\n"
 	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(mainTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -69,22 +140,39 @@ func TestLoadMissingCommunityNoError(t *testing.T) {
 	}
 }
 
-func TestKeywordNormalizeAndExpand(t *testing.T) {
+func TestKeywordMapNewSchemaAndFlatBridge(t *testing.T) {
 	if got := Normalize("Gõ Tiếng Việt!"); got != "go tieng viet" {
 		t.Errorf("Normalize = %q, want %q", got, "go tieng viet")
 	}
 	dir := t.TempDir()
 	mapFile := filepath.Join(dir, "keyword-map.tsv")
-	content := "# lang\tterm\ten_keywords\tnote\nvi\tgo tieng viet\tunikey\t-\n"
+	content := "phrase\texpand\n" +
+		"go tieng viet\t#input,ime,fcitx5,ibus + #vi,vietnamese\n" +
+		"soan thao\t#office,#doc,libreoffice,onlyoffice,wps,writer\n"
 	if err := os.WriteFile(mapFile, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	km, err := LoadKeywordMap(mapFile)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("LoadKeywordMap failed: %v", err)
 	}
 	terms := km.Expand("Gõ tiếng Việt")
-	if len(terms) != 1 || terms[0] != "unikey" {
-		t.Errorf("Expand = %v, want [unikey]", terms)
+	want := []string{"input", "ime", "fcitx5", "ibus", "vi", "vietnamese"}
+	if !slices.Equal(terms, want) {
+		t.Errorf("Expand(Gõ tiếng Việt) = %v, want %v", terms, want)
+	}
+	terms2 := km.Expand("soạn thảo")
+	want2 := []string{"office", "doc", "libreoffice", "onlyoffice", "wps", "writer"}
+	if !slices.Equal(terms2, want2) {
+		t.Errorf("Expand(soạn thảo) = %v, want %v", terms2, want2)
+	}
+
+	// Bad header must fail fast with pnix-update hint.
+	badFile := filepath.Join(dir, "bad-map.tsv")
+	if err := os.WriteFile(badFile, []byte("# lang\tterm\ten_keywords\tnote\nvi\tvan ban\tdocument\t-\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadKeywordMap(badFile); err == nil || !strings.Contains(err.Error(), "pnix-update") {
+		t.Errorf("expected fail-fast error with pnix-update, got: %v", err)
 	}
 }

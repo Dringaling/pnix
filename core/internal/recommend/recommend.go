@@ -50,7 +50,9 @@ type Options struct {
 	Rules            []Rule
 }
 
-// LoadRules parses catalog/recommend.tsv.
+const recommendTSVHeader = "source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key"
+
+// LoadRules parses catalog/<distro>-recommend.tsv.
 func LoadRules(path string) ([]Rule, error) {
 	if path == "" {
 		return nil, nil
@@ -63,10 +65,20 @@ func LoadRules(path string) ([]Rule, error) {
 	var rules []Rule
 	seen := make(map[string]bool)
 	sc := bufio.NewScanner(f)
+	if !sc.Scan() {
+		if err := sc.Err(); err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		return nil, fmt.Errorf("invalid header in %s (empty file, expected %q); run pnix-update to sync catalog schema", path, recommendTSVHeader)
+	}
+	header := strings.TrimRight(sc.Text(), "\r")
+	if header != recommendTSVHeader {
+		return nil, fmt.Errorf("invalid header in %s (got %q, expected %q); run pnix-update to sync catalog schema", path, header, recommendTSVHeader)
+	}
 	for sc.Scan() {
 		line := strings.TrimRight(sc.Text(), "\r")
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		if trimmed == "" {
 			continue
 		}
 		cols := strings.Split(line, "\t")
@@ -284,8 +296,8 @@ func ForProfile(opts Options) ([]Item, error) {
 			if seen[key] {
 				continue
 			}
-			ctags := strings.Fields(catalog.Normalize(p.Tags))
-			cwords := strings.Fields(catalog.Normalize(p.Keywords + " " + p.Desc))
+			ctags := strings.Fields(catalog.Normalize(strings.Join(p.Tags, " ")))
+			cwords := strings.Fields(catalog.Normalize(p.Package + " " + p.Desc + " " + p.LongDesc))
 			sc := similarityScore(tagsWords, sourceWords, ctags, cwords, "package")
 			if sc < 3 {
 				continue

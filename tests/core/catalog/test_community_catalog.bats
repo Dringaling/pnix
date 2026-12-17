@@ -137,16 +137,16 @@ EOF
 	[ -f "$out_file" ]
 
 	# Header must be exact 6 columns without version
-	head -n 1 "$out_file" | grep -qx $'pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags'
+	head -n 1 "$out_file" | grep -qx $'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc'
 
 	# Every line must have exactly 6 tab-separated fields
 	run awk -F'\t' 'NF != 6 { exit 1 }' "$out_file"
 	[ "$status" -eq 0 ]
 
 	# Package names must have version stripped
-	grep -q $'^alpha-pkg\trepo-a\thttps://example.test/repo-a\t' "$out_file"
-	grep -q $'^beta-app\trepo-b\thttps://example.test/repo-b\t' "$out_file"
-	grep -q $'^zeta-tool\trepo-a\thttps://example.test/repo-a\t' "$out_file"
+	grep -q $'^alpha-pkg\t.*\trepo-a\trepo-a\thttps://example.test/repo-a\t' "$out_file"
+	grep -q $'^beta-app\t.*\trepo-b\trepo-b\thttps://example.test/repo-b\t' "$out_file"
+	grep -q $'^zeta-tool\t.*\trepo-a\trepo-a\thttps://example.test/repo-a\t' "$out_file"
 
 	# No version suffix in pkg column
 	awk -F'\t' 'NR > 1 && $1 ~ /-[0-9]+(\.[0-9]+)*_[0-9]+$/ { exit 1 }' "$out_file"
@@ -199,8 +199,8 @@ EOF
 		--repos-file "$repos_file" --out "$out_file" --repo repo-b
 	[ "$status" -eq 0 ]
 
-	grep -q $'^alpha-pkg\trepo-a\thttps://example.test/repo-a\t' "$out_file"
-	grep -q $'^beta-app\trepo-b\thttps://example.test/repo-b-v2\tBeta app updated description\t' "$out_file"
+	grep -q $'^alpha-pkg\t.*\trepo-a\trepo-a\thttps://example.test/repo-a\t' "$out_file"
+	grep -q $'^beta-app\tBeta app updated description\trepo-b\trepo-b\thttps://example.test/repo-b-v2\t' "$out_file"
 }
 
 @test "sync-community-catalog.sh preserves existing output on network failure (atomic write)" {
@@ -213,7 +213,7 @@ repo-a	https://example.test/repo-a	-	x86_64	Repo A
 repo-b	https://example.test/repo-b	-	x86_64	Repo B
 EOF
 
-	printf 'pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags\nkeep-me\trepo-a\thttps://example.test/repo-a\tKeep\t-\trepo-a\n' >"$out_file"
+	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\nkeep-me\tKeep\trepo-a\trepo-a\thttps://example.test/repo-a\t\n' >"$out_file"
 	cp "$out_file" "${TEST_TMP}/before.tsv"
 
 	run env PATH="${MOCK_BIN}:${PATH}" MOCK_FAIL_REPO="https://example.test/repo-b" \
@@ -228,11 +228,11 @@ EOF
 	mkdir -p "${fake_profiles}/catalog"
 	cat >"${fake_profiles}/catalog/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
-repo-a	https://example.test/repo-a	-	x86_64	Repo A
+repo-a	https://example.test/repo-a		x86_64	Repo A
 EOF
 	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
+pkg	desc	repo_id	tags	repo_url	long_desc
+alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
 EOF
 
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
@@ -244,38 +244,38 @@ EOF
 	mkdir -p "${fake_profiles}/catalog"
 	cat >"${fake_profiles}/catalog/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
-repo-a	https://example.test/repo-a	-	x86_64	Repo A
+repo-a	https://example.test/repo-a		x86_64	Repo A
 EOF
 
 	# 1. Wrong column count (5 instead of 6)
 	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a
 EOF
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
 	# 2. Duplicate (pkg, repo_id)
 	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
-alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc 2	-	repo-a
+pkg	desc	repo_id	tags	repo_url	long_desc
+alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
+alpha-pkg	Alpha desc 2	repo-a	repo-a	https://example.test/repo-a	
 EOF
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
 	# 3. Unknown repo_id
 	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-alpha-pkg	unknown-repo	https://example.test/unknown	Alpha desc	-	unknown-repo
+pkg	desc	repo_id	tags	repo_url	long_desc
+alpha-pkg	Alpha desc	unknown-repo	unknown-repo	https://example.test/unknown	
 EOF
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
 	# 4. Hardcoded version in pkg column
 	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-alpha-pkg-1.2.3_1	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
+pkg	desc	repo_id	tags	repo_url	long_desc
+alpha-pkg-1.2.3_1	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
 EOF
 	run env PNIX_PROFILES_ROOT="$fake_profiles" "${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
@@ -285,16 +285,16 @@ EOF
 	local fake_profiles="${TEST_TMP}/profiles-standalone"
 	mkdir -p "${fake_profiles}/catalog"
 	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
-# keywords	package	desc	tags	profiles	note
-office,word	libreoffice	Office suite	office	-	-
-pdf	zathura	PDF viewer	pdf	-	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Office suite	void	office		
+zathura	PDF viewer	void	pdf		
 EOF
 	cat >"${fake_profiles}/catalog/keyword-map.tsv" <<'EOF'
-# lang	term	en	note
-vi	van ban	document	-
+phrase	expand
+van ban	document
 EOF
-	cat >"${fake_profiles}/catalog/recommend.tsv" <<'EOF'
-# source_kind	source	target_kind	target	weight	reason_key
+	cat >"${fake_profiles}/catalog/void-recommend.tsv" <<'EOF'
+source_kind	source	target_kind	target	weight	reason_key
 tag	office	package	libreoffice	90	office_lang
 EOF
 
@@ -303,23 +303,24 @@ EOF
 	[ "$status" -eq 0 ]
 
 	# Duplicate package in official TSV must fail
-	printf 'office\tlibreoffice\tDuplicate\toffice\t-\t-\n' >>"${fake_profiles}/catalog/void-official.tsv"
+	printf 'libreoffice\tDuplicate\tvoid\toffice\t\t\n' >>"${fake_profiles}/catalog/void-official.tsv"
 	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
 		"${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
-	# Fix official TSV, break keyword-map with unnormalized term
+	# Fix official TSV, break keyword-map with unnormalized phrase
 	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
-office,word	libreoffice	Office suite	office	-	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Office suite	void	office		
 EOF
-	printf 'vi\tVăn Bản\tdocument\t-\n' >"${fake_profiles}/catalog/keyword-map.tsv"
+	printf 'phrase\texpand\nVăn Bản\tdocument\n' >"${fake_profiles}/catalog/keyword-map.tsv"
 	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
 		"${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
-	# Fix keyword-map, break recommend.tsv with wrong column count
-	printf 'vi\tvan ban\tdocument\t-\n' >"${fake_profiles}/catalog/keyword-map.tsv"
-	printf 'tag\toffice\tpackage\n' >"${fake_profiles}/catalog/recommend.tsv"
+	# Fix keyword-map, break void-recommend.tsv with wrong column count
+	printf 'phrase\texpand\nvan ban\tdocument\n' >"${fake_profiles}/catalog/keyword-map.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tpackage\n' >"${fake_profiles}/catalog/void-recommend.tsv"
 	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
 		"${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]

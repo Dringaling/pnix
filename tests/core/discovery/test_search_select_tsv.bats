@@ -23,7 +23,8 @@ DEPS="
 TAGS="office"
 EOF
 	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
-office,word	libreoffice	Bộ văn phòng	office,doc	office	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Bộ văn phòng	void	office,doc		
 EOF
 	STUB="$BATS_TEST_TMPDIR/bin"
 	mkdir -p "$STUB"

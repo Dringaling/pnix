@@ -5,10 +5,11 @@ package profile
 
 import (
 	"bufio"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -402,7 +403,11 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 	}
 
 	scanDir("local", cachedLocalDir)
-	if !loadProfilesTSV(opts.ProfilesRoot, distro, addRow) {
+	loadedTSV, err := loadProfilesTSV(opts.ProfilesRoot, distro, addRow)
+	if err != nil {
+		return nil, err
+	}
+	if !loadedTSV {
 		scanDir("cached", cachedUpstreamDir)
 	}
 
@@ -460,70 +465,90 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 	return entries, nil
 }
 
+const profilesTSVHeader = "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc"
+
+// cut6 splits a TSV line into exactly 6 columns using strings.Cut.
+func cut6(line string) ([6]string, bool) {
+	var cols [6]string
+	rest := line
+	for i := 0; i < 5; i++ {
+		c, after, ok := strings.Cut(rest, "\t")
+		if !ok {
+			return cols, false
+		}
+		cols[i] = c
+		rest = after
+	}
+	if strings.Contains(rest, "\t") {
+		return cols, false
+	}
+	cols[5] = rest
+	return cols, true
+}
+
 // loadProfilesTSV loads upstream cached profiles from catalog/<distro>-profiles.tsv.
-// Returns true if the TSV file was found and loaded.
-func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, confPath, name string, preParsed *Profile)) bool {
+// Returns (true, nil) if the TSV file was found and loaded, (false, nil) if missing,
+// or (false, err) on invalid header/schema.
+func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, confPath, name string, preParsed *Profile)) (bool, error) {
 	if profilesRoot == "" {
-		return false
+		return false, nil
 	}
 	tsvPath := filepath.Join(profilesRoot, "catalog", distro+"-profiles.tsv")
 	f, err := os.Open(tsvPath)
 	if err != nil {
-		return false
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("open %s: %w", tsvPath, err)
 	}
 	defer f.Close()
 
 	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	first := true
+	sc.Buffer(make([]byte, 0, 64*1024), 256*1024)
+	if !sc.Scan() {
+		if err := sc.Err(); err != nil {
+			return false, fmt.Errorf("read %s: %w", tsvPath, err)
+		}
+		return false, fmt.Errorf("invalid header in %s (empty file, expected %q); run pnix-update to sync catalog schema", tsvPath, profilesTSVHeader)
+	}
+	header := strings.TrimRight(sc.Text(), "\r")
+	if header != profilesTSVHeader {
+		return false, fmt.Errorf("invalid header in %s (got %q, expected %q); run pnix-update to sync catalog schema", tsvPath, header, profilesTSVHeader)
+	}
+
+	lineNo := 1
 	for sc.Scan() {
+		lineNo++
 		line := strings.TrimRight(sc.Text(), "\r")
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		cols := strings.Split(line, "\t")
-		if first && len(cols) >= 2 && cols[0] == "name" && cols[1] == "version" {
-			first = false
-			continue
-		}
-		first = false
-		if len(cols) < 7 {
-			continue
+		cols, ok := cut6(line)
+		if !ok {
+			return false, fmt.Errorf("invalid column count in %s:%d (expected 6); run pnix-update to sync catalog schema", tsvPath, lineNo)
 		}
 		name := strings.TrimSpace(cols[0])
 		if name == "" {
 			continue
 		}
-		ver := cols[1]
-		if ver == "-" {
-			ver = ""
-		}
-		desc := cols[2]
-		if desc == "-" {
-			desc = ""
-		}
-		longDesc := cols[3]
-		if longDesc == "-" {
-			longDesc = ""
-		}
-		tags := cols[4]
-		if tags == "-" {
-			tags = ""
-		}
-		depsCount, _ := strconv.Atoi(strings.TrimSpace(cols[5]))
-		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[6]))
+		desc := cols[1]
+		ver := cols[2]
+		tags := cols[3]
+		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[4]))
+		longDesc := cols[5]
 		entryPath := filepath.Dir(confPath)
 
 		p := Profile{
-			Name:      name,
-			Version:   ver,
-			Desc:      desc,
-			LongDesc:  longDesc,
-			Tags:      tags,
-			DepsCount: depsCount,
+			Name:     name,
+			Version:  ver,
+			Desc:     desc,
+			LongDesc: longDesc,
+			Tags:     tags,
 		}
 		addRow("cached", entryPath, confPath, name, &p)
 	}
-	return true
+	if err := sc.Err(); err != nil {
+		return false, fmt.Errorf("scan %s: %w", tsvPath, err)
+	}
+	return true, nil
 }

@@ -237,21 +237,22 @@ func Run(opts Options) []Result {
 
 	if opts.Catalog != nil && wantOfficial && opts.RepoFilter == "" {
 		for _, p := range opts.Catalog.Packages {
-			score, ok := scoreItem(p.Package, p.Tags, p.Keywords, p.Desc, "", p.Profiles+" "+p.Note, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
+			tagsSpace := strings.Join(p.Tags, " ")
+			tagsCSV := strings.Join(p.Tags, ",")
+			score, ok := scoreItem(p.Package, tagsSpace, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
 				continue
 			}
-			extra := p.Note
-			if p.Profiles != "" && p.Profiles != "-" {
-				extra = extra + " profiles:" + p.Profiles
-			}
+			extra := p.RepoURL
 			results = append(results, Result{
 				Source:       "catalog",
 				Name:         p.Package,
 				Desc:         p.Desc,
-				Tags:         p.Tags,
+				Tags:         tagsCSV,
 				Installed:    "-",
 				Extra:        strings.TrimSpace(extra),
+				RepoID:       p.RepoID,
+				RepoURL:      p.RepoURL,
 				Score:        score,
 				ProfileIndex: -1,
 			})
@@ -263,19 +264,21 @@ func Run(opts Options) []Result {
 			if opts.RepoFilter != "" && !strings.EqualFold(p.RepoID, opts.RepoFilter) {
 				continue
 			}
-			score, ok := scoreItem(p.Package, p.Tags, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
+			tagsSpace := strings.Join(p.Tags, " ")
+			tagsCSV := strings.Join(p.Tags, ",")
+			score, ok := scoreItem(p.Package, tagsSpace, p.RepoID, p.Desc, p.LongDesc, p.RepoURL, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
 				continue
 			}
 			extra := p.RepoID
-			if p.RepoURL != "" && p.RepoURL != "-" {
+			if p.RepoURL != "" {
 				extra = p.RepoID + " " + p.RepoURL
 			}
 			results = append(results, Result{
 				Source:       "community",
 				Name:         p.Package,
 				Desc:         p.Desc,
-				Tags:         p.Tags,
+				Tags:         tagsCSV,
 				Installed:    p.RepoID,
 				Extra:        extra,
 				RepoID:       p.RepoID,

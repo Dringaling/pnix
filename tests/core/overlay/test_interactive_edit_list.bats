@@ -227,7 +227,8 @@ EOF
 @test "recommend-interactive: bare pnix-recommend on TTY picks source profile and prints table" {
 	make_profile "$PNIX_PROFILES_ROOT/cached_profiles/void/office" office "Office suite" "office productivity"
 	make_profile "$PNIX_PROFILES_ROOT/cached_profiles/void/fonts" fonts "Office fonts" "fonts office"
-	cat >"$PNIX_PROFILES_ROOT/catalog/recommend.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void-recommend.tsv" <<'EOF'
+source_kind	source	target_kind	target	weight	reason_key
 profile	office	profile	fonts	90	fonts
 EOF
 

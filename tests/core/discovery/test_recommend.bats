@@ -43,12 +43,13 @@ setup() {
 	make_profile fallback-src "alpha beta" "Fallback source"
 	make_profile fallback-dst "alpha beta" "Fallback destination"
 	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
-office,word	libreoffice-i18n-vi	Gói tiếng Việt	office,doc	onlyoffice	-
-office,word	code-oss	VS Code	dev,editor	dev-tools	-
-theme,icon	font-awesome	Bộ icon	font,theme	theme	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice-i18n-vi	Gói tiếng Việt	void	office,doc		
+code-oss	VS Code	void	dev,editor		
+font-awesome	Bộ icon	void	font,theme		
 EOF
-	cat >"$PNIX_ROOT/catalog/recommend.tsv" <<'EOF'
-# source_kind	source	target_kind	target	weight	reason_key
+	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'EOF'
+source_kind	source	target_kind	target	weight	reason_key
 tag	office	profile	fcitx5-lotus	90	input
 tag	office	profile	vietnamese-fonts	80	fonts
 tag	office	package	libreoffice-i18n-vi	60	office_lang
@@ -76,43 +77,43 @@ teardown() {
 }
 
 @test "recommend: parses valid rows and ignores comments" {
-	run pnix_recommend_rows "$PNIX_ROOT/catalog/recommend.tsv"
+	run pnix_recommend_rows "$PNIX_ROOT/catalog/void-recommend.tsv"
 	[ "$status" -eq 0 ]
 	[ "${#lines[@]}" -eq 6 ]
 	[[ "${lines[0]}" == *"fcitx5-lotus"* ]]
 }
 
 @test "recommend: rejects wrong column count" {
-	printf 'tag\toffice\tprofile\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tprofile\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"expected 6 columns"* ]]
 }
 
 @test "recommend: rejects invalid kinds, names, weight and reason" {
-	printf 'foo\toffice\tprofile\tx\t10\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\nfoo\toffice\tprofile\tx\t10\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"invalid source kind"* ]]
 
-	printf 'tag\toffice\tfoo\tx\t10\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tfoo\tx\t10\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"invalid target kind"* ]]
 
-	printf 'tag\toffice\tprofile\tx\t0\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tprofile\tx\t0\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"invalid weight"* ]]
 
-	printf 'tag\toffice\tprofile\tx\t10\tBad Key\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tprofile\tx\t10\tBad Key\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"invalid reason"* ]]
 }
 
 @test "recommend: rejects duplicate rows" {
-	printf 'tag\toffice\tprofile\tx\t10\tinput\ntag\toffice\tprofile\tx\t20\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tprofile\tx\t10\tinput\ntag\toffice\tprofile\tx\t20\tinput\n' >"$PNIX_ROOT/catalog/bad.tsv"
 	run pnix_recommend_rows "$PNIX_ROOT/catalog/bad.tsv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"duplicate recommendation"* ]]
@@ -204,6 +205,7 @@ teardown() {
 
 @test "recommend: --file overrides the recommendation file" {
 	cat >"$BATS_TEST_TMPDIR/alt.tsv" <<'EOF'
+source_kind	source	target_kind	target	weight	reason_key
 profile	dev-tools	package	code-oss	10	editor
 EOF
 	run "$PNIX_ROOT/bin/pnix-recommend.sh" --tsv --file "$BATS_TEST_TMPDIR/alt.tsv" dev-tools

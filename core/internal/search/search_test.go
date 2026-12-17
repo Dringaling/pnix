@@ -49,7 +49,7 @@ func TestUnifiedSearchRanking(t *testing.T) {
 
 	km := &catalog.KeywordMap{
 		Rules: []catalog.KeywordRule{
-			{Lang: "vi", Term: "go tieng viet", EnKeywords: []string{"unikey"}},
+			{Phrase: "go tieng viet", Expand: "unikey", Terms: []string{"unikey"}},
 		},
 	}
 
@@ -200,11 +200,11 @@ func TestProfilesAlwaysRankAboveCatalogAndCommunity(t *testing.T) {
 		},
 	}
 	cat := &catalog.Catalog{
-		Packages: []catalog.CatalogPkg{
-			{Package: "firefox", Desc: "Mozilla Firefox", Tags: "browser"},
+		Packages: []catalog.PkgRow{
+			{Package: "firefox", Desc: "Mozilla Firefox", RepoID: "void", Tags: []string{"browser"}},
 		},
-		Community: []catalog.CommunityPkg{
-			{Package: "firefox", RepoID: "extra", Desc: "Community Firefox", Tags: "browser"},
+		Community: []catalog.PkgRow{
+			{Package: "firefox", RepoID: "extra", Desc: "Community Firefox", Tags: []string{"browser"}},
 		},
 	}
 

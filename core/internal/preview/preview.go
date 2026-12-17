@@ -104,8 +104,8 @@ func Render(opts Options) (string, error) {
 	}
 
 	// Package preview: check community catalog first, then official catalog.
-	var foundComm *catalog.CommunityPkg
-	var foundCat *catalog.CatalogPkg
+	var foundComm *catalog.PkgRow
+	var foundCat *catalog.PkgRow
 	if opts.Catalog != nil {
 		for i := range opts.Catalog.Community {
 			if opts.Catalog.Community[i].Package == opts.Target {
@@ -128,14 +128,14 @@ func Render(opts Options) (string, error) {
 		}
 		fmt.Fprintf(&b, "Source: community (%s)\n", foundComm.RepoID)
 		fmt.Fprintf(&b, "Name: %s\n", foundComm.Package)
-		if foundComm.Desc != "" && foundComm.Desc != "-" {
+		if foundComm.Desc != "" {
 			fmt.Fprintf(&b, "Desc: %s\n", foundComm.Desc)
 		}
-		if foundComm.LongDesc != "" && foundComm.LongDesc != "-" {
+		if foundComm.LongDesc != "" {
 			fmt.Fprintf(&b, "LongDesc: %s\n", foundComm.LongDesc)
 		}
-		if foundComm.Tags != "" && foundComm.Tags != "-" {
-			fmt.Fprintf(&b, "Tags: %s\n", foundComm.Tags)
+		if len(foundComm.Tags) > 0 {
+			fmt.Fprintf(&b, "Tags: %s\n", strings.Join(foundComm.Tags, ","))
 		}
 		if repoURL != "" {
 			fmt.Fprintf(&b, "Repo: %s\n", repoURL)
@@ -146,16 +146,19 @@ func Render(opts Options) (string, error) {
 	}
 
 	if foundCat != nil {
+		if repoURL == "" {
+			repoURL = foundCat.RepoURL
+		}
 		fmt.Fprintf(&b, "Source: catalog\n")
 		fmt.Fprintf(&b, "Name: %s\n", foundCat.Package)
 		if foundCat.Desc != "" {
 			fmt.Fprintf(&b, "Desc: %s\n", foundCat.Desc)
 		}
-		if foundCat.Tags != "" && foundCat.Tags != "-" {
-			fmt.Fprintf(&b, "Tags: %s\n", foundCat.Tags)
+		if foundCat.LongDesc != "" {
+			fmt.Fprintf(&b, "LongDesc: %s\n", foundCat.LongDesc)
 		}
-		if foundCat.Note != "" && foundCat.Note != "-" {
-			fmt.Fprintf(&b, "Note: %s\n", foundCat.Note)
+		if len(foundCat.Tags) > 0 {
+			fmt.Fprintf(&b, "Tags: %s\n", strings.Join(foundCat.Tags, ","))
 		}
 		if repoURL != "" {
 			ver := fetchDynamicVersion(resolveDriver(opts), foundCat.Package, repoURL)

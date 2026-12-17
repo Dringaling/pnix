@@ -34,24 +34,24 @@ EOF
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void/vn-typing"
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv" <<'EOF'
-# lang	term	en_keywords	note
-vi	go tieng viet	vietnamese	-
+phrase	expand
+go tieng viet	vietnamese
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
-# keywords	package	desc	tags	profiles	note
-go tieng viet,unikey	fcitx5-unikey	Bo go Unikey	input,vietnamese	vn-typing	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+fcitx5-unikey	Bo go Unikey	void	input,vietnamese		
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-Bottles	osowoso	https://repo.osowoso.org/x86_64	Run Windows software	-	osowoso,wine
-librewolf	librewolf	https://example.org/librewolf	Privacy browser	-	browser,librewolf
+pkg	desc	repo_id	tags	repo_url	long_desc
+Bottles	Run Windows software	osowoso	osowoso,wine	https://repo.osowoso.org/x86_64	
+librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
-osowoso	https://repo.osowoso.org/x86_64	-	x86_64	oSoWoSo repo
+osowoso	https://repo.osowoso.org/x86_64		x86_64	oSoWoSo repo
 librewolf	https://example.org/librewolf	crc-librewolf	x86_64	LibreWolf repo
 EOF
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -217,9 +218,9 @@ func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tsv := "name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath\n" +
-		"alpha\t1.0.0\tTSV Alpha\t-\tcli\t3\tcached_profiles/void/alpha/alpha.conf\n" +
-		"beta\t2.0.0\tTSV Beta\t-\tdev\t5\tcached_profiles/void/beta/beta.conf\n"
+	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"alpha\tTSV Alpha\t1.0.0\tcli\tcached_profiles/void/alpha/alpha.conf\t\n" +
+		"beta\tTSV Beta\t2.0.0\tdev,tools\tcached_profiles/void/beta/beta.conf\tBeta long description\n"
 	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +253,28 @@ func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
 	if byName["alpha"].Source != "local" || byName["alpha"].Profile.Desc != "Local Override" {
 		t.Errorf("alpha = %+v, want local + Local Override", byName["alpha"])
 	}
-	if byName["beta"].Source != "cached" || byName["beta"].Profile.Desc != "TSV Beta" || byName["beta"].Profile.DepsCount != 5 {
-		t.Errorf("beta = %+v, want cached + TSV Beta + DepsCount=5", byName["beta"])
+	if byName["beta"].Source != "cached" || byName["beta"].Profile.Desc != "TSV Beta" || byName["beta"].Profile.LongDesc != "Beta long description" {
+		t.Errorf("beta = %+v, want cached + TSV Beta + LongDesc", byName["beta"])
+	}
+}
+
+func TestDiscoverProfilesTSVBadHeaderFailFast(t *testing.T) {
+	root := t.TempDir()
+	catDir := filepath.Join(root, "catalog")
+	if err := os.MkdirAll(catDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldTSV := "name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath\n" +
+		"alpha\t1.0.0\tOld\t-\tcli\t3\tcached_profiles/void/alpha/alpha.conf\n"
+	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(oldTSV), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Discover(DiscoverOptions{
+		Distro:       "void",
+		ProfilesRoot: root,
+		SourceFilter: "available",
+	})
+	if err == nil || !strings.Contains(err.Error(), "pnix-update") {
+		t.Fatalf("expected fail-fast error with pnix-update, got: %v", err)
 	}
 }

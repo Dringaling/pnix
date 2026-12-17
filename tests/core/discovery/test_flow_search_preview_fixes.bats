@@ -101,12 +101,12 @@ DESC="Base fonts"
 DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
-	printf 'office\tlibreoffice\tOffice suite\toffice,doc\toffice\t-\n' \
+	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\nlibreoffice\tOffice suite\tvoid\toffice,doc\t\t\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/void-official.tsv"
-	printf 'vi\tvan ban\tdocument\t-\n' \
+	printf 'phrase\texpand\nvan ban\tdocument\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv"
-	printf 'profile\toffice\tprofile\tfonts\t90\tfonts\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/recommend.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\nprofile\toffice\tprofile\tfonts\t90\tfonts\n' \
+		>"$PNIX_PROFILES_ROOT/catalog/void-recommend.tsv"
 
 	# Stub xbpsix-search.sh so repo queries and --deps work cleanly offline.
 	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" <<'EOF'

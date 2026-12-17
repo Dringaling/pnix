@@ -26,7 +26,8 @@ setup() {
 	export PNIX_UI=plain
 	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/cached_profiles/void/office"
 	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
-office	libreoffice	Bộ văn phòng	office,doc	office	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Bộ văn phòng	void	office,doc		
 EOF
 	cat >"$PNIX_ROOT/cached_profiles/void/office/office.conf" <<'EOF'
 NAME="office"

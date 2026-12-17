@@ -22,8 +22,8 @@ usage() {
   cat << 'HELP'
 Usage: sync-profiles-catalog.sh [--distro <name>] [--out <path>]
 
-Scan upstream cached_profiles/<distro>/ and write a deterministic 7-column TSV:
-  name	version	desc	long_desc	tags	deps_count	conf_relpath
+Scan upstream cached_profiles/<distro>/ and write a deterministic 6-column TSV:
+  name	desc	version	tags	conf_relpath	long_desc
 
 Options:
   --distro <name>  Distro name (default: void).
@@ -86,7 +86,23 @@ sanitize_tsv() {
   s="${s//$'\n'/ }"
   s="${s//$'\t'/ }"
   s="$(printf '%s' "$s" | sed -e 's/  \+/ /g' -e 's/^ //' -e 's/ $//')"
-  [ -n "$s" ] && printf '%s' "$s" || printf '%s' "-"
+  if [ "$s" = "-" ]; then
+    s=""
+  fi
+  printf '%s' "$s"
+}
+
+sanitize_tags() {
+  local raw="${1:-}"
+  raw="$(sanitize_tsv "$raw")"
+  [ -n "$raw" ] || return 0
+  printf '%s' "$raw" | tr '[:upper:]' '[:lower:]' | tr ', ' '\n' | awk '
+    NF > 0 && $1 != "-" && !seen[$1]++ {
+      if (out != "") out = out ","
+      out = out $1
+    }
+    END { printf "%s", out }
+  '
 }
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pnix-sync-profiles.XXXXXX")"
@@ -117,23 +133,21 @@ for entry in "$SRC_DIR"/*; do
   desc="$(pnix_list_field "$conf" DESC || true)"
   long_desc="$(pnix_list_block "$conf" LONG_DESC || true)"
   tags="$(pnix_list_field "$conf" TAGS || true)"
-  deps_count="$(pnix_list_dep_count "$conf" || printf '0')"
   relpath="${conf#"${PNIX_PROFILES_ROOT}/"}"
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(sanitize_tsv "$name")" \
-    "$(sanitize_tsv "$version")" \
     "$(sanitize_tsv "$desc")" \
-    "$(sanitize_tsv "$long_desc")" \
-    "$(sanitize_tsv "$tags")" \
-    "${deps_count:-0}" \
-    "$relpath" >> "$ROWS_FILE"
+    "$(sanitize_tsv "$version")" \
+    "$(sanitize_tags "$tags")" \
+    "$relpath" \
+    "$(sanitize_tsv "$long_desc")" >> "$ROWS_FILE"
 done
 shopt -u nullglob
 
 SORTED_FILE="${WORK_DIR}/sorted.tsv"
 {
-  printf 'name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath\n'
+  printf 'name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n'
   LC_ALL=C sort -t $'\t' -k1,1 -u "$ROWS_FILE"
 } > "$SORTED_FILE"
 

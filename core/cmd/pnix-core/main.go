@@ -5,6 +5,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -66,13 +67,32 @@ func resolveLocalRoot() string {
 	return filepath.Join(xdg, "pnix", "local")
 }
 
-func loadKeywordMap(profilesRoot string) *catalog.KeywordMap {
+func loadKeywordMap(profilesRoot string) (*catalog.KeywordMap, error) {
 	path := os.Getenv("PNIX_KEYWORD_MAP_FILE")
 	if path == "" && profilesRoot != "" {
 		path = filepath.Join(profilesRoot, "catalog", "keyword-map.tsv")
 	}
-	km, _ := catalog.LoadKeywordMap(path)
-	return km
+	km, err := catalog.LoadKeywordMap(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return &catalog.KeywordMap{}, nil
+		}
+		return nil, err
+	}
+	return km, nil
+}
+
+func splitTags(raw string) []string {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t'
+	})
+	var out []string
+	for _, p := range parts {
+		if p != "" && p != "-" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func dispatch(cmd string, args []string) (int, error) {
@@ -383,7 +403,7 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				Snapshot:  effSnap,
 				Desc:      matchedConf.Profile.Desc,
 				LongDesc:  matchedConf.Profile.LongDesc,
-				Tags:      strings.Fields(matchedConf.Profile.Tags),
+				Tags:      splitTags(matchedConf.Profile.Tags),
 				Version:   matchedConf.Profile.Version,
 				ConfPath:  matchedConf.Conf,
 				HooksPath: hooksPath,
@@ -441,7 +461,7 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 							Name:     cp.Package,
 							Desc:     cp.Desc,
 							LongDesc: cp.LongDesc,
-							Tags:     strings.Fields(cp.Tags),
+							Tags:     slices.Clone(cp.Tags),
 							Version:  "-",
 							RepoID:   cp.RepoID,
 							RepoURL:  cp.RepoURL,
@@ -455,13 +475,15 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				for _, pk := range cat.Packages {
 					if pk.Package == name {
 						e = entry.Entry{
-							ID:      id,
-							Scope:   distro,
-							Name:    pk.Package,
-							Desc:    pk.Desc,
-							Tags:    strings.Fields(pk.Tags),
-							Version: "-",
-							Notes:   pk.Note,
+							ID:       id,
+							Scope:    distro,
+							Name:     pk.Package,
+							Desc:     pk.Desc,
+							LongDesc: pk.LongDesc,
+							Tags:     slices.Clone(pk.Tags),
+							Version:  "-",
+							RepoID:   pk.RepoID,
+							RepoURL:  pk.RepoURL,
 						}
 						e.ApplyPriorities(coreCfg)
 						found = true
@@ -512,7 +534,7 @@ func cmdRecommend(args []string) error {
 	}
 	recFile := os.Getenv("PNIX_RECOMMEND_FILE")
 	if recFile == "" && profilesRoot != "" {
-		recFile = filepath.Join(profilesRoot, "catalog", "recommend.tsv")
+		recFile = filepath.Join(profilesRoot, "catalog", *distro+"-recommend.tsv")
 	}
 	var rules []recommend.Rule
 	if recFile != "" {
@@ -782,7 +804,10 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		profilesRoot := resolveProfilesRoot()
 		var terms []string
 		if !*noMap && *query != "" {
-			km := loadKeywordMap(profilesRoot)
+			km, err := loadKeywordMap(profilesRoot)
+			if err != nil {
+				return err
+			}
 			terms = km.Expand(*query)
 		}
 		if *expandTerms {
@@ -1058,7 +1083,10 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	}
 	var km *catalog.KeywordMap
 	if !*noMap {
-		km = loadKeywordMap(profilesRoot)
+		km, err = loadKeywordMap(profilesRoot)
+		if err != nil {
+			return fmt.Errorf("load keyword map: %w", err)
+		}
 	}
 
 	results := search.Run(search.Options{
@@ -1212,7 +1240,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			Token:    rowToken,
 			Snapshot: rowSnap,
 			Desc:     r.Desc,
-			Tags:     strings.Fields(r.Tags),
+			Tags:     splitTags(r.Tags),
 			Version:  r.Version,
 			RepoID:   r.RepoID,
 			RepoURL:  r.RepoURL,

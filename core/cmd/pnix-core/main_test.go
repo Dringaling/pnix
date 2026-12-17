@@ -27,12 +27,12 @@ func setupQueryFixture(t *testing.T) (string, string, string) {
 		t.Fatal(err)
 	}
 
-	profilesTSV := "name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath\n" +
-		"tmux\t1.0.0\tTerminal multiplexer\t-\tterminal\t2\tcached_profiles/void/tmux/tmux.conf\n"
-	officialTSV := "# keywords\tpackage\tdesc\ttags\tprofiles\tnote\n" +
-		"pdf\tzathura\tPDF viewer\tpdf\t-\t-\n"
-	commTSV := "pkg\trepo_id\trepo_url\tdesc\tlong_desc\ttags\n" +
-		"librewolf\tlibrewolf\thttps://example.org/lw\tPrivacy browser\t-\tbrowser\n"
+	profilesTSV := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"tmux\tTerminal multiplexer\t1.0.0\tterminal\tcached_profiles/void/tmux/tmux.conf\t\n"
+	officialTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
+		"zathura\tPDF viewer\tvoid\tpdf\t\t\n"
+	commTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
+		"librewolf\tPrivacy browser\tlibrewolf\tbrowser\thttps://example.org/lw\t\n"
 
 	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(profilesTSV), 0o644); err != nil {
 		t.Fatal(err)
@@ -296,7 +296,7 @@ func TestCmdQueryToPopulatesTokenAndSnapshotFromInstalledFile(t *testing.T) {
 func TestCmdQueryExpandTerms(t *testing.T) {
 	_, profilesRoot, _ := setupQueryFixture(t)
 	mapPath := filepath.Join(profilesRoot, "catalog", "keyword-map.tsv")
-	mapContent := "# lang\tterm\ten\tnote\nvi\tvan ban\tdocument,office\t-\nvi\ttrinh duyet\tbrowser\t-\n"
+	mapContent := "phrase\texpand\nvan ban\tdocument,office\ntrinh duyet\tbrowser\n"
 	if err := os.WriteFile(mapPath, []byte(mapContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestCmdQueryExpandTerms(t *testing.T) {
 func TestCmdQueryExplain(t *testing.T) {
 	_, profilesRoot, _ := setupQueryFixture(t)
 	mapPath := filepath.Join(profilesRoot, "catalog", "keyword-map.tsv")
-	mapContent := "vi\tvan ban\tdocument\t-\n"
+	mapContent := "phrase\texpand\nvan ban\tdocument\n"
 	if err := os.WriteFile(mapPath, []byte(mapContent), 0o644); err != nil {
 		t.Fatal(err)
 	}

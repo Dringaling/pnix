@@ -48,25 +48,25 @@ EOF
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void/my-browser"
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv" <<'EOF'
-# lang	term	en_keywords	note
-vi	gõ tiếng việt	vietnamese	-
-vi	trình duyệt	browser	-
+phrase	expand
+go tieng viet	vietnamese
+trinh duyet	browser
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
-# keywords	package	desc	tags	profiles	note
-gõ tiếng việt,unikey	fcitx5-unikey	Bộ gõ Unikey	input,vietnamese	vn-typing	-
-trình duyệt	brave-bin	Trình duyệt Brave	browser,web	my-browser	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+fcitx5-unikey	Bộ gõ Unikey	void	input,vietnamese		
+brave-bin	Trình duyệt Brave	void	browser,web		
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
-pkg	repo_id	repo_url	desc	long_desc	tags
-librewolf	librewolf	https://example.org/librewolf	Privacy browser	-	browser,librewolf
+pkg	desc	repo_id	tags	repo_url	long_desc
+librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-repos.tsv" <<'EOF'
-repo_id	repo_url	arch	pkg_count	note
-librewolf	https://example.org/librewolf	x86_64	1	-
+repo_id	repo_url	crc_profile	arch	notes
+librewolf	https://example.org/librewolf		x86_64	LibreWolf repo
 EOF
 }
 

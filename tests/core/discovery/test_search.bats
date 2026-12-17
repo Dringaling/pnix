@@ -26,11 +26,13 @@ setup() {
 post_install() { :; }
 HOOKS
 	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'CATALOG'
-office,word	libreoffice	Bộ văn phòng	office,doc	office	-
-pdf	zathura	Đọc PDF	pdf,viewer	-	-
+pkg	desc	repo_id	tags	repo_url	long_desc
+libreoffice	Bộ văn phòng	void	office,doc		
+zathura	Đọc PDF	void	pdf,viewer		
 CATALOG
 	cat >"$PNIX_ROOT/catalog/keyword-map.tsv" <<'MAP'
-vi	van ban	document	-
+phrase	expand
+van ban	document
 MAP
 
 	STUB="$BATS_TEST_TMPDIR/bin"

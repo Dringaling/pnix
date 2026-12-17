@@ -65,9 +65,14 @@ pnix_recommend_rows() {
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     line="${line%$'\r'}"
-    case "$line" in
-      '' | '#'*) continue ;;
-    esac
+    if [ "$lineno" -eq 1 ]; then
+      if [ "$line" != $'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key' ]; then
+        log_err_t msg.recommend_bad_columns "$file" "$lineno" "header"
+        return 1
+      fi
+      continue
+    fi
+    [ -n "$line" ] || continue
     stripped="${line//[^$'\t']/}"
     nfields=$((${#stripped} + 1))
     if [ "$nfields" -ne 6 ]; then
