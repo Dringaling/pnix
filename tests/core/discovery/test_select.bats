@@ -29,7 +29,7 @@ setup() {
 	export PNIX_DISTRO=void
 	export PNIX_UI=plain
 	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/cached_profiles/void/office"
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
 office	libreoffice	Bộ văn phòng	office,doc	office	-
 EOF
 	cat >"$PNIX_ROOT/cached_profiles/void/office/office.conf" <<'EOF'
@@ -59,27 +59,36 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "select: --source catalog lists catalog packages" {
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --source catalog
+@test "select: --scope void lists official catalog packages" {
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope void
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"libreoffice"* ]]
 }
 
-@test "select: --source profiles lists profile DEPS" {
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --source profiles
+@test "select: --scope profile lists profile DEPS" {
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope profile
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"git"* ]]
 }
 
-@test "select: --source installed lists installed packages" {
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --source installed
+@test "select: --state installed lists installed packages" {
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --state installed
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"installed-pkg"* ]]
 }
 
+@test "select: invalid --scope, --source, or --state fails fast" {
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope invalid
+	[ "$status" -ne 0 ]
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --source installed
+	[ "$status" -ne 0 ]
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --state bogus
+	[ "$status" -ne 0 ]
+}
+
 @test "select: empty candidate set exits non-zero" {
-	rm -f "$PNIX_ROOT/catalog/void-catalog.tsv"
+	rm -f "$PNIX_ROOT/catalog/void-official.tsv"
 	rm -rf "$PNIX_ROOT/cached_profiles/void/office"
-	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --source catalog
+	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope void
 	[ "$status" -eq 1 ]
 }

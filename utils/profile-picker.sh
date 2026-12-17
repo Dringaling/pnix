@@ -74,6 +74,7 @@ _pnix_pick_payload_name() {
   local payload="${1:-}"
   payload="${payload#profile:}"
   payload="${payload#catalog:}"
+  payload="${payload#"${PNIX_DISTRO:-void}":}"
   if [[ "$payload" == community:* ]]; then
     payload="${payload#community:}"
     payload="${payload%%:*}"
@@ -84,8 +85,10 @@ _pnix_pick_payload_name() {
 # Interactive profile picker with unified pnix-core query + fzf live-reload.
 #
 # Usage: pnix_pick_profiles [OPTIONS]
-#   --source <available|all|enabled|local|cached|template|unused|installed>
-#   --scope <profiles|catalog|community|all>
+#   --source <available|all|local|cached|template|unused>
+#   --state <all|installed|enabled|old-token|legacy-token>
+#   --scope <profile|<distro>|community|all>
+#   --frontend <name>
 #   --columns <comma-separated columns>
 #   --all-distros [0|1]
 #   --mode <single|multi> | --single | --multi
@@ -100,9 +103,9 @@ _pnix_pick_payload_name() {
 #   1 - no candidates available (or UI disabled)
 #   2 - user cancelled selection (Esc / empty)
 pnix_pick_profiles() {
-  local source="available" scope="profiles" columns="" mode="multi"
+  local source="available" state="all" scope="profile" frontend="" columns="" mode="multi"
   local prompt="" header="" query="" candidates_file="" output="names"
-  local core_bin q_source eff_cand="" tmp_cand="" tmp_remove=""
+  local core_bin q_source q_state eff_cand="" tmp_cand="" tmp_remove=""
   local width initial line_count reload_cmd preview_cmd selected
   local -a core_args=() pick_args=()
 
@@ -112,8 +115,16 @@ pnix_pick_profiles() {
         source="${2:-available}"
         shift 2
         ;;
+      --state)
+        state="${2:-all}"
+        shift 2
+        ;;
       --scope)
-        scope="${2:-profiles}"
+        scope="${2:-profile}"
+        shift 2
+        ;;
+      --frontend)
+        frontend="${2:-}"
         shift 2
         ;;
       --columns)
@@ -174,13 +185,22 @@ pnix_pick_profiles() {
   }
 
   q_source="$source"
+  q_state="$state"
+  if [ "$q_source" = "installed" ]; then
+    q_source="all"
+    q_state="installed"
+  elif [ "$q_source" = "enabled" ]; then
+    q_source="available"
+    q_state="enabled"
+  fi
+  [ "$scope" = "profiles" ] && scope="profile"
 
   if [ -n "$candidates_file" ]; then
     [ -f "$candidates_file" ] || return 1
     [ -s "$candidates_file" ] || return 1
     eff_cand="$candidates_file"
     q_source="all"
-  elif [ "$source" = "installed" ]; then
+  elif [ "$q_state" = "installed" ]; then
     tmp_cand="$(mktemp "${TMPDIR:-/tmp}/pnix-pick-cand.XXXXXX")"
     if [ "$output" = "remove-rows" ]; then
       tmp_remove="$(mktemp "${TMPDIR:-/tmp}/pnix-pick-rm.XXXXXX")"
@@ -199,24 +219,26 @@ pnix_pick_profiles() {
     q_source="all"
   fi
 
-  if [ -z "$columns" ]; then
-    case "$source" in
-      enabled) columns="source,name,version,desc" ;;
-      installed) columns="source,name,version,desc" ;;
-      *) columns="source,name,desc" ;;
-    esac
-  fi
-
   width="$(pnix_ui_fzf_list_width 1)"
   core_args=(
     query
     --distro "${PNIX_DISTRO:-void}"
     --scope "$scope"
     --source "$q_source"
-    --columns "$columns"
+    --state "$q_state"
     --format fzf
     --width "$width"
   )
+  if [ -n "$columns" ]; then
+    core_args+=(--columns "$columns")
+  elif [ -n "$frontend" ]; then
+    core_args+=(--frontend "$frontend")
+  else
+    case "$q_state" in
+      enabled | installed) core_args+=(--columns "source,name,version,desc") ;;
+      *) core_args+=(--columns "source,name,desc") ;;
+    esac
+  fi
   [ -n "$eff_cand" ] && core_args+=(--candidates-file "$eff_cand")
 
   initial="$("$core_bin" "${core_args[@]}" --query "$query" 2> /dev/null || true)"

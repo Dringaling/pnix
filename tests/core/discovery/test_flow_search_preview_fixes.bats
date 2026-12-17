@@ -102,7 +102,7 @@ DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
 	printf 'libreoffice\tOffice suite\toffice,doc\tprofiles:office\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/void-catalog.tsv"
+		>"$PNIX_PROFILES_ROOT/catalog/void-official.tsv"
 	printf 'vi\tvan ban\tdocument\t-\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv"
 	printf 'profile\toffice\tprofile\tfonts\t90\tfonts\n' \

@@ -160,7 +160,7 @@ EOF
 }
 
 @test "catalog-check: validates keyword-map too" {
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
 office	libreoffice	Bộ văn phòng	office	office	-
 EOF
 	cat >"$MAP" <<'EOF'

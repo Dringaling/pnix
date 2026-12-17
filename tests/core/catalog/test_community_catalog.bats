@@ -230,7 +230,7 @@ EOF
 repo_id	repo_url	crc_profile	arch	notes
 repo-a	https://example.test/repo-a	-	x86_64	Repo A
 EOF
-	cat >"${fake_profiles}/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
 EOF
@@ -248,7 +248,7 @@ repo-a	https://example.test/repo-a	-	x86_64	Repo A
 EOF
 
 	# 1. Wrong column count (5 instead of 6)
-	cat >"${fake_profiles}/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-
 EOF
@@ -256,7 +256,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 2. Duplicate (pkg, repo_id)
-	cat >"${fake_profiles}/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
 alpha-pkg	repo-a	https://example.test/repo-a	Alpha desc 2	-	repo-a
@@ -265,7 +265,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 3. Unknown repo_id
-	cat >"${fake_profiles}/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 alpha-pkg	unknown-repo	https://example.test/unknown	Alpha desc	-	unknown-repo
 EOF
@@ -273,7 +273,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 4. Hardcoded version in pkg column
-	cat >"${fake_profiles}/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 alpha-pkg-1.2.3_1	repo-a	https://example.test/repo-a	Alpha desc	-	repo-a
 EOF

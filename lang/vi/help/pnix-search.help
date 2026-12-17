@@ -2,7 +2,7 @@
 
 Tìm kiếm profile, danh mục gói tuyển chọn (catalog) và kho gói của distro, sau đó cài các profile đã chọn hoặc biến các gói đã chọn thành một profile.
 
-- **Phạm vi:** Tìm trên profile local/upstream, `catalog/<distro>-catalog.tsv`, và kho gói của backend đang dùng.
+- **Phạm vi:** Tìm trên `catalog/<distro>-profiles.tsv` (+ overlay cục bộ), `catalog/<distro>-official.tsv`, `catalog/<distro>-community.tsv`, và kho gói của backend đang dùng.
 - **Tương tác:** Trên TTY (khi không có `--plain` hoặc `--names`), mở `fzf` chọn nhiều kèm khung xem trước (`Tab` chọn, `Ctrl+A` chọn hết, `Shift+Up/Down` cuộn xem trước, `Enter` xác nhận, `Esc` huỷ).
 
 ## Cách dùng
@@ -18,7 +18,9 @@ Từ khoá được chuẩn hoá (chữ thường, bỏ dấu tiếng Việt). K
 | Cờ | Mô tả |
 | --- | --- |
 | `-a, --all` | Bao gồm cả profile trong `unused/` và template khi tìm profile. |
-| `--source <src>` | Giới hạn kết quả ở `all` (mặc định), `profile`, `catalog`, hoặc `repo`. |
+| `--scope <scope>` | Giới hạn phạm vi ở `all` (mặc định), `profile`, `<distro>` (vd `void`), hoặc `community`. |
+| `--source <src>` | Lọc nguồn profile: `available` (mặc định), `local`, `cached`, `template`, `unused`, hoặc `all`. |
+| `--state <state>` | Lọc trạng thái: `all` (mặc định), `installed`, `enabled`, `old-token`, hoặc `legacy-token`. |
 | `--repo` | Bắt buộc tìm trên kho gói (yêu cầu có từ khoá tiếng Anh mở rộng). |
 | `--no-repo` | Không bao giờ tra cứu kho gói từ xa. |
 | `--limit <n>` | Giữ tối đa `n` kết quả sau khi gộp. |

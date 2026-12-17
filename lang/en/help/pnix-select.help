@@ -15,8 +15,10 @@ pnix-select [OPTIONS]
 
 | Flag | Description |
 | --- | --- |
-| `--source <src>` | Choose package source: `all` (default), `catalog`, `profiles`, or `installed`. |
-| `--installed` | Shorthand for `--source installed`. |
+| `--scope <scope>` | Choose scope: `all` (default), `profile`, `<distro>` (e.g. `void`), or `community`. |
+| `--source <src>` | Filter profile source: `available` (default), `local`, `cached`, `template`, `unused`, or `all`. |
+| `--state <state>` | Filter state: `all` (default), `installed`, `enabled`, `old-token`, or `legacy-token`. |
+| `--installed` | Shorthand for `--state installed`. |
 | `--plain` | Print the candidate table instead of opening `fzf`. |
 | `--no-install` | Do not prompt to install the profile after creating or updating it. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-accept confirmation prompts. |

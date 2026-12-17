@@ -28,7 +28,9 @@ NAMES=0
 REPO=0
 NO_REPO=0
 ALL=0
-SRC_FILTER="all"
+SCOPE_FILTER="all"
+SRC_FILTER="available"
+STATE_FILTER="all"
 LIMIT=""
 EXPLAIN=0
 NO_MAP=0
@@ -68,9 +70,19 @@ while [ "$#" -gt 0 ]; do
       ALL=1
       shift
       ;;
+    --scope)
+      pnix_cli_require_arg "$@"
+      SCOPE_FILTER="${2:-}"
+      shift 2
+      ;;
     --source)
       pnix_cli_require_arg "$@"
       SRC_FILTER="${2:-}"
+      shift 2
+      ;;
+    --state)
+      pnix_cli_require_arg "$@"
+      STATE_FILTER="${2:-}"
       shift 2
       ;;
     --limit)
@@ -133,10 +145,27 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+DISTRO_SCOPE="${PNIX_DISTRO:-void}"
+case "$SCOPE_FILTER" in
+  all | profile | community | "$DISTRO_SCOPE") ;;
+  *)
+    log_err_t msg.unknown_option "--scope $SCOPE_FILTER"
+    exit 1
+    ;;
+esac
+
 case "$SRC_FILTER" in
-  all | profile | catalog | repo) ;;
+  local | cached | template | unused | available | all) ;;
   *)
     log_err_t msg.unknown_option "--source $SRC_FILTER"
+    exit 1
+    ;;
+esac
+
+case "$STATE_FILTER" in
+  legacy-token | old-token | installed | enabled | all) ;;
+  *)
+    log_err_t msg.unknown_option "--state $STATE_FILTER"
     exit 1
     ;;
 esac
@@ -186,12 +215,17 @@ pnix_search_session_init search
 trap 'pnix_search_session_cleanup' EXIT
 
 ROWS=""
-if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profile" ]; then
+if [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "profile" ]; then
   PROFILE_ROWS="$(pnix_search_profile_rows "$QUERY" "$ALL")" || exit 1
   [ -n "$PROFILE_ROWS" ] && ROWS="${ROWS}${PROFILE_ROWS}"$'\n'
 fi
-if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
+if [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ] || [ "$SCOPE_FILTER" = "community" ]; then
   CATALOG_ROWS="$(pnix_search_catalog_rows "$QUERY")" || exit 1
+  if [ "$SCOPE_FILTER" = "community" ]; then
+    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 == "community"')"
+  elif [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ]; then
+    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 != "community"')"
+  fi
   [ -n "$CATALOG_ROWS" ] && ROWS="${ROWS}${CATALOG_ROWS}"$'\n'
 fi
 
@@ -202,7 +236,6 @@ fi
 
 WANT_REPO=0
 [ "$REPO" -eq 1 ] && WANT_REPO=1
-[ "$SRC_FILTER" = "repo" ] && WANT_REPO=1
 if [ "$WANT_REPO" -eq 1 ] && [ -z "$TERMS" ]; then
   log_err_t msg.search_repo_needs_english
   exit 1

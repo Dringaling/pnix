@@ -115,7 +115,7 @@ func Load(profilesRoot, distro, explicitCatalogFile string) (*Catalog, error) {
 
 	mainFile := explicitCatalogFile
 	if mainFile == "" && profilesRoot != "" {
-		mainFile = filepath.Join(profilesRoot, "catalog", distro+"-catalog.tsv")
+		mainFile = filepath.Join(profilesRoot, "catalog", distro+"-official.tsv")
 	}
 	if mainFile != "" {
 		if pkgs, err := loadMainCatalog(mainFile); err == nil {
@@ -124,7 +124,7 @@ func Load(profilesRoot, distro, explicitCatalogFile string) (*Catalog, error) {
 	}
 
 	if profilesRoot != "" {
-		commFile := filepath.Join(profilesRoot, "catalog", distro+"-community-catalog.tsv")
+		commFile := filepath.Join(profilesRoot, "catalog", distro+"-community.tsv")
 		if pkgs, err := loadCommunityCatalog(commFile); err == nil {
 			cat.Community = pkgs
 		}

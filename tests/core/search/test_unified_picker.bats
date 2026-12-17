@@ -53,13 +53,13 @@ vi	gõ tiếng việt	vietnamese	-
 vi	trình duyệt	browser	-
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
 # keywords	package	desc	tags	profiles	note
 gõ tiếng việt,unikey	fcitx5-unikey	Bộ gõ Unikey	input,vietnamese	vn-typing	-
 trình duyệt	brave-bin	Trình duyệt Brave	browser,web	my-browser	-
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 librewolf	librewolf	https://example.org/librewolf	Privacy browser	-	browser,librewolf
 EOF
@@ -125,7 +125,7 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"vn-typing"* ]]
 
-	run "$PNIX_ROOT/libexec/pnix-core" query --distro void --scope profiles --source enabled --query "gõ tiếng việt" --format fzf
+	run "$PNIX_ROOT/libexec/pnix-core" query --distro void --scope profile --state enabled --query "gõ tiếng việt" --format fzf
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"profile:vn-typing"* ]]
 }

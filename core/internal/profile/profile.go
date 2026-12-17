@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +20,7 @@ type Profile struct {
 	LongDesc       string
 	Tags           string
 	Deps           []string
+	DepsCount      int
 	PreDeps        []string
 	SrcDeps        []string
 	Repos          string
@@ -124,6 +126,7 @@ func ParseConf(path string) (Profile, error) {
 		raw[blockKey] = strings.Join(blockLines, "\n")
 	}
 
+	deps := parseWordList(raw["DEPS"])
 	p := Profile{
 		Name:           strings.TrimSpace(raw["NAME"]),
 		Version:        strings.TrimSpace(raw["VERSION"]),
@@ -135,7 +138,8 @@ func ParseConf(path string) (Profile, error) {
 		Hooks:          strings.TrimSpace(raw["HOOKS"]),
 		HooksDisable:   strings.TrimSpace(raw["HOOKS_DISABLE"]),
 		Warning:        strings.TrimSpace(raw["WARNING"]),
-		Deps:           parseWordList(raw["DEPS"]),
+		Deps:           deps,
+		DepsCount:      len(deps),
 		PreDeps:        parseWordList(raw["PRE_DEPS"]),
 		SrcDeps:        parseWordList(raw["SRC_DEPS"]),
 		RawFields:      raw,
@@ -299,7 +303,9 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 
 	scanDir("enabled", profilesDir)
 	scanDir("local", cachedLocalDir)
-	scanDir("cached", cachedUpstreamDir)
+	if !loadProfilesTSV(opts.ProfilesRoot, distro, sourceFilter, opts.IncludeAll, seen, &entries) {
+		scanDir("cached", cachedUpstreamDir)
+	}
 
 	if tplEntries, err := os.ReadDir(templatesDir); err == nil {
 		for _, de := range tplEntries {
@@ -323,4 +329,85 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 	})
 
 	return entries, nil
+}
+
+// loadProfilesTSV loads upstream cached profiles from catalog/<distro>-profiles.tsv.
+// Returns true if the TSV file was found and loaded.
+func loadProfilesTSV(profilesRoot, distro, sourceFilter string, includeAll bool, seen map[string]bool, entries *[]Entry) bool {
+	if profilesRoot == "" {
+		return false
+	}
+	tsvPath := filepath.Join(profilesRoot, "catalog", distro+"-profiles.tsv")
+	f, err := os.Open(tsvPath)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+
+	if sourceFilter != "available" && sourceFilter != "all" && sourceFilter != "cached" {
+		return true
+	}
+
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	first := true
+	for sc.Scan() {
+		line := strings.TrimRight(sc.Text(), "\r")
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		cols := strings.Split(line, "\t")
+		if first && len(cols) >= 2 && cols[0] == "name" && cols[1] == "version" {
+			first = false
+			continue
+		}
+		first = false
+		if len(cols) < 7 {
+			continue
+		}
+		name := strings.TrimSpace(cols[0])
+		if name == "" {
+			continue
+		}
+		if !includeAll && seen[name] {
+			continue
+		}
+		ver := cols[1]
+		if ver == "-" {
+			ver = ""
+		}
+		desc := cols[2]
+		if desc == "-" {
+			desc = ""
+		}
+		longDesc := cols[3]
+		if longDesc == "-" {
+			longDesc = ""
+		}
+		tags := cols[4]
+		if tags == "-" {
+			tags = ""
+		}
+		depsCount, _ := strconv.Atoi(strings.TrimSpace(cols[5]))
+		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[6]))
+		entryPath := filepath.Dir(confPath)
+
+		seen[name] = true
+		*entries = append(*entries, Entry{
+			Source: "cached",
+			Name:   name,
+			Path:   entryPath,
+			Conf:   confPath,
+			Profile: Profile{
+				Name:      name,
+				Version:   ver,
+				Desc:      desc,
+				LongDesc:  longDesc,
+				Tags:      tags,
+				DepsCount: depsCount,
+			},
+		})
+	}
+	return true
 }

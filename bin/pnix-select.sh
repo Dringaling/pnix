@@ -21,7 +21,9 @@ pnix_bootstrap_frontend
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 
-SRC_FILTER="all"
+SCOPE_FILTER="all"
+SRC_FILTER="available"
+STATE_FILTER="all"
 NO_INSTALL=0
 ASSUME_YES=0
 PLAIN=0
@@ -32,13 +34,23 @@ while [ "$#" -gt 0 ]; do
       show_help "$(basename "$0")"
       exit 0
       ;;
+    --scope)
+      pnix_cli_require_arg "$@"
+      SCOPE_FILTER="${2:-}"
+      shift 2
+      ;;
     --source)
       pnix_cli_require_arg "$@"
       SRC_FILTER="${2:-}"
       shift 2
       ;;
+    --state)
+      pnix_cli_require_arg "$@"
+      STATE_FILTER="${2:-}"
+      shift 2
+      ;;
     --installed)
-      SRC_FILTER="installed"
+      STATE_FILTER="installed"
       shift
       ;;
     --no-install)
@@ -62,10 +74,27 @@ done
 
 pnix_workspace_ensure --best-effort
 
+DISTRO_SCOPE="${PNIX_DISTRO:-void}"
+case "$SCOPE_FILTER" in
+  all | profile | community | "$DISTRO_SCOPE") ;;
+  *)
+    log_err_t msg.unknown_option "--scope $SCOPE_FILTER"
+    exit 1
+    ;;
+esac
+
 case "$SRC_FILTER" in
-  all | catalog | profiles | installed) ;;
+  local | cached | template | unused | available | all) ;;
   *)
     log_err_t msg.unknown_option "--source $SRC_FILTER"
+    exit 1
+    ;;
+esac
+
+case "$STATE_FILTER" in
+  legacy-token | old-token | installed | enabled | all) ;;
+  *)
+    log_err_t msg.unknown_option "--state $STATE_FILTER"
     exit 1
     ;;
 esac
@@ -74,11 +103,16 @@ pnix_search_session_init select
 trap 'pnix_search_session_cleanup' EXIT
 
 ROWS=""
-if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "catalog" ]; then
+if [ "$STATE_FILTER" != "installed" ] && { [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ] || [ "$SCOPE_FILTER" = "community" ]; }; then
   CATALOG_ROWS="$(pnix_search_catalog_rows "")" || exit 1
+  if [ "$SCOPE_FILTER" = "community" ]; then
+    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 == "community"')"
+  elif [ "$SCOPE_FILTER" = "$DISTRO_SCOPE" ]; then
+    CATALOG_ROWS="$(printf '%s\n' "$CATALOG_ROWS" | awk -F'\t' '$1 != "community"')"
+  fi
   [ -n "$CATALOG_ROWS" ] && ROWS="${ROWS}${CATALOG_ROWS}"$'\n'
 fi
-if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profiles" ]; then
+if [ "$STATE_FILTER" != "installed" ] && { [ "$SCOPE_FILTER" = "all" ] || [ "$SCOPE_FILTER" = "profile" ]; }; then
   for dir in \
     "$(pnix_local_profiles_dir)" \
     "$(pnix_local_cached_dir)" \
@@ -92,7 +126,7 @@ if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "profiles" ]; then
     done < <(pnix_profile_confs "$dir")
   done
 fi
-if [ "$SRC_FILTER" = "all" ] || [ "$SRC_FILTER" = "installed" ]; then
+if [ "$STATE_FILTER" = "installed" ] || { [ "$STATE_FILTER" = "all" ] && [ "$SCOPE_FILTER" = "all" ]; }; then
   while IFS= read -r package; do
     [ -n "$package" ] && ROWS="${ROWS}repo"$'\t'"${package}"$'\t'"installed"$'\t'"-"$'\t'"yes"$'\t'"-"$'\n'
   done < <(pnix_search_installed_manual || true)

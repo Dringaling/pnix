@@ -614,11 +614,34 @@ func readNameLines(r io.Reader) (map[string]bool, []string, error) {
 	return seen, order, nil
 }
 
+func validateQueryFlags(distro, scope, source, state string, hasBackendData bool) error {
+	switch scope {
+	case "profile", distro, "community", "all":
+	default:
+		return fmt.Errorf("invalid --scope %q (expected profile|%s|community|all)", scope, distro)
+	}
+	switch source {
+	case "local", "cached", "template", "unused", "available", "all":
+	default:
+		return fmt.Errorf("invalid --source %q (expected local|cached|template|unused|available|all)", source)
+	}
+	switch state {
+	case "legacy-token", "old-token", "installed", "enabled", "all":
+	default:
+		return fmt.Errorf("invalid --state %q (expected legacy-token|old-token|installed|enabled|all)", state)
+	}
+	if (state == "installed" || state == "old-token" || state == "legacy-token") && !hasBackendData {
+		return fmt.Errorf("--state %s requires --installed-stdin or --candidates-file", state)
+	}
+	return nil
+}
+
 func cmdQuery(args []string) error {
 	fs := flag.NewFlagSet("query", flag.ContinueOnError)
 	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
-	scope := fs.String("scope", "all", "profiles|catalog|community|all")
-	sourceFilter := fs.String("source", "available", "available|enabled|local|cached|unused|installed|all")
+	scope := fs.String("scope", "all", "profile|<distro>|community|all")
+	sourceFilter := fs.String("source", "available", "local|cached|template|unused|available|all")
+	stateFilter := fs.String("state", "all", "legacy-token|old-token|installed|enabled|all")
 	frontend := fs.String("frontend", "", "frontend name for views.tsv (e.g. pnix-list, pnix-search)")
 	mode := fs.String("mode", "", "view mode (fzf_list|plain)")
 	columnsFlag := fs.String("columns", "", "comma-separated columns (overrides views.tsv)")
@@ -633,6 +656,11 @@ func cmdQuery(args []string) error {
 		return err
 	}
 
+	hasBackendData := *installedStdin || *candidatesStdin || *candidatesFile != ""
+	if err := validateQueryFlags(*distro, *scope, *sourceFilter, *stateFilter, hasBackendData); err != nil {
+		return err
+	}
+
 	pnixRoot := resolvePnixRoot()
 	coreCfg, err := loadCoreConfig(pnixRoot)
 	if err != nil {
@@ -643,7 +671,9 @@ func cmdQuery(args []string) error {
 	localRoot := resolveLocalRoot()
 
 	discoverSource := *sourceFilter
-	if discoverSource == "installed" {
+	if *stateFilter == "enabled" {
+		discoverSource = "enabled"
+	} else if *stateFilter == "installed" && discoverSource == "available" {
 		discoverSource = "all"
 	}
 	entries, err := profile.Discover(profile.DiscoverOptions{
@@ -706,7 +736,7 @@ func cmdQuery(args []string) error {
 		entries = restricted
 	}
 
-	if *sourceFilter == "installed" && installedSet != nil {
+	if *stateFilter == "installed" && installedSet != nil {
 		var filtered []profile.Entry
 		for _, e := range entries {
 			if installedSet[e.Name] {
@@ -717,7 +747,7 @@ func cmdQuery(args []string) error {
 	}
 
 	var cat *catalog.Catalog
-	if *scope != "profiles" && *scope != "profile" {
+	if *scope != "profile" {
 		cat, err = catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
 		if err != nil {
 			return fmt.Errorf("load catalog: %w", err)
@@ -727,6 +757,7 @@ func cmdQuery(args []string) error {
 
 	results := search.Run(search.Options{
 		Query:      *query,
+		Distro:     *distro,
 		Scope:      *scope,
 		RepoFilter: *repoFilter,
 		Profiles:   entries,
@@ -801,12 +832,16 @@ func cmdQuery(args []string) error {
 		if r.Source == "profile" && r.Installed == "enabled" {
 			states = append(states, "enabled")
 		}
-		sources := []string{r.Source}
+		entryScope := r.Source
+		if entryScope == "catalog" {
+			entryScope = *distro
+		}
+		sources := []string{entryScope}
 		if r.Source == "profile" && r.Installed != "" {
 			sources = []string{r.Installed}
 		}
 		e := entry.Entry{
-			Scope:   r.Source,
+			Scope:   entryScope,
 			Name:    r.Name,
 			Sources: sources,
 			States:  states,

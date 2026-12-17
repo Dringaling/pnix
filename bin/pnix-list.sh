@@ -35,6 +35,7 @@ INSTALLED=0
 ALL_TOKENS=0
 DETAILS=""
 SOURCE_FILTER="available"
+STATE_FILTER="all"
 LONG=0
 NAMES=0
 ALL=0
@@ -77,6 +78,11 @@ while [ "$#" -gt 0 ]; do
     -s | --source)
       need_value "$@"
       SOURCE_FILTER="$2"
+      shift 2
+      ;;
+    --state)
+      need_value "$@"
+      STATE_FILTER="$2"
       shift 2
       ;;
     --long)
@@ -147,9 +153,27 @@ fi
 pnix_workspace_ensure --best-effort
 
 case "$SOURCE_FILTER" in
-  available | all | enabled | local | cached | template | unused) ;;
+  available | all | local | cached | template | unused) ;;
   *)
     log_err_t msg.list_bad_source "$SOURCE_FILTER"
+    exit 1
+    ;;
+esac
+
+case "$STATE_FILTER" in
+  all) ;;
+  enabled)
+    SOURCE_FILTER="enabled"
+    ;;
+  installed)
+    INSTALLED=1
+    ;;
+  old-token | legacy-token)
+    INSTALLED=1
+    ALL_TOKENS=1
+    ;;
+  *)
+    log_err_t msg.unknown_option "--state $STATE_FILTER"
     exit 1
     ;;
 esac

@@ -15,8 +15,10 @@ pnix-select [OPTIONS]
 
 | Cờ | Mô tả |
 | --- | --- |
-| `--source <src>` | Chọn nguồn gói: `all` (mặc định), `catalog`, `profiles`, hoặc `installed`. |
-| `--installed` | Viết tắt của `--source installed`. |
+| `--scope <scope>` | Chọn phạm vi: `all` (mặc định), `profile`, `<distro>` (vd `void`), hoặc `community`. |
+| `--source <src>` | Lọc nguồn profile: `available` (mặc định), `local`, `cached`, `template`, `unused`, hoặc `all`. |
+| `--state <state>` | Lọc trạng thái: `all` (mặc định), `installed`, `enabled`, `old-token`, hoặc `legacy-token`. |
+| `--installed` | Viết tắt của `--state installed`. |
 | `--plain` | In bảng danh sách gói thay vì mở `fzf`. |
 | `--no-install` | Không hỏi cài đặt profile sau khi tạo hoặc cập nhật. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự động đồng ý các bước xác nhận. |

@@ -21,12 +21,12 @@ usage() {
   cat << 'HELP'
 Usage: catalog-check.sh [--strict] [--distro <name>]
 
-Validate catalog/<distro>-catalog.tsv and catalog/keyword-map.tsv files under
-PNIX_PROFILES_ROOT.
+Validate catalog/<distro>-official.tsv, <distro>-profiles.tsv, <distro>-community.tsv,
+and catalog/keyword-map.tsv files under PNIX_PROFILES_ROOT.
 
 Options:
   --strict         Fail when no catalog files are found.
-  --distro <name>  Validate only <name>-catalog.tsv plus shared keyword/recommend TSVs.
+  --distro <name>  Validate only <name>-{official,profiles,community}.tsv plus shared TSVs.
   -h, --help       Show this help.
 HELP
 }
@@ -74,14 +74,11 @@ fi
 CATALOG_DIR="${PNIX_PROFILES_ROOT}/catalog"
 shopt -s nullglob
 if [ -n "$DISTRO" ]; then
-  FILES=("${CATALOG_DIR}/${DISTRO}-catalog.tsv")
+  FILES=("${CATALOG_DIR}/${DISTRO}-official.tsv")
   [ -f "${FILES[0]}" ] || FILES=()
 else
   FILES=()
-  for candidate in "${CATALOG_DIR}"/*-catalog.tsv; do
-    case "$(basename "$candidate")" in
-      *-community-catalog.tsv) continue ;;
-    esac
+  for candidate in "${CATALOG_DIR}"/*-official.tsv; do
     FILES+=("$candidate")
   done
 fi
@@ -161,7 +158,34 @@ if [ -f "$RECOMMEND_FILE" ]; then
 fi
 
 COMMUNITY_REPOS_FILE="${CATALOG_DIR}/void-community-repos.tsv"
-COMMUNITY_CATALOG_FILE="${CATALOG_DIR}/void-community-catalog.tsv"
+COMMUNITY_CATALOG_FILE="${CATALOG_DIR}/void-community.tsv"
+PROFILES_CATALOG_FILE="${CATALOG_DIR}/${DISTRO:-void}-profiles.tsv"
+if [ -f "$PROFILES_CATALOG_FILE" ]; then
+  if ! awk -F'\t' '
+    NR == 1 {
+      if ($0 != "name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath") {
+        printf "error: %s:1: invalid header\n", FILENAME > "/dev/stderr"
+        exit 1
+      }
+      next
+    }
+    /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+    NF != 7 {
+      printf "error: %s:%d: expected 7 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+      exit 1
+    }
+    $1 == "" || $7 == "" {
+      printf "error: %s:%d: empty name or conf_relpath\n", FILENAME, NR > "/dev/stderr"
+      exit 1
+    }
+    seen[$1]++ {
+      printf "error: %s:%d: duplicate profile name %s\n", FILENAME, NR, $1 > "/dev/stderr"
+      exit 1
+    }
+  ' "$PROFILES_CATALOG_FILE"; then
+    exit 1
+  fi
+fi
 if [ -f "$COMMUNITY_REPOS_FILE" ]; then
   if ! awk -F'\t' '
     NR == 1 {

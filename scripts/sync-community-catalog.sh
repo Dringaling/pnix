@@ -16,7 +16,7 @@ if [ -z "${PNIX_PROFILES_ROOT:-}" ]; then
 fi
 
 REPOS_FILE="${PNIX_PROFILES_ROOT}/catalog/void-community-repos.tsv"
-OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/void-community-catalog.tsv"
+OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/void-community.tsv"
 ONLY_REPO=""
 
 usage() {
@@ -29,7 +29,7 @@ and write a deterministic 6-column TSV catalog (without hardcoded versions).
 Options:
   --repo <id>          Update only the given repo_id, preserving other repos in --out.
   --repos-file <path>  Path to void-community-repos.tsv.
-  --out <path>         Path to output void-community-catalog.tsv.
+  --out <path>         Path to output void-community.tsv.
   -h, --help           Show this help.
 HELP
 }

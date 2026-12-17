@@ -17,7 +17,7 @@ setup() {
 	# shellcheck source=../utils/catalog.sh
 	source "$PNIX_ROOT/utils/catalog.sh"
 	mkdir -p "$PNIX_ROOT/catalog"
-	CATALOG="$PNIX_ROOT/catalog/void-catalog.tsv"
+	CATALOG="$PNIX_ROOT/catalog/void-official.tsv"
 }
 
 teardown() {

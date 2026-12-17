@@ -63,7 +63,10 @@ pnix_catalog_file() {
   if [ -n "${PNIX_CATALOG_FILE:-}" ]; then
     file="$PNIX_CATALOG_FILE"
   else
-    file="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/catalog/${distro}-catalog.tsv"
+    file="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/catalog/${distro}-official.tsv"
+    if [ ! -f "$file" ] && [ -f "${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/catalog/${distro}-catalog.tsv" ]; then
+      file="${PNIX_PROFILES_ROOT:-${PNIX_ROOT:-}}/catalog/${distro}-catalog.tsv"
+    fi
   fi
   [ -f "$file" ] || return 1
   printf '%s\n' "$file"

@@ -38,12 +38,12 @@ EOF
 vi	go tieng viet	vietnamese	-
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
 # keywords	package	desc	tags	profiles	note
 go tieng viet,unikey	fcitx5-unikey	Bo go Unikey	input,vietnamese	vn-typing	-
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-catalog.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
 pkg	repo_id	repo_url	desc	long_desc	tags
 Bottles	osowoso	https://repo.osowoso.org/x86_64	Run Windows software	-	osowoso,wine
 librewolf	librewolf	https://example.org/librewolf	Privacy browser	-	browser,librewolf

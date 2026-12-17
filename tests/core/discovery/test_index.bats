@@ -34,7 +34,7 @@ DEPS="
 "
 TAGS="office"
 EOF
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
 office,word	libreoffice	Bộ văn phòng	office,doc	office	-
 pdf,viewer	zathura	Đọc PDF	pdf,viewer	-	-
 EOF
@@ -99,7 +99,7 @@ EOF
 	pnix_index_build
 	old="$(index_file)"
 	sleep 1
-	printf 'pdf,reader\tokular\tPDF reader\tpdf,viewer\t-\t-\n' >>"$PNIX_ROOT/catalog/void-catalog.tsv"
+	printf 'pdf,reader\tokular\tPDF reader\tpdf,viewer\t-\t-\n' >>"$PNIX_ROOT/catalog/void-official.tsv"
 	pnix_index_build
 	new="$(index_file)"
 	[ "$new" != "$old" ]

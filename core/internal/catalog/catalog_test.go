@@ -24,10 +24,10 @@ func TestLoadCatalogAndCommunity(t *testing.T) {
 	reposTSV := "repo_id\trepo_url\tcrc_profile\tarch\tnotes\n" +
 		"osowoso\thttps://repo.osowoso.org/x86_64\t-\tx86_64\toSoWoSo repo\n"
 
-	if err := os.WriteFile(filepath.Join(catDir, "void-catalog.tsv"), []byte(mainTSV), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(mainTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(catDir, "void-community-catalog.tsv"), []byte(commTSV), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(catDir, "void-community.tsv"), []byte(commTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(catDir, "void-community-repos.tsv"), []byte(reposTSV), 0o644); err != nil {
@@ -56,7 +56,7 @@ func TestLoadMissingCommunityNoError(t *testing.T) {
 		t.Fatal(err)
 	}
 	mainTSV := "pdf\tzathura\tPDF viewer\tpdf\t-\t-\n"
-	if err := os.WriteFile(filepath.Join(catDir, "void-catalog.tsv"), []byte(mainTSV), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(mainTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

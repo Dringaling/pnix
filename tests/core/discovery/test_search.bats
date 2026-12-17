@@ -29,7 +29,7 @@ setup() {
 	cat >"$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile-hooks.sh" <<'HOOKS'
 post_install() { :; }
 HOOKS
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'CATALOG'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'CATALOG'
 office,word	libreoffice	Bộ văn phòng	office,doc	office	-
 pdf	zathura	Đọc PDF	pdf,viewer	-	-
 CATALOG
@@ -129,11 +129,20 @@ EOF
 	[ "$(printf '%s\n' "$output" | sort -u | wc -l)" -eq "$(printf '%s\n' "$output" | wc -l)" ]
 }
 
-@test "search: --source catalog excludes profiles" {
-	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --source catalog office
+@test "search: --scope void excludes profiles" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --scope void office
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"profile"* ]]
 	[[ "$output" == *"libreoffice"* ]]
+}
+
+@test "search: invalid --scope, --source, or --state fails fast" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --scope invalid office
+	[ "$status" -ne 0 ]
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --source installed office
+	[ "$status" -ne 0 ]
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --state bogus office
+	[ "$status" -ne 0 ]
 }
 
 @test "search: no results exits non-zero" {

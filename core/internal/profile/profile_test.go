@@ -133,3 +133,52 @@ func TestLocalOverlayShadowing(t *testing.T) {
 		t.Errorf("beta = %+v, want cached + Upstream Beta", byName["beta"])
 	}
 }
+
+func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
+	root := t.TempDir()
+	upstream := filepath.Join(root, "upstream")
+	local := filepath.Join(root, "local")
+
+	catDir := filepath.Join(upstream, "catalog")
+	if err := os.MkdirAll(catDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tsv := "name\tversion\tdesc\tlong_desc\ttags\tdeps_count\tconf_relpath\n" +
+		"alpha\t1.0.0\tTSV Alpha\t-\tcli\t3\tcached_profiles/void/alpha/alpha.conf\n" +
+		"beta\t2.0.0\tTSV Beta\t-\tdev\t5\tcached_profiles/void/beta/beta.conf\n"
+	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Local overlay shadows alpha; no upstream cached_profiles dir exists on disk!
+	localAlpha := filepath.Join(local, "cached_profiles", "void", "alpha")
+	if err := os.MkdirAll(localAlpha, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(localAlpha, "alpha.conf"), []byte("NAME=alpha\nDESC=\"Local Override\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := Discover(DiscoverOptions{
+		Distro:       "void",
+		ProfilesRoot: upstream,
+		LocalRoot:    local,
+		SourceFilter: "available",
+	})
+	if err != nil {
+		t.Fatalf("Discover failed: %v", err)
+	}
+	byName := map[string]Entry{}
+	for _, e := range entries {
+		byName[e.Name] = e
+	}
+	if len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2: %+v", len(entries), entries)
+	}
+	if byName["alpha"].Source != "local" || byName["alpha"].Profile.Desc != "Local Override" {
+		t.Errorf("alpha = %+v, want local + Local Override", byName["alpha"])
+	}
+	if byName["beta"].Source != "cached" || byName["beta"].Profile.Desc != "TSV Beta" || byName["beta"].Profile.DepsCount != 5 {
+		t.Errorf("beta = %+v, want cached + TSV Beta + DepsCount=5", byName["beta"])
+	}
+}

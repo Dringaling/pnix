@@ -29,7 +29,8 @@ type Result struct {
 // Options configures a unified search query.
 type Options struct {
 	Query      string
-	Scope      string // all, profiles, catalog, community
+	Distro     string
+	Scope      string // all, profile, <distro>, community
 	RepoFilter string
 	Profiles   []profile.Entry
 	Catalog    *catalog.Catalog
@@ -78,8 +79,19 @@ func subsequenceMatch(haystack, needle string) bool {
 }
 
 func matchTokensFuzzy(haystack string, tokens []string) bool {
+	words := strings.Fields(haystack)
 	for _, tok := range tokens {
-		if !subsequenceMatch(haystack, tok) {
+		if len([]rune(tok)) < 3 {
+			return false
+		}
+		wordMatched := false
+		for _, w := range words {
+			if subsequenceMatch(w, tok) {
+				wordMatched = true
+				break
+			}
+		}
+		if !wordMatched {
 			return false
 		}
 	}
@@ -175,6 +187,12 @@ func Run(opts Options) []Result {
 	if scope == "" {
 		scope = "all"
 	}
+	distro := opts.Distro
+	if distro == "" {
+		distro = "void"
+	}
+	wantOfficial := scope == "all" || scope == distro || scope == "catalog"
+	wantCommunity := scope == "all" || scope == "community" || scope == "catalog"
 	queryRaw := strings.ToLower(strings.TrimSpace(opts.Query))
 	queryRawTokens := strings.Fields(queryRaw)
 	queryNorm := catalog.Normalize(opts.Query)
@@ -193,11 +211,15 @@ func Run(opts Options) []Result {
 			if !ok {
 				continue
 			}
+			depsCount := len(e.Profile.Deps)
+			if depsCount == 0 && e.Profile.DepsCount > 0 {
+				depsCount = e.Profile.DepsCount
+			}
 			results = append(results, Result{
 				Source:    "profile",
 				Name:      e.Name,
 				Version:   e.Profile.Version,
-				DepsCount: len(e.Profile.Deps),
+				DepsCount: depsCount,
 				Desc:      e.Profile.Desc,
 				Tags:      e.Profile.Tags,
 				Installed: e.Source,
@@ -207,7 +229,7 @@ func Run(opts Options) []Result {
 		}
 	}
 
-	if opts.Catalog != nil && (scope == "all" || scope == "catalog") && opts.RepoFilter == "" {
+	if opts.Catalog != nil && wantOfficial && opts.RepoFilter == "" {
 		for _, p := range opts.Catalog.Packages {
 			score, ok := scoreItem(p.Package, p.Tags, p.Keywords, p.Desc, "", p.Profiles+" "+p.Note, queryRaw, queryRawTokens, queryNorm, queryTokens, expanded)
 			if !ok {
@@ -229,7 +251,7 @@ func Run(opts Options) []Result {
 		}
 	}
 
-	if opts.Catalog != nil && (scope == "all" || scope == "community" || scope == "catalog") {
+	if opts.Catalog != nil && wantCommunity {
 		for _, p := range opts.Catalog.Community {
 			if opts.RepoFilter != "" && !strings.EqualFold(p.RepoID, opts.RepoFilter) {
 				continue

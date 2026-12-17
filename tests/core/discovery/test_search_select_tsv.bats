@@ -22,7 +22,7 @@ DEPS="
 "
 TAGS="office"
 EOF
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
 office,word	libreoffice	Bộ văn phòng	office,doc	office	-
 EOF
 	STUB="$BATS_TEST_TMPDIR/bin"

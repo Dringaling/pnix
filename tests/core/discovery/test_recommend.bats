@@ -46,7 +46,7 @@ setup() {
 	make_profile theme-tools "theme" "Theme tools"
 	make_profile fallback-src "alpha beta" "Fallback source"
 	make_profile fallback-dst "alpha beta" "Fallback destination"
-	cat >"$PNIX_ROOT/catalog/void-catalog.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
 office,word	libreoffice-i18n-vi	Gói tiếng Việt	office,doc	onlyoffice	-
 office,word	code-oss	VS Code	dev,editor	dev-tools	-
 theme,icon	font-awesome	Bộ icon	font,theme	theme	-

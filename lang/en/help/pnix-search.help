@@ -2,7 +2,7 @@
 
 Search profiles, the curated package catalog, and (optionally) the distro repository, then install selected profiles or turn selected packages into a profile.
 
-- **Scope:** Queries across local/upstream profiles, `catalog/<distro>-catalog.tsv`, and the active backend's package repository.
+- **Scope:** Queries across `catalog/<distro>-profiles.tsv` (+ local overlay), `catalog/<distro>-official.tsv`, `catalog/<distro>-community.tsv`, and the active backend's package repository.
 - **Interactive:** On a TTY (without `--plain` or `--names`), opens `fzf` multi-select with live preview (`Tab` toggle, `Ctrl+A` all, `Shift+Up/Down` scroll preview, `Enter` confirm, `Esc` cancel).
 
 ## Usage
@@ -18,7 +18,9 @@ Queries are normalized (lowercase, accents folded). When no profile or catalog m
 | Flag | Description |
 | --- | --- |
 | `-a, --all` | Include archived `unused/` profiles and templates in profile results. |
-| `--source <src>` | Restrict results to `all` (default), `profile`, `catalog`, or `repo`. |
+| `--scope <scope>` | Restrict scope to `all` (default), `profile`, `<distro>` (e.g. `void`), or `community`. |
+| `--source <src>` | Filter profile source: `available` (default), `local`, `cached`, `template`, `unused`, or `all`. |
+| `--state <state>` | Filter state: `all` (default), `installed`, `enabled`, `old-token`, or `legacy-token`. |
 | `--repo` | Force repository search (requires an English keyword expansion). |
 | `--no-repo` | Never query the remote package repository. |
 | `--limit <n>` | Show at most `n` merged results. |
