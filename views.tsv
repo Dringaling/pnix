@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix unified UI view configuration: mode <TAB> frontend <TAB> comma-separated fields
+fzf_list	all	scope,source,state,name,version,desc
+fzf_list	pnix-list	source,state,name,version,desc
+fzf_list	pnix-search	scope,source,state,name,desc
+fzf_list	pnix-remove	state,token,name,version,desc
+fzf_list	pnix-profile-sync	source,sync-state,name,version,desc
+fzf_preview	all	scope,source,state,is_installed,is_enabled,token,snapshot,sync-state,name,version,desc,long_desc,tags,repo_id,repo_url,deps,pre_deps,pre_dep_profiles,src_deps,vup_deps,repos,hooks,warning,notes,conf_path,hooks_path
+plain	all	scope,source,state,name,version,desc
+plain	pnix-list	source,state,name,version,desc
+plain	pnix-search	scope,source,state,name,desc
+plain	pnix-remove	state,token,name,version,desc
+plain	pnix-profile-sync	source,sync-state,name,version,desc

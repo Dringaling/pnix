@@ -124,6 +124,7 @@ type TableRow struct {
 // TableOptions configures anti-jitter fixed-width table rendering.
 type TableOptions struct {
 	Columns []string
+	Headers []string // optional localized headers matching Columns
 	Width   int
 	Format  string // "table" | "fzf"
 	Rows    []TableRow
@@ -131,10 +132,16 @@ type TableOptions struct {
 
 func fixedColumnWidth(col string) int {
 	switch strings.ToLower(strings.TrimSpace(col)) {
+	case "scope":
+		return 10
 	case "source":
 		return 10
-	case "status":
-		return 12
+	case "state", "status":
+		return 14
+	case "is_installed", "is_enabled":
+		return 10
+	case "sync-state", "sync_state":
+		return 16
 	case "name":
 		return 24
 	case "token":
@@ -142,9 +149,9 @@ func fixedColumnWidth(col string) int {
 	case "version":
 		return 12
 	case "deps":
-		return 5
-	case "repo":
 		return 10
+	case "repo", "repo_id":
+		return 12
 	default:
 		return 12
 	}
@@ -255,7 +262,11 @@ func RenderTable(w io.Writer, opts TableOptions) error {
 
 	headers := make([]string, ncol)
 	for c, col := range opts.Columns {
-		headers[c] = strings.ToUpper(strings.TrimSpace(col))
+		if c < len(opts.Headers) && strings.TrimSpace(opts.Headers[c]) != "" {
+			headers[c] = opts.Headers[c]
+		} else {
+			headers[c] = strings.ToUpper(strings.TrimSpace(col))
+		}
 	}
 	headerLine := renderCells(headers)
 	if opts.Format == "fzf" {

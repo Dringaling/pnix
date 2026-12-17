@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# English labels for pnix-core unified tables and previews.
+msg.core_field_id|ID
+msg.core_field_scope|SCOPE
+msg.core_field_name|NAME
+msg.core_field_sources|SOURCES
+msg.core_field_source|SOURCE
+msg.core_field_states|STATES
+msg.core_field_state|STATE
+msg.core_field_status|STATUS
+msg.core_field_is_installed|INSTALLED
+msg.core_field_is_enabled|ENABLED
+msg.core_field_token|TOKEN
+msg.core_field_snapshot|SNAPSHOT
+msg.core_field_sync_state|SYNC
+msg.core_field_desc|DESC
+msg.core_field_long_desc|LONG DESC
+msg.core_field_tags|TAGS
+msg.core_field_version|VERSION
+msg.core_field_repo|REPO
+msg.core_field_repo_id|REPO ID
+msg.core_field_repo_url|REPO URL
+msg.core_field_deps|DEPS
+msg.core_field_pre_deps|PRE DEPS
+msg.core_field_pre_dep_profiles|PRE DEP PROFILES
+msg.core_field_src_deps|SRC DEPS
+msg.core_field_vup_deps|VUP DEPS
+msg.core_field_repos|REPOS
+msg.core_field_hooks|HOOKS
+msg.core_field_warning|WARNING
+msg.core_field_notes|NOTES
+msg.core_field_conf_path|CONF PATH
+msg.core_field_hooks_path|HOOKS PATH
+msg.core_field_conf_details|CONF DETAILS
+msg.core_field_hooks_details|HOOKS DETAILS
+msg.core_bool_yes|yes
+msg.core_bool_no|no

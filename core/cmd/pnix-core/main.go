@@ -13,11 +13,15 @@ import (
 	"strings"
 
 	"pnix-core/internal/catalog"
+	"pnix-core/internal/config"
+	"pnix-core/internal/entry"
 	"pnix-core/internal/format"
+	"pnix-core/internal/i18n"
 	"pnix-core/internal/preview"
 	"pnix-core/internal/profile"
 	"pnix-core/internal/recommend"
 	"pnix-core/internal/search"
+	"pnix-core/internal/views"
 )
 
 func envOr(key, fallback string) string {
@@ -309,8 +313,56 @@ func cmdPick(args []string) error {
 	return nil
 }
 
+func resolveConfigDir() string {
+	xdg := os.Getenv("XDG_CONFIG_HOME")
+	if xdg == "" {
+		home, _ := os.UserHomeDir()
+		xdg = filepath.Join(home, ".config")
+	}
+	return filepath.Join(xdg, "pnix")
+}
+
+func resolvePnixRoot() string {
+	if v := os.Getenv("PNIX_ROOT"); v != "" {
+		return v
+	}
+	if exe, err := os.Executable(); err == nil {
+		// Binary lives in <pnix-cores>/libexec/pnix-core.
+		cand := filepath.Dir(filepath.Dir(exe))
+		if _, statErr := os.Stat(filepath.Join(cand, "views.tsv")); statErr == nil {
+			return cand
+		}
+	}
+	return ""
+}
+
+func loadCoreConfig(pnixRoot string) (config.Config, error) {
+	defaultFile := ""
+	localFile := ""
+	if pnixRoot != "" {
+		defaultFile = filepath.Join(pnixRoot, ".pnix.config")
+		localFile = filepath.Join(pnixRoot, ".pnix.local.config")
+	}
+	return config.Load(config.LoadOptions{
+		DefaultFile:  defaultFile,
+		LocalFile:    localFile,
+		OverrideFile: os.Getenv("PNIX_CONFIG_FILE"),
+	})
+}
+
+func loadCoreViews(pnixRoot string) (*views.Config, error) {
+	defaultPath := ""
+	if pnixRoot != "" {
+		defaultPath = filepath.Join(pnixRoot, "views.tsv")
+	}
+	localPath := filepath.Join(resolveConfigDir(), "views.tsv")
+	return views.Load(defaultPath, localPath)
+}
+
 func cmdPreview(args []string) error {
 	fs := flag.NewFlagSet("preview", flag.ContinueOnError)
+	idFlag := fs.String("id", "", "entry payload ID (scope:name[:token[:repo_id]])")
+	frontend := fs.String("frontend", "all", "frontend name for views.tsv")
 	kind := fs.String("kind", "profile", "profile|package")
 	target := fs.String("target", "", "profile or package name")
 	repoURL := fs.String("repo-url", "", "community repo URL")
@@ -331,6 +383,10 @@ func cmdPreview(args []string) error {
 	})
 	cat, _ := catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
 
+	if *idFlag != "" {
+		return cmdPreviewByID(*idFlag, *frontend, *distro, entries, cat)
+	}
+
 	out, err := preview.Render(preview.Options{
 		Kind:       *kind,
 		Target:     *target,
@@ -346,6 +402,110 @@ func cmdPreview(args []string) error {
 	}
 	fmt.Print(out)
 	return nil
+}
+
+func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *catalog.Catalog) error {
+	pnixRoot := resolvePnixRoot()
+	coreCfg, err := loadCoreConfig(pnixRoot)
+	if err != nil {
+		return err
+	}
+	vcfg, err := loadCoreViews(pnixRoot)
+	if err != nil {
+		return err
+	}
+	fields, err := vcfg.Resolve("fzf_preview", frontend)
+	if err != nil {
+		return err
+	}
+	reqKeys := make([]string, 0, len(fields)+2)
+	for _, f := range fields {
+		reqKeys = append(reqKeys, i18n.FieldKey(f))
+	}
+	reqKeys = append(reqKeys, "msg.core_bool_yes", "msg.core_bool_no")
+	langCat, err := i18n.Load(filepath.Join(pnixRoot, "lang"), coreCfg.Lang, reqKeys)
+	if err != nil {
+		return err
+	}
+
+	scope, name, token, repoID := entry.ParseID(id)
+	var e entry.Entry
+	found := false
+
+	if scope == "profile" {
+		for _, pe := range profiles {
+			if pe.Name == name || pe.Profile.Name == name {
+				hooksPath := strings.TrimSuffix(pe.Conf, ".conf") + "-hooks.sh"
+				e = entry.Entry{
+					ID:        id,
+					Scope:     "profile",
+					Name:      pe.Name,
+					Sources:   []string{pe.Source},
+					Token:     token,
+					Desc:      pe.Profile.Desc,
+					LongDesc:  pe.Profile.LongDesc,
+					Tags:      strings.Fields(pe.Profile.Tags),
+					Version:   pe.Profile.Version,
+					ConfPath:  pe.Conf,
+					HooksPath: hooksPath,
+				}
+				if pe.Source == "enabled" {
+					e.States = append(e.States, "enabled")
+				}
+				e.ApplyPriorities(coreCfg)
+				if err := preview.LoadDetails(&e); err != nil {
+					return err
+				}
+				found = true
+				break
+			}
+		}
+	} else if cat != nil {
+		if scope == "community" {
+			for _, cp := range cat.Community {
+				if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
+					e = entry.Entry{
+						ID:       id,
+						Scope:    "community",
+						Name:     cp.Package,
+						Sources:  []string{"community"},
+						Desc:     cp.Desc,
+						LongDesc: cp.LongDesc,
+						Tags:     strings.Fields(cp.Tags),
+						Version:  "-",
+						RepoID:   cp.RepoID,
+						RepoURL:  cp.RepoURL,
+					}
+					e.ApplyPriorities(coreCfg)
+					found = true
+					break
+				}
+			}
+		} else {
+			for _, pk := range cat.Packages {
+				if pk.Package == name {
+					e = entry.Entry{
+						ID:      id,
+						Scope:   distro,
+						Name:    pk.Package,
+						Sources: []string{"official"},
+						Desc:    pk.Desc,
+						Tags:    strings.Fields(pk.Tags),
+						Version: "-",
+						Notes:   pk.Note,
+					}
+					e.ApplyPriorities(coreCfg)
+					found = true
+					break
+				}
+			}
+		}
+	}
+
+	if !found {
+		return fmt.Errorf("entry not found: %s", id)
+	}
+	return preview.RenderEntry(os.Stdout, e, fields, langCat)
 }
 
 func cmdRecommend(args []string) error {
@@ -459,7 +619,9 @@ func cmdQuery(args []string) error {
 	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
 	scope := fs.String("scope", "all", "profiles|catalog|community|all")
 	sourceFilter := fs.String("source", "available", "available|enabled|local|cached|unused|installed|all")
-	columnsFlag := fs.String("columns", "source,name,version,deps,desc", "comma-separated columns")
+	frontend := fs.String("frontend", "", "frontend name for views.tsv (e.g. pnix-list, pnix-search)")
+	mode := fs.String("mode", "", "view mode (fzf_list|plain)")
+	columnsFlag := fs.String("columns", "", "comma-separated columns (overrides views.tsv)")
 	width := fs.Int("width", 120, "terminal width for table rendering")
 	outFormat := fs.String("format", "table", "table|fzf|tsv")
 	query := fs.String("query", "", "search query")
@@ -468,6 +630,12 @@ func cmdQuery(args []string) error {
 	candidatesStdin := fs.Bool("candidates-stdin", false, "restrict candidates to names from stdin")
 	candidatesFile := fs.String("candidates-file", "", "restrict candidates to names from file")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	pnixRoot := resolvePnixRoot()
+	coreCfg, err := loadCoreConfig(pnixRoot)
+	if err != nil {
 		return err
 	}
 
@@ -573,12 +741,46 @@ func cmdQuery(args []string) error {
 		return nil
 	}
 
-	rawCols := strings.Split(*columnsFlag, ",")
 	var cols []string
-	for _, c := range rawCols {
-		c = strings.TrimSpace(c)
-		if c != "" {
-			cols = append(cols, c)
+	var headers []string
+	if *columnsFlag != "" {
+		for _, c := range strings.Split(*columnsFlag, ",") {
+			if c = strings.TrimSpace(c); c != "" {
+				cols = append(cols, c)
+			}
+		}
+	} else if *frontend != "" {
+		vcfg, vErr := loadCoreViews(pnixRoot)
+		if vErr != nil {
+			return vErr
+		}
+		viewMode := *mode
+		if viewMode == "" {
+			if *outFormat == "fzf" {
+				viewMode = "fzf_list"
+			} else {
+				viewMode = "plain"
+			}
+		}
+		cols, err = vcfg.Resolve(viewMode, *frontend)
+		if err != nil {
+			return err
+		}
+		reqKeys := make([]string, 0, len(cols))
+		for _, c := range cols {
+			reqKeys = append(reqKeys, i18n.FieldKey(c))
+		}
+		langCat, lErr := i18n.Load(filepath.Join(pnixRoot, "lang"), coreCfg.Lang, reqKeys)
+		if lErr != nil {
+			return lErr
+		}
+		headers = make([]string, len(cols))
+		for i, c := range cols {
+			h, gErr := langCat.Get(i18n.FieldKey(c))
+			if gErr != nil {
+				return gErr
+			}
+			headers[i] = h
 		}
 	}
 	if len(cols) == 0 {
@@ -592,54 +794,75 @@ func cmdQuery(args []string) error {
 
 	rows := make([]format.TableRow, 0, len(results))
 	for _, r := range results {
-		status := r.Installed
+		var states []string
 		if installedSet != nil && installedSet[r.Name] {
-			status = "installed"
+			states = append(states, "installed")
 		}
-		if status == "" {
-			status = "-"
+		if r.Source == "profile" && r.Installed == "enabled" {
+			states = append(states, "enabled")
 		}
-		ver := r.Version
-		if ver == "" {
-			ver = "-"
+		sources := []string{r.Source}
+		if r.Source == "profile" && r.Installed != "" {
+			sources = []string{r.Installed}
 		}
-		deps := "-"
-		if r.Source == "profile" {
-			deps = fmt.Sprintf("%d", r.DepsCount)
+		e := entry.Entry{
+			Scope:   r.Source,
+			Name:    r.Name,
+			Sources: sources,
+			States:  states,
+			Token:   tokenVal,
+			Desc:    r.Desc,
+			Tags:    strings.Fields(r.Tags),
+			Version: r.Version,
+			RepoID:  r.RepoID,
+			RepoURL: r.RepoURL,
 		}
-		repo := r.RepoID
-		if repo == "" {
-			repo = "-"
+		e.ApplyPriorities(coreCfg)
+		if e.Version == "" {
+			e.Version = "-"
 		}
-		desc := r.Desc
-		if desc == "" {
-			desc = "-"
+		if e.RepoID == "" {
+			e.RepoID = "-"
 		}
+		if e.Desc == "" {
+			e.Desc = "-"
+		}
+
 		cells := make([]string, len(cols))
 		for i, col := range cols {
 			switch strings.ToLower(col) {
-			case "source":
-				if r.Source == "profile" && r.Installed != "" {
-					cells[i] = r.Installed
-				} else {
-					cells[i] = r.Source
-				}
-			case "status":
-				cells[i] = status
-			case "name":
-				cells[i] = r.Name
-			case "token":
-				cells[i] = tokenVal
-			case "version":
-				cells[i] = ver
 			case "deps":
-				cells[i] = deps
-			case "repo":
-				cells[i] = repo
-			case "desc":
-				cells[i] = desc
+				if r.Source == "profile" {
+					cells[i] = fmt.Sprintf("%d", r.DepsCount)
+				} else {
+					cells[i] = "-"
+				}
 			default:
-				cells[i] = "-"
+				fv, fErr := views.ExtractField(e, col)
+				if fErr != nil {
+					cells[i] = "-"
+				} else {
+					switch fv.Kind {
+					case views.KindString:
+						if fv.Str == "" {
+							cells[i] = "-"
+						} else {
+							cells[i] = fv.Str
+						}
+					case views.KindBool:
+						if fv.Bool {
+							cells[i] = "yes"
+						} else {
+							cells[i] = "no"
+						}
+					case views.KindSlice:
+						if len(fv.Slice) == 0 {
+							cells[i] = "-"
+						} else {
+							cells[i] = strings.Join(fv.Slice, ",")
+						}
+					}
+				}
 			}
 		}
 		payload := r.Source + ":" + r.Name
@@ -654,6 +877,7 @@ func cmdQuery(args []string) error {
 
 	return format.RenderTable(os.Stdout, format.TableOptions{
 		Columns: cols,
+		Headers: headers,
 		Width:   *width,
 		Format:  *outFormat,
 		Rows:    rows,

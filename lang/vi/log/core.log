@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# Vietnamese labels for pnix-core unified tables and previews.
+msg.core_field_id|MÃ
+msg.core_field_scope|PHẠM VI
+msg.core_field_name|TÊN
+msg.core_field_sources|CÁC NGUỒN
+msg.core_field_source|NGUỒN
+msg.core_field_states|CÁC TRẠNG THÁI
+msg.core_field_state|TRẠNG THÁI
+msg.core_field_status|TRẠNG THÁI
+msg.core_field_is_installed|ĐÃ CÀI
+msg.core_field_is_enabled|ĐÃ BẬT
+msg.core_field_token|TOKEN
+msg.core_field_snapshot|SNAPSHOT
+msg.core_field_sync_state|ĐỒNG BỘ
+msg.core_field_desc|MÔ TẢ
+msg.core_field_long_desc|MÔ TẢ DÀI
+msg.core_field_tags|TAG
+msg.core_field_version|PHIÊN BẢN
+msg.core_field_repo|REPO
+msg.core_field_repo_id|MÃ REPO
+msg.core_field_repo_url|URL REPO
+msg.core_field_deps|PHỤ THUỘC
+msg.core_field_pre_deps|TIỀN PHỤ THUỘC
+msg.core_field_pre_dep_profiles|PROFILE TIỀN PHỤ THUỘC
+msg.core_field_src_deps|PHỤ THUỘC NGUỒN
+msg.core_field_vup_deps|PHỤ THUỘC VUP
+msg.core_field_repos|KHO GÓI
+msg.core_field_hooks|HOOK
+msg.core_field_warning|CẢNH BÁO
+msg.core_field_notes|GHI CHÚ
+msg.core_field_conf_path|ĐƯỜNG DẪN CONF
+msg.core_field_hooks_path|ĐƯỜNG DẪN HOOK
+msg.core_field_conf_details|CHI TIẾT CONF
+msg.core_field_hooks_details|CHI TIẾT HOOK
+msg.core_bool_yes|có
+msg.core_bool_no|không
