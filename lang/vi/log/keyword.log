@@ -11,3 +11,4 @@ msg.keyword_checked|Đã kiểm tra %s: %s keyword.
 msg.keyword_explain_query|query: %s
 msg.keyword_explain_normalized|chuẩn hoá: %s
 msg.keyword_explain_english|tiếng Anh: %s
+msg.keyword_explain_groups|nhóm: %s

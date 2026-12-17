@@ -11,7 +11,7 @@ Search profiles, the curated package catalog, and (optionally) the distro reposi
 pnix-search [OPTIONS] [QUERY...]
 ```
 
-Queries are normalized (lowercase, accents folded). When no profile or catalog match is found, `pnix-search` expands the query via `catalog/keyword-map.tsv` — or uses a valid ASCII package name directly — and asks before querying the repository.
+Queries are folded (`FoldVI`: lowercase, Vietnamese accents stripped) and parsed into `AND-of-OR` term groups via `catalog/keyword-map.tsv` (`+` = AND, `,` = OR, `#tag` = exact tag element match). When no profile or catalog match is found, `pnix-search` expands the query via `catalog/keyword-map.tsv` — or uses a valid ASCII package name directly — and asks before querying the repository.
 
 ## Options
 
@@ -28,7 +28,7 @@ Queries are normalized (lowercase, accents folded). When no profile or catalog m
 | `--names` | Print unique matching names only (one per line). |
 | `--select-tsv` | Open the picker and print raw selected TSV rows to stdout (used by `pnix-flow`). |
 | `--no-install` | Print selected profile names instead of installing them. |
-| `--explain` | Show query normalization and keyword-map expansion before results. |
+| `--explain` | Show query normalization, expanded English terms, and parsed `AND-of-OR` term groups before results. |
 | `--no-map` | Disable `keyword-map.tsv` expansion. |
 | `--map-file <file>` | Override the keyword map file path. |
 | `-y, --yes, --assume-yes, --no-confirm` | Auto-accept repository search and install confirmations. |

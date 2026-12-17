@@ -15,6 +15,7 @@ msg.core_field_token|TOKEN
 msg.core_field_snapshot|SNAPSHOT
 msg.core_field_sync_state|ĐỒNG BỘ
 msg.core_field_desc|MÔ TẢ
+msg.core_field_desc_overlay|MÔ TẢ (VI)
 msg.core_field_long_desc|MÔ TẢ DÀI
 msg.core_field_tags|TAG
 msg.core_field_version|PHIÊN BẢN

@@ -298,6 +298,13 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 	}
 
 	scope, name, token, repoID := entry.ParseID(id)
+	var descOverlay catalog.DescOverlay
+	if scope != "other" {
+		descOverlay, err = catalog.LoadDescOverlay(resolveProfilesRoot(), coreCfg.Lang, distro)
+		if err != nil {
+			return err
+		}
+	}
 	var e entry.Entry
 	found := false
 
@@ -394,19 +401,20 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				states = append(states, "enabled")
 			}
 			e = entry.Entry{
-				ID:        id,
-				Scope:     "profile",
-				Name:      matchedConf.Name,
-				Sources:   slices.Clone(matchedConf.Sources),
-				States:    states,
-				Token:     effToken,
-				Snapshot:  effSnap,
-				Desc:      matchedConf.Profile.Desc,
-				LongDesc:  matchedConf.Profile.LongDesc,
-				Tags:      splitTags(matchedConf.Profile.Tags),
-				Version:   matchedConf.Profile.Version,
-				ConfPath:  matchedConf.Conf,
-				HooksPath: hooksPath,
+				ID:          id,
+				Scope:       "profile",
+				Name:        matchedConf.Name,
+				Sources:     slices.Clone(matchedConf.Sources),
+				States:      states,
+				Token:       effToken,
+				Snapshot:    effSnap,
+				Desc:        matchedConf.Profile.Desc,
+				DescOverlay: descOverlay.Get("profile", matchedConf.Name),
+				LongDesc:    matchedConf.Profile.LongDesc,
+				Tags:        splitTags(matchedConf.Profile.Tags),
+				Version:     matchedConf.Profile.Version,
+				ConfPath:    matchedConf.Conf,
+				HooksPath:   hooksPath,
 			}
 			if syncMap != nil {
 				e.SyncState = entry.ParseSyncState(syncMap[matchedConf.Name])
@@ -456,15 +464,16 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				for _, cp := range cat.Community {
 					if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
 						e = entry.Entry{
-							ID:       id,
-							Scope:    "community",
-							Name:     cp.Package,
-							Desc:     cp.Desc,
-							LongDesc: cp.LongDesc,
-							Tags:     slices.Clone(cp.Tags),
-							Version:  "-",
-							RepoID:   cp.RepoID,
-							RepoURL:  cp.RepoURL,
+							ID:          id,
+							Scope:       "community",
+							Name:        cp.Package,
+							Desc:        cp.Desc,
+							DescOverlay: descOverlay.Get("community", cp.Package),
+							LongDesc:    cp.LongDesc,
+							Tags:        slices.Clone(cp.Tags),
+							Version:     "-",
+							RepoID:      cp.RepoID,
+							RepoURL:     cp.RepoURL,
 						}
 						e.ApplyPriorities(coreCfg)
 						found = true
@@ -475,15 +484,16 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				for _, pk := range cat.Packages {
 					if pk.Package == name {
 						e = entry.Entry{
-							ID:       id,
-							Scope:    distro,
-							Name:     pk.Package,
-							Desc:     pk.Desc,
-							LongDesc: pk.LongDesc,
-							Tags:     slices.Clone(pk.Tags),
-							Version:  "-",
-							RepoID:   pk.RepoID,
-							RepoURL:  pk.RepoURL,
+							ID:          id,
+							Scope:       distro,
+							Name:        pk.Package,
+							Desc:        pk.Desc,
+							DescOverlay: descOverlay.Get(distro, pk.Package),
+							LongDesc:    pk.LongDesc,
+							Tags:        slices.Clone(pk.Tags),
+							Version:     "-",
+							RepoID:      pk.RepoID,
+							RepoURL:     pk.RepoURL,
 						}
 						e.ApplyPriorities(coreCfg)
 						found = true
@@ -802,14 +812,16 @@ func cmdQueryTo(args []string, out io.Writer) error {
 
 	if *expandTerms || *explain {
 		profilesRoot := resolveProfilesRoot()
-		var terms []string
+		var km *catalog.KeywordMap
 		if !*noMap && *query != "" {
-			km, err := loadKeywordMap(profilesRoot)
+			var err error
+			km, err = loadKeywordMap(profilesRoot)
 			if err != nil {
 				return err
 			}
-			terms = km.Expand(*query)
 		}
+		groups := search.ParseQuery(*query, km)
+		terms := search.ExpandedTerms(groups)
 		if *expandTerms {
 			for _, t := range terms {
 				fmt.Fprintln(out, t)
@@ -825,6 +837,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			"msg.keyword_explain_query",
 			"msg.keyword_explain_normalized",
 			"msg.keyword_explain_english",
+			"msg.keyword_explain_groups",
 		}
 		langCat, err := i18n.Load(filepath.Join(pnixRoot, "lang"), coreCfg.Lang, reqKeys)
 		if err != nil {
@@ -842,7 +855,11 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		norm := catalog.Normalize(*query)
+		groupsFmt, err := langCat.Get("msg.keyword_explain_groups")
+		if err != nil {
+			return err
+		}
+		norm := strings.Join(strings.Fields(catalog.FoldVI(*query)), " ")
 		enVal := "-"
 		if len(terms) > 0 {
 			enVal = strings.Join(terms, ",")
@@ -850,6 +867,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		fmt.Fprintf(out, qFmt+"\n", *query)
 		fmt.Fprintf(out, normFmt+"\n", norm)
 		fmt.Fprintf(out, enFmt+"\n", enVal)
+		fmt.Fprintf(out, groupsFmt+"\n", search.FormatGroups(groups))
 		return nil
 	}
 
@@ -1088,15 +1106,20 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			return fmt.Errorf("load keyword map: %w", err)
 		}
 	}
+	descOverlay, err := catalog.LoadDescOverlay(profilesRoot, coreCfg.Lang, *distro)
+	if err != nil {
+		return fmt.Errorf("load desc overlay: %w", err)
+	}
 
 	results := search.Run(search.Options{
-		Query:      *query,
-		Distro:     *distro,
-		Scope:      *scope,
-		RepoFilter: *repoFilter,
-		Profiles:   entries,
-		Catalog:    cat,
-		KeywordMap: km,
+		Query:       *query,
+		Distro:      *distro,
+		Scope:       *scope,
+		RepoFilter:  *repoFilter,
+		Profiles:    entries,
+		Catalog:     cat,
+		KeywordMap:  km,
+		DescOverlay: descOverlay,
 	})
 
 	if *outFormat == "tsv" {
@@ -1232,19 +1255,20 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		}
 
 		e := entry.Entry{
-			ID:       payload,
-			Scope:    entryScope,
-			Name:     r.Name,
-			Sources:  sources,
-			States:   states,
-			Token:    rowToken,
-			Snapshot: rowSnap,
-			Desc:     r.Desc,
-			Tags:     splitTags(r.Tags),
-			Version:  r.Version,
-			RepoID:   r.RepoID,
-			RepoURL:  r.RepoURL,
-			ConfPath: confPath,
+			ID:          payload,
+			Scope:       entryScope,
+			Name:        r.Name,
+			Sources:     sources,
+			States:      states,
+			Token:       rowToken,
+			Snapshot:    rowSnap,
+			Desc:        r.Desc,
+			DescOverlay: r.DescOverlay,
+			Tags:        splitTags(r.Tags),
+			Version:     r.Version,
+			RepoID:      r.RepoID,
+			RepoURL:     r.RepoURL,
+			ConfPath:    confPath,
 		}
 		if r.Source == "profile" && syncMap != nil {
 			e.SyncState = entry.ParseSyncState(syncMap[r.Name])

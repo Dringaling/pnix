@@ -11,7 +11,7 @@ Tìm kiếm profile, danh mục gói tuyển chọn (catalog) và kho gói của
 pnix-search [OPTIONS] [QUERY...]
 ```
 
-Từ khoá được chuẩn hoá (chữ thường, bỏ dấu tiếng Việt). Khi không tìm thấy ở profile hoặc catalog, `pnix-search` mở rộng qua `catalog/keyword-map.tsv` — hoặc dùng trực tiếp tên gói ASCII hợp lệ — rồi hỏi trước khi tra cứu kho gói hệ thống.
+Từ khoá được bỏ dấu tiếng Việt (`FoldVI`, chữ thường) và phân tích thành các nhóm `AND-of-OR` qua `catalog/keyword-map.tsv` (`+` = AND, `,` = OR, `#tag` = khớp chính xác nguyên phần tử tag). Khi không tìm thấy ở profile hoặc catalog, `pnix-search` mở rộng qua `catalog/keyword-map.tsv` — hoặc dùng trực tiếp tên gói ASCII hợp lệ — rồi hỏi trước khi tra cứu kho gói hệ thống.
 
 ## Tùy chọn
 
@@ -28,7 +28,7 @@ Từ khoá được chuẩn hoá (chữ thường, bỏ dấu tiếng Việt). K
 | `--names` | Chỉ in tên duy nhất khớp tìm kiếm (mỗi dòng một tên). |
 | `--select-tsv` | Mở picker và xuất các dòng TSV thô đã chọn ra stdout (dùng cho `pnix-flow`). |
 | `--no-install` | Chỉ in tên các profile đã chọn thay vì cài đặt. |
-| `--explain` | Hiển thị quá trình chuẩn hoá từ khoá và mở rộng sang tiếng Anh. |
+| `--explain` | Hiển thị chuẩn hoá từ khoá, từ tiếng Anh mở rộng và các nhóm `AND-of-OR` sau phân tích. |
 | `--no-map` | Tắt mở rộng từ `keyword-map.tsv`. |
 | `--map-file <file>` | Dùng file bảng từ khoá tuỳ chỉnh. |
 | `-y, --yes, --assume-yes, --no-confirm` | Tự đồng ý các xác nhận tìm kho gói và cài đặt. |

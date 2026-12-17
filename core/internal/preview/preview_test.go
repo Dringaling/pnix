@@ -132,3 +132,61 @@ msg.core_field_hooks_details|HOOKS DETAILS
 		t.Errorf("empty warning field should be hidden:\n%s", out)
 	}
 }
+
+func TestRenderEntryDescOverlayOrderAndI18n(t *testing.T) {
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	langRoot := filepath.Join(pnixRoot, "lang")
+	fields := []string{"name", "desc_overlay", "desc"}
+	reqKeys := []string{
+		"msg.core_field_name",
+		"msg.core_field_desc_overlay",
+		"msg.core_field_desc",
+	}
+
+	eWithOverlay := entry.Entry{
+		Name:        "libreoffice",
+		Desc:        "Productivity suite compatible with Microsoft Office",
+		DescOverlay: "Bộ văn phòng đầy đủ, tương thích Word/Excel",
+	}
+
+	// Vietnamese preview: desc_overlay rendered before desc.
+	viCat, err := i18n.Load(langRoot, "vi", reqKeys)
+	if err != nil {
+		t.Fatalf("i18n.Load(vi) error = %v", err)
+	}
+	var viBuf bytes.Buffer
+	if err := RenderEntry(&viBuf, eWithOverlay, fields, viCat); err != nil {
+		t.Fatalf("RenderEntry(vi) error = %v", err)
+	}
+	viOut := viBuf.String()
+	idxOv := strings.Index(viOut, eWithOverlay.DescOverlay)
+	idxDesc := strings.Index(viOut, eWithOverlay.Desc)
+	if idxOv < 0 || idxDesc < 0 || idxOv >= idxDesc {
+		t.Errorf("expected desc_overlay before desc in VI preview:\n%s", viOut)
+	}
+
+	// English preview with empty desc_overlay: hidden automatically.
+	enCat, err := i18n.Load(langRoot, "en", reqKeys)
+	if err != nil {
+		t.Fatalf("i18n.Load(en) error = %v", err)
+	}
+	eNoOverlay := entry.Entry{
+		Name: "libreoffice",
+		Desc: "Productivity suite compatible with Microsoft Office",
+	}
+	var enBuf bytes.Buffer
+	if err := RenderEntry(&enBuf, eNoOverlay, fields, enCat); err != nil {
+		t.Fatalf("RenderEntry(en) error = %v", err)
+	}
+	enOut := enBuf.String()
+	enOvLabel, _ := enCat.Get("msg.core_field_desc_overlay")
+	if strings.Contains(enOut, enOvLabel) {
+		t.Errorf("empty desc_overlay should be hidden in EN preview:\n%s", enOut)
+	}
+	if !strings.Contains(enOut, eNoOverlay.Desc) {
+		t.Errorf("desc missing from EN preview:\n%s", enOut)
+	}
+}

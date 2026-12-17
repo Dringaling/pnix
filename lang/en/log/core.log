@@ -15,6 +15,7 @@ msg.core_field_token|TOKEN
 msg.core_field_snapshot|SNAPSHOT
 msg.core_field_sync_state|SYNC
 msg.core_field_desc|DESC
+msg.core_field_desc_overlay|LOCALIZED DESC
 msg.core_field_long_desc|LONG DESC
 msg.core_field_tags|TAGS
 msg.core_field_version|VERSION

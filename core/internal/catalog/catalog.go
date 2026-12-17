@@ -14,9 +14,10 @@ import (
 )
 
 const (
-	pkgTSVHeader        = "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc"
-	keywordMapTSVHeader = "phrase\texpand"
-	scannerMaxBuf       = 256 * 1024
+	pkgTSVHeader          = "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc"
+	keywordMapTSVHeader   = "phrase\texpand"
+	descOverrideTSVHeader = "scope\tname\tdesc"
+	scannerMaxBuf         = 256 * 1024
 )
 
 // PkgRow is a unified row from <distro>-official.tsv or <distro>-community.tsv.
@@ -45,45 +46,126 @@ type Catalog struct {
 	Repos     map[string]CommunityRepo
 }
 
+// DescOverlayKey uniquely identifies a localized description override by (scope, name).
+type DescOverlayKey struct {
+	Scope string
+	Name  string
+}
+
+// DescOverlay maps (scope, name) to a localized description string without overwriting Entry.Desc.
+type DescOverlay map[DescOverlayKey]string
+
+// Get returns the localized description for (scope, name), or "" if absent.
+func (d DescOverlay) Get(scope, name string) string {
+	if len(d) == 0 {
+		return ""
+	}
+	return d[DescOverlayKey{Scope: scope, Name: name}]
+}
+
 // KeywordRule is a row from keyword-map.tsv (phrase\texpand).
 type KeywordRule struct {
 	Phrase string
 	Expand string
-	Terms  []string // flat parsed terms for M180 bridge (split on ',' and '+', strip '#')
 }
 
-// KeywordMap expands queries via keyword-map.tsv.
+// KeywordMap stores phrase -> expand rules loaded from keyword-map.tsv.
 type KeywordMap struct {
 	Rules []KeywordRule
 }
 
-var diacriticReplacer = strings.NewReplacer(
-	"à", "a", "á", "a", "ả", "a", "ã", "a", "ạ", "a", "ă", "a", "ằ", "a", "ắ", "a", "ẳ", "a", "ẵ", "a", "ặ", "a",
-	"â", "a", "ầ", "a", "ấ", "a", "ẩ", "a", "ẫ", "a", "ậ", "a",
-	"è", "e", "é", "e", "ẻ", "e", "ẽ", "e", "ẹ", "e", "ê", "e", "ề", "e", "ế", "e", "ể", "e", "ễ", "e", "ệ", "e",
-	"ì", "i", "í", "i", "ỉ", "i", "ĩ", "i", "ị", "i",
-	"ò", "o", "ó", "o", "ỏ", "o", "õ", "o", "ọ", "o", "ô", "o", "ồ", "o", "ố", "o", "ổ", "o", "ỗ", "o", "ộ", "o",
-	"ơ", "o", "ờ", "o", "ớ", "o", "ở", "o", "ỡ", "o", "ợ", "o",
-	"ù", "u", "ú", "u", "ủ", "u", "ũ", "u", "ụ", "u", "ư", "u", "ừ", "u", "ứ", "u", "ử", "u", "ữ", "u", "ự", "u",
-	"ỳ", "y", "ý", "y", "ỷ", "y", "ỹ", "y", "ỵ", "y",
-	"đ", "d",
-	"À", "a", "Á", "a", "Ả", "a", "Ã", "a", "Ạ", "a", "Ă", "a", "Ằ", "a", "Ắ", "a", "Ẳ", "a", "Ẵ", "a", "Ặ", "a",
-	"Â", "a", "Ầ", "a", "Ấ", "a", "Ẩ", "a", "Ẫ", "a", "Ậ", "a",
-	"È", "e", "É", "e", "Ẻ", "e", "Ẽ", "e", "Ẹ", "e", "Ê", "e", "Ề", "e", "Ế", "e", "Ể", "e", "Ễ", "e", "Ệ", "e",
-	"Ì", "i", "Í", "i", "Ỉ", "i", "Ĩ", "i", "Ị", "i",
-	"Ò", "o", "Ó", "o", "Ỏ", "o", "Õ", "o", "Ọ", "o", "Ô", "o", "Ồ", "o", "Ố", "o", "Ổ", "o", "Ỗ", "o", "Ộ", "o",
-	"Ơ", "o", "Ờ", "o", "Ớ", "o", "Ở", "o", "Ỡ", "o", "Ợ", "o",
-	"Ù", "u", "Ú", "u", "Ủ", "u", "Ũ", "u", "Ụ", "u", "Ư", "u", "Ừ", "u", "Ứ", "u", "Ử", "u", "Ữ", "u", "Ự", "u",
-	"Ỳ", "y", "Ý", "y", "Ỷ", "y", "Ỹ", "y", "Ỵ", "y",
-	"Đ", "d",
-	"ç", "c", "Ç", "c", "ñ", "n", "Ñ", "n", "ü", "u", "Ü", "u", "ö", "o", "Ö", "o", "ä", "a", "Ä", "a",
-	"å", "a", "Å", "a", "ø", "o", "Ø", "o", "æ", "ae", "Æ", "ae", "œ", "oe", "Œ", "oe", "ß", "ss",
-)
+func foldRuneVI(r rune) (string, bool) {
+	switch r {
+	case 'à', 'á', 'ả', 'ã', 'ạ', 'ă', 'ằ', 'ắ', 'ẳ', 'ẵ', 'ặ', 'â', 'ầ', 'ấ', 'ẩ', 'ẫ', 'ậ',
+		'À', 'Á', 'Ả', 'Ã', 'Ạ', 'Ă', 'Ằ', 'Ắ', 'Ẳ', 'Ẵ', 'Ặ', 'Â', 'Ầ', 'Ấ', 'Ẩ', 'Ẫ', 'Ậ',
+		'ä', 'Ä', 'å', 'Å':
+		return "a", true
+	case 'è', 'é', 'ẻ', 'ẽ', 'ẹ', 'ê', 'ề', 'ế', 'ể', 'ễ', 'ệ',
+		'È', 'É', 'Ẻ', 'Ẽ', 'Ẹ', 'Ê', 'Ề', 'Ế', 'Ể', 'Ễ', 'Ệ':
+		return "e", true
+	case 'ì', 'í', 'ỉ', 'ĩ', 'ị',
+		'Ì', 'Í', 'Ỉ', 'Ĩ', 'Ị':
+		return "i", true
+	case 'ò', 'ó', 'ỏ', 'õ', 'ọ', 'ô', 'ồ', 'ố', 'ổ', 'ỗ', 'ộ', 'ơ', 'ờ', 'ớ', 'ở', 'ỡ', 'ợ',
+		'Ò', 'Ó', 'Ỏ', 'Õ', 'Ọ', 'Ô', 'Ồ', 'Ố', 'Ổ', 'Ỗ', 'Ộ', 'Ơ', 'Ờ', 'Ớ', 'Ở', 'Ỡ', 'Ợ',
+		'ö', 'Ö', 'ø', 'Ø':
+		return "o", true
+	case 'ù', 'ú', 'ủ', 'ũ', 'ụ', 'ư', 'ừ', 'ứ', 'ử', 'ữ', 'ự',
+		'Ù', 'Ú', 'Ủ', 'Ũ', 'Ụ', 'Ư', 'Ừ', 'Ứ', 'Ử', 'Ữ', 'Ự',
+		'ü', 'Ü':
+		return "u", true
+	case 'ỳ', 'ý', 'ỷ', 'ỹ', 'ỵ',
+		'Ỳ', 'Ý', 'Ỷ', 'Ỹ', 'Ỵ':
+		return "y", true
+	case 'đ', 'Đ':
+		return "d", true
+	case 'ç', 'Ç':
+		return "c", true
+	case 'ñ', 'Ñ':
+		return "n", true
+	case 'æ', 'Æ':
+		return "ae", true
+	case 'œ', 'Œ':
+		return "oe", true
+	case 'ß':
+		return "ss", true
+	default:
+		return "", false
+	}
+}
 
-// Normalize folds Vietnamese/Latin diacritics, lowercases, replaces punctuation with spaces.
+// FoldVI folds Vietnamese diacritics (including đ/Đ) and lowercases text in RAM for matching.
+// ASCII fast-path: returns s unchanged with 0 allocations when all bytes are < 128 and not A-Z.
+func FoldVI(s string) string {
+	hasUpper := false
+	hasNonASCII := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 0x80 {
+			hasNonASCII = true
+			break
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasNonASCII {
+		if !hasUpper {
+			return s
+		}
+		buf := make([]byte, len(s))
+		for i := 0; i < len(s); i++ {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		return string(buf)
+	}
+
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if r < 0x80 {
+			if r >= 'A' && r <= 'Z' {
+				r += 'a' - 'A'
+			}
+			b.WriteByte(byte(r))
+			continue
+		}
+		if mapped, ok := foldRuneVI(r); ok {
+			b.WriteString(mapped)
+			continue
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// Normalize folds Vietnamese/Latin diacritics, lowercases, and replaces punctuation with spaces.
 func Normalize(text string) string {
-	s := diacriticReplacer.Replace(text)
-	s = strings.ToLower(s)
+	s := FoldVI(text)
 	var b strings.Builder
 	b.Grow(len(s))
 	lastSpace := true
@@ -263,24 +345,66 @@ func loadCommunityRepos(path string) (map[string]CommunityRepo, error) {
 	return out, sc.Err()
 }
 
-// parseExpandFlat splits a v2 expand expression on ',' and '+' and strips leading '#' (M180 bridge).
-func parseExpandFlat(expand string) []string {
-	parts := strings.FieldsFunc(expand, func(r rune) bool {
-		return r == ',' || r == '+'
-	})
-	seen := make(map[string]bool, len(parts))
-	var out []string
-	for _, p := range parts {
-		p = strings.TrimSpace(p)
-		p = strings.TrimPrefix(p, "#")
-		p = strings.TrimSpace(p)
-		if p == "" || seen[p] {
+// LoadDescOverlay loads optional catalog/lang/<lang>/<distro>-desc-override.tsv keyed by (scope, name).
+// A missing file is silently ignored and returns an empty map with nil error.
+func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
+	out := make(DescOverlay)
+	if profilesRoot == "" || lang == "" {
+		return out, nil
+	}
+	if distro == "" {
+		distro = "void"
+	}
+	path := filepath.Join(profilesRoot, "catalog", "lang", lang, distro+"-desc-override.tsv")
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return out, nil
+		}
+		return nil, fmt.Errorf("open desc overlay %s: %w", path, err)
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), scannerMaxBuf)
+
+	if !sc.Scan() {
+		if err := sc.Err(); err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		return nil, fmt.Errorf("invalid header in %s (empty file, expected %q)", path, descOverrideTSVHeader)
+	}
+	header := strings.TrimRight(sc.Text(), "\r")
+	if header != descOverrideTSVHeader {
+		return nil, fmt.Errorf("invalid header in %s (got %q, expected %q)", path, header, descOverrideTSVHeader)
+	}
+
+	lineNo := 1
+	for sc.Scan() {
+		lineNo++
+		line := strings.TrimRight(sc.Text(), "\r")
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		seen[p] = true
-		out = append(out, p)
+		scope, rest, ok := strings.Cut(line, "\t")
+		if !ok {
+			return nil, fmt.Errorf("invalid column count in %s:%d (expected 3)", path, lineNo)
+		}
+		name, desc, ok := strings.Cut(rest, "\t")
+		if !ok || strings.Contains(desc, "\t") {
+			return nil, fmt.Errorf("invalid column count in %s:%d (expected 3)", path, lineNo)
+		}
+		scope = strings.TrimSpace(scope)
+		name = strings.TrimSpace(name)
+		if scope == "" || name == "" {
+			continue
+		}
+		out[DescOverlayKey{Scope: scope, Name: name}] = desc
 	}
-	return out
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("scan %s: %w", path, err)
+	}
+	return out, nil
 }
 
 // LoadKeywordMap reads catalog/keyword-map.tsv (2-column phrase\texpand schema).
@@ -320,10 +444,13 @@ func LoadKeywordMap(path string) (*KeywordMap, error) {
 		if !ok || strings.Contains(expand, "\t") {
 			return nil, fmt.Errorf("invalid column count in %s:%d (expected 2); run pnix-update to sync catalog schema", path, lineNo)
 		}
+		normPhrase := strings.Join(strings.Fields(FoldVI(phrase)), " ")
+		if normPhrase == "" {
+			continue
+		}
 		km.Rules = append(km.Rules, KeywordRule{
-			Phrase: Normalize(phrase),
+			Phrase: normPhrase,
 			Expand: strings.TrimSpace(expand),
-			Terms:  parseExpandFlat(expand),
 		})
 	}
 	if err := sc.Err(); err != nil {
@@ -332,30 +459,29 @@ func LoadKeywordMap(path string) (*KeywordMap, error) {
 	return km, nil
 }
 
-// Expand returns deduplicated expanded terms matching the normalized query.
-func (km *KeywordMap) Expand(query string) []string {
-	if km == nil {
-		return nil
+// Lookup returns the raw expand expression for a folded, whitespace-normalized phrase.
+func (km *KeywordMap) Lookup(phrase string) (string, bool) {
+	if km == nil || phrase == "" {
+		return "", false
 	}
-	norm := Normalize(query)
-	if norm == "" {
-		return nil
-	}
-	seen := make(map[string]bool)
-	var out []string
-	padded := " " + norm + " "
 	for _, r := range km.Rules {
-		if r.Phrase == "" {
-			continue
-		}
-		if norm == r.Phrase || strings.Contains(padded, " "+r.Phrase+" ") {
-			for _, kw := range r.Terms {
-				if !seen[kw] {
-					seen[kw] = true
-					out = append(out, kw)
-				}
-			}
+		if r.Phrase == phrase {
+			return r.Expand, true
 		}
 	}
-	return out
+	return "", false
+}
+
+// MaxPhraseWords returns the maximum word count of any phrase in the map (at least 3 when non-empty).
+func (km *KeywordMap) MaxPhraseWords() int {
+	if km == nil || len(km.Rules) == 0 {
+		return 0
+	}
+	maxW := 3
+	for _, r := range km.Rules {
+		if n := len(strings.Fields(r.Phrase)); n > maxW {
+			maxW = n
+		}
+	}
+	return maxW
 }

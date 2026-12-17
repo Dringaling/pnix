@@ -725,3 +725,87 @@ func TestLegacySubcommandsRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestCmdQueryExplainOutputsTermGroups(t *testing.T) {
+	_, profilesRoot, _ := setupQueryFixture(t)
+	mapTSV := "phrase\texpand\n" +
+		"go tieng viet\t#input,ime,fcitx5,ibus + #vi,vietnamese\n"
+	if err := os.WriteFile(filepath.Join(profilesRoot, "catalog", "keyword-map.tsv"), []byte(mapTSV), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_LANG", "en")
+	t.Setenv("PNIX_KEYWORD_MAP_FILE", "")
+
+	var buf bytes.Buffer
+	if err := cmdQueryTo([]string{"--distro", "void", "--query", "Gõ tiếng Việt fc5", "--explain"}, &buf); err != nil {
+		t.Fatalf("cmdQueryTo(--explain) error = %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"normalized: go tieng viet fc5",
+		"groups: [expanded: #input,ime,fcitx5,ibus] + [expanded: #vi,vietnamese] + [raw: fc5]",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("explain output missing %q:\n%s", want, out)
+		}
+	}
+
+	// --no-map disables expansion.
+	buf.Reset()
+	if err := cmdQueryTo([]string{"--distro", "void", "--query", "gõ #vi", "--explain", "--no-map"}, &buf); err != nil {
+		t.Fatalf("cmdQueryTo(--explain --no-map) error = %v", err)
+	}
+	noMapOut := buf.String()
+	if !strings.Contains(noMapOut, "groups: [raw: go] + [raw: #vi]") {
+		t.Errorf("explain --no-map output unexpected:\n%s", noMapOut)
+	}
+}
+
+func TestCmdPreviewByIDDescOverlay(t *testing.T) {
+	_, profilesRoot, _ := setupQueryFixture(t)
+	langDir := filepath.Join(profilesRoot, "catalog", "lang", "vi")
+	if err := os.MkdirAll(langDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ovTSV := "scope\tname\tdesc\n" +
+		"void\tzathura\tTrình đọc PDF nhẹ\n"
+	if err := os.WriteFile(filepath.Join(langDir, "void-desc-override.tsv"), []byte(ovTSV), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("PNIX_LANG", "vi")
+
+	var viBuf bytes.Buffer
+	if err := cmdPreviewTo([]string{"--distro", "void", "--id", "void:zathura"}, &viBuf); err != nil {
+		t.Fatalf("cmdPreviewTo(vi) error = %v", err)
+	}
+	viOut := viBuf.String()
+	idxOv := strings.Index(viOut, "MÔ TẢ (VI): Trình đọc PDF nhẹ")
+	idxDesc := strings.Index(viOut, "MÔ TẢ: PDF viewer")
+	if idxOv < 0 || idxDesc < 0 || idxOv >= idxDesc {
+		t.Errorf("expected desc_overlay before desc in VI preview:\n%s", viOut)
+	}
+
+	// PNIX_LANG=en: missing overlay file -> no error, desc_overlay hidden, desc shown.
+	t.Setenv("PNIX_LANG", "en")
+	var enBuf bytes.Buffer
+	if err := cmdPreviewTo([]string{"--distro", "void", "--id", "void:zathura"}, &enBuf); err != nil {
+		t.Fatalf("cmdPreviewTo(en) error = %v", err)
+	}
+	enOut := enBuf.String()
+	if strings.Contains(enOut, "LOCALIZED DESC") {
+		t.Errorf("empty desc_overlay should be hidden in EN preview:\n%s", enOut)
+	}
+	if !strings.Contains(enOut, "DESC: PDF viewer") {
+		t.Errorf("DESC missing from EN preview:\n%s", enOut)
+	}
+}

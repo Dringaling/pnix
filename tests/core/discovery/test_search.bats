@@ -168,16 +168,28 @@ EOF
 	[[ "$output" != *"docpkg"* ]]
 }
 
-@test "search: --explain prints normalized and English terms" {
+@test "search: --explain prints normalized, English terms, and TermGroups" {
 	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --explain --no-repo "văn bản"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"normalized: van ban"* ]]
 	[[ "$output" == *"english: document"* ]]
+	[[ "$output" == *"groups: [expanded: document]"* ]]
 
 	run env PNIX_LANG=vi "$PNIX_ROOT/bin/pnix-search.sh" --plain --explain --no-repo "văn bản"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"van ban"* ]]
 	[[ "$output" == *"document"* ]]
+	[[ "$output" == *"[expanded: document]"* ]]
+}
+
+@test "search: #tag matches exact tag element only" {
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo "#pdf"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"zathura"* ]]
+	[[ "$output" != *"libreoffice"* ]]
+
+	run "$PNIX_ROOT/bin/pnix-search.sh" --plain --no-repo "#pd"
+	[ "$status" -eq 1 ]
 }
 
 @test "search: --repo with mapped non-English query searches backend repository" {

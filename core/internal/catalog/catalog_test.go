@@ -140,7 +140,7 @@ func TestLoadMissingCommunityNoError(t *testing.T) {
 	}
 }
 
-func TestKeywordMapNewSchemaAndFlatBridge(t *testing.T) {
+func TestKeywordMapNewSchema(t *testing.T) {
 	if got := Normalize("Gõ Tiếng Việt!"); got != "go tieng viet" {
 		t.Errorf("Normalize = %q, want %q", got, "go tieng viet")
 	}
@@ -156,15 +156,16 @@ func TestKeywordMapNewSchemaAndFlatBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadKeywordMap failed: %v", err)
 	}
-	terms := km.Expand("Gõ tiếng Việt")
-	want := []string{"input", "ime", "fcitx5", "ibus", "vi", "vietnamese"}
-	if !slices.Equal(terms, want) {
-		t.Errorf("Expand(Gõ tiếng Việt) = %v, want %v", terms, want)
+	exp, ok := km.Lookup("go tieng viet")
+	if !ok || exp != "#input,ime,fcitx5,ibus + #vi,vietnamese" {
+		t.Errorf("Lookup(go tieng viet) = (%q, %v)", exp, ok)
 	}
-	terms2 := km.Expand("soạn thảo")
-	want2 := []string{"office", "doc", "libreoffice", "onlyoffice", "wps", "writer"}
-	if !slices.Equal(terms2, want2) {
-		t.Errorf("Expand(soạn thảo) = %v, want %v", terms2, want2)
+	exp2, ok2 := km.Lookup("soan thao")
+	if !ok2 || exp2 != "#office,#doc,libreoffice,onlyoffice,wps,writer" {
+		t.Errorf("Lookup(soan thao) = (%q, %v)", exp2, ok2)
+	}
+	if km.MaxPhraseWords() != 3 {
+		t.Errorf("MaxPhraseWords() = %d, want 3", km.MaxPhraseWords())
 	}
 
 	// Bad header must fail fast with pnix-update hint.
@@ -174,5 +175,102 @@ func TestKeywordMapNewSchemaAndFlatBridge(t *testing.T) {
 	}
 	if _, err := LoadKeywordMap(badFile); err == nil || !strings.Contains(err.Error(), "pnix-update") {
 		t.Errorf("expected fail-fast error with pnix-update, got: %v", err)
+	}
+}
+
+func TestFoldVI(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"libreoffice", "libreoffice"},
+		{"fcitx5-unikey", "fcitx5-unikey"},
+		{"#vi", "#vi"},
+		{"LibreOffice", "libreoffice"},
+		{"Word/Excel", "word/excel"},
+		{"Gõ Tiếng Việt", "go tieng viet"},
+		{"Đọc Sách Điện Tử", "doc sach dien tu"},
+		{"đồng bộ hóa", "dong bo hoa"},
+		{"ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ", "aaaaaaaaaaaaaaaaa"},
+		{"àáảãạăằắẳẵặâầấẩẫậ", "aaaaaaaaaaaaaaaaa"},
+		{"ÈÉẺẼẸÊỀẾỂỄỆ", "eeeeeeeeeee"},
+		{"èéẻẽẹêềếểễệ", "eeeeeeeeeee"},
+		{"ÌÍỈĨỊìíỉĩị", "iiiiiiiiii"},
+		{"ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ", "ooooooooooooooooo"},
+		{"òóỏõọôồốổỗộơờớởỡợ", "ooooooooooooooooo"},
+		{"ÙÚỦŨỤƯỪỨỬỮỰ", "uuuuuuuuuuu"},
+		{"ùúủũụưừứửữự", "uuuuuuuuuuu"},
+		{"ỲÝỶỸỴỳýỷỹỵ", "yyyyyyyyyy"},
+		{"Đđ", "dd"},
+		{"Bộ văn phòng giao diện hiện đại", "bo van phong giao dien hien dai"},
+	}
+
+	for _, tc := range cases {
+		if got := FoldVI(tc.in); got != tc.want {
+			t.Errorf("FoldVI(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	// ASCII lowercase fast-path must perform 0 allocations.
+	asciiLower := "fcitx5-unikey"
+	allocs := testing.AllocsPerRun(100, func() {
+		if got := FoldVI(asciiLower); got != asciiLower {
+			t.Fatalf("unexpected result %q", got)
+		}
+	})
+	if allocs != 0 {
+		t.Errorf("FoldVI(%q) allocs = %v, want 0", asciiLower, allocs)
+	}
+}
+
+func TestLoadDescOverlay(t *testing.T) {
+	dir := t.TempDir()
+
+	// Missing file must return empty map with nil error.
+	empty, err := LoadDescOverlay(dir, "vi", "void")
+	if err != nil {
+		t.Fatalf("LoadDescOverlay(missing) error = %v, want nil", err)
+	}
+	if got := empty.Get("void", "libreoffice"); got != "" {
+		t.Errorf("missing overlay Get = %q, want empty", got)
+	}
+
+	// Valid overlay file with (scope, name) keying.
+	langDir := filepath.Join(dir, "catalog", "lang", "vi")
+	if err := os.MkdirAll(langDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tsv := "scope\tname\tdesc\n" +
+		"void\tlibreoffice\tBộ văn phòng đầy đủ, tương thích Word/Excel\n" +
+		"community\tfcitx5-lotus\tBộ gõ Lotus (community)\n" +
+		"profile\tfcitx5-lotus\tBộ gõ Lotus (profile)\n"
+	if err := os.WriteFile(filepath.Join(langDir, "void-desc-override.tsv"), []byte(tsv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ov, err := LoadDescOverlay(dir, "vi", "void")
+	if err != nil {
+		t.Fatalf("LoadDescOverlay() error = %v", err)
+	}
+	if got := ov.Get("void", "libreoffice"); got != "Bộ văn phòng đầy đủ, tương thích Word/Excel" {
+		t.Errorf("Get(void, libreoffice) = %q", got)
+	}
+	if got := ov.Get("community", "fcitx5-lotus"); got != "Bộ gõ Lotus (community)" {
+		t.Errorf("Get(community, fcitx5-lotus) = %q", got)
+	}
+	if got := ov.Get("profile", "fcitx5-lotus"); got != "Bộ gõ Lotus (profile)" {
+		t.Errorf("Get(profile, fcitx5-lotus) = %q", got)
+	}
+	if got := ov.Get("void", "fcitx5-lotus"); got != "" {
+		t.Errorf("Get(void, fcitx5-lotus) = %q, want empty", got)
+	}
+	// Missing language (e.g. en) must still return empty with nil error.
+	enOv, err := LoadDescOverlay(dir, "en", "void")
+	if err != nil {
+		t.Fatalf("LoadDescOverlay(en) error = %v, want nil", err)
+	}
+	if got := enOv.Get("void", "libreoffice"); got != "" {
+		t.Errorf("en overlay Get = %q, want empty", got)
 	}
 }
