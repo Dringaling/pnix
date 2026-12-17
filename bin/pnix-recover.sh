@@ -364,7 +364,7 @@ else
     if [ ${#CANDIDATES[@]} -gt 0 ]; then
       CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-recover-cands.XXXXXX")"
       printf '%s\n' "${CANDIDATES[@]}" > "$CAND_FILE"
-      if PICKED="$(pnix_pick_profiles --candidates-file "$CAND_FILE" --multi \
+      if PICKED="$(pnix_pick_profiles --candidates-file "$CAND_FILE" --frontend recover --multi \
         --prompt "$(pnix_msg msg.ui_recover_pick)")"; then
         mapfile -t CANDIDATES <<< "$PICKED"
       else

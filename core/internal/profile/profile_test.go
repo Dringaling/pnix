@@ -6,6 +6,7 @@ package profile
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -126,11 +127,84 @@ func TestLocalOverlayShadowing(t *testing.T) {
 	for _, e := range entries {
 		byName[e.Name] = e
 	}
-	if byName["alpha"].Source != "enabled" || byName["alpha"].Profile.Desc != "Local Alpha" {
-		t.Errorf("alpha = %+v, want enabled + Local Alpha", byName["alpha"])
+	if byName["alpha"].Source != "local" || !byName["alpha"].IsEnabled || byName["alpha"].Profile.Desc != "Local Alpha" {
+		t.Errorf("alpha = %+v, want Source=local IsEnabled=true + Local Alpha", byName["alpha"])
 	}
-	if byName["beta"].Source != "cached" || byName["beta"].Profile.Desc != "Upstream Beta" {
-		t.Errorf("beta = %+v, want cached + Upstream Beta", byName["beta"])
+	if !slices.Equal(byName["alpha"].Sources, []string{"local", "cached"}) {
+		t.Errorf("alpha.Sources = %v, want [local cached]", byName["alpha"].Sources)
+	}
+	if byName["beta"].Source != "cached" || byName["beta"].IsEnabled || byName["beta"].Profile.Desc != "Upstream Beta" {
+		t.Errorf("beta = %+v, want Source=cached IsEnabled=false + Upstream Beta", byName["beta"])
+	}
+	if !slices.Equal(byName["beta"].Sources, []string{"cached"}) {
+		t.Errorf("beta.Sources = %v, want [cached]", byName["beta"].Sources)
+	}
+}
+
+func TestDiscoverNeverEmitsEnabledInSources(t *testing.T) {
+	root := t.TempDir()
+	upstream := filepath.Join(root, "upstream")
+	local := filepath.Join(root, "local")
+
+	mustWrite := func(path, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mustWrite(filepath.Join(upstream, "cached_profiles", "void", "cached-enabled", "cached-enabled.conf"),
+		"NAME=\"cached-enabled\"\nDESC=\"Upstream Cached\"\n")
+	mustWrite(filepath.Join(local, "cached_profiles", "void", "multi-src", "multi-src.conf"),
+		"NAME=\"multi-src\"\nDESC=\"Local Multi\"\n")
+	mustWrite(filepath.Join(upstream, "cached_profiles", "void", "multi-src", "multi-src.conf"),
+		"NAME=\"multi-src\"\nDESC=\"Upstream Multi\"\n")
+	mustWrite(filepath.Join(local, "unused", "void", "multi-src", "multi-src.conf"),
+		"NAME=\"multi-src\"\nDESC=\"Unused Multi\"\n")
+
+	enabledDir := filepath.Join(local, "profiles", "void")
+	if err := os.MkdirAll(enabledDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(upstream, "cached_profiles", "void", "cached-enabled"),
+		filepath.Join(enabledDir, "cached-enabled"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(local, "cached_profiles", "void", "multi-src"),
+		filepath.Join(enabledDir, "multi-src"),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := Discover(DiscoverOptions{
+		Distro:       "void",
+		ProfilesRoot: upstream,
+		LocalRoot:    local,
+		SourceFilter: "available",
+	})
+	if err != nil {
+		t.Fatalf("Discover failed: %v", err)
+	}
+	byName := map[string]Entry{}
+	for _, e := range entries {
+		byName[e.Name] = e
+		if e.Source == "enabled" || slices.Contains(e.Sources, "enabled") {
+			t.Fatalf("entry %q must never contain 'enabled' in Source/Sources: %+v", e.Name, e)
+		}
+	}
+	ce := byName["cached-enabled"]
+	if !ce.IsEnabled || ce.Source != "cached" || !slices.Equal(ce.Sources, []string{"cached"}) {
+		t.Errorf("cached-enabled = %+v, want IsEnabled=true Source=cached Sources=[cached]", ce)
+	}
+	ms := byName["multi-src"]
+	if !ms.IsEnabled || ms.Source != "local" || !slices.Equal(ms.Sources, []string{"local", "cached", "unused"}) {
+		t.Errorf("multi-src = %+v, want IsEnabled=true Source=local Sources=[local cached unused]", ms)
 	}
 }
 

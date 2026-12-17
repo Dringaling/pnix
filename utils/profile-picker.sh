@@ -234,12 +234,12 @@ pnix_pick_profiles() {
   else
     if [ -z "$frontend" ]; then
       if [ "$output" = "remove-rows" ]; then
-        frontend="pnix-remove"
+        frontend="remove"
       else
-        frontend="pnix-list"
+        frontend="list"
       fi
     fi
-    core_args+=(--frontend "$frontend" --mode fzf_list)
+    core_args+=(--frontend "${frontend#pnix-}" --mode fzf_list)
   fi
   [ -n "$eff_cand" ] && core_args+=(--candidates-file "$eff_cand")
 

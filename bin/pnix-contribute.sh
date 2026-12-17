@@ -164,7 +164,7 @@ if [ "$ALL_DISTRO" -eq 1 ]; then
   fi
 elif [ "$ALL" -eq 0 ] && [ ${#NAMES[@]} -eq 0 ]; then
   if [ "$WIZARD" -eq 1 ]; then
-    if PICKED="$(pnix_pick_profiles --source local --multi \
+    if PICKED="$(pnix_pick_profiles --source local --frontend contribute --multi \
       --prompt "$(pnix_msg msg.contribute_pick_prompt)" \
       --header "$(pnix_msg msg.list_pick_header)")"; then
       mapfile -t NAMES <<< "$PICKED"

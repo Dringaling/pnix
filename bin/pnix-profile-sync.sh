@@ -128,7 +128,7 @@ if [ "$TAKE" -eq 1 ] && [ ${#NAMES[@]} -eq 0 ] && [ "$ALL" -eq 0 ]; then
     SYNC_CAND_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-sync-cands.XXXXXX")"
     trap 'rm -f "${SYNC_CAND_FILE:-}"' EXIT
     printf '%s\n' "${ACTIONABLE_NAMES[@]}" > "$SYNC_CAND_FILE"
-    if PICKED="$(pnix_pick_profiles --candidates-file "$SYNC_CAND_FILE" --multi \
+    if PICKED="$(pnix_pick_profiles --candidates-file "$SYNC_CAND_FILE" --frontend profile-sync --multi \
       --prompt "$(pnix_msg msg.sync_pick_take_prompt)")"; then
       mapfile -t NAMES <<< "$PICKED"
     else
@@ -166,7 +166,7 @@ if [ "$INTERACTIVE_MENU" -eq 1 ]; then
       [ -n "$st" ] || st="unknown"
       log_info_t msg.message_2 "$(sync_status_label "$name" "$st")"
     done
-    if PICKED="$(pnix_pick_profiles --source local --multi \
+    if PICKED="$(pnix_pick_profiles --source local --frontend profile-sync --multi \
       --prompt "$(pnix_msg msg.sync_pick_prompt)" \
       --header "$(pnix_msg msg.list_pick_header)")"; then
       mapfile -t NAMES <<< "$PICKED"

@@ -283,7 +283,7 @@ if [ "$PLAIN" -eq 1 ] || { [ "$SELECT_TSV" -eq 0 ] && ! pnix_ui_enabled; }; then
       query
       --distro "$PNIX_DISTRO"
       --scope "$SCOPE_FILTER"
-      --frontend pnix-search
+      --frontend search
       --mode plain
       --format table
       --width "${COLUMNS:-120}"

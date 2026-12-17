@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,5 +117,117 @@ func TestCmdQueryValidFlagsAndStateInstalledWithCandidates(t *testing.T) {
 		if err := cmdQuery(args); err != nil {
 			t.Errorf("cmdQuery(%v) unexpected error: %v", args, err)
 		}
+	}
+}
+
+func TestLoadCoreConfigReadsXDGConfigByDefault(t *testing.T) {
+	xdg := t.TempDir()
+	cfgDir := filepath.Join(xdg, "pnix")
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgContent := "PNIX_LANG=vi\nPNIX_SOURCE_PRIORITY=\"cached local\"\nPNIX_STATE_PRIORITY=\"enabled installed\"\n"
+	if err := os.WriteFile(filepath.Join(cfgDir, "config"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("PNIX_CONFIG_FILE", "")
+	t.Setenv("PNIX_LANG", "")
+	t.Setenv("PNIX_SOURCE_PRIORITY", "")
+	t.Setenv("PNIX_STATE_PRIORITY", "")
+
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadCoreConfig(pnixRoot)
+	if err != nil {
+		t.Fatalf("loadCoreConfig() error = %v", err)
+	}
+	if cfg.Lang != "vi" {
+		t.Errorf("Lang = %q, want vi", cfg.Lang)
+	}
+	if got := cfg.TopSource([]string{"local", "cached"}); got != "cached" {
+		t.Errorf("TopSource([local cached]) = %q, want cached", got)
+	}
+	if got := cfg.TopState([]string{"installed", "enabled"}); got != "enabled" {
+		t.Errorf("TopState([installed enabled]) = %q, want enabled", got)
+	}
+}
+
+func TestCmdQuerySourceNeverEnabledAndViHeadersFromXDGConfig(t *testing.T) {
+	_, profilesRoot, localRoot := setupQueryFixture(t)
+
+	// Create upstream tmux conf and enable it via symlink in local/profiles/void/.
+	tmuxDir := filepath.Join(profilesRoot, "cached_profiles", "void", "tmux")
+	if err := os.MkdirAll(tmuxDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmuxDir, "tmux.conf"), []byte("NAME=\"tmux\"\nDESC=\"Terminal multiplexer\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(tmuxDir, filepath.Join(localRoot, "profiles", "void", "tmux")); err != nil {
+		t.Fatal(err)
+	}
+
+	xdg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(xdg, "pnix"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "pnix", "config"), []byte("PNIX_LANG=vi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PNIX_ROOT", pnixRoot)
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("PNIX_CONFIG_FILE", "")
+	t.Setenv("PNIX_LANG", "")
+
+	var buf bytes.Buffer
+	err = cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "available",
+		"--state", "all",
+		"--frontend", "list",
+		"--mode", "plain",
+		"--format", "table",
+		"--width", "120",
+	}, &buf)
+	if err != nil {
+		t.Fatalf("cmdQueryTo() error = %v", err)
+	}
+	out := buf.String()
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("expected header + row, got:\n%s", out)
+	}
+	header := lines[0]
+	for _, want := range []string{"TÊN", "NGUỒN", "TRẠNG THÁI"} {
+		if !strings.Contains(header, want) {
+			t.Errorf("header %q missing %q", header, want)
+		}
+	}
+	if strings.Contains(header, "VERSION") || strings.Contains(header, "PHIÊN BẢN") {
+		t.Errorf("header %q must not contain VERSION/PHIÊN BẢN", header)
+	}
+
+	row := lines[1]
+	fields := strings.Fields(row)
+	if len(fields) < 3 {
+		t.Fatalf("unexpected row format: %q", row)
+	}
+	if fields[0] != "tmux" {
+		t.Errorf("col0 (name) = %q, want tmux", fields[0])
+	}
+	if fields[1] != "cached" {
+		t.Errorf("col1 (source) = %q, want cached (never enabled!)", fields[1])
+	}
+	if fields[2] != "enabled" {
+		t.Errorf("col2 (state) = %q, want enabled", fields[2])
 	}
 }

@@ -92,10 +92,14 @@ type Entry struct {
 
 // ApplyPriorities computes top Source, top State, IsInstalled, IsEnabled, and default placeholders.
 func (e *Entry) ApplyPriorities(cfg config.Config) {
-	if len(e.Sources) > 0 {
-		e.Source = cfg.TopSource(e.Sources)
+	e.Source = cfg.TopSource(e.Sources)
+	if e.Source == "" {
+		e.Source = "-"
 	}
 	e.State = cfg.TopState(e.States)
+	if e.State == "" {
+		e.State = "-"
+	}
 	e.IsInstalled = slices.Contains(e.States, "installed")
 	e.IsEnabled = slices.Contains(e.States, "enabled")
 	if e.Token == "" {

@@ -114,7 +114,7 @@ pnix_state_lock || exit 1
 
 if [ "$DO_ALL" = false ] && [ ${#POSITIONAL[@]} -eq 0 ]; then
   if pnix_ui_enabled; then
-    if PICKED="$(pnix_pick_profiles --source enabled --multi \
+    if PICKED="$(pnix_pick_profiles --source enabled --frontend install --multi \
       --prompt "$(pnix_msg msg.ui_pick_profile)" \
       --header "$(pnix_msg msg.ui_profile_search)")"; then
       PICK_RC=0

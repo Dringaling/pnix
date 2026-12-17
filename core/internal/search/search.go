@@ -19,8 +19,10 @@ type Result struct {
 	DepsCount int
 	Desc      string
 	Tags      string
-	Installed string // for profile: enabled/local/cached; for pkg: "-" or repo_id
-	Extra     string // for profile: conf path; for catalog: note+profiles; for community: repo_url
+	Installed string   // for profile: primary source (local/cached/template/unused); for pkg: "-" or repo_id
+	Sources   []string // for profile: aggregated directory sources (never includes "enabled")
+	IsEnabled bool     // for profile: true when present in local/profiles/<distro>/
+	Extra     string   // for profile: conf path; for catalog: note+profiles; for community: repo_url
 	RepoID    string
 	RepoURL   string
 	Score     int
@@ -223,6 +225,8 @@ func Run(opts Options) []Result {
 				Desc:      e.Profile.Desc,
 				Tags:      e.Profile.Tags,
 				Installed: e.Source,
+				Sources:   e.Sources,
+				IsEnabled: e.IsEnabled,
 				Extra:     e.Conf,
 				Score:     score,
 			})

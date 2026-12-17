@@ -53,8 +53,10 @@ post_remove() {
 		ID:        "profile:demo",
 		Scope:     "profile",
 		Name:      "demo",
+		Sources:   []string{"local", "cached"},
 		Source:    "local",
-		State:     "-",
+		States:    []string{"installed", "enabled"},
+		State:     "installed",
 		Desc:      "Demo profile",
 		ConfPath:  confPath,
 		HooksPath: hooksPath,
@@ -80,30 +82,51 @@ post_remove() {
 		t.Fatal(err)
 	}
 	logContent := `msg.core_field_name|NAME
+msg.core_field_sources|SOURCES
+msg.core_field_states|STATES
 msg.core_field_deps|DEPS
 msg.core_field_hooks|HOOKS
 msg.core_field_warning|WARNING
 msg.core_field_vup_deps|VUP DEPS
+msg.core_field_conf_details|CONF DETAILS
+msg.core_field_hooks_details|HOOKS DETAILS
 `
 	if err := os.WriteFile(filepath.Join(enDir, "core.log"), []byte(logContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cat, err := i18n.Load(langRoot, "en", []string{"msg.core_field_name", "msg.core_field_deps", "msg.core_field_hooks", "msg.core_field_warning", "msg.core_field_vup_deps"})
+	reqKeys := []string{
+		"msg.core_field_name",
+		"msg.core_field_sources",
+		"msg.core_field_states",
+		"msg.core_field_deps",
+		"msg.core_field_hooks",
+		"msg.core_field_warning",
+		"msg.core_field_vup_deps",
+		"msg.core_field_conf_details",
+		"msg.core_field_hooks_details",
+	}
+	cat, err := i18n.Load(langRoot, "en", reqKeys)
 	if err != nil {
 		t.Fatalf("i18n.Load() error = %v", err)
 	}
 
 	var buf bytes.Buffer
-	fields := []string{"name", "deps", "hooks", "warning", "vup_deps"}
+	fields := []string{"name", "sources", "states", "deps", "hooks", "warning", "vup_deps", "conf_details", "hooks_details"}
 	if err := RenderEntry(&buf, e, fields, cat); err != nil {
 		t.Fatalf("RenderEntry() error = %v", err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "DEPS (3):") {
-		t.Errorf("output missing DEPS (3):\n%s", out)
-	}
-	if !strings.Contains(out, "HOOKS (2):") {
-		t.Errorf("output missing HOOKS (2):\n%s", out)
+	for _, want := range []string{
+		"SOURCES (2): local, cached",
+		"STATES (2): installed, enabled",
+		"DEPS (3): git, curl, jq",
+		"HOOKS (2): post_install, post_remove",
+		"CONF DETAILS:\nNAME=\"demo\"",
+		"HOOKS DETAILS:\n# comment",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
 	}
 	if strings.Contains(out, "WARNING") {
 		t.Errorf("empty warning field should be hidden:\n%s", out)

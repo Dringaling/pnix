@@ -407,7 +407,7 @@ pnix_search_pick_interactive() {
       query
       --distro "${PNIX_DISTRO:-void}"
       --scope "$scope_filter"
-      --frontend "$title"
+      --frontend "${title#pnix-}"
       --mode fzf_list
       --format fzf
       --width "$width"

@@ -187,6 +187,18 @@ func LoadDetails(e *entry.Entry) error {
 		}
 		e.ConfDetails = string(raw)
 		if p, parseErr := profile.ParseConf(e.ConfPath); parseErr == nil {
+			if e.Version == "" {
+				e.Version = p.Version
+			}
+			if e.Desc == "" {
+				e.Desc = p.Desc
+			}
+			if e.LongDesc == "" {
+				e.LongDesc = p.LongDesc
+			}
+			if len(e.Tags) == 0 && p.Tags != "" {
+				e.Tags = strings.Fields(p.Tags)
+			}
 			if len(e.Deps) == 0 {
 				e.Deps = p.Deps
 			}
@@ -216,7 +228,9 @@ func LoadDetails(e *entry.Entry) error {
 	if e.HooksPath != "" {
 		raw, err := os.ReadFile(e.HooksPath)
 		if err != nil {
-			if !os.IsNotExist(err) {
+			if os.IsNotExist(err) {
+				e.HooksPath = ""
+			} else {
 				return fmt.Errorf("read hooks %s: %w", e.HooksPath, err)
 			}
 		} else {
@@ -329,8 +343,14 @@ func RenderEntry(w io.Writer, e entry.Entry, fields []string, cat *i18n.Catalog)
 			if val.Str == "" {
 				continue
 			}
-			if _, err := fmt.Fprintf(w, "%s: %s\n", label, val.Str); err != nil {
-				return fmt.Errorf("write preview field %q: %w", field, err)
+			if strings.Contains(val.Str, "\n") {
+				if _, err := fmt.Fprintf(w, "%s:\n%s\n", label, strings.TrimRight(val.Str, "\n")); err != nil {
+					return fmt.Errorf("write preview field %q: %w", field, err)
+				}
+			} else {
+				if _, err := fmt.Fprintf(w, "%s: %s\n", label, val.Str); err != nil {
+					return fmt.Errorf("write preview field %q: %w", field, err)
+				}
 			}
 		case views.KindBool:
 			boolKey := "msg.core_bool_no"

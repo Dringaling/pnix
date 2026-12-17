@@ -77,7 +77,10 @@ func (c *Config) loadFile(path string) error {
 		}
 		mode := strings.TrimSpace(parts[0])
 		frontend := strings.TrimSpace(parts[1])
-		rawFields := strings.Split(parts[2], ",")
+		rawFieldSpec := strings.Join(parts[2:], " ")
+		rawFields := strings.FieldsFunc(rawFieldSpec, func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\t'
+		})
 		fields := make([]string, 0, len(rawFields))
 		for _, rf := range rawFields {
 			name := strings.TrimSpace(rf)
@@ -100,14 +103,21 @@ func (c *Config) loadFile(path string) error {
 	return nil
 }
 
-// Resolve looks up (mode, frontend) and falls back to (mode, "all").
+// Resolve looks up (mode, frontend), normalizing any "pnix-" prefix, and falls back to (mode, "all").
 func (c *Config) Resolve(mode, frontend string) ([]string, error) {
 	if c == nil {
 		return nil, fmt.Errorf("views config not loaded")
 	}
-	if frontend != "" {
-		if fields, ok := c.rules[ruleKey(mode, frontend)]; ok {
+	fe := strings.TrimSpace(frontend)
+	if fe != "" {
+		if fields, ok := c.rules[ruleKey(mode, fe)]; ok {
 			return fields, nil
+		}
+		norm := strings.TrimPrefix(fe, "pnix-")
+		if norm != fe {
+			if fields, ok := c.rules[ruleKey(mode, norm)]; ok {
+				return fields, nil
+			}
 		}
 	}
 	if fields, ok := c.rules[ruleKey(mode, "all")]; ok {

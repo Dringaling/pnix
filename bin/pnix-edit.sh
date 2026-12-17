@@ -72,7 +72,7 @@ fi
 
 if [ -z "$TARGET_ARG" ]; then
   if [ "$INTERACTIVE" = "1" ] && pnix_ui_enabled; then
-    if PICKED="$(pnix_pick_profiles --source available --single \
+    if PICKED="$(pnix_pick_profiles --source available --frontend edit --single \
       --prompt "$(pnix_msg msg.ui_pick_edit_profile)" \
       --header "$(pnix_msg msg.list_pick_header)")"; then
       TARGET_ARG="$PICKED"

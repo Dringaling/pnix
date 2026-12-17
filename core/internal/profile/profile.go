@@ -33,11 +33,13 @@ type Profile struct {
 
 // Entry represents a discovered profile or template entry.
 type Entry struct {
-	Source  string // enabled, local, cached, template, unused
-	Name    string
-	Path    string
-	Conf    string
-	Profile Profile
+	Source    string   // highest-priority source: local, cached, template, unused (never "enabled")
+	Sources   []string // all matching directory sources (subset of local, cached, template, unused)
+	IsEnabled bool     // true when present in local/profiles/<distro>/
+	Name      string
+	Path      string
+	Conf      string
+	Profile   Profile
 }
 
 // DiscoverOptions controls profile discovery.
@@ -227,15 +229,31 @@ func sourceRank(src string) int {
 		return 1
 	case "cached":
 		return 2
-	case "enabled":
-		return 3
 	case "template":
-		return 4
+		return 3
 	case "unused":
-		return 5
+		return 4
 	default:
 		return 9
 	}
+}
+
+func appendUnique(list []string, val string) []string {
+	for _, item := range list {
+		if item == val {
+			return list
+		}
+	}
+	return append(list, val)
+}
+
+func hasSource(sources []string, target string) bool {
+	for _, s := range sources {
+		if s == target {
+			return true
+		}
+	}
+	return false
 }
 
 // Discover scans local overlay and upstream profile directories.
@@ -255,34 +273,116 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 	templatesDir := filepath.Join(opts.ProfilesRoot, "templates", distro)
 	unusedDir := filepath.Join(opts.LocalRoot, "unused", distro)
 
-	seen := make(map[string]bool)
-	var entries []Entry
+	type enabledLoc struct {
+		entryPath string
+		confPath  string
+	}
+	enabledMap := make(map[string]enabledLoc)
+	if dirEntries, err := os.ReadDir(profilesDir); err == nil {
+		for _, de := range dirEntries {
+			full := filepath.Join(profilesDir, de.Name())
+			conf, ok := entryConf(full)
+			if !ok {
+				continue
+			}
+			enabledMap[confStem(conf)] = enabledLoc{entryPath: full, confPath: conf}
+		}
+	}
 
-	addRow := func(src, entryPath, confPath, name string) {
-		if sourceFilter == "available" {
-			if src == "unused" || src == "template" {
+	var entries []Entry
+	byName := make(map[string]int)
+
+	specificSource := sourceFilter == "local" || sourceFilter == "cached" || sourceFilter == "template" || sourceFilter == "unused"
+
+	addRow := func(src, entryPath, confPath, name string, preParsed *Profile) {
+		if opts.IncludeAll {
+			if sourceFilter == "available" {
+				if src == "unused" || src == "template" {
+					return
+				}
+			} else if sourceFilter == "enabled" {
+				if _, ok := enabledMap[name]; !ok {
+					return
+				}
+			} else if sourceFilter != "all" && sourceFilter != src {
 				return
 			}
-		} else if sourceFilter != "all" && sourceFilter != src {
+			var p Profile
+			if preParsed != nil {
+				p = *preParsed
+			} else {
+				parsed, err := ParseConf(confPath)
+				if err != nil {
+					p = Profile{Name: name}
+				} else {
+					p = parsed
+				}
+			}
+			if p.Name == "" {
+				p.Name = name
+			}
+			_, isEnabled := enabledMap[name]
+			entries = append(entries, Entry{
+				Source:    src,
+				Sources:   []string{src},
+				IsEnabled: isEnabled,
+				Name:      name,
+				Path:      entryPath,
+				Conf:      confPath,
+				Profile:   p,
+			})
 			return
 		}
-		if !opts.IncludeAll && seen[name] {
+
+		if idx, exists := byName[name]; exists {
+			entries[idx].Sources = appendUnique(entries[idx].Sources, src)
+			if specificSource && src == sourceFilter {
+				var p Profile
+				if preParsed != nil {
+					p = *preParsed
+				} else {
+					parsed, err := ParseConf(confPath)
+					if err != nil {
+						p = Profile{Name: name}
+					} else {
+						p = parsed
+					}
+				}
+				if p.Name == "" {
+					p.Name = name
+				}
+				entries[idx].Source = src
+				entries[idx].Path = entryPath
+				entries[idx].Conf = confPath
+				entries[idx].Profile = p
+			}
 			return
 		}
-		p, err := ParseConf(confPath)
-		if err != nil {
-			p = Profile{Name: name}
+
+		var p Profile
+		if preParsed != nil {
+			p = *preParsed
+		} else {
+			parsed, err := ParseConf(confPath)
+			if err != nil {
+				p = Profile{Name: name}
+			} else {
+				p = parsed
+			}
 		}
 		if p.Name == "" {
 			p.Name = name
 		}
-		seen[name] = true
+		_, isEnabled := enabledMap[name]
+		byName[name] = len(entries)
 		entries = append(entries, Entry{
-			Source:  src,
-			Name:    name,
-			Path:    entryPath,
-			Conf:    confPath,
-			Profile: p,
+			Source:    src,
+			Sources:   []string{src},
+			IsEnabled: isEnabled,
+			Name:      name,
+			Path:      entryPath,
+			Conf:      confPath,
+			Profile:   p,
 		})
 	}
 
@@ -297,13 +397,12 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 			if !ok {
 				continue
 			}
-			addRow(src, full, conf, confStem(conf))
+			addRow(src, full, conf, confStem(conf), nil)
 		}
 	}
 
-	scanDir("enabled", profilesDir)
 	scanDir("local", cachedLocalDir)
-	if !loadProfilesTSV(opts.ProfilesRoot, distro, sourceFilter, opts.IncludeAll, seen, &entries) {
+	if !loadProfilesTSV(opts.ProfilesRoot, distro, addRow) {
 		scanDir("cached", cachedUpstreamDir)
 	}
 
@@ -314,11 +413,41 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 			}
 			full := filepath.Join(templatesDir, de.Name())
 			name := strings.TrimSuffix(de.Name(), ".conf.template")
-			addRow("template", full, full, name)
+			addRow("template", full, full, name, nil)
 		}
 	}
 
 	scanDir("unused", unusedDir)
+
+	// Include standalone enabled profiles that do not exist in any other source directory.
+	for name, loc := range enabledMap {
+		if _, exists := byName[name]; !exists {
+			addRow("local", loc.entryPath, loc.confPath, name, nil)
+		}
+	}
+
+	if !opts.IncludeAll {
+		filtered := make([]Entry, 0, len(entries))
+		for _, e := range entries {
+			switch sourceFilter {
+			case "all":
+				filtered = append(filtered, e)
+			case "available":
+				if hasSource(e.Sources, "local") || hasSource(e.Sources, "cached") || e.IsEnabled {
+					filtered = append(filtered, e)
+				}
+			case "enabled":
+				if e.IsEnabled {
+					filtered = append(filtered, e)
+				}
+			default:
+				if hasSource(e.Sources, sourceFilter) {
+					filtered = append(filtered, e)
+				}
+			}
+		}
+		entries = filtered
+	}
 
 	sort.Slice(entries, func(i, j int) bool {
 		ri, rj := sourceRank(entries[i].Source), sourceRank(entries[j].Source)
@@ -333,7 +462,7 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 
 // loadProfilesTSV loads upstream cached profiles from catalog/<distro>-profiles.tsv.
 // Returns true if the TSV file was found and loaded.
-func loadProfilesTSV(profilesRoot, distro, sourceFilter string, includeAll bool, seen map[string]bool, entries *[]Entry) bool {
+func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, confPath, name string, preParsed *Profile)) bool {
 	if profilesRoot == "" {
 		return false
 	}
@@ -343,10 +472,6 @@ func loadProfilesTSV(profilesRoot, distro, sourceFilter string, includeAll bool,
 		return false
 	}
 	defer f.Close()
-
-	if sourceFilter != "available" && sourceFilter != "all" && sourceFilter != "cached" {
-		return true
-	}
 
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -370,9 +495,6 @@ func loadProfilesTSV(profilesRoot, distro, sourceFilter string, includeAll bool,
 		if name == "" {
 			continue
 		}
-		if !includeAll && seen[name] {
-			continue
-		}
 		ver := cols[1]
 		if ver == "-" {
 			ver = ""
@@ -393,21 +515,15 @@ func loadProfilesTSV(profilesRoot, distro, sourceFilter string, includeAll bool,
 		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[6]))
 		entryPath := filepath.Dir(confPath)
 
-		seen[name] = true
-		*entries = append(*entries, Entry{
-			Source: "cached",
-			Name:   name,
-			Path:   entryPath,
-			Conf:   confPath,
-			Profile: Profile{
-				Name:      name,
-				Version:   ver,
-				Desc:      desc,
-				LongDesc:  longDesc,
-				Tags:      tags,
-				DepsCount: depsCount,
-			},
-		})
+		p := Profile{
+			Name:      name,
+			Version:   ver,
+			Desc:      desc,
+			LongDesc:  longDesc,
+			Tags:      tags,
+			DepsCount: depsCount,
+		}
+		addRow("cached", entryPath, confPath, name, &p)
 	}
 	return true
 }

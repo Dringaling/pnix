@@ -260,7 +260,7 @@ if [ "$NAMES" -eq 1 ] || [ "$PKG_NAMES" -eq 1 ] || [ "$PLAIN" -eq 1 ] \
       --scope profile
       --source "$CORE_SOURCE"
       --state "$CORE_STATE"
-      --frontend pnix-list
+      --frontend list
       --mode plain
       --format table
       --width "${COLUMNS:-120}"
@@ -309,7 +309,7 @@ CORE_FZF_ARGS=(
   --scope profile
   --source "$CORE_SOURCE"
   --state "$CORE_STATE"
-  --frontend pnix-list
+  --frontend list
   --mode fzf_list
   --format fzf
   --width "$(pnix_ui_fzf_list_width 1)"

@@ -118,7 +118,7 @@ pnix_cli_resolve_yes_no ASSUME_YES ASSUME_NO
 
 if [ ${#POSITIONAL[@]} -eq 0 ]; then
   if pnix_ui_enabled; then
-    if PICKED="$(pnix_pick_profiles --source installed --output remove-rows --multi \
+    if PICKED="$(pnix_pick_profiles --source installed --frontend remove --output remove-rows --multi \
       --prompt "$(pnix_msg msg.ui_pick_installed)" \
       --header "$(pnix_msg msg.ui_profile_search)")"; then
       PICK_RC=0
