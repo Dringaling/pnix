@@ -372,9 +372,24 @@ _pnix_ui_run_fzf() {
   printf '%s\n' "$out"
 }
 
+pnix_ui_fzf_list_width() {
+  local has_preview="${1:-1}" cols="${COLUMNS:-}" width
+  case "$cols" in
+    '' | *[!0-9]*) cols="$(_pnix_ui_term_dim cols 100)" ;;
+  esac
+  if [ "$has_preview" -eq 1 ]; then
+    # Preview pane uses right:60%, leaving 40% for the list minus border/pointer.
+    width=$((cols * 40 / 100 - 8))
+  else
+    width=$((cols - 8))
+  fi
+  [ "$width" -ge 24 ] || width=24
+  printf '%s\n' "$width"
+}
+
 pnix_ui_pick() {
   local multi=0 prompt="" query="" preview="" delimiter="" with_nth="" header="" height="" plain=0 tool=auto
-  local instruction="" hint="" fzf_header=""
+  local instruction="" hint="" fzf_header="" header_lines="" reload_cmd=""
   local line fzf
   local -a lines=() args=() menu_args=()
   while [ "$#" -gt 0 ]; do
@@ -405,6 +420,14 @@ pnix_ui_pick() {
         ;;
       --header)
         header="${2:-}"
+        shift 2
+        ;;
+      --header-lines)
+        header_lines="${2:-}"
+        shift 2
+        ;;
+      --reload-cmd)
+        reload_cmd="${2:-}"
         shift 2
         ;;
       --instruction)
@@ -462,6 +485,8 @@ pnix_ui_pick() {
       [ -n "$query" ] && args+=(--query "$query")
       [ -n "$delimiter" ] && args+=(--delimiter "$delimiter")
       [ -n "$with_nth" ] && args+=(--with-nth "$with_nth")
+      [ -n "$header_lines" ] && args+=(--header-lines "$header_lines")
+      [ -n "$reload_cmd" ] && args+=(--disabled --bind "change:reload:${reload_cmd}")
       [ -n "$preview" ] && args+=(--preview "$preview" --preview-window 'right:60%:wrap' --preview-label "$(pnix_msg msg.ui_pick_preview_scroll)")
       printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}"
       return $?

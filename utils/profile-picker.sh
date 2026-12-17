@@ -7,9 +7,9 @@ if ! declare -F pnix_list_entries > /dev/null 2>&1; then
   # shellcheck source=./list.sh
   . "$(dirname "${BASH_SOURCE[0]}")/list.sh"
 fi
-if ! declare -F pnix_search_pick_rows > /dev/null 2>&1; then
-  # shellcheck source=./search.sh
-  . "$(dirname "${BASH_SOURCE[0]}")/search.sh"
+if ! declare -F pnix_core_bin > /dev/null 2>&1; then
+  # shellcheck source=./bootstrap.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/bootstrap.sh"
 fi
 # shellcheck source=./snapshot.sh
 . "$(dirname "${BASH_SOURCE[0]}")/snapshot.sh"
@@ -69,26 +69,42 @@ _pnix_pick_installed_remove_rows() {
     | cut -f2-4
 }
 
-# Interactive profile picker with preview and standardized exit codes.
+# Extract clean profile/package name from a pnix-core payload (e.g. profile:tmux -> tmux).
+_pnix_pick_payload_name() {
+  local payload="${1:-}"
+  payload="${payload#profile:}"
+  payload="${payload#catalog:}"
+  if [[ "$payload" == community:* ]]; then
+    payload="${payload#community:}"
+    payload="${payload%%:*}"
+  fi
+  printf '%s\n' "$payload"
+}
+
+# Interactive profile picker with unified pnix-core query + fzf live-reload.
 #
 # Usage: pnix_pick_profiles [OPTIONS]
 #   --source <available|all|enabled|local|cached|template|unused|installed>
+#   --scope <profiles|catalog|community|all>
+#   --columns <comma-separated columns>
 #   --all-distros [0|1]
 #   --mode <single|multi> | --single | --multi
 #   --prompt <text>
 #   --header <text>
 #   --query <text>
 #   --candidates-file <file>
-#   --output <names|tsv>
+#   --output <names|tsv|remove-rows|payload>
 #
 # Exit codes:
 #   0 - one or more profiles selected (printed to stdout)
 #   1 - no candidates available (or UI disabled)
 #   2 - user cancelled selection (Esc / empty)
 pnix_pick_profiles() {
-  local source="available" mode="multi" prompt="" header="" query=""
-  local candidates_file="" output="names" all_distros=0
-  local -a pick_args=()
+  local source="available" scope="profiles" columns="" mode="multi"
+  local prompt="" header="" query="" candidates_file="" output="names"
+  local core_bin q_source eff_cand="" tmp_cand="" tmp_remove=""
+  local width initial line_count reload_cmd preview_cmd selected
+  local -a core_args=() pick_args=()
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -96,12 +112,18 @@ pnix_pick_profiles() {
         source="${2:-available}"
         shift 2
         ;;
+      --scope)
+        scope="${2:-profiles}"
+        shift 2
+        ;;
+      --columns)
+        columns="${2:-}"
+        shift 2
+        ;;
       --all-distros)
         if [ "$#" -ge 2 ] && { [ "$2" = "0" ] || [ "$2" = "1" ]; }; then
-          all_distros="$2"
           shift 2
         else
-          all_distros=1
           shift
         fi
         ;;
@@ -144,31 +166,65 @@ pnix_pick_profiles() {
   done
 
   pnix_ui_capture_enabled || return 1
+  core_bin="$(pnix_core_bin)" || return 1
 
-  [ "$mode" = "multi" ] && pick_args+=(--multi)
+  _pnix_pick_cleanup() {
+    [ -n "$tmp_cand" ] && rm -f "$tmp_cand"
+    [ -n "$tmp_remove" ] && rm -f "$tmp_remove"
+  }
 
-  # Mode 1: explicit candidates file (e.g., pnix-recover).
+  q_source="$source"
+
   if [ -n "$candidates_file" ]; then
-    local cands selected
     [ -f "$candidates_file" ] || return 1
-    cands="$(awk 'NF' "$candidates_file")"
-    [ -n "$cands" ] || return 1
-    [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
-    [ -n "$header" ] && pick_args+=(--header "$header")
-    pick_args+=(--preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --details {1}")
-    if ! selected="$(printf '%s\n' "$cands" | pnix_ui_pick "${pick_args[@]}")"; then
-      return 2
+    [ -s "$candidates_file" ] || return 1
+    eff_cand="$candidates_file"
+    q_source="all"
+  elif [ "$source" = "installed" ]; then
+    tmp_cand="$(mktemp "${TMPDIR:-/tmp}/pnix-pick-cand.XXXXXX")"
+    if [ "$output" = "remove-rows" ]; then
+      tmp_remove="$(mktemp "${TMPDIR:-/tmp}/pnix-pick-rm.XXXXXX")"
+      if ! _pnix_pick_installed_remove_rows > "$tmp_remove" || [ ! -s "$tmp_remove" ]; then
+        _pnix_pick_cleanup
+        return 1
+      fi
+      cut -f1 "$tmp_remove" | awk 'NF && !seen[$0]++' > "$tmp_cand"
+    else
+      if ! _pnix_pick_installed_names > "$tmp_cand" || [ ! -s "$tmp_cand" ]; then
+        _pnix_pick_cleanup
+        return 1
+      fi
     fi
-    [ -n "$selected" ] || return 2
-    printf '%s\n' "$selected"
-    return 0
+    eff_cand="$tmp_cand"
+    q_source="all"
   fi
 
-  # Mode 2: installed metapackages (e.g., pnix-remove).
-  if [ "$source" = "installed" ] && [ "$output" = "remove-rows" ]; then
-    local rows selected
-    rows="$(_pnix_pick_installed_remove_rows || true)"
-    [ -n "$rows" ] || return 1
+  if [ -z "$columns" ]; then
+    case "$source" in
+      enabled) columns="source,name,version,desc" ;;
+      installed) columns="source,name,version,desc" ;;
+      *) columns="source,name,desc" ;;
+    esac
+  fi
+
+  width="$(pnix_ui_fzf_list_width 1)"
+  core_args=(
+    query
+    --distro "${PNIX_DISTRO:-void}"
+    --scope "$scope"
+    --source "$q_source"
+    --columns "$columns"
+    --format fzf
+    --width "$width"
+  )
+  [ -n "$eff_cand" ] && core_args+=(--candidates-file "$eff_cand")
+
+  initial="$("$core_bin" "${core_args[@]}" --query "$query" 2> /dev/null || true)"
+  line_count="$(printf '%s\n' "$initial" | awk 'NF { c++ } END { print c + 0 }')"
+
+  # Fallback for orphan-only installed remove-rows that have no .conf on disk.
+  if [ "$line_count" -le 1 ] && [ "$output" = "remove-rows" ] && [ -n "$tmp_remove" ] && [ -s "$tmp_remove" ]; then
+    [ "$mode" = "multi" ] && pick_args+=(--multi)
     [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
     [ -n "$header" ] && pick_args+=(--header "$header")
     pick_args+=(
@@ -176,130 +232,77 @@ pnix_pick_profiles() {
       --with-nth '1,2,3'
       --preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --details {1} 2> /dev/null || printf 'Profile: %s\nToken:   %s\nStatus:  %s\n' {1} {2} {3}"
     )
-    if ! selected="$(printf '%s\n' "$rows" | pnix_ui_pick "${pick_args[@]}")"; then
+    if ! selected="$(pnix_ui_pick "${pick_args[@]}" < "$tmp_remove")"; then
+      _pnix_pick_cleanup
       return 2
     fi
+    _pnix_pick_cleanup
     [ -n "$selected" ] || return 2
     printf '%s\n' "$selected"
     return 0
   fi
 
-  if [ "$source" = "installed" ] && [ "$output" = "names" ]; then
-    local names selected
-    names="$(_pnix_pick_installed_names || true)"
-    [ -n "$names" ] || return 1
-    [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
-    [ -n "$header" ] && pick_args+=(--header "$header")
-    pick_args+=(--preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --details {1}")
-    if ! selected="$(printf '%s\n' "$names" | pnix_ui_pick "${pick_args[@]}")"; then
-      return 2
-    fi
-    [ -n "$selected" ] || return 2
-    printf '%s\n' "$selected"
-    return 0
-  fi
-
-  # Mode 3: enabled profiles list via pnix-core pick (hidden tags/desc column for fzf).
-  if [ "$source" = "enabled" ] && [ "$output" = "names" ] && [ -z "$query" ] && [ "$all_distros" -eq 0 ]; then
-    local rows selected core_bin
-    if ! declare -F pnix_core_bin > /dev/null 2>&1; then
-      # shellcheck source=bootstrap.sh
-      . "${BASH_SOURCE[0]%/*}/bootstrap.sh"
-    fi
-    core_bin="$(pnix_core_bin)" || return 1
-    rows="$("$core_bin" pick --distro "${PNIX_DISTRO:-void}" --source enabled --format fzf)"
-    [ -n "$rows" ] || return 1
-    [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
-    [ -n "$header" ] && pick_args+=(--header "$header")
-    pick_args+=(--delimiter $'\t' --with-nth '1,2' --preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --details {1}")
-    if ! selected="$(printf '%s\n' "$rows" | pnix_ui_pick "${pick_args[@]}")"; then
-      return 2
-    fi
-    [ -n "$selected" ] || return 2
-    printf '%s\n' "$selected" | cut -f1
-    return 0
-  fi
-
-  # Mode 4: rich static-preview picker (pnix-list, available/local/cached pickers).
-  local rows_file prev_rows_file picker display selected selected_tsv
-  local src name path conf version desc deps row_count=0
-  local -a display_rows=()
-
-  rows_file="$(mktemp "${TMPDIR:-/tmp}/pnix-list-rows.XXXXXX")"
-  prev_rows_file="${PNIX_LIST_ROWS_FILE:-}"
-  PNIX_LIST_ROWS_FILE="$rows_file"
-  export PNIX_LIST_ROWS_FILE
-
-  # shellcheck disable=SC2034
-  while IFS=$'\t' read -r src name path conf; do
-    [ -n "$name" ] || continue
-    if [ "$source" != "template" ] && [ "$src" = "template" ]; then
-      continue
-    fi
-    if [ "$source" = "available" ] && [ "$src" = "unused" ]; then
-      continue
-    fi
-    row_count=$((row_count + 1))
-    IFS=$'\t' read -r _ version desc <<< "$(pnix_list_meta "$conf")"
-    deps="$(pnix_list_dep_count "$conf")"
-    version="${version//$'\t'/ }"
-    desc="${desc//$'\t'/ }"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$src" "-" "-" "$name" "-" "${version:--}" "${deps:-0}" "${desc:--}" "$conf" "-" "-" "-" \
-      >> "$rows_file"
-    display_rows+=("[${src}]"$'\t'"${name}"$'\t'"${version:--}"$'\t'"${deps:-0}"$'\t'"${desc:--}")
-  done < <(pnix_list_entries "$PNIX_DISTRO" "$source" "$all_distros" "$query")
-
-  _pnix_pick_cleanup_rows() {
-    rm -f "$1"
-    if [ -n "${2:-}" ]; then
-      PNIX_LIST_ROWS_FILE="$2"
-      export PNIX_LIST_ROWS_FILE
-    else
-      unset PNIX_LIST_ROWS_FILE
-    fi
-  }
-
-  if [ "$row_count" -eq 0 ]; then
-    _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
+  if [ "$line_count" -le 1 ]; then
+    _pnix_pick_cleanup
     return 1
   fi
 
-  picker="$(pnix_search_choose_picker)" || {
-    _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
+  printf -v reload_cmd '%q ' "$core_bin" "${core_args[@]}"
+  reload_cmd="${reload_cmd}--query {q}"
+
+  preview_cmd="p={1}; p=\${p#profile:}; p=\${p#catalog:}; p=\${p#community:}; p=\${p%%:*}; \"${PNIX_ROOT}/bin/pnix-list.sh\" --details \"\$p\" 2> /dev/null || printf '%s\n' \"\$p\""
+
+  [ "$mode" = "multi" ] && pick_args+=(--multi)
+  [ -n "$prompt" ] && pick_args+=(--prompt "$prompt")
+  [ -n "$header" ] && pick_args+=(--header "$header")
+  [ -n "$query" ] && pick_args+=(--query "$query")
+  pick_args+=(
+    --delimiter $'\t'
+    --with-nth '2..'
+    --header-lines 1
+    --reload-cmd "$reload_cmd"
+    --preview "$preview_cmd"
+  )
+
+  if ! selected="$(printf '%s\n' "$initial" | pnix_ui_pick "${pick_args[@]}")"; then
+    _pnix_pick_cleanup
+    return 2
+  fi
+  [ -n "$selected" ] || {
+    _pnix_pick_cleanup
     return 2
   }
 
-  display="$(printf '%s\n' "${display_rows[@]}" | pnix_search_pick_rows)"
-  if [ "$picker" = "plain" ]; then
-    pick_args+=(--plain)
-  else
-    pick_args+=(--tool "$picker")
-  fi
-  [ -n "$prompt" ] && pick_args+=(--instruction "$prompt")
-  [ -n "$header" ] && pick_args+=(--header "$header")
-  pick_args+=(--preview "\"${PNIX_ROOT}/bin/pnix-list.sh\" --preview-pick {}")
+  local payloads out_names="" line pname
+  payloads="$(printf '%s\n' "$selected" | cut -f1)"
 
-  if ! selected="$(printf '%s\n' "$display" | pnix_ui_pick "${pick_args[@]}")"; then
-    _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
-    return 2
-  fi
-
-  selected_tsv="$(printf '%s\n' "$selected" | pnix_search_map_selected "$rows_file")"
-  _pnix_pick_cleanup_rows "$rows_file" "$prev_rows_file"
-
-  if [ "$output" = "tsv" ]; then
-    [ -n "$selected_tsv" ] || return 2
-    printf '%s\n' "$selected_tsv"
+  if [ "$output" = "payload" ]; then
+    _pnix_pick_cleanup
+    printf '%s\n' "$payloads"
     return 0
   fi
 
-  local out_names=""
-  if [ -n "$selected_tsv" ]; then
-    out_names="$(printf '%s\n' "$selected_tsv" | awk -F'\t' '$4 != "" && !seen[$4]++ { print $4 }')"
-  elif [ -n "$selected" ]; then
-    out_names="$(printf '%s\n' "$selected" | awk -F'\t' '$1 != "" && !seen[$1]++ { print $1 }')"
+  if [ "$output" = "remove-rows" ] && [ -n "$tmp_remove" ]; then
+    local matched=""
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      pname="$(_pnix_pick_payload_name "$line")"
+      matched+="$(awk -F'\t' -v n="$pname" '$1 == n { print }' "$tmp_remove")"$'\n'
+    done <<< "$payloads"
+    _pnix_pick_cleanup
+    matched="$(printf '%s' "$matched" | awk 'NF && !seen[$0]++')"
+    [ -n "$matched" ] || return 2
+    printf '%s\n' "$matched"
+    return 0
   fi
+
+  _pnix_pick_cleanup
+  out_names="$(
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      _pnix_pick_payload_name "$line"
+    done <<< "$payloads" | awk 'NF && !seen[$0]++'
+  )"
   [ -n "$out_names" ] || return 2
   printf '%s\n' "$out_names"
   return 0
