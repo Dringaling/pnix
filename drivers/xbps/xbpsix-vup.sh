@@ -35,6 +35,7 @@ if [ "${PNIX_BACKEND}" != "xbps" ]; then
   log_err_t msg.vup_only_supported_on_xbps
   exit 1
 fi
+export PNIX_BACKEND="${PNIX_BACKEND:-xbps}"
 
 # ------------------------------------------------------------------------------
 # 3. SETTINGS
@@ -56,15 +57,82 @@ VUP_FORCE="$(pnix_setting PNIX_VUP_FORCE 0)"
 
 LOCK_PATH="${BINPKGS_DIR}.pnix-lock"
 LOCKED=0
+VUP_SNAP_BEFORE=""
 
 # ------------------------------------------------------------------------------
 # 4. LOCK & CLEANUP
 # ------------------------------------------------------------------------------
 _pnix_vup_cleanup() {
+  if [ -n "${VUP_SNAP_BEFORE:-}" ]; then
+    rm -f -- "$VUP_SNAP_BEFORE" 2> /dev/null || true
+    VUP_SNAP_BEFORE=""
+  fi
   if [ "$LOCKED" -eq 1 ]; then
     rmdir "$LOCK_PATH" 2> /dev/null || true
     LOCKED=0
   fi
+}
+
+_vup_pending_file() {
+  local pkg="$1" dir
+  dir="$(pnix_state_distro_dir 2> /dev/null || true)"
+  [ -n "$dir" ] || return 1
+  printf '%s/staging/vup-pending-%s.list\n' "$dir" "$pkg"
+}
+
+_vup_record_pending() {
+  local pkg="$1" delta="$2" pfile pdir tmp
+  [ -n "$delta" ] || return 0
+  pfile="$(_vup_pending_file "$pkg")" || return 0
+  pdir="$(dirname "$pfile")"
+  mkdir -p "$pdir" 2> /dev/null || return 0
+  tmp="$(mktemp "${pdir}/.vup-pending.XXXXXX" 2> /dev/null || true)"
+  [ -n "$tmp" ] || return 0
+  if {
+    [ -f "$pfile" ] && cat "$pfile"
+    printf '%s\n' "$delta"
+  } | awk 'NF' | LC_ALL=C sort -u > "$tmp"; then
+    mv -f -- "$tmp" "$pfile" || rm -f -- "$tmp"
+  else
+    rm -f -- "$tmp"
+  fi
+}
+
+# Run vuru install/update wrapped with Module 190 manual-package snapshot/diff.
+# On success, newly added manual deps (excluding the VUP package itself) are
+# appended to PNIX_VUP_AUTO_DEPS_FILE. On failure, they are persisted to
+# staging/vup-pending-<pkg>.list for recovery on a subsequent successful run.
+_vup_run_vuru() {
+  local action="$1" pkg="$2" mode_flag="$3" title="$4"
+  local tmp_before="" snap_ok=0 rc=0 delta=""
+
+  tmp_before="$(mktemp "${TMPDIR:-/tmp}/pnix-vup-before.XXXXXX" 2> /dev/null || true)"
+  VUP_SNAP_BEFORE="$tmp_before"
+  if [ -n "$tmp_before" ] && pnix_manual_snapshot "$tmp_before"; then
+    snap_ok=1
+  fi
+
+  pnix_ui_run_plain --title "$title" -- vuru "$action" "$pkg" "$mode_flag" || rc=$?
+
+  if [ "$snap_ok" -eq 1 ]; then
+    delta="$(pnix_manual_diff "$tmp_before" 2> /dev/null | awk -v self="$pkg" 'NF && $0 != self' || true)"
+  fi
+  if [ -n "$tmp_before" ]; then
+    rm -f -- "$tmp_before" 2> /dev/null || true
+    VUP_SNAP_BEFORE=""
+  fi
+
+  if [ "$rc" -eq 0 ]; then
+    if [ -n "$delta" ] && [ -n "${PNIX_VUP_AUTO_DEPS_FILE:-}" ]; then
+      printf '%s\n' "$delta" >> "$PNIX_VUP_AUTO_DEPS_FILE"
+    fi
+    return 0
+  fi
+
+  if [ -n "$delta" ]; then
+    _vup_record_pending "$pkg" "$delta"
+  fi
+  return "$rc"
 }
 
 _pnix_vup_lock() {
@@ -163,11 +231,10 @@ _vup_run_one() {
 
   mode_flag="$(_vup_mode_flag)"
   log_info_t msg.vup_preparing_package "$pkg" "$VUP_MODE"
-  pnix_ui_run_plain --title "$(pnix_msg msg.vup_preparing_package "$pkg" "$VUP_MODE")" \
-    -- vuru install "$pkg" "$mode_flag" || {
+  if ! _vup_run_vuru install "$pkg" "$mode_flag" "$(pnix_msg msg.vup_preparing_package "$pkg" "$VUP_MODE")"; then
     log_err_t msg.vup_prepare_failed "$pkg"
     return 1
-  }
+  fi
 
   _index_binpkgs
   ver="$(_binpkg_version "$pkg")"
@@ -183,11 +250,10 @@ _vup_update_one() {
   mode_flag="$(_vup_mode_flag)"
 
   log_info_t msg.vup_updating_package "$pkg" "$VUP_MODE"
-  pnix_ui_run_plain --title "$(pnix_msg msg.vup_updating_package "$pkg" "$VUP_MODE")" \
-    -- vuru update "$pkg" "$mode_flag" || {
+  if ! _vup_run_vuru update "$pkg" "$mode_flag" "$(pnix_msg msg.vup_updating_package "$pkg" "$VUP_MODE")"; then
     log_err_t msg.vup_update_failed "$pkg"
     return 1
-  }
+  fi
 
   _index_binpkgs
   ver="$(_binpkg_version "$pkg")"

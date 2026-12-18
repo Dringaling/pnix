@@ -140,6 +140,39 @@ VUP_BINPKGS_DIR="$(pnix_setting PNIX_VUP_BINPKGS_DIR "${XDG_CACHE_HOME:-$HOME/.c
 VUP_BINPKGS_DIR="${VUP_BINPKGS_DIR%/}"
 VUP_LIST="$(pnix_vup_deps_list "${VUP_DEPS:-}")" || exit 1
 
+PNIX_VUP_AUTO_DEPS_FILE=""
+_vup_cleanup_auto_deps_file() {
+  local rc=$?
+  if [ -n "${PNIX_VUP_AUTO_DEPS_FILE:-}" ]; then
+    rm -f -- "$PNIX_VUP_AUTO_DEPS_FILE" 2> /dev/null || true
+    PNIX_VUP_AUTO_DEPS_FILE=""
+  fi
+  return "$rc"
+}
+
+_vup_chain_exit_trap() {
+  local existing="" cmd=""
+  existing="$(trap -p EXIT 2> /dev/null || true)"
+  if [ -n "$existing" ]; then
+    cmd="${existing#trap -- \'}"
+    cmd="${cmd%\' EXIT}"
+    cmd="${cmd//\'\\\'\'/\'}"
+    case "$cmd" in
+      *_vup_cleanup_auto_deps_file*) return 0 ;;
+    esac
+    # shellcheck disable=SC2064
+    trap "_vup_cleanup_auto_deps_file; ${cmd}" EXIT
+  else
+    trap '_vup_cleanup_auto_deps_file' EXIT
+  fi
+}
+
+if [ -n "$VUP_LIST" ]; then
+  PNIX_VUP_AUTO_DEPS_FILE="$(mktemp "${TMPDIR:-/tmp}/pnix-vup-auto-deps.XXXXXX")"
+  export PNIX_VUP_AUTO_DEPS_FILE
+  _vup_chain_exit_trap
+fi
+
 if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ -z "$DESC" ]; then
   log_err_t msg.is_missing_name_version_or_desc "$CONF_FILE"
   exit 1
@@ -229,26 +262,66 @@ mark_src_dependencies() {
 
 # VUP packages prepared by pnix are dependencies of the metapackage, not manual
 # installs. Only packages recorded in state by pnix are flipped to automatic;
-# packages the user installed manually beforehand keep their mode.
+# packages the user installed manually beforehand keep their mode. New runtime
+# dependencies installed by vuru (and any pending from a prior failed run) are
+# also flipped in the same single sudo call when they have a real parent.
 mark_vup_dependencies() {
-  local vpkg rec rec_ver vpkg_ver
-  local -a auto=()
+  local vpkg rec rec_ver vpkg_ver dep rdeps state_dir pfile mark_ok=1
+  local -a auto=() pending_files=() cand_sources=()
+  local -A seen=()
   [ -n "$VUP_LIST" ] || return 0
+
+  state_dir="$(pnix_state_distro_dir 2> /dev/null || true)"
+
   while IFS= read -r vpkg; do
     [ -n "$vpkg" ] || continue
+    if [ -n "$state_dir" ]; then
+      pfile="${state_dir}/staging/vup-pending-${vpkg}.list"
+      [ -f "$pfile" ] && pending_files+=("$pfile")
+    fi
     rec="$(pnix_vup_record_get "$vpkg" || true)"
     rec_ver="${rec%% *}"
     [ -n "$rec_ver" ] || continue
     vpkg_ver="$(pkg_installed_version "$vpkg" || true)"
     [ -n "$vpkg_ver" ] && [ "$vpkg_ver" = "$rec_ver" ] || continue
     pkg_is_automatic "$vpkg" && continue
-    auto+=("$vpkg")
+    if [ -z "${seen[$vpkg]:-}" ]; then
+      seen["$vpkg"]=1
+      auto+=("$vpkg")
+    fi
   done <<< "$VUP_LIST"
-  [ "${#auto[@]}" -gt 0 ] || return 0
-  log_info_t msg.vup_marking_packages_as_dependencies "${auto[*]}"
-  pnix_ui_run_plain --title "$(pnix_msg msg.vup_marking_packages_as_dependencies "${auto[*]}")" \
-    -- elevate xbps-pkgdb -m auto "${auto[@]}" \
-    || log_warn_t msg.vup_cannot_mark_packages_as_dependencies "${auto[*]}"
+
+  if [ -n "${PNIX_VUP_AUTO_DEPS_FILE:-}" ] && [ -f "$PNIX_VUP_AUTO_DEPS_FILE" ]; then
+    cand_sources+=("$PNIX_VUP_AUTO_DEPS_FILE")
+  fi
+  if [ "${#pending_files[@]}" -gt 0 ]; then
+    cand_sources+=("${pending_files[@]}")
+  fi
+
+  if [ "${#cand_sources[@]}" -gt 0 ]; then
+    while IFS= read -r dep; do
+      [ -n "$dep" ] || continue
+      [ -z "${seen[$dep]:-}" ] || continue
+      rdeps="$(xbps-query -X "$dep" 2> /dev/null || true)"
+      [ -n "$rdeps" ] || continue
+      pkg_is_automatic "$dep" && continue
+      seen["$dep"]=1
+      auto+=("$dep")
+    done < <(cat "${cand_sources[@]}" 2> /dev/null | awk 'NF' | LC_ALL=C sort -u)
+  fi
+
+  if [ "${#auto[@]}" -gt 0 ]; then
+    log_info_t msg.vup_marking_packages_as_dependencies "${auto[*]}"
+    if ! pnix_ui_run_plain --title "$(pnix_msg msg.vup_marking_packages_as_dependencies "${auto[*]}")" \
+      -- elevate xbps-pkgdb -m auto "${auto[@]}"; then
+      log_warn_t msg.vup_cannot_mark_packages_as_dependencies "${auto[*]}"
+      mark_ok=0
+    fi
+  fi
+
+  if [ "$mark_ok" -eq 1 ] && [ "${#pending_files[@]}" -gt 0 ]; then
+    rm -f -- "${pending_files[@]}" 2> /dev/null || true
+  fi
 }
 
 DIGEST="$(pnix_profile_digest "$CONF_FILE")" || {
