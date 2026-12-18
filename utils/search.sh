@@ -119,13 +119,16 @@ pnix_search_install_profiles() {
     [ -n "$warning" ] && pnix_print_warning "$warning"
   done
   [ "$assume_yes" -eq 1 ] && iargs+=(-y)
+  pnix_manual_audit_begin
   if "${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}" "${iargs[@]}" "$@"; then
     # shellcheck disable=SC2034
     PNIX_SEARCH_INSTALLED=("$@")
     pnix_ui_ok "$(pnix_msg msg.search_install_summary "$#" 0)"
+    pnix_manual_audit_end
     return 0
   fi
   pnix_ui_err "$(pnix_msg msg.search_install_summary 0 "$#")"
+  pnix_manual_audit_end
   return 1
 }
 

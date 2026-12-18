@@ -131,19 +131,21 @@ EOF
 	[ "${lines[2]}" = $'broken\t-' ]
 }
 
-@test "query xbps: --manual lists manual packages" {
+@test "query xbps: --manual lists normalized manual pkgnames" {
 	local stub="$BATS_TEST_TMPDIR/qbin"
 	mkdir -p "$stub"
 	cat >"$stub/xbps-query" <<'EOF'
 #!/usr/bin/env bash
 [ "$1" = "-m" ] || exit 1
-printf 'foo\nbar\n'
+printf 'cups-2.4.20_2\nfcitx5-lotus-0.9.4_1\nfoo\nbar-1.0_1\n'
 EOF
 	chmod +x "$stub/xbps-query"
 	PATH="$stub:$PATH" run "$PNIX_ROOT/drivers/xbps/xbpsix-query.sh" --manual
 	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "foo" ]
-	[ "${lines[1]}" = "bar" ]
+	[ "${lines[0]}" = "cups" ]
+	[ "${lines[1]}" = "fcitx5-lotus" ]
+	[ "${lines[2]}" = "foo" ]
+	[ "${lines[3]}" = "bar" ]
 }
 
 @test "query xbps: unknown mode exits non-zero" {

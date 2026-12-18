@@ -23,6 +23,8 @@ _pnix_common_dir="${BASH_SOURCE[0]%/*}"
 . "${_pnix_common_dir}/meta.sh"
 # shellcheck source=help.sh
 . "${_pnix_common_dir}/help.sh"
+# shellcheck source=manual-audit.sh
+. "${_pnix_common_dir}/manual-audit.sh"
 unset _pnix_common_dir
 
 # Resolve the profile data repository. Profiles live in pnix-profiles, which is

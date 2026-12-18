@@ -589,6 +589,7 @@ require_names() {
 
 if [ "$CHOSEN_ACTION" = "install" ]; then
   require_names "${#CONF_NAMES[@]}"
+  pnix_manual_audit_begin
   rc=0
   pnix_search_install_profiles "$ASSUME_YES" "${CONF_NAMES[@]}" || rc=$?
   exit "$rc"
@@ -623,6 +624,7 @@ if [ "$CHOSEN_ACTION" = "reinstall" ]; then
   done
   remove_bin="${PNIX_REMOVE_BIN:-${PNIX_ROOT}/bin/pnix-remove.sh}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
+  pnix_manual_audit_begin
   iargs=()
   [ "$ASSUME_YES" -eq 1 ] && iargs+=(-y)
   for entry in "${MIGRATE_ENTRIES[@]}"; do
@@ -649,6 +651,7 @@ fi
 if [ "$CHOSEN_ACTION" = "update" ]; then
   require_names "${#CONF_NAMES[@]}"
   install_bin="${PNIX_INSTALL_BIN:-${PNIX_ROOT}/bin/pnix-install.sh}"
+  pnix_manual_audit_begin
   iargs=()
   [ "$ASSUME_YES" -eq 1 ] && iargs+=(-y)
   "$install_bin" -u "${iargs[@]}" "${CONF_NAMES[@]}"

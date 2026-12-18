@@ -753,6 +753,8 @@ if [ ! -x "$DRIVER" ]; then
   exit 1
 fi
 
+pnix_manual_audit_begin "${BACKEND_FLAGS[@]}"
+
 EXIT_CODE=0
 
 if [ "$DO_ALL" = true ]; then

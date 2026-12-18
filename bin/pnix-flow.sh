@@ -276,11 +276,13 @@ pnix_flow_install() {
     pnix_ui_confirm --default no \
       --prompt "$(pnix_msg msg.flow_draft_remaining "$(pnix_draft_count)")" || return 1
   fi
+  pnix_manual_audit_begin
   pnix_search_install_profiles 0 "${names[@]}" || rc=$?
   for name in "${PNIX_SEARCH_INSTALLED[@]:-}"; do
     [ -n "$name" ] && pnix_cart_remove "$name" || true
   done
   pnix_flow_persist
+  pnix_manual_audit_end
   return "$rc"
 }
 

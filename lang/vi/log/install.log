@@ -41,3 +41,4 @@ msg.pre_dep_installing|Đang cài profile phụ thuộc '%s' (yêu cầu bởi '
 msg.pre_dep_cycle|Phát hiện vòng lặp phụ thuộc PRE_DEP_PROFILES: %s
 msg.pre_dep_not_found|Không tìm thấy profile phụ thuộc '%s' (yêu cầu bởi '%s').
 msg.pre_dep_invalid|Mục PRE_DEP_PROFILES không hợp lệ '%s' trong '%s'.
+msg.manual_audit_header|Các gói manual mới phát sinh trong phiên cài đặt này (%s):

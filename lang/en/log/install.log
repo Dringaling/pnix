@@ -41,3 +41,4 @@ msg.pre_dep_installing|Installing pre-dep profile '%s' (required by '%s')...
 msg.pre_dep_cycle|Circular PRE_DEP_PROFILES dependency detected: %s
 msg.pre_dep_not_found|Pre-dep profile '%s' (required by '%s') not found.
 msg.pre_dep_invalid|Invalid PRE_DEP_PROFILES entry '%s' in '%s'.
+msg.manual_audit_header|New manual packages added during this install session (%s):

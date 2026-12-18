@@ -23,7 +23,14 @@ case "${1:-}" in
     ;;
   --manual)
     command -v xbps-query > /dev/null 2>&1 || exit 1
-    xbps-query -m 2> /dev/null
+    xbps-query -m 2> /dev/null | while IFS= read -r pkgver; do
+      [ -n "$pkgver" ] || continue
+      if [[ "$pkgver" =~ ^(.+)-([0-9][^-]*)$ ]]; then
+        printf '%s\n' "${BASH_REMATCH[1]}"
+      else
+        printf '%s\n' "$pkgver"
+      fi
+    done
     ;;
   *)
     exit 1
