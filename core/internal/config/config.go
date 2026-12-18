@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode"
 )
 
 // Config holds parsed priority and language settings for pnix-core.
@@ -30,7 +31,7 @@ func Default() Config {
 	return Config{
 		Lang:           "en",
 		SourcePriority: []string{"local", "cached", "template", "unused"},
-		StatePriority:  []string{"legacy-token", "old-token", "installed", "unregistered", "enabled"},
+		StatePriority:  []string{"legacy-token", "old-token", "no-meta", "installed", "unregistered", "enabled"},
 	}
 }
 
@@ -65,13 +66,19 @@ func Load(opts LoadOptions) (Config, error) {
 	if v := strings.TrimSpace(kv["PNIX_LANG"]); v != "" {
 		cfg.Lang = v
 	}
-	if fields := strings.Fields(kv["PNIX_SOURCE_PRIORITY"]); len(fields) > 0 {
+	if fields := splitPriorityList(kv["PNIX_SOURCE_PRIORITY"]); len(fields) > 0 {
 		cfg.SourcePriority = fields
 	}
-	if fields := strings.Fields(kv["PNIX_STATE_PRIORITY"]); len(fields) > 0 {
+	if fields := splitPriorityList(kv["PNIX_STATE_PRIORITY"]); len(fields) > 0 {
 		cfg.StatePriority = fields
 	}
 	return cfg, nil
+}
+
+func splitPriorityList(raw string) []string {
+	return strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || unicode.IsSpace(r)
+	})
 }
 
 func parseKVFile(path string, dst map[string]string) error {

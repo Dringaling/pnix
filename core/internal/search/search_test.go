@@ -4,6 +4,7 @@
 package search
 
 import (
+	"strings"
 	"testing"
 
 	"pnix-core/internal/catalog"
@@ -733,5 +734,165 @@ func TestSevenFieldMatching(t *testing.T) {
 		if len(res) != 1 || res[0].Name != "alpha-app" {
 			t.Errorf("query %q should match alpha-app across 7 fields, got %+v", q, res)
 		}
+	}
+}
+
+func TestExactMetadataSearchAndRanking(t *testing.T) {
+	profiles := []profile.Entry{
+		{
+			Source:  "cached",
+			Sources: []string{"cached"},
+			Name:    "app-alpha",
+			Profile: profile.Profile{
+				Name: "app-alpha",
+				Desc: "Plain utility",
+			},
+		},
+		{
+			Source:  "local",
+			Sources: []string{"local", "cached"},
+			Name:    "app-local-sync",
+			Profile: profile.Profile{
+				Name: "app-local-sync",
+				Desc: "Synced profile",
+			},
+		},
+		{
+			Source:  "cached",
+			Sources: []string{"cached"},
+			Name:    "app-placeholder",
+			Profile: profile.Profile{
+				Name: "app-placeholder",
+				Desc: "Placeholder values",
+			},
+		},
+		{
+			Source:  "cached",
+			Sources: []string{"cached"},
+			Name:    "app-doc",
+			Profile: profile.Profile{
+				Name:     "app-doc",
+				Desc:     "Utility",
+				LongDesc: "Documents no-meta recovery workflow",
+			},
+		},
+	}
+
+	meta := []ProfileMeta{
+		{Sources: []string{"cached"}, States: []string{"no-meta", "installed"}, SyncState: ""},
+		{Sources: []string{"local", "cached"}, States: []string{"old-token", "installed"}, SyncState: "upstream-changed"},
+		{Sources: []string{"-"}, States: []string{"-", ""}, SyncState: "-"},
+		{Sources: []string{"cached"}, States: []string{"installed"}, SyncState: ""},
+	}
+
+	cases := []struct {
+		name      string
+		query     string
+		wantNames []string
+	}{
+		{
+			name:      "exact lowercase state no-meta matches content first then metadata",
+			query:     "no-meta",
+			wantNames: []string{"app-doc", "app-alpha"},
+		},
+		{
+			name:      "exact uppercase state NO-META is case-insensitive",
+			query:     "NO-META",
+			wantNames: []string{"app-doc", "app-alpha"},
+		},
+		{
+			name:      "partial substring meta does not match metadata no-meta",
+			query:     "meta",
+			wantNames: []string{"app-doc"},
+		},
+		{
+			name:      "partial prefix no does not match metadata no-meta",
+			query:     "no",
+			wantNames: []string{"app-doc"},
+		},
+		{
+			name:      "fuzzy subsequence nmt does not match metadata no-meta",
+			query:     "nmt",
+			wantNames: nil,
+		},
+		{
+			name:      "exact source local matches sources",
+			query:     "local",
+			wantNames: []string{"app-local-sync"},
+		},
+		{
+			name:      "exact sync_state upstream-changed matches sync_state",
+			query:     "upstream-changed",
+			wantNames: []string{"app-local-sync"},
+		},
+		{
+			name:      "partial sync_state upstream does not match upstream-changed",
+			query:     "upstream",
+			wantNames: nil,
+		},
+		{
+			name:      "placeholder dash does not match any placeholder metadata",
+			query:     "-",
+			wantNames: nil, // note: names contain "-", let's test with dash-free names below
+		},
+	}
+
+	for _, tc := range cases {
+		if tc.query == "-" {
+			continue
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			res := Run(Options{
+				Query:       tc.query,
+				Distro:      "void",
+				Scope:       "profile",
+				Profiles:    profiles,
+				ProfileMeta: meta,
+			})
+			if len(res) != len(tc.wantNames) {
+				t.Fatalf("query %q got %d results (%+v), want %v", tc.query, len(res), res, tc.wantNames)
+			}
+			for i, want := range tc.wantNames {
+				if res[i].Name != want {
+					t.Errorf("query %q rank[%d] = %q, want %q", tc.query, i, res[i].Name, want)
+				}
+			}
+		})
+	}
+
+	// Verify "-" placeholder is strictly ignored when names/descs have no "-".
+	dashFree := []profile.Entry{
+		{
+			Source:  "-",
+			Sources: []string{"-"},
+			Name:    "plainapp",
+			Profile: profile.Profile{Name: "plainapp", Desc: "Simple tool"},
+		},
+	}
+	dashMeta := []ProfileMeta{
+		{Sources: []string{"-", ""}, States: []string{"-", ""}, SyncState: "-"},
+	}
+	if got := Run(Options{Query: "-", Distro: "void", Scope: "profile", Profiles: dashFree, ProfileMeta: dashMeta}); len(got) != 0 {
+		t.Errorf("query '-' must not match placeholder metadata, got %+v", got)
+	}
+
+	// Verify Weights.MetaExact < Weights.LongDesc and FormatScoreBreakdown prints meta=.
+	w := DefaultWeights()
+	if w.MetaExact <= 0 || w.MetaExact >= w.LongDesc {
+		t.Errorf("DefaultWeights().MetaExact = %d, want 0 < MetaExact < LongDesc (%d)", w.MetaExact, w.LongDesc)
+	}
+	res := Run(Options{
+		Query:       "upstream-changed",
+		Distro:      "void",
+		Scope:       "profile",
+		Profiles:    profiles,
+		ProfileMeta: meta,
+	})
+	if len(res) != 1 {
+		t.Fatalf("expected 1 result for upstream-changed, got %d", len(res))
+	}
+	bdStr := FormatScoreBreakdown(res[0])
+	if !strings.Contains(bdStr, "meta=") {
+		t.Errorf("FormatScoreBreakdown(%q) = %q, want substring 'meta='", res[0].Name, bdStr)
 	}
 }

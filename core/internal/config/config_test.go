@@ -74,3 +74,47 @@ func TestLoadOverrideFromConfigFile(t *testing.T) {
 		t.Errorf("TopState with override = %q, want %q", got, "enabled")
 	}
 }
+
+func TestDefaultStatePriorityIncludesNoMeta(t *testing.T) {
+	cfg := Default()
+	want := []string{"legacy-token", "old-token", "no-meta", "installed", "unregistered", "enabled"}
+	if !slices.Equal(cfg.StatePriority, want) {
+		t.Errorf("Default().StatePriority = %v, want %v", cfg.StatePriority, want)
+	}
+
+	cases := []struct {
+		name   string
+		states []string
+		want   string
+	}{
+		{"case F no-meta beats installed", []string{"installed", "no-meta", "enabled"}, "no-meta"},
+		{"case E legacy-token beats no-meta", []string{"no-meta", "installed", "legacy-token"}, "legacy-token"},
+		{"case B old-token beats no-meta and installed", []string{"installed", "old-token"}, "old-token"},
+		{"case A installed beats enabled", []string{"enabled", "installed"}, "installed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := cfg.TopState(tc.states); got != tc.want {
+				t.Errorf("TopState(%v) = %q, want %q", tc.states, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoadAcceptsCommaSeparatedPriority(t *testing.T) {
+	cfg, err := Load(LoadOptions{
+		LookupEnv: func(k string) (string, bool) {
+			if k == "PNIX_STATE_PRIORITY" {
+				return "legacy-token,old-token,no-meta,installed,enabled", true
+			}
+			return "", false
+		},
+	})
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	want := []string{"legacy-token", "old-token", "no-meta", "installed", "enabled"}
+	if !slices.Equal(cfg.StatePriority, want) {
+		t.Errorf("StatePriority = %v, want %v", cfg.StatePriority, want)
+	}
+}

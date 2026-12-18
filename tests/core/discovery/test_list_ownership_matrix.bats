@@ -165,7 +165,7 @@ setup_all_six_cases() {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain -s all
 	[ "$status" -eq 0 ]
 	printf '%s\n' "$output" | grep -Eq '^casea[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
-	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+no-meta[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
 	printf '%s\n' "$output" | grep -Eq '^caseb[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111[[:space:]]+missing'
 	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token[[:space:]]+2222222222[[:space:]]+missing'
 	# Case D must NOT merge into usera's cased .conf row; Case C must be hidden.
@@ -176,7 +176,7 @@ setup_all_six_cases() {
 	run --separate-stderr "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
 	printf '%s\n' "$output" | grep -Eq '^casea[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b'
-	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b'
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+no-meta[[:space:]]+9f8e7d6c5b'
 	printf '%s\n' "$output" | grep -Eq '^caseb[[:space:]]+(local|cached)[[:space:]]+old-token[[:space:]]+1111111111'
 	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token[[:space:]]+2222222222'
 	[[ "$output" != *"casec"* ]]
@@ -261,9 +261,9 @@ setup_all_six_cases() {
 	run "$PNIX_ROOT/bin/pnix-list.sh" --plain
 	[ "$status" -eq 0 ]
 	printf '%s\n' "$output" | grep -Eq '^regyes[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+valid'
-	printf '%s\n' "$output" | grep -Eq '^regnometa[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+valid'
+	printf '%s\n' "$output" | grep -Eq '^regnometa[[:space:]]+(local|cached)[[:space:]]+no-meta[[:space:]]+9f8e7d6c5b[[:space:]]+valid'
 	printf '%s\n' "$output" | grep -Eq '^regnosnap[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
-	printf '%s\n' "$output" | grep -Eq '^regno[[:space:]]+(local|cached)[[:space:]]+installed[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
+	printf '%s\n' "$output" | grep -Eq '^regno[[:space:]]+(local|cached)[[:space:]]+no-meta[[:space:]]+9f8e7d6c5b[[:space:]]+missing'
 	printf '%s\n' "$output" | grep -Eq '^reguninst[[:space:]]+(local|cached)[[:space:]]+-[[:space:]]+-[[:space:]]+-'
 
 	run "$PNIX_ROOT/bin/pnix-list.sh" --all-tokens --plain
@@ -277,7 +277,7 @@ setup_all_six_cases() {
 	[ "$status" -eq 0 ]
 	grep -Eq 'regyes.*installed.*valid' "$BATS_TEST_TMPDIR/fzf-input"
 	grep -Eq 'regnosnap.*installed.*missing' "$BATS_TEST_TMPDIR/fzf-input"
-	grep -Eq 'regno[[:space:]].*installed.*missing' "$BATS_TEST_TMPDIR/fzf-input"
+	grep -Eq 'regno[[:space:]].*no-meta.*missing' "$BATS_TEST_TMPDIR/fzf-input"
 }
 
 @test "matrix: Reinstall (--force) on B/E with .conf removes old package (--no-hooks --no-cleanup) then installs under cur_tok" {
@@ -354,4 +354,22 @@ setup_all_six_cases() {
 	grep -qx 'ARGS=--token 1111111111 -y' "$BATS_TEST_TMPDIR/call-gc"
 	! grep -q '3333333333' "$BATS_TEST_TMPDIR/call-gc"
 	[[ "$output" == *"read-only reference"* ]]
+}
+
+@test "matrix: exact metadata search matches no-meta/NO-META for Case F and E without matching Case A" {
+	setup_all_six_cases
+
+	run "$PNIX_ROOT/bin/pnix-list.sh" --plain -s all no-meta
+	[ "$status" -eq 0 ]
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+no-meta'
+	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token'
+	[[ "$output" != *"casea"* ]]
+	[[ "$output" != *"caseb"* ]]
+
+	run "$PNIX_ROOT/bin/pnix-list.sh" --plain -s all NO-META
+	[ "$status" -eq 0 ]
+	printf '%s\n' "$output" | grep -Eq '^casef[[:space:]]+(local|cached)[[:space:]]+no-meta'
+	printf '%s\n' "$output" | grep -Eq '^casee[[:space:]]+orphan[[:space:]]+legacy-token'
+	[[ "$output" != *"casea"* ]]
+	[[ "$output" != *"caseb"* ]]
 }

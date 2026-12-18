@@ -32,6 +32,7 @@ type Weights struct {
 	Desc        int
 	ScopeRepo   int
 	LongDesc    int
+	MetaExact   int
 
 	RawTermBonus        int
 	ExactDiacriticBonus int
@@ -54,6 +55,7 @@ func DefaultWeights() Weights {
 		Desc:                20,
 		ScopeRepo:           15,
 		LongDesc:            10,
+		MetaExact:           5,
 		RawTermBonus:        10,
 		ExactDiacriticBonus: 50,
 	}
@@ -69,6 +71,7 @@ type GroupBreakdown struct {
 	Desc        int
 	ScopeRepo   int
 	LongDesc    int
+	MetaExact   int
 	RawBonus    int
 	Total       int
 }
@@ -113,6 +116,9 @@ func FormatScoreBreakdown(r Result) string {
 		}
 		if g.LongDesc > 0 {
 			fields = append(fields, fmt.Sprintf("long_desc=%d", g.LongDesc))
+		}
+		if g.MetaExact > 0 {
+			fields = append(fields, fmt.Sprintf("meta=%d", g.MetaExact))
 		}
 		if g.RawBonus > 0 {
 			fields = append(fields, fmt.Sprintf("raw=%d", g.RawBonus))
@@ -160,6 +166,13 @@ type Result struct {
 	ProfileIndex int
 }
 
+// ProfileMeta holds runtime metadata for a profile entry matched via exact search.
+type ProfileMeta struct {
+	Sources   []string
+	States    []string
+	SyncState string
+}
+
 // Options configures a unified search query.
 type Options struct {
 	Query       string
@@ -167,6 +180,7 @@ type Options struct {
 	Scope       string // all, profile, <distro>, community
 	RepoFilter  string
 	Profiles    []profile.Entry
+	ProfileMeta []ProfileMeta
 	Catalog     *catalog.Catalog
 	KeywordMap  *catalog.KeywordMap
 	DescOverlay catalog.DescOverlay
@@ -352,8 +366,32 @@ type searchableItem struct {
 	desc        string
 	descOverlay string
 	longDesc    string
+	sources     []string
+	states      []string
+	syncState   string
 	baseScore   int
 	localBonus  int
+}
+
+func normalizeMetaValues(sources, states []string, syncState string) []string {
+	out := make([]string, 0, len(sources)+len(states)+1)
+	add := func(raw string) {
+		v := strings.TrimSpace(raw)
+		if v == "" || v == "-" {
+			return
+		}
+		if f := catalog.FoldVI(v); f != "" && f != "-" {
+			out = append(out, f)
+		}
+	}
+	for _, s := range sources {
+		add(s)
+	}
+	for _, s := range states {
+		add(s)
+	}
+	add(syncState)
+	return out
 }
 
 func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string, hasDiacritics bool, w Weights) (int, ScoreBreakdown, bool) {
@@ -378,6 +416,7 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 	descF := catalog.FoldVI(item.desc)
 	descOverlayF := catalog.FoldVI(item.descOverlay)
 	longDescF := catalog.FoldVI(item.longDesc)
+	metaF := normalizeMetaValues(item.sources, item.states, item.syncState)
 
 	totalScore := item.baseScore
 	bd.Groups = make([]GroupBreakdown, 0, len(groups))
@@ -486,6 +525,19 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 					gb.LongDesc = w.LongDesc
 				}
 			}
+
+			// 7. metadata (sources, states, sync_state): exact element match only, case-insensitive, never contains/fuzzy.
+			if term.Value != "-" {
+				for _, mv := range metaF {
+					if mv == term.Value {
+						groupMatched = true
+						if gb.MetaExact < w.MetaExact {
+							gb.MetaExact = w.MetaExact
+						}
+						break
+					}
+				}
+			}
 		}
 
 		if !groupMatched {
@@ -494,7 +546,7 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 		if !g.IsExpanded {
 			gb.RawBonus = w.RawTermBonus
 		}
-		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.ScopeRepo + gb.LongDesc + gb.RawBonus
+		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.ScopeRepo + gb.LongDesc + gb.MetaExact + gb.RawBonus
 		totalScore += gb.Total
 		bd.Groups = append(bd.Groups, gb)
 	}
@@ -560,6 +612,16 @@ func Run(opts Options) []Result {
 				localBonus = w.BaseProfileLocal
 			}
 			baseScore := w.BaseProfile + localBonus
+			var metaSources, metaStates []string
+			var metaSync string
+			if idx < len(opts.ProfileMeta) {
+				metaSources = opts.ProfileMeta[idx].Sources
+				metaStates = opts.ProfileMeta[idx].States
+				metaSync = opts.ProfileMeta[idx].SyncState
+			}
+			if len(metaSources) == 0 {
+				metaSources = e.Sources
+			}
 			item := searchableItem{
 				name:        e.Name,
 				tags:        splitTagSlice(e.Profile.Tags),
@@ -568,6 +630,9 @@ func Run(opts Options) []Result {
 				desc:        e.Profile.Desc,
 				descOverlay: descOv,
 				longDesc:    e.Profile.LongDesc,
+				sources:     metaSources,
+				states:      metaStates,
+				syncState:   metaSync,
 				baseScore:   baseScore,
 				localBonus:  localBonus,
 			}

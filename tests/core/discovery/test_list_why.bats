@@ -80,6 +80,11 @@ EOF
 
 @test "list backend: Active status" {
 	make_conf "$PNIX_ROOT/profiles/void/foo.conf" foo
+	# shellcheck source=../utils/common.sh
+	source "$PNIX_ROOT/utils/common.sh"
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-foo.meta" \
+		"pnix-deadbeef00-foo" "foo" "deadbeef00" "$(id -u)" "$(id -un)" \
+		"2026-01-01T00:00:00Z" "2026-01-02T00:00:00Z" "void"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foo-1.0_1"
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed

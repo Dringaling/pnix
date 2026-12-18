@@ -378,7 +378,7 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 			var states []string
 			effSnap := ""
 			if matchedRec != nil {
-				states = append(states, matchedRec.State)
+				states = append(states, installedRecordStates(*matchedRec)...)
 				snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, matchedConf.Name, effToken)
 				if effToken == "" && snapTok != "" {
 					effToken = snapTok
@@ -427,14 +427,14 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 		} else if matchedRec != nil || (token != "" && token != "-") {
 			// Orphan installed profile (A/F/B/E with missing .conf): exit 0 with metadata + warning.
 			effToken := token
-			stateStr := "installed"
+			var states []string
 			if matchedRec != nil {
-				if matchedRec.State != "" {
-					stateStr = matchedRec.State
-				}
+				states = installedRecordStates(*matchedRec)
 				if effToken == "" {
 					effToken = matchedRec.Token
 				}
+			} else {
+				states = []string{"installed"}
 			}
 			snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, name, effToken)
 			if effToken == "" && snapTok != "" {
@@ -446,7 +446,7 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 				Scope:    "profile",
 				Name:     name,
 				Sources:  []string{"orphan"},
-				States:   []string{stateStr},
+				States:   states,
 				Token:    effToken,
 				Snapshot: snapStat,
 				Warning:  warnMsg,
@@ -612,6 +612,50 @@ func isOtherUserState(s string) bool {
 
 func isTokenVariantState(s string) bool {
 	return s == "old-token" || s == "legacy-token"
+}
+
+func installedRecordStates(rec installedRecord) []string {
+	st := rec.State
+	if st == "" {
+		st = "installed"
+	}
+	if isOtherUserState(st) {
+		return []string{st}
+	}
+	missingMeta := rec.OwnerUID == "" || rec.OwnerUID == "-"
+	switch st {
+	case "installed":
+		if missingMeta {
+			return []string{"no-meta", "installed"}
+		}
+		return []string{"installed"}
+	case "legacy-token":
+		if missingMeta {
+			return []string{"legacy-token", "no-meta", "installed"}
+		}
+		return []string{"legacy-token", "installed"}
+	case "old-token":
+		if missingMeta {
+			return []string{"old-token", "no-meta", "installed"}
+		}
+		return []string{"old-token", "installed"}
+	default:
+		return []string{st}
+	}
+}
+
+func profileRowStates(rm profileRow) []string {
+	if rm.isOther {
+		return []string{rm.rec.State}
+	}
+	var states []string
+	if rm.hasInstalled {
+		states = append(states, installedRecordStates(rm.rec)...)
+	}
+	if rm.entry.IsEnabled {
+		states = append(states, "enabled")
+	}
+	return states
 }
 
 func formatOtherID(name, token, ownerUID string) string {
@@ -1080,19 +1124,33 @@ func cmdQueryTo(args []string, out io.Writer) error {
 	}
 
 	entries := make([]profile.Entry, len(rowsMeta))
+	profileMeta := make([]search.ProfileMeta, len(rowsMeta))
 	for i, rm := range rowsMeta {
 		e := rm.entry
 		if rm.hasInstalled {
-			extra := strings.TrimSpace(rm.rec.Token + " " + rm.rec.State)
-			if extra != "" {
+			if tok := strings.TrimSpace(rm.rec.Token); tok != "" && tok != "-" {
 				if e.Profile.Tags != "" {
-					e.Profile.Tags = e.Profile.Tags + " " + extra
+					e.Profile.Tags = e.Profile.Tags + " " + tok
 				} else {
-					e.Profile.Tags = extra
+					e.Profile.Tags = tok
 				}
 			}
 		}
 		entries[i] = e
+
+		var metaSources []string
+		if !rm.isOther {
+			metaSources = slices.Clone(rm.entry.Sources)
+		}
+		var metaSync string
+		if !rm.isOther && syncMap != nil {
+			metaSync = entry.ParseSyncState(syncMap[rm.entry.Name]).String()
+		}
+		profileMeta[i] = search.ProfileMeta{
+			Sources:   metaSources,
+			States:    profileRowStates(rm),
+			SyncState: metaSync,
+		}
 	}
 
 	var cat *catalog.Catalog
@@ -1120,6 +1178,7 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		Scope:       *scope,
 		RepoFilter:  *repoFilter,
 		Profiles:    entries,
+		ProfileMeta: profileMeta,
 		Catalog:     cat,
 		KeywordMap:  km,
 		DescOverlay: descOverlay,
@@ -1219,9 +1278,9 @@ func cmdQueryTo(args []string, out io.Writer) error {
 
 		if r.Source == "profile" && r.ProfileIndex >= 0 && r.ProfileIndex < len(rowsMeta) {
 			rm := rowsMeta[r.ProfileIndex]
+			states = profileRowStates(rm)
 			if rm.isOther {
 				// Case C / D: never merge .conf, never touch $PNIX_STATE_DIR.
-				states = append(states, rm.rec.State)
 				if rm.rec.Token != "" {
 					rowToken = rm.rec.Token
 				}
@@ -1231,11 +1290,6 @@ func cmdQueryTo(args []string, out io.Writer) error {
 				sources = slices.Clone(rm.entry.Sources)
 				confPath = rm.entry.Conf
 				if rm.hasInstalled {
-					st := rm.rec.State
-					if st == "" {
-						st = "installed"
-					}
-					states = append(states, st)
 					tok := rm.rec.Token
 					snapTok, snapStat := lookupSnapshotForToken(stateDir, *distro, r.Name, tok)
 					if tok == "" && snapTok != "" {
@@ -1252,9 +1306,6 @@ func cmdQueryTo(args []string, out io.Writer) error {
 					payload = entry.FormatID("profile", r.Name, rowToken, "")
 				} else {
 					payload = "profile:" + r.Name
-				}
-				if rm.entry.IsEnabled {
-					states = append(states, "enabled")
 				}
 			}
 		} else {

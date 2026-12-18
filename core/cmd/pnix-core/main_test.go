@@ -509,7 +509,7 @@ func TestCmdQuerySixCaseInstalledMatrix(t *testing.T) {
 		},
 		{
 			payload: "profile:orphan-app:a1b2c3d4e5",
-			checks:  []string{"orphan", "installed", "a1b2c3d4e5", "valid", "yes"},
+			checks:  []string{"orphan", "no-meta", "a1b2c3d4e5", "valid", "yes"},
 		},
 		{
 			payload: "profile:fcitx5-lotus:9988776655",
@@ -828,5 +828,216 @@ func TestCmdQueryExplainScore(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("--explain-score output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestNoMetaStateAcrossSixCasesAndPreview(t *testing.T) {
+	instFile, _, _ := setupSixCaseFixture(t)
+
+	// Query all installed rows with states & state columns.
+	var buf bytes.Buffer
+	err := cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "all",
+		"--state", "installed",
+		"--columns", "name,state,is_installed,states",
+		"--format", "fzf",
+		"--width", "200",
+		"--installed-file", instFile,
+	}, &buf)
+	if err != nil {
+		t.Fatalf("cmdQueryTo(--state installed) error = %v", err)
+	}
+
+	rowsByPayload := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")[1:] {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) != 2 {
+			t.Fatalf("malformed fzf line: %q", line)
+		}
+		rowsByPayload[parts[0]] = parts[1]
+	}
+
+	// --state installed must include A, F, B, E (never drop Case F).
+	queryCases := []struct {
+		name      string
+		payload   string
+		wantSub   []string
+		forbidSub []string
+	}{
+		{
+			name:      "Case A has installed only (no no-meta)",
+			payload:   "profile:fcitx5-lotus:a1b2c3d4e5",
+			wantSub:   []string{"installed", "yes"},
+			forbidSub: []string{"no-meta"},
+		},
+		{
+			name:    "Case F shows state=no-meta and states contains no-meta,installed",
+			payload: "profile:orphan-app:a1b2c3d4e5",
+			wantSub: []string{"no-meta", "no-meta,installed", "yes"},
+		},
+		{
+			name:    "Case E shows state=legacy-token and states contains legacy-token,no-meta,installed",
+			payload: "profile:legacy-tool:1122334455",
+			wantSub: []string{"legacy-token", "legacy-token,no-meta,installed", "yes"},
+		},
+		{
+			name:      "Case B shows state=old-token and states contains old-token,installed without no-meta",
+			payload:   "profile:fcitx5-lotus:9988776655",
+			wantSub:   []string{"old-token", "old-token,installed", "yes"},
+			forbidSub: []string{"no-meta"},
+		},
+	}
+
+	for _, tc := range queryCases {
+		t.Run(tc.name, func(t *testing.T) {
+			row, ok := rowsByPayload[tc.payload]
+			if !ok {
+				t.Fatalf("missing payload %q; got %v", tc.payload, rowsByPayload)
+			}
+			for _, w := range tc.wantSub {
+				if !strings.Contains(row, w) {
+					t.Errorf("row %q missing %q", row, w)
+				}
+			}
+			for _, f := range tc.forbidSub {
+				if strings.Contains(row, f) {
+					t.Errorf("row %q must not contain %q", row, f)
+				}
+			}
+		})
+	}
+
+	// Verify preview --id for Case F, Case E, Case B, Case A, Case D.
+	previewCases := []struct {
+		name      string
+		id        string
+		wantSub   []string
+		forbidSub []string
+	}{
+		{
+			name:    "preview Case F shows STATES: no-meta, installed",
+			id:      "profile:orphan-app:a1b2c3d4e5",
+			wantSub: []string{"no-meta, installed"},
+		},
+		{
+			name:    "preview Case E shows STATES: legacy-token, no-meta, installed",
+			id:      "profile:legacy-tool:1122334455",
+			wantSub: []string{"legacy-token, no-meta, installed"},
+		},
+		{
+			name:      "preview Case B shows STATES: old-token, installed without no-meta",
+			id:        "profile:fcitx5-lotus:9988776655",
+			wantSub:   []string{"old-token, installed"},
+			forbidSub: []string{"no-meta"},
+		},
+		{
+			name:      "preview Case A has no no-meta",
+			id:        "profile:fcitx5-lotus:a1b2c3d4e5",
+			wantSub:   []string{"installed, enabled"},
+			forbidSub: []string{"no-meta"},
+		},
+		{
+			name:      "preview Case D other-user has no no-meta or installed",
+			id:        "other:fcitx5-lotus:a1b2c3d4e5:1001",
+			wantSub:   []string{"other-user:bob(1001)"},
+			forbidSub: []string{"no-meta", "installed"},
+		},
+	}
+
+	for _, tc := range previewCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var pbuf bytes.Buffer
+			if err := cmdPreviewTo([]string{
+				"--distro", "void",
+				"--id", tc.id,
+				"--installed-file", instFile,
+			}, &pbuf); err != nil {
+				t.Fatalf("cmdPreviewTo(%q) error = %v", tc.id, err)
+			}
+			out := pbuf.String()
+			for _, w := range tc.wantSub {
+				if !strings.Contains(out, w) {
+					t.Errorf("preview(%q) missing %q:\n%s", tc.id, w, out)
+				}
+			}
+			for _, f := range tc.forbidSub {
+				if strings.Contains(out, f) {
+					t.Errorf("preview(%q) must not contain %q:\n%s", tc.id, f, out)
+				}
+			}
+		})
+	}
+}
+
+func TestCmdQueryExactMetadataSearchAndExplainScore(t *testing.T) {
+	instFile, _, _ := setupSixCaseFixture(t)
+
+	for _, q := range []string{"no-meta", "NO-META"} {
+		t.Run("query "+q+" matches Case F and Case E only", func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := cmdQueryTo([]string{
+				"--distro", "void",
+				"--scope", "profile",
+				"--source", "all",
+				"--state", "all",
+				"--format", "fzf",
+				"--installed-file", instFile,
+				"--query", q,
+			}, &buf); err != nil {
+				t.Fatalf("cmdQueryTo(%q) error = %v", q, err)
+			}
+			out := buf.String()
+			for _, want := range []string{"profile:orphan-app:a1b2c3d4e5", "profile:legacy-tool:1122334455"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("query %q missing %q:\n%s", q, want, out)
+				}
+			}
+			for _, forbid := range []string{"profile:fcitx5-lotus:a1b2c3d4e5", "profile:tmux"} {
+				if strings.Contains(out, forbid) {
+					t.Errorf("query %q must not match %q:\n%s", q, forbid, out)
+				}
+			}
+		})
+	}
+
+	// Partial / substring terms "meta" or "no" must NOT match no-meta metadata.
+	for _, q := range []string{"meta", "no"} {
+		t.Run("partial query "+q+" must not match no-meta", func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := cmdQueryTo([]string{
+				"--distro", "void",
+				"--scope", "profile",
+				"--source", "all",
+				"--state", "installed",
+				"--format", "fzf",
+				"--installed-file", instFile,
+				"--query", q,
+			}, &buf); err != nil {
+				t.Fatalf("cmdQueryTo(%q) error = %v", q, err)
+			}
+			out := buf.String()
+			if strings.Contains(out, "orphan-app") || strings.Contains(out, "legacy-tool") {
+				t.Errorf("partial query %q must not match no-meta entries:\n%s", q, out)
+			}
+		})
+	}
+
+	// --explain-score shows meta=<weight> when matching metadata.
+	var scoreBuf bytes.Buffer
+	if err := cmdQueryTo([]string{
+		"--distro", "void",
+		"--scope", "profile",
+		"--source", "all",
+		"--state", "installed",
+		"--installed-file", instFile,
+		"--query", "no-meta",
+		"--explain-score",
+	}, &scoreBuf); err != nil {
+		t.Fatalf("cmdQueryTo(--explain-score) error = %v", err)
+	}
+	if !strings.Contains(scoreBuf.String(), "meta=") {
+		t.Errorf("--explain-score output missing meta= breakdown:\n%s", scoreBuf.String())
 	}
 }
