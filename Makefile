@@ -68,7 +68,7 @@ test-go:
 		echo "[WARN] 'go' not found in PATH — skipping Go unit tests (install profile 'pnix-dev')" >&2; \
 		exit 0; \
 	fi
-	@cd $(CURDIR)/core && CGO_ENABLED=0 go test ./...
+	@cd $(CURDIR)/core && CGO_ENABLED=0 go test -timeout "$${PNIX_GO_TEST_TIMEOUT:-1m}" ./...
 
 test-cores:
 	@PNIX_ROOT=$(CURDIR) $(CURDIR)/scripts/test-runner.sh cores

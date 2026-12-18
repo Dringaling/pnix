@@ -112,7 +112,7 @@ _run_bats() {
     printf '\n'
     return 0
   fi
-  setsid "$BATS_BIN" --tap "$@" < /dev/null 2>&1 | awk '
+  BATS_TEST_TIMEOUT="${BATS_TEST_TIMEOUT:-180}" setsid "$BATS_BIN" --tap "$@" < /dev/null 2>&1 | awk '
     { print; fflush() }
     /^not ok/ { flag=1; err=1 }
     /^ok / { flag=0 }
