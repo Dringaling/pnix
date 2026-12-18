@@ -19,14 +19,14 @@ teardown() {
 	pnix_test_assert_clean_repo
 }
 
-@test "vi-help: every en help (19 bin + 8 xbps) has a matching lang/vi/help counterpart" {
+@test "vi-help: every en help (19 bin + 9 xbps) has a matching lang/vi/help counterpart" {
 	local file rel count=0
 	for file in "$PNIX_ROOT"/lang/en/help/pnix-*.help "$PNIX_ROOT"/lang/en/help/drivers/xbps/xbpsix-*.help; do
 		rel="${file#"$PNIX_ROOT"/lang/en/help/}"
 		[ -f "$PNIX_ROOT/lang/vi/help/${rel}" ]
 		count=$((count + 1))
 	done
-	[ "$count" -eq 27 ]
+	[ "$count" -eq 28 ]
 }
 
 @test "vi-help: all 19 bin/pnix-*.sh commands print Vietnamese help when PNIX_LANG=vi" {

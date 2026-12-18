@@ -97,12 +97,12 @@ teardown() {
 	grep -q -- '-a, --all' "$PNIX_ROOT/lang/en/help/pnix-profile-sync.help"
 }
 
-@test "help-docs: all 8 xbpsix-*.help files separate Direct driver invocation for dev/debug" {
+@test "help-docs: all 9 xbpsix-*.help files separate Direct driver invocation for dev/debug" {
 	local file count=0
 	for file in "$PNIX_ROOT"/lang/en/help/drivers/xbps/xbpsix-*.help; do
 		count=$((count + 1))
 		grep -q '^### Direct driver invocation (dev/debug)$' "$file"
 		! grep -q '^## Usage$' "$file"
 	done
-	[ "$count" -eq 8 ]
+	[ "$count" -eq 9 ]
 }
