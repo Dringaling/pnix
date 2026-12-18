@@ -18,6 +18,7 @@ setup() {
 	# shellcheck source=../utils/common.sh
 	source "$PNIX_ROOT/utils/common.sh"
 	cp "$REAL_ROOT/install.sh" "$REAL_ROOT/uninstall.sh" "$REAL_ROOT/Makefile" "$PNIX_ROOT/"
+	cp "$REAL_ROOT/views.tsv" "$PNIX_ROOT/" 2>/dev/null || true
 	cp "$REAL_ROOT/.pnix.config" "$PNIX_ROOT/" 2>/dev/null || true
 	mkdir -p "$PNIX_ROOT/vendor"
 	cp "$REAL_ROOT"/vendor/*-docs.zip "$PNIX_ROOT/vendor/" 2>/dev/null || true
@@ -221,4 +222,26 @@ teardown() {
 	run env PNIX_INSTALL_NO_CONFIGURE=1 make -C "$PNIX_ROOT" install
 	[ "$status" -eq 0 ]
 	[ -L "$HOME/.local/bin/pnix-list" ]
+}
+
+@test "installer: ships views.tsv and libexec/pnix-core without overwriting user views.tsv" {
+	mkdir -p "$PNIX_ROOT/libexec" "$HOME/.config/pnix"
+	printf '#!/bin/sh\necho pnix-core\n' >"$PNIX_ROOT/libexec/pnix-core"
+	chmod +x "$PNIX_ROOT/libexec/pnix-core"
+	printf 'plain\tlist\tname desc\n' >"$HOME/.config/pnix/views.tsv"
+
+	run "$INSTALL" --copy --no-configure --no-fonts --no-rc
+	[ "$status" -eq 0 ]
+	[ -f "$HOME/.local/share/pnix/cores/views.tsv" ]
+	[ -x "$HOME/.local/share/pnix/cores/libexec/pnix-core" ]
+	[ -L "$HOME/.local/bin/pnix-core" ]
+	[ "$(readlink -f "$HOME/.local/bin/pnix-core")" = "$(readlink -f "$HOME/.local/share/pnix/cores/libexec/pnix-core")" ]
+	grep -qx 'plain	list	name desc' "$HOME/.config/pnix/views.tsv"
+
+	run "$UNINSTALL" --no-rc
+	[ "$status" -eq 0 ]
+	[ ! -L "$HOME/.local/bin/pnix-core" ]
+	[ ! -e "$HOME/.local/share/pnix/cores" ]
+	[ -f "$HOME/.config/pnix/views.tsv" ]
+	grep -qx 'plain	list	name desc' "$HOME/.config/pnix/views.tsv"
 }

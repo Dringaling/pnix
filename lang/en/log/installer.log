@@ -78,3 +78,10 @@ msg.install_profiles_prompt|Path to pnix-profiles directory (leave blank to skip
 msg.install_profiles_skipped|Skipped linking pnix-profiles.
 msg.install_profiles_invalid|Directory does not look like pnix-profiles (missing cached_profiles/ or templates/): %s
 msg.install_profiles_linked|Linked pnix-profiles: %s -> %s
+msg.reconfig_views_template_missing|Default views.tsv template not found: %s
+msg.reconfig_views_created|Created %s from default template %s
+msg.reconfig_views_existing|Opening existing user views config: %s
+msg.reconfig_views_invalid_mode|%s:%s: invalid view mode '%s' (expected fzf_list, fzf_preview, plain, or plain_long)
+msg.reconfig_views_core_missing|pnix-core binary not found at %s (run 'make build-core' first)
+msg.reconfig_views_validate_failed|Validation failed for %s; fix the error above and re-run 'make reconfig-views'.
+msg.reconfig_views_valid|Validated %s successfully.

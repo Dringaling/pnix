@@ -27,13 +27,14 @@ Chạy `pnix-update` bất cứ lúc nào để cập nhật — dữ liệu cá
 
 | Đường dẫn | Vai trò |
 | --- | --- |
-| `~/.local/share/pnix/cores/` | Mã nguồn CLI `pnix`, driver backend, helper và công cụ vendor |
-| `~/.local/share/pnix/pnix-profiles/` | Kho profile upstream chỉ đọc, template và catalog |
-| `~/.local/bin/pnix*` | Symlink cho 20 lệnh CLI |
-| `~/.config/pnix/config` | Cấu hình người dùng (`PNIX_LANG`, trình soạn thảo mặc định,...) |
+| `~/.local/share/pnix/cores/` | Mã nguồn CLI `pnix`, driver backend, `libexec/pnix-core`, `views.tsv` mặc định và công cụ vendor |
+| `~/.local/share/pnix/pnix-profiles/` | Kho profile upstream chỉ đọc, template và các file catalog TSV tách rời |
+| `~/.local/bin/pnix*` | Symlink cho 20 lệnh CLI + `pnix-core` |
+| `~/.config/pnix/config` | Cấu hình người dùng (`PNIX_LANG`, `PNIX_EDITOR`, `PNIX_SOURCE_PRIORITY`, `PNIX_STATE_PRIORITY`,...) |
+| `~/.config/pnix/views.tsv` | Tùy chỉnh cột hiển thị/preview của người dùng (tạo & kiểm tra qua `make reconfig-views`; không bao giờ bị ghi đè khi cài/nâng cấp) |
 | `~/.config/pnix/local/` | Lớp profile cục bộ (`profiles/`, `cached_profiles/`, `unused/`, `backup/`) |
 | `~/.local/state/pnix/` | Token cài đặt theo distro, bản ghi trạng thái và snapshot có mã hash |
-| `~/.cache/pnix/` | Chỉ mục tìm kiếm và bộ nhớ đệm tạm |
+| `~/.cache/pnix/` | Bộ nhớ đệm tạm và gói biên dịch từ nguồn (`xbps-binpkgs`, thư mục tạm contribute) |
 | `~/.local/share/fonts/pnix/` | Bộ font terminal tùy chọn đi kèm (OFL-1.1) |
 
 ---
@@ -99,8 +100,11 @@ Hoặc tự đóng gói bundle giữ nguyên `.git` kèm vendor binary bằng `.
 2. Nếu bạn đã có sẵn mã nguồn cùng binary vendor trong hai thư mục đặt cạnh nhau là `pnix` (`pnix-cores`) và `pnix-profiles`, chạy từ thư mục `pnix`:
 
 ```sh
+make build-core         # biên dịch binary Go tĩnh libexec/pnix-core (cài profile 'pnix-dev' để có Go)
+make test-go            # chạy Go unit tests trong core/ (CGO_ENABLED=0)
 make install            # hỏi chọn Copy (~/.local/share/pnix, mặc định) hay Symlink (--link cho dev / git pull)
 make configure          # chọn lại ngôn ngữ hiển thị (en/vi) và trình soạn thảo mặc định (~/.config/pnix/config)
+make reconfig-views     # tạo mẫu (nếu chưa có), mở sửa và kiểm tra ~/.config/pnix/views.tsv qua pnix-core
 make uninstall          # gỡ an toàn kèm hướng dẫn (kiểm tra gói/snapshot; mặc định giữ font, config & state; hỗ trợ --remove-fonts / --purge-data)
 ```
 

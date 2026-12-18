@@ -19,10 +19,10 @@ The core stays intentionally minimal so almost all long-term effort goes into [`
 
 ## 2. Version Roadmap
 
-> **Current release:** `v0.1.0` — Void Linux (`xbps`) daily-driven preview in pure Bash; `apt` and `pacman` drivers are implemented and being prepared for `v1.0` validation.
+> **Current release:** `v0.1.0` — Void Linux (`xbps`) daily-driven preview; `main` now includes the statically compiled Go read-only binary (`libexec/pnix-core`, `views.tsv`, `pnix-dev`, `make test-go`) alongside Bash orchestration drivers, while `apt` and `pacman` drivers are implemented and being prepared for `v1.0` validation.
 
-### `v1.0` — Pure Bash Core & Multi-Distro Validation
-*Focus: freeze core features (YAGNI), validate real-machine stability across `xbps`, `apt`, and `pacman`, and stock essential profiles.*
+### `v1.0` — Static Go Read-Only Core, Bash Orchestration & Multi-Distro Validation
+*Focus: freeze core features (YAGNI), validate real-machine stability across `xbps`, `apt`, and `pacman`, and complete the essential profile library.*
 
 - Freeze new CLI commands; focus on reliability across the two main interactive flows (`pnix-flow`, `pnix-list`) and safe install/remove/cleanup lifecycle.
 - Complete real-machine validation for:
@@ -46,7 +46,7 @@ The core stays intentionally minimal so almost all long-term effort goes into [`
 - Continuously **simplify terminal interaction**: streamline menus and reduce keystrokes so non-technical users feel right at home.
 - New core features are considered only when they solve a clear, widespread real-world need **and** are used regularly by the maintainer.
 
-### `v3.0` *(Long-Term Vision — Not Needed Yet)* — Integrated Terminal UI & Single Executable
+### `v3.0` *(Long-Term Goal — Not Needed Yet)* — Integrated Terminal UI & Single Executable
 *Only considered far in the future, once `pnix` has a large, well-proven profile library running stably.*
 
 - Replace external TUI wrappers (`fzf`, `gum`) with a native Go TUI, condensing `pnix` into a single static executable alongside plain-text profiles and hooks.

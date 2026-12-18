@@ -27,13 +27,14 @@ Upgrade anytime by running `pnix-update`. User profiles, settings, and state liv
 
 | Path | Purpose |
 | --- | --- |
-| `~/.local/share/pnix/cores/` | Installed `pnix` CLI scripts, drivers, helpers, and vendored tools |
-| `~/.local/share/pnix/pnix-profiles/` | Read-only upstream profiles, templates, and catalogs |
-| `~/.local/bin/pnix*` | Symlinks to the 20 CLI commands |
-| `~/.config/pnix/config` | User settings (`PNIX_LANG`, default editor, etc.) |
+| `~/.local/share/pnix/cores/` | Installed `pnix` CLI scripts, drivers, `libexec/pnix-core`, default `views.tsv`, and vendored tools |
+| `~/.local/share/pnix/pnix-profiles/` | Read-only upstream profiles, templates, and split TSV catalogs |
+| `~/.local/bin/pnix*` | Symlinks to the 20 CLI commands + `pnix-core` |
+| `~/.config/pnix/config` | User settings (`PNIX_LANG`, `PNIX_EDITOR`, `PNIX_SOURCE_PRIORITY`, `PNIX_STATE_PRIORITY`, etc.) |
+| `~/.config/pnix/views.tsv` | Optional user column/preview overrides (created & validated via `make reconfig-views`; never overwritten on install/upgrade) |
 | `~/.config/pnix/local/` | Local profile overlay (`profiles/`, `cached_profiles/`, `unused/`, `backup/`) |
 | `~/.local/state/pnix/` | Per-distro installed tokens, state records, and hash-verified snapshots |
-| `~/.cache/pnix/` | Search index and temporary caches |
+| `~/.cache/pnix/` | Temporary caches and source-build artifacts (`xbps-binpkgs`, contribute temp dirs) |
 | `~/.local/share/fonts/pnix/` | Optional bundled terminal fonts (OFL-1.1) |
 
 ---
@@ -99,8 +100,11 @@ Or build a self-contained git-source bundle (`pnix-git-<ver>-<arch>.tar.gz`) wit
 2. If you already have `pnix` (`pnix-cores`) and `pnix-profiles` side by side with vendor binaries ready, run from `pnix`:
 
 ```sh
+make build-core         # compile static Go binary libexec/pnix-core (install profile 'pnix-dev' for Go)
+make test-go            # run Go unit tests in core/ (CGO_ENABLED=0)
 make install            # prompts Copy (~/.local/share/pnix, default) or Symlink (--link, for dev/git pull)
 make configure          # choose display language (en/vi) and default editor (~/.config/pnix/config)
+make reconfig-views     # copy (if missing), edit, and validate ~/.config/pnix/views.tsv via pnix-core
 make uninstall          # advisory user-space uninstall (checks packages/snapshots; keeps fonts, config & state by default; pass --remove-fonts / --purge-data)
 ```
 

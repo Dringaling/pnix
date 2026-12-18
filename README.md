@@ -200,9 +200,9 @@ Because Void Linux (`xbps`) is the author's daily driver, so every install, remo
 <details>
 <summary><strong>3. Where does transparency come from — and what is the technical roadmap?</strong></summary>
 
-Transparency in `pnix` rests on three permanent guarantees: **plain-text declarative profiles**, **readable standalone `-hooks.sh` scripts**, and **visible native package-manager commands** (`--dry-run` / verbose output). Even after moving the core to Go, the core stays small and simple — paired with a `pnix-dev` profile so you can edit the Go source directly and rebuild it in seconds.
+Transparency in `pnix` rests on three permanent guarantees: **plain-text declarative profiles**, **readable standalone `-hooks.sh` scripts**, and **visible native package-manager commands** (`--dry-run` / verbose output). Even with the read-only data/discovery engine (`libexec/pnix-core`) running as a compiled Go binary, the core stays small — paired with a `pnix-dev` profile so you can edit the Go source directly and rebuild it in seconds (`make build-core`, `make test-go`).
 
-`v1.0` finishes in Bash; `v2.0` moves the core to a static Go binary with **TOML** profiles (plus an automatic `.conf` converter while keeping `-hooks.sh` in Bash), then freezes the core to focus on `pnix-profiles` and simpler terminal UX (`v3.0` native Go TUI is a distant long-term option). See [ROADMAP.md](ROADMAP.md) for details.
+`v1.0` pairs the static Go read-only engine (`libexec/pnix-core`) with Bash orchestration drivers; `v2.0` moves the remaining write-path orchestration to Go with **TOML** profiles (plus an automatic `.conf` converter while keeping `-hooks.sh` in Bash), then freezes the core to focus on `pnix-profiles` and simpler terminal UX (`v3.0` native Go TUI is a distant long-term option). See [ROADMAP.md](ROADMAP.md) for details.
 
 </details>
 

@@ -78,3 +78,10 @@ msg.install_profiles_prompt|Nhập đường dẫn tới thư mục pnix-profile
 msg.install_profiles_skipped|Đã bỏ qua bước liên kết pnix-profiles.
 msg.install_profiles_invalid|Thư mục không giống pnix-profiles (thiếu cached_profiles/ hoặc templates/): %s
 msg.install_profiles_linked|Đã liên kết pnix-profiles: %s -> %s
+msg.reconfig_views_template_missing|Không tìm thấy file mẫu views.tsv mặc định: %s
+msg.reconfig_views_created|Đã tạo %s từ file mẫu mặc định %s
+msg.reconfig_views_existing|Đang mở file cấu hình cột hiện có của người dùng: %s
+msg.reconfig_views_invalid_mode|%s:%s: chế độ hiển thị không hợp lệ '%s' (cần fzf_list, fzf_preview, plain hoặc plain_long)
+msg.reconfig_views_core_missing|Không tìm thấy binary pnix-core tại %s (hãy chạy 'make build-core' trước)
+msg.reconfig_views_validate_failed|Kiểm tra cấu hình %s thất bại; hãy sửa lỗi ở trên rồi chạy lại 'make reconfig-views'.
+msg.reconfig_views_valid|Đã kiểm tra %s hợp lệ.

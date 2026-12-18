@@ -19,10 +19,10 @@ Phần lõi luôn được ghìm ở mức tối giản để gần như toàn b
 
 ## 2. Lộ trình phiên bản
 
-> **Phiên bản hiện tại:** `v0.1.0` — bản dùng hằng ngày thuần Bash trên Void Linux (`xbps`); driver `apt` và `pacman` đã có khung tính năng và đang chuẩn bị kiểm nghiệm cho mốc `v1.0`.
+> **Phiên bản hiện tại:** `v0.1.0` — bản dùng hằng ngày trên Void Linux (`xbps`); nhánh `main` đã tích hợp binary Go chỉ-đọc biên dịch tĩnh (`libexec/pnix-core`, `views.tsv`, `pnix-dev`, `make test-go`) cùng driver Bash điều phối, còn driver `apt` và `pacman` đã có khung tính năng và đang chuẩn bị kiểm nghiệm cho mốc `v1.0`.
 
-### `v1.0` — Thuần Bash & Kiểm thử thực nghiệm đa distro
-*Trọng tâm: đóng băng tính năng lõi (YAGNI), hoàn thiện trải nghiệm trên máy thật cho cả 3 trình quản lý gói `xbps`, `apt`, `pacman`, và lấp đầy kho profile thiết yếu.*
+### `v1.0` — Lõi Go chỉ-đọc, Bash điều phối & Kiểm thử thực nghiệm đa distro
+*Trọng tâm: đóng băng tính năng lõi (YAGNI), hoàn thiện trải nghiệm trên máy thật cho cả 3 trình quản lý gói `xbps`, `apt`, `pacman`, và hoàn thiện kho profile thiết yếu.*
 
 - Không thêm lệnh CLI mới; giữ ổn định 2 luồng tương tác chính (`pnix-flow`, `pnix-list`) và vòng đời cài/gỡ/dọn rác an toàn.
 - Hoàn tất kiểm nghiệm sử dụng ổn định trên máy thật cho:
@@ -46,7 +46,7 @@ Phần lõi luôn được ghìm ở mức tối giản để gần như toàn b
 - Liên tục **tinh giản tương tác sử dụng**: làm luồng thao tác đơn giản hơn, giảm số phím phải gõ trên terminal để người không chuyên dùng thoải mái nhất.
 - Chỉ cân nhắc thêm tính năng lõi mới khi nó vừa là nhu cầu thực tế của số đông người dùng, **vừa** là thứ chính tác giả sử dụng thường xuyên.
 
-### `v3.0` *(Tầm nhìn dài hạn — chưa cần thiết ở hiện tại)* — Giao diện terminal tích hợp & Một file thực thi duy nhất
+### `v3.0` *(Mục tiêu dài hạn — chưa cần thiết ở hiện tại)* — Giao diện terminal tích hợp & Một file thực thi duy nhất
 *Chỉ cân nhắc rất lâu về sau, khi `pnix` đã có kho profile lớn và vận hành ổn định trong thời gian dài.*
 
 - Thay các công cụ TUI bên ngoài (`fzf`, `gum`) bằng giao diện tích hợp trực tiếp trong Go, thu gọn `pnix` thành một file thực thi duy nhất đi kèm kho profile văn bản thuần.

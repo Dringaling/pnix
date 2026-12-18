@@ -26,7 +26,7 @@ test-profile:
 
 $(foreach arg,$(sort $(_POS_ARGS)),$(eval $(arg):;@:))
 else
-.PHONY: all build build-core test-go install uninstall tests test-host test-cores test-drivers test-profiles lint configure check-profiles
+.PHONY: all build build-core test-go install uninstall tests test-host test-cores test-drivers test-profiles lint configure reconfig-views check-profiles
 
 all:
 	@echo "Dùng 'make build-core' để biên dịch binary Go pnix-core (cần profile pnix-dev)"
@@ -34,6 +34,7 @@ all:
 	@echo "Dùng 'make install' để cài pnix cho người dùng hiện tại (chuẩn XDG)"
 	@echo "Dùng 'make uninstall' để gỡ bỏ"
 	@echo "Dùng 'make configure' để chọn lại ngôn ngữ và editor"
+	@echo "Dùng 'make reconfig-views' để tùy chỉnh và kiểm tra ~/.config/pnix/views.tsv"
 	@echo "Dùng 'make tests' để chạy toàn bộ bộ test (core + mọi driver + mọi distro profile)"
 	@echo "Dùng 'make test-host' để chạy nhanh bộ test cho đúng máy hiện tại (core + driver máy + profile distro máy)"
 	@echo "Dùng 'make test-cores' hoặc 'make test-core <nhóm|suite>' để chạy test core"
@@ -42,6 +43,9 @@ all:
 
 configure:
 	@PNIX_ROOT=$(CURDIR) bash $(CURDIR)/scripts/install-configure.sh
+
+reconfig-views:
+	@PNIX_ROOT=$(CURDIR) bash $(CURDIR)/scripts/reconfig-views.sh
 
 tests:
 	@if command -v go > /dev/null 2>&1; then \

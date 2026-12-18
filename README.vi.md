@@ -200,9 +200,9 @@ Vì Void Linux (`xbps`) là hệ điều hành tác giả dùng hằng ngày, v�
 <details>
 <summary><strong>3. Sự minh bạch của pnix đến từ đâu — và lộ trình kỹ thuật ra sao?</strong></summary>
 
-Sự minh bạch của `pnix` nằm ở ba cam kết bất biến: **profile khai báo bằng văn bản thuần**, **script `-hooks.sh` độc lập dễ đọc**, và **hiển thị rõ câu lệnh gốc của trình quản lý gói** (`--dry-run` / verbose). Kể cả khi phần lõi chuyển sang Go, lõi vẫn rất nhỏ và đơn giản — đi kèm profile `pnix-dev` giúp bạn sửa thẳng mã nguồn Go và biên dịch lại chỉ trong vài giây.
+Sự minh bạch của `pnix` nằm ở ba cam kết bất biến: **profile khai báo bằng văn bản thuần**, **script `-hooks.sh` độc lập dễ đọc**, và **hiển thị rõ câu lệnh gốc của trình quản lý gói** (`--dry-run` / verbose). Kể cả khi lõi đọc dữ liệu/tìm kiếm (`libexec/pnix-core`) chạy bằng file biên dịch từ Go, phần lõi vẫn rất nhỏ và đi kèm profile `pnix-dev` giúp bạn sửa thẳng mã nguồn Go và biên dịch lại chỉ trong vài giây (`make build-core`, `make test-go`).
 
-`v1.0` hoàn thiện bằng Bash; `v2.0` chuyển lõi sang Go biên dịch tĩnh cùng định dạng **TOML** (kèm công cụ tự chuyển từ `.conf`, vẫn giữ `-hooks.sh` bằng Bash), rồi đóng băng lõi để dồn toàn lực cho `pnix-profiles` và tối giản trải nghiệm tương tác (`v3.0` TUI thuần Go chỉ là tầm nhìn dài hạn về sau). Xem chi tiết tại [ROADMAP.vi.md](ROADMAP.vi.md).
+`v1.0` kết hợp lõi Go chỉ-đọc (`libexec/pnix-core`) với driver Bash điều phối; `v2.0` chuyển tiếp phần điều phối ghi sang Go cùng định dạng **TOML** (kèm công cụ tự chuyển từ `.conf`, vẫn giữ `-hooks.sh` bằng Bash), rồi đóng băng lõi để dồn toàn lực cho `pnix-profiles` và tối giản trải nghiệm tương tác (`v3.0` TUI thuần Go chỉ là tầm nhìn dài hạn về sau). Xem chi tiết tại [ROADMAP.vi.md](ROADMAP.vi.md).
 
 </details>
 

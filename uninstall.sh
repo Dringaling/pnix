@@ -166,7 +166,7 @@ FOREIGN_BE_PACKAGES=()
 
 _inspect_installed_state() {
   local tok prefix pkg name snap_dir distro_dir=""
-  local _row_src _row_st _row_reg _row_name _row_tok _row_pkg _rest
+  local _cur_uid _be_pkg _be_prof _be_tok _be_uid _be_user _be_st _be_kind
   pnix_detect_env > /dev/null 2>&1 || return 0
   tok="$(pnix_token 2> /dev/null || true)"
   if [ -n "$tok" ] && [ -x "${REPO_DIR}/bin/pnix-list.sh" ]; then
@@ -189,15 +189,25 @@ _inspect_installed_state() {
     done < <("${REPO_DIR}/bin/pnix-list.sh" --installed --pkg-names 2> /dev/null || true)
   fi
 
-  if declare -F pnix_list_unified_rows > /dev/null 2>&1; then
-    while IFS=$'\t' read -r _row_src _row_st _row_reg _row_name _row_tok _ _ _ _ _row_pkg _rest; do
-      case "$_row_st" in
-        old-token | legacy-token)
-          [ -n "${_row_pkg:-}" ] && [ "$_row_pkg" != "-" ] || continue
-          FOREIGN_BE_PACKAGES+=("${_row_pkg} (${_row_st}, token ${_row_tok})")
-          ;;
-      esac
-    done < <(pnix_list_unified_rows "${PNIX_DISTRO:-}" all 0 "" installed 2> /dev/null || true)
+  if declare -F pnix_list_installed_tsv > /dev/null 2>&1; then
+    _cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+    while IFS=$'\t' read -r _be_pkg _be_prof _be_tok _be_uid _be_user _be_st; do
+      [ -n "$_be_pkg" ] && [ -n "$_be_st" ] || continue
+      _be_tok="${_be_tok:--}"
+      _be_uid="${_be_uid:--}"
+      if pnix_uid_is_other_user "$_be_uid" "$_cur_uid"; then
+        continue
+      fi
+      if [ -n "$tok" ] && [ "$_be_tok" = "$tok" ]; then
+        continue
+      fi
+      if [ "$_be_uid" != "-" ]; then
+        _be_kind="old-token"
+      else
+        _be_kind="legacy-token"
+      fi
+      FOREIGN_BE_PACKAGES+=("${_be_pkg} (${_be_kind}, token ${_be_tok})")
+    done < <(pnix_list_installed_tsv 2> /dev/null || true)
   fi
 
   if [ "${#INSTALLED_PROFILES[@]}" -gt 0 ]; then
