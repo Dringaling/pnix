@@ -50,3 +50,21 @@ msg.flow_cart_bad_row|%s:%s: expected 3 columns, got %s.
 msg.flow_bad_limit|Invalid limit: %s
 msg.flow_needs_ui|pnix-flow needs an interactive UI; use pnix-search and pnix-install instead.
 msg.flow_recommend_prompt|Review %s related recommendation(s) for '%s'?
+msg.flow_menu_search_desc|Search upstream/local profiles and repo packages, then add profiles to the cart or packages to the draft.
+msg.flow_menu_create_desc|Turn packages currently in the draft into a brand-new local profile and queue it in the cart.
+msg.flow_menu_update_desc|Merge or replace dependencies of an existing profile using the packages currently in the draft.
+msg.flow_menu_edit_desc|Open a profile .conf in your editor and queue it in the cart for installation.
+msg.flow_menu_recommend_desc|Discover related profiles and packages based on an existing profile and add them to the session.
+msg.flow_menu_review_desc|Inspect profiles in the cart and packages in the draft, or remove items you no longer want.
+msg.flow_menu_install_desc|Install all queued profiles in the cart in a single batch (draft packages are not installed).
+msg.flow_menu_clear_desc|Empty both the profile cart and the package draft after confirmation.
+msg.flow_menu_exit_desc|Leave pnix-flow (prompts first if unsaved draft packages or cart profiles remain).
+msg.flow_update_merge_desc|Append draft packages to the target profile's existing DEPS without removing current ones.
+msg.flow_update_replace_desc|Overwrite the target profile's DEPS with only the packages currently in the draft.
+msg.flow_cancel_desc|Cancel this action and return to the previous menu without making changes.
+msg.flow_create_now_desc|Create a new local profile right away from the draft packages and add it to the cart.
+msg.flow_search_more_desc|Keep the current draft packages and return to the menu to search for more.
+msg.flow_discard_draft_desc|Clear all packages from the draft without creating or updating any profile.
+msg.flow_remove_profile_desc|Pick a profile to remove from the pending installation cart.
+msg.flow_remove_draft_desc|Pick a package to remove from the draft list.
+msg.flow_back_desc|Return to the main pnix-flow menu.

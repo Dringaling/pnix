@@ -102,9 +102,21 @@ teardown() {
 	run -127 bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; _pnix_ui_gum_choose 0 "" "" a </dev/null' _ "$PNIX_ROOT"
 }
 
-@test "gum choose: the menu wrapper keeps working without stdin" {
+@test "gum choose: the menu wrapper uses fzf and keeps working without stdin" {
+	cat >"$STUB/fzf" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${MOCK_FZF_LOG:?}"
+mapfile -t lines
+[ "${#lines[@]}" -gt 0 ] || exit 1
+printf '%s\n' "${lines[0]}"
+EOF
+	chmod +x "$STUB/fzf"
+	export PNIX_FZF_BIN="$STUB/fzf"
+	export MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
+	export PNIX_UI=fzf
 	run bash -c 'source "$1/utils/common.sh"; source "$1/utils/ui.sh"; pnix_ui_menu -- first second </dev/null' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ "$output" = "first" ]
-	grep -q -- '-- first second' "$MOCK_GUM_LOG"
+	[ -s "$MOCK_FZF_LOG" ]
+	[ ! -s "$MOCK_GUM_LOG" ]
 }

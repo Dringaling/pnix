@@ -497,9 +497,11 @@ fi
 CHOSEN_ACTION="$ACTION"
 if [ -z "$CHOSEN_ACTION" ]; then
   act_install="$(pnix_msg msg.list_action_install)"
+  act_install_desc="$(pnix_msg msg.list_action_install_desc)"
   CONF_ACTION="install"
   if [ "${#CONF_NAMES[@]}" -gt 0 ] && [ "$ALL_CONF_INSTALLED" -eq 1 ]; then
     act_install="$(pnix_msg msg.list_action_update)"
+    act_install_desc="$(pnix_msg msg.list_action_update_desc)"
     CONF_ACTION="update"
   fi
   act_reinstall="$(pnix_msg msg.list_action_reinstall)"
@@ -510,15 +512,15 @@ if [ -z "$CHOSEN_ACTION" ]; then
   act_gc="$(pnix_msg msg.list_installed_action_gc_token "${#OLD_TOKENS[@]}")"
   act_cancel="$(pnix_msg msg.list_action_cancel)"
   menu_items=()
-  [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("$act_install")
-  [ "$HAS_REINSTALL" -eq 1 ] && menu_items+=("$act_reinstall")
-  [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("$act_edit")
-  [ "$HAS_RECOVER" -eq 1 ] && menu_items+=("$act_recover")
-  [ "${#REMOVE_NAMES[@]}" -gt 0 ] && menu_items+=("$act_remove")
-  [ "${#LOCAL_ARCHIVE_NAMES[@]}" -gt 0 ] && menu_items+=("$act_remove_unused")
-  [ "${#OLD_TOKENS[@]}" -gt 0 ] && menu_items+=("$act_gc")
-  menu_items+=("$act_cancel")
-  choice="$(pnix_ui_menu \
+  [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("${act_install}"$'\t'"${act_install_desc}")
+  [ "$HAS_REINSTALL" -eq 1 ] && menu_items+=("${act_reinstall}"$'\t'"$(pnix_msg msg.list_action_reinstall_desc)")
+  [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("${act_edit}"$'\t'"$(pnix_msg msg.list_action_edit_desc)")
+  [ "$HAS_RECOVER" -eq 1 ] && menu_items+=("${act_recover}"$'\t'"$(pnix_msg msg.list_action_recover_desc)")
+  [ "${#REMOVE_NAMES[@]}" -gt 0 ] && menu_items+=("${act_remove}"$'\t'"$(pnix_msg msg.list_action_remove_desc)")
+  [ "${#LOCAL_ARCHIVE_NAMES[@]}" -gt 0 ] && menu_items+=("${act_remove_unused}"$'\t'"$(pnix_msg msg.list_action_remove_unused_desc)")
+  [ "${#OLD_TOKENS[@]}" -gt 0 ] && menu_items+=("${act_gc}"$'\t'"$(pnix_msg msg.list_action_gc_token_desc)")
+  menu_items+=("${act_cancel}"$'\t'"$(pnix_msg msg.list_action_cancel_desc)")
+  choice="$(pnix_ui_menu --with-desc \
     --header "$(pnix_msg msg.list_action_header "${#PRINT_NAMES[@]}")" \
     -- "${menu_items[@]}")" || exit 0
   case "$choice" in

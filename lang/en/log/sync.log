@@ -28,3 +28,7 @@ msg.sync_action_take|Take upstream (backup local)
 msg.sync_action_edit|Edit local
 msg.sync_action_cancel|Cancel
 msg.sync_reinstall_confirm|Re-install updated enabled profile(s) (%s) now?
+msg.sync_action_diff_desc|Compare your local profile(s) against the latest upstream definitions without modifying files.
+msg.sync_action_take_desc|Replace local profile(s) with the latest upstream version after saving a backup in local/backup/.
+msg.sync_action_edit_desc|Open the selected local profile(s) in your editor to merge or adjust changes manually.
+msg.sync_action_cancel_desc|Exit pnix-profile-sync without making any changes.

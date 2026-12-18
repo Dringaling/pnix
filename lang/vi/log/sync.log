@@ -28,3 +28,7 @@ msg.sync_action_take|Lấy bản upstream (kèm backup local)
 msg.sync_action_edit|Sửa bản local (Edit local)
 msg.sync_action_cancel|Huỷ
 msg.sync_reinstall_confirm|Cài lại các profile đang bật vừa cập nhật (%s) ngay bây giờ?
+msg.sync_action_diff_desc|So sánh profile local với bản upstream mới nhất mà không chỉnh sửa tệp nào.
+msg.sync_action_take_desc|Thay bản local bằng bản upstream mới nhất sau khi tự động sao lưu bản cũ vào local/backup/.
+msg.sync_action_edit_desc|Mở các profile local đã chọn trong trình soạn thảo để tự gộp hoặc điều chỉnh thủ công.
+msg.sync_action_cancel_desc|Thoát pnix-profile-sync mà không thay đổi gì.

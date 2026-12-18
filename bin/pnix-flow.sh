@@ -193,10 +193,10 @@ pnix_flow_update_from_draft() {
   local name choice mode="merge"
   pnix_flow_draft_packages || return 1
   name="$(pnix_actions_pick_profile)" || return 1
-  choice="$(pnix_ui_menu -- \
-    "$(pnix_msg msg.flow_update_merge)" \
-    "$(pnix_msg msg.flow_update_replace)" \
-    "$(pnix_msg msg.flow_cancel)")" || return 1
+  choice="$(pnix_ui_menu --with-desc -- \
+    "$(pnix_msg msg.flow_update_merge)"$'\t'"$(pnix_msg msg.flow_update_merge_desc)" \
+    "$(pnix_msg msg.flow_update_replace)"$'\t'"$(pnix_msg msg.flow_update_replace_desc)" \
+    "$(pnix_msg msg.flow_cancel)"$'\t'"$(pnix_msg msg.flow_cancel_desc)")" || return 1
   [ "$choice" = "$(pnix_msg msg.flow_cancel)" ] && return 0
   [ "$choice" = "$(pnix_msg msg.flow_update_replace)" ] && mode="replace"
   pnix_actions_update_profile "$name" "$mode" 0 1 "${PNIX_FLOW_DRAFT_PACKAGES[@]}" || return $?
@@ -226,10 +226,10 @@ pnix_flow_search() {
   pnix_flow_add_rows "$selected"
   pnix_flow_persist
   if [ "$(pnix_draft_count)" -gt 0 ]; then
-    choice="$(pnix_ui_menu -- \
-      "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")" \
-      "$(pnix_msg msg.flow_search_more)" \
-      "$(pnix_msg msg.flow_discard_draft)")" || return 0
+    choice="$(pnix_ui_menu --with-desc -- \
+      "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")"$'\t'"$(pnix_msg msg.flow_create_now_desc)" \
+      "$(pnix_msg msg.flow_search_more)"$'\t'"$(pnix_msg msg.flow_search_more_desc)" \
+      "$(pnix_msg msg.flow_discard_draft)"$'\t'"$(pnix_msg msg.flow_discard_draft_desc)")" || return 0
     case "$choice" in
       "$(pnix_msg msg.flow_create_now "$(pnix_draft_count)")") pnix_flow_create_from_draft || true ;;
       "$(pnix_msg msg.flow_discard_draft)") pnix_draft_clear ;;
@@ -245,10 +245,10 @@ pnix_flow_review() {
     pnix_cart_list 2> /dev/null | awk -F'\t' '{ printf "  - %s (%s)\n", $1, $2 }' || true
     printf '%s\n' "$(pnix_msg msg.flow_review_draft)"
     pnix_draft_list 2> /dev/null | awk -F'\t' '{ printf "  - %s (%s)\n", $1, $2 }' || true
-    choice="$(pnix_ui_menu -- \
-      "$(pnix_msg msg.flow_remove_profile)" \
-      "$(pnix_msg msg.flow_remove_draft)" \
-      "$(pnix_msg msg.flow_back)")" || return 0
+    choice="$(pnix_ui_menu --with-desc -- \
+      "$(pnix_msg msg.flow_remove_profile)"$'\t'"$(pnix_msg msg.flow_remove_profile_desc)" \
+      "$(pnix_msg msg.flow_remove_draft)"$'\t'"$(pnix_msg msg.flow_remove_draft_desc)" \
+      "$(pnix_msg msg.flow_back)"$'\t'"$(pnix_msg msg.flow_back_desc)")" || return 0
     case "$choice" in
       "$(pnix_msg msg.flow_remove_profile)")
         name="$(pnix_flow_pick_from "$(pnix_msg msg.flow_pick_profile)" pnix_cart_list)" || continue
@@ -312,16 +312,16 @@ fi
 
 while true; do
   printf '%s\n' "$(pnix_msg msg.flow_summary "$(pnix_cart_count)" "$(pnix_draft_count)")"
-  CHOICE="$(pnix_ui_menu -- \
-    "$(pnix_msg msg.flow_menu_search)" \
-    "$(pnix_msg msg.flow_menu_create)" \
-    "$(pnix_msg msg.flow_menu_update)" \
-    "$(pnix_msg msg.flow_menu_edit)" \
-    "$(pnix_msg msg.flow_menu_recommend)" \
-    "$(pnix_msg msg.flow_menu_review)" \
-    "$(pnix_msg msg.flow_menu_install)" \
-    "$(pnix_msg msg.flow_menu_clear)" \
-    "$(pnix_msg msg.flow_menu_exit)")" || exit 0
+  CHOICE="$(pnix_ui_menu --with-desc -- \
+    "$(pnix_msg msg.flow_menu_search)"$'\t'"$(pnix_msg msg.flow_menu_search_desc)" \
+    "$(pnix_msg msg.flow_menu_create)"$'\t'"$(pnix_msg msg.flow_menu_create_desc)" \
+    "$(pnix_msg msg.flow_menu_update)"$'\t'"$(pnix_msg msg.flow_menu_update_desc)" \
+    "$(pnix_msg msg.flow_menu_edit)"$'\t'"$(pnix_msg msg.flow_menu_edit_desc)" \
+    "$(pnix_msg msg.flow_menu_recommend)"$'\t'"$(pnix_msg msg.flow_menu_recommend_desc)" \
+    "$(pnix_msg msg.flow_menu_review)"$'\t'"$(pnix_msg msg.flow_menu_review_desc)" \
+    "$(pnix_msg msg.flow_menu_install)"$'\t'"$(pnix_msg msg.flow_menu_install_desc)" \
+    "$(pnix_msg msg.flow_menu_clear)"$'\t'"$(pnix_msg msg.flow_menu_clear_desc)" \
+    "$(pnix_msg msg.flow_menu_exit)"$'\t'"$(pnix_msg msg.flow_menu_exit_desc)")" || exit 0
   case "$CHOICE" in
     "$(pnix_msg msg.flow_menu_search)") pnix_flow_search || true ;;
     "$(pnix_msg msg.flow_menu_create)") pnix_flow_create_from_draft || true ;;

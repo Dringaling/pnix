@@ -39,14 +39,37 @@ setup() {
 	mkdir -p "$STUB"
 	export FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
 	export FZF_INPUT="$BATS_TEST_TMPDIR/fzf.input"
+	export MENU_ITEMS="$BATS_TEST_TMPDIR/menu-items"
 	export GUM_LOG="$BATS_TEST_TMPDIR/gum.log"
-	export GUM_CHOOSE_ARGS="$BATS_TEST_TMPDIR/gum-choose.args"
 	export INSTALL_LOG="$BATS_TEST_TMPDIR/install.log"
 	export EDIT_LOG="$BATS_TEST_TMPDIR/edit.log"
 	export SYNC_LOG="$BATS_TEST_TMPDIR/sync.log"
 
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
+is_menu=0
+for arg in "$@"; do
+  [ "$arg" = "--nth=1" ] && is_menu=1
+done
+if [ "$is_menu" -eq 1 ]; then
+  mapfile -t lines
+  : >"${MENU_ITEMS:?}"
+  for line in "${lines[@]}"; do
+    printf '%s\n' "${line%%$'\t'*}" >>"${MENU_ITEMS:?}"
+  done
+  if [ -n "${MOCK_MENU_PICK:-}" ]; then
+    for line in "${lines[@]}"; do
+      if [ "${line%%$'\t'*}" = "$MOCK_MENU_PICK" ]; then
+        printf '%s\n' "$line"
+        exit 0
+      fi
+    done
+    printf '%s\n' "$MOCK_MENU_PICK"
+    exit 0
+  fi
+  head -n 1 "${MENU_ITEMS:?}"
+  exit 0
+fi
 printf '%s\n' "$*" >"${FZF_LOG:?}"
 cat >"${FZF_INPUT:?}"
 if [ "${MOCK_FZF_CANCEL:-0}" = "1" ]; then
@@ -68,22 +91,6 @@ printf '%s\n' "$*" >>"${GUM_LOG:?}"
 cmd="${1:-}"
 shift || true
 case "$cmd" in
-  choose)
-    sep=0
-    : >"${GUM_CHOOSE_ARGS:?}"
-    for arg in "$@"; do
-      if [ "$sep" -eq 1 ]; then
-        printf '%s\n' "$arg" >>"${GUM_CHOOSE_ARGS:?}"
-      elif [ "$arg" = "--" ]; then
-        sep=1
-      fi
-    done
-    if [ -n "${MOCK_GUM_CHOOSE:-}" ]; then
-      printf '%s\n' "$MOCK_GUM_CHOOSE"
-      exit 0
-    fi
-    head -n 1 "${GUM_CHOOSE_ARGS:?}"
-    ;;
   confirm)
     exit "${MOCK_GUM_CONFIRM:-1}"
     ;;
@@ -125,7 +132,7 @@ EOF
 	export PNIX_ASSUME_TTY=1
 	export PNIX_LANG=en
 	unset PNIX_NO_PROMPT
-	unset MOCK_FZF_CANCEL MOCK_FZF_MATCH MOCK_GUM_CHOOSE MOCK_GUM_CONFIRM
+	unset MOCK_FZF_CANCEL MOCK_FZF_MATCH MOCK_MENU_PICK MOCK_GUM_CONFIRM
 }
 
 teardown() {
@@ -161,23 +168,23 @@ upstream_change() {
 @test "sync-interactive: bare run on TTY opens local picker and 4-action menu (Cancel leaves files untouched)" {
 	upstream_change office "upstream-v2"
 
-	MOCK_FZF_MATCH="office" MOCK_GUM_CHOOSE="Cancel" run "$PNIX_ROOT/bin/pnix-profile-sync.sh"
+	MOCK_FZF_MATCH="office" MOCK_MENU_PICK="Cancel" run "$PNIX_ROOT/bin/pnix-profile-sync.sh"
 	[ "$status" -eq 0 ]
-	grep -qx "View diff" "$GUM_CHOOSE_ARGS"
-	grep -qx "Take upstream (backup local)" "$GUM_CHOOSE_ARGS"
-	grep -qx "Edit local" "$GUM_CHOOSE_ARGS"
-	grep -qx "Cancel" "$GUM_CHOOSE_ARGS"
+	grep -qx "View diff" "$MENU_ITEMS"
+	grep -qx "Take upstream (backup local)" "$MENU_ITEMS"
+	grep -qx "Edit local" "$MENU_ITEMS"
+	grep -qx "Cancel" "$MENU_ITEMS"
 	! grep -q 'upstream-v2' "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/office/office.conf"
 }
 
 @test "sync-interactive: Esc in bare picker exits 0 without touching local profiles" {
 	MOCK_FZF_CANCEL=1 run "$PNIX_ROOT/bin/pnix-profile-sync.sh"
 	[ "$status" -eq 0 ]
-	[ ! -e "$GUM_CHOOSE_ARGS" ]
+	[ ! -e "$MENU_ITEMS" ]
 }
 
 @test "sync-interactive: Edit local action invokes PNIX_EDIT_BIN with chosen profile" {
-	MOCK_FZF_MATCH="office" MOCK_GUM_CHOOSE="Edit local" run "$PNIX_ROOT/bin/pnix-profile-sync.sh"
+	MOCK_FZF_MATCH="office" MOCK_MENU_PICK="Edit local" run "$PNIX_ROOT/bin/pnix-profile-sync.sh"
 	[ "$status" -eq 0 ]
 	grep -qx "office" "$EDIT_LOG"
 }
@@ -189,7 +196,7 @@ upstream_change() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"office: upstream changes available"* ]]
 	[ ! -e "$FZF_LOG" ]
-	[ ! -e "$GUM_CHOOSE_ARGS" ]
+	[ ! -e "$MENU_ITEMS" ]
 }
 
 @test "sync-interactive: --take-upstream without names picks actionable profiles; none actionable exits 0" {

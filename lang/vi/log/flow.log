@@ -50,3 +50,21 @@ msg.flow_cart_bad_row|%s:%s: cần 3 cột, nhận %s.
 msg.flow_bad_limit|Limit không hợp lệ: %s
 msg.flow_needs_ui|pnix-flow cần giao diện tương tác; dùng pnix-search và pnix-install thay thế.
 msg.flow_recommend_prompt|Xem %s gợi ý liên quan cho '%s'?
+msg.flow_menu_search_desc|Tìm kiếm profile (upstream/local) và gói từ kho repo, rồi thêm profile vào giỏ hoặc gói vào draft.
+msg.flow_menu_create_desc|Tạo một profile local mới từ toàn bộ gói đang có trong draft và đưa profile đó vào giỏ.
+msg.flow_menu_update_desc|Gộp thêm hoặc thay thế danh sách phụ thuộc của một profile có sẵn bằng các gói đang trong draft.
+msg.flow_menu_edit_desc|Mở tệp .conf của một profile trong trình soạn thảo và đưa vào giỏ để cài đặt.
+msg.flow_menu_recommend_desc|Tìm các profile và gói liên quan dựa trên một profile có sẵn rồi thêm vào phiên hiện tại.
+msg.flow_menu_review_desc|Xem lại các profile trong giỏ và gói trong draft, hoặc bỏ bớt mục không còn cần thiết.
+msg.flow_menu_install_desc|Cài đặt toàn bộ profile đang chờ trong giỏ một lượt (các gói lẻ trong draft sẽ không được cài).
+msg.flow_menu_clear_desc|Xoá sạch cả giỏ profile lẫn danh sách gói draft sau khi xác nhận.
+msg.flow_menu_exit_desc|Thoát pnix-flow (sẽ hỏi xác nhận trước nếu còn gói draft hoặc giỏ chưa lưu).
+msg.flow_update_merge_desc|Gộp thêm các gói trong draft vào DEPS hiện có của profile đích mà không xoá gói cũ.
+msg.flow_update_replace_desc|Ghi đè toàn bộ DEPS của profile đích, chỉ giữ lại các gói đang có trong draft.
+msg.flow_cancel_desc|Huỷ thao tác này và quay lại menu trước mà không thay đổi gì.
+msg.flow_create_now_desc|Tạo ngay một profile local mới từ các gói trong draft và thêm vào giỏ.
+msg.flow_search_more_desc|Giữ nguyên các gói đang có trong draft và quay lại menu để tìm kiếm thêm.
+msg.flow_discard_draft_desc|Xoá hết các gói trong draft mà không tạo hay cập nhật profile nào.
+msg.flow_remove_profile_desc|Chọn một profile để bỏ khỏi giỏ chờ cài đặt.
+msg.flow_remove_draft_desc|Chọn một gói để bỏ khỏi danh sách draft.
+msg.flow_back_desc|Quay lại menu chính của pnix-flow.

@@ -32,8 +32,18 @@ teardown() {
 
 make_fzf_stub() {
 	local pick_line="${1:-1}"
+	local menu_line="${2:-1}"
 	cat >"$STUB/fzf" <<EOF
 #!/usr/bin/env bash
+is_menu=0
+for arg in "\$@"; do
+  [ "\$arg" = "--nth=1" ] && is_menu=1
+done
+if [ "\$is_menu" -eq 1 ]; then
+  cat > "${BATS_TEST_TMPDIR}/fzf-menu-input"
+  sed -n "${menu_line}p" "${BATS_TEST_TMPDIR}/fzf-menu-input"
+  exit 0
+fi
 printf '%s\n' "\$*" > "${BATS_TEST_TMPDIR}/fzf-args"
 cat > "${BATS_TEST_TMPDIR}/fzf-input"
 skip=0
@@ -176,7 +186,7 @@ EOF
 }
 
 @test "list-installed-ui: TTY action Clean old/legacy token calls pnix-gc --token <HEX>" {
-	make_fzf_stub 1
+	make_fzf_stub 1 2
 	make_gum_stub 2
 	export MOCK_INSTALLED="pnix-a1b2c3d4e5-chrome"
 	export MOCK_MANUAL_PKGS="pnix-a1b2c3d4e5-chrome-1.0_1"

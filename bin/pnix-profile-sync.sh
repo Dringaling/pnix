@@ -193,9 +193,13 @@ if [ "$INTERACTIVE_MENU" -eq 1 ]; then
   act_take="$(pnix_msg msg.sync_action_take)"
   act_edit="$(pnix_msg msg.sync_action_edit)"
   act_cancel="$(pnix_msg msg.sync_action_cancel)"
-  choice="$(pnix_ui_menu \
+  choice="$(pnix_ui_menu --with-desc \
     --header "$(pnix_msg msg.sync_action_header "${#NAMES[@]}")" \
-    -- "$act_diff" "$act_take" "$act_edit" "$act_cancel")" || exit 0
+    -- \
+    "${act_diff}"$'\t'"$(pnix_msg msg.sync_action_diff_desc)" \
+    "${act_take}"$'\t'"$(pnix_msg msg.sync_action_take_desc)" \
+    "${act_edit}"$'\t'"$(pnix_msg msg.sync_action_edit_desc)" \
+    "${act_cancel}"$'\t'"$(pnix_msg msg.sync_action_cancel_desc)")" || exit 0
   case "$choice" in
     "$act_diff") DIFF=1 ;;
     "$act_take") TAKE=1 ;;

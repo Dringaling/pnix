@@ -21,3 +21,12 @@ msg.actions_edit|Mở profile có sẵn trong editor
 msg.actions_created|Đã tạo profile: %s
 msg.actions_updated|Đã cập nhật profile: %s
 msg.actions_failed|Không hoàn tất được thao tác profile %s
+msg.actions_menu_profiles_first_desc|Cài ngay các profile đã chọn; tạm bỏ qua các gói lẻ đã chọn.
+msg.actions_menu_packages_first_desc|Mở menu thao tác gói để tạo mới hoặc cập nhật profile từ các gói lẻ đã chọn.
+msg.actions_menu_install_profiles_desc|Đóng gói và cài đặt các profile đã chọn bằng pnix-install.
+msg.actions_menu_details_desc|Hiển thị đầy đủ thông tin, gói phụ thuộc, ghi chú và hooks của các profile đã chọn.
+msg.actions_menu_create_desc|Tạo một profile local mới chứa các gói đã chọn.
+msg.actions_menu_add_desc|Thêm các gói đã chọn vào DEPS của một profile có sẵn mà không xoá gói cũ.
+msg.actions_menu_replace_desc|Ghi đè toàn bộ DEPS của một profile có sẵn, chỉ giữ lại các gói đã chọn.
+msg.actions_menu_edit_desc|Chọn một profile có sẵn và mở trực tiếp tệp .conf trong trình soạn thảo.
+msg.actions_menu_exit_desc|Đóng menu hành động này mà không thực hiện thay đổi nào.

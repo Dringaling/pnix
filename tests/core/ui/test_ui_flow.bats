@@ -89,6 +89,7 @@ teardown() {
 }
 
 @test "flow: helpers run in banner, select, action, confirm, run, result order" {
+	export PNIX_UI=auto
 	run bash -c '
 		source "$1/utils/common.sh"
 		pnix_ui_banner "pnix-search" "pdf"
@@ -99,8 +100,8 @@ teardown() {
 		pnix_ui_ok "Finished"
 	' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	[ "$(cut -d' ' -f1 "$MOCK_GUM_LOG" | paste -sd, -)" = "style,choose,confirm,spin,style" ]
-	[ -s "$MOCK_FZF_LOG" ]
+	[ "$(cut -d' ' -f1 "$MOCK_GUM_LOG" | paste -sd, -)" = "style,confirm,spin,style" ]
+	[ "$(wc -l <"$MOCK_FZF_LOG")" -eq 2 ]
 }
 
 @test "flow: cancelling select returns failure" {

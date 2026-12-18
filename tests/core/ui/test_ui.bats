@@ -208,11 +208,11 @@ EOF
 	grep -q 'Proceed?' "$MOCK_GUM_LOG"
 }
 
-@test "ui: gum confirm cancel is treated as no" {
+@test "ui: gum confirm cancel returns 130 (distinct from no=1)" {
 	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_GUM_CONFIRM_RC=130
 	run pnix_ui_confirm --default yes --prompt 'Proceed?'
-	[ "$status" -eq 1 ]
+	[ "$status" -eq 130 ]
 }
 
 @test "ui: pick passes fzf flags and returns the selected line" {
@@ -275,31 +275,30 @@ EOF
 	[ "$status" -eq 1 ]
 }
 
-@test "ui: gum menu receives multi, header and converted height" {
-	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum"
-	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_GUM_CHOOSE_MODE=all
-	export LINES=40 PNIX_UI_HEIGHT=40%
+@test "ui: fzf menu receives multi, header and height" {
+	export PNIX_UI=fzf PNIX_FZF_BIN="$STUB_DIR/fzf"
+	export MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log" MOCK_FZF_MODE=all
+	export PNIX_UI_HEIGHT=40%
 	run --separate-stderr pnix_ui_menu --multi --header Head -- a b
 	[ "$status" -eq 0 ]
 	[ "${lines[0]}" = "a" ]
 	[ "${lines[1]}" = "b" ]
-	grep -q 'choose' "$MOCK_GUM_LOG"
-	grep -q -- '--no-limit' "$MOCK_GUM_LOG"
-	grep -q -- '--header Head' "$MOCK_GUM_LOG"
-	grep -q -- '--height 16' "$MOCK_GUM_LOG"
+	grep -q -- '--multi' "$MOCK_FZF_LOG"
+	grep -q -- '--header Head' "$MOCK_FZF_LOG"
+	grep -q -- '--height ~40%' "$MOCK_FZF_LOG"
 }
 
-@test "ui: gum menu cancel (exit 130) returns 1 without falling back" {
-	export PNIX_UI=gum PNIX_GUM_BIN="$STUB_DIR/gum" PNIX_FZF_BIN="$STUB_DIR/fzf"
+@test "ui: fzf menu cancel (exit 130) returns 1 without falling back" {
+	export PNIX_UI=fzf PNIX_GUM_BIN="$STUB_DIR/gum" PNIX_FZF_BIN="$STUB_DIR/fzf"
 	export MOCK_GUM_LOG="$BATS_TEST_TMPDIR/gum.log" MOCK_FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
-	export MOCK_GUM_CHOOSE_MODE=cancel
+	export MOCK_GUM_CHOOSE_MODE=cancel MOCK_FZF_MODE=cancel
 	run _pnix_ui_run_gum_choose 0 "" "" a b
 	[ "$status" -eq 1 ]
 	run --separate-stderr bash -c "source '$PNIX_ROOT/utils/common.sh'; unset PNIX_NO_PROMPT; printf '1\n' | pnix_ui_menu -- a b"
 	[ "$status" -eq 1 ]
 	[ -z "$output" ]
-	[ ! -s "$MOCK_FZF_LOG" ]
-	grep -q 'choose' "$MOCK_GUM_LOG"
+	[ -s "$MOCK_FZF_LOG" ]
+	[[ "$stderr" != *"1) a"* ]]
 }
 
 @test "ui: plain menu writes header to stderr only and keeps stdout clean" {

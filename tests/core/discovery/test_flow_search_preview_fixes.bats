@@ -69,6 +69,22 @@ if [ "${MOCK_FZF_CANCEL:-0}" = "1" ]; then
   exit 130
 fi
 mapfile -t lines
+if [ -n "${MOCK_FZF_MENU_QUEUE:-}" ]; then
+  if [ -s "$MOCK_FZF_MENU_QUEUE" ]; then
+    val="$(head -n1 "$MOCK_FZF_MENU_QUEUE")"
+    tail -n +2 "$MOCK_FZF_MENU_QUEUE" >"${MOCK_FZF_MENU_QUEUE}.tmp"
+    mv "${MOCK_FZF_MENU_QUEUE}.tmp" "$MOCK_FZF_MENU_QUEUE"
+    for line in "${lines[@]}"; do
+      if [ "${line%%$'\t'*}" = "$val" ]; then
+        printf '%s\n' "$line"
+        exit 0
+      fi
+    done
+    printf '%s\n' "$val"
+    exit 0
+  fi
+  exit 130
+fi
 [ "${#lines[@]}" -gt 0 ] || exit 1
 printf '%s\n' "${lines[0]}"
 EOF
@@ -259,7 +275,7 @@ PY
 @test "fix-3: pnix-flow asks before opening recommendations after create; declining skips --select" {
 	local choose_q="$BATS_TEST_TMPDIR/choose.queue"
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
-	export MOCK_GUM_CHOOSE_QUEUE="$choose_q"
+	export MOCK_FZF_MENU_QUEUE="$choose_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
 	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
 
@@ -290,7 +306,7 @@ EOF
 @test "fix-3: pnix-flow opens recommendations after create when user confirms yes" {
 	local choose_q="$BATS_TEST_TMPDIR/choose.queue"
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
-	export MOCK_GUM_CHOOSE_QUEUE="$choose_q"
+	export MOCK_FZF_MENU_QUEUE="$choose_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
 	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
 

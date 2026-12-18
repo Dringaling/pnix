@@ -21,3 +21,12 @@ msg.actions_edit|Open an existing profile in the editor
 msg.actions_created|Profile created: %s
 msg.actions_updated|Profile updated: %s
 msg.actions_failed|Could not finish the profile action for %s
+msg.actions_menu_profiles_first_desc|Install the selected profile(s) immediately; selected standalone packages are skipped for now.
+msg.actions_menu_packages_first_desc|Open the package action menu to create or update a profile using the selected package(s).
+msg.actions_menu_install_profiles_desc|Build and install the selected profile(s) via pnix-install.
+msg.actions_menu_details_desc|Display full metadata, dependencies, notes, and hooks for the selected profile(s).
+msg.actions_menu_create_desc|Create a new local profile containing the selected package(s).
+msg.actions_menu_add_desc|Append the selected package(s) to an existing profile's DEPS without removing current entries.
+msg.actions_menu_replace_desc|Overwrite an existing profile's DEPS with only the selected package(s).
+msg.actions_menu_edit_desc|Pick an existing profile and open its .conf file directly in your editor.
+msg.actions_menu_exit_desc|Close this action menu without making any changes.

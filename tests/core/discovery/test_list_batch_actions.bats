@@ -22,8 +22,8 @@ setup() {
 	mkdir -p "$STUB"
 	export FZF_LOG="$BATS_TEST_TMPDIR/fzf.log"
 	export FZF_INPUT="$BATS_TEST_TMPDIR/fzf.input"
+	export MENU_ITEMS="$BATS_TEST_TMPDIR/menu-items"
 	export GUM_LOG="$BATS_TEST_TMPDIR/gum.log"
-	export GUM_CHOOSE_ARGS="$BATS_TEST_TMPDIR/gum-choose.args"
 	export INSTALL_LOG="$BATS_TEST_TMPDIR/install.log"
 	export REMOVE_LOG="$BATS_TEST_TMPDIR/remove.log"
 	export GC_LOG="$BATS_TEST_TMPDIR/gc.log"
@@ -31,7 +31,28 @@ setup() {
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"${FZF_LOG:?}"
+is_menu=0
+for arg in "$@"; do
+  [ "$arg" = "--nth=1" ] && is_menu=1
+done
 mapfile -t lines
+if [ "$is_menu" -eq 1 ]; then
+  : >"${MENU_ITEMS:?}"
+  for line in "${lines[@]}"; do
+    printf '%s\n' "${line%%$'\t'*}" >>"${MENU_ITEMS:?}"
+  done
+  if [ -n "${MOCK_MENU_PICK:-}" ]; then
+    for line in "${lines[@]}"; do
+      if [ "${line%%$'\t'*}" = "$MOCK_MENU_PICK" ]; then
+        printf '%s\n' "$line"
+        exit 0
+      fi
+    done
+    printf '%s\n' "$MOCK_MENU_PICK"
+    exit 0
+  fi
+  exit 130
+fi
 printf '%s\n' "${lines[@]}" >"${FZF_INPUT:?}"
 if [ -n "${MOCK_FZF_MATCH:-}" ]; then
   IFS=',' read -r -a patterns <<<"$MOCK_FZF_MATCH"
@@ -54,14 +75,6 @@ EOF
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"${GUM_LOG:?}"
 case "${1:-}" in
-  choose)
-    printf '%s\n' "$@" >"${GUM_CHOOSE_ARGS:?}"
-    if [ -n "${MOCK_GUM_CHOOSE:-}" ]; then
-      printf '%s\n' "$MOCK_GUM_CHOOSE"
-      exit 0
-    fi
-    exit 130
-    ;;
   confirm)
     [ "${MOCK_GUM_CONFIRM:-1}" = "0" ] && exit 0
     exit 1
@@ -174,25 +187,25 @@ teardown() {
 }
 
 @test "list-batch: action menu hides Remove & archive local to unused when only upstream selected" {
-	MOCK_FZF_MATCH="alpha-up,en-up" MOCK_GUM_CHOOSE="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
+	MOCK_FZF_MATCH="alpha-up,en-up" MOCK_MENU_PICK="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
-	grep -qx "Install" "$GUM_CHOOSE_ARGS"
-	grep -qx "Remove" "$GUM_CHOOSE_ARGS"
-	grep -qx "Cancel" "$GUM_CHOOSE_ARGS"
-	! grep -q "archive local to unused" "$GUM_CHOOSE_ARGS"
+	grep -qx "Install" "$MENU_ITEMS"
+	grep -qx "Remove" "$MENU_ITEMS"
+	grep -qx "Cancel" "$MENU_ITEMS"
+	! grep -q "archive local to unused" "$MENU_ITEMS"
 }
 
 @test "list-batch: action menu shows 4 items including Remove & archive local to unused when local selected" {
-	MOCK_FZF_MATCH="alpha-up,en-local" MOCK_GUM_CHOOSE="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
+	MOCK_FZF_MATCH="alpha-up,en-local" MOCK_MENU_PICK="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
-	grep -qx "Install" "$GUM_CHOOSE_ARGS"
-	grep -qx "Remove" "$GUM_CHOOSE_ARGS"
-	grep -qx "Remove & archive local to unused" "$GUM_CHOOSE_ARGS"
-	grep -qx "Cancel" "$GUM_CHOOSE_ARGS"
+	grep -qx "Install" "$MENU_ITEMS"
+	grep -qx "Remove" "$MENU_ITEMS"
+	grep -qx "Remove & archive local to unused" "$MENU_ITEMS"
+	grep -qx "Cancel" "$MENU_ITEMS"
 }
 
 @test "list-batch: choosing Cancel in action menu exits 0 with no side effects" {
-	MOCK_FZF_MATCH="en-local,en-up" MOCK_GUM_CHOOSE="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
+	MOCK_FZF_MATCH="en-local,en-up" MOCK_MENU_PICK="Cancel" run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
 	[ ! -s "$INSTALL_LOG" ]
 	[ ! -s "$REMOVE_LOG" ]
@@ -200,7 +213,7 @@ teardown() {
 }
 
 @test "list-batch: choosing Install from action menu installs selected profiles" {
-	MOCK_FZF_MATCH="alpha-local,alpha-up" MOCK_GUM_CHOOSE="Install" MOCK_GUM_CONFIRM=0 \
+	MOCK_FZF_MATCH="alpha-local,alpha-up" MOCK_MENU_PICK="Install" MOCK_GUM_CONFIRM=0 \
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
 	grep -qx -- 'alpha-local alpha-up' "$INSTALL_LOG"
@@ -208,7 +221,7 @@ teardown() {
 }
 
 @test "list-batch: Remove skips unenabled cached profile, removes enabled with PNIX_SKIP_GC=1, runs GC once" {
-	MOCK_FZF_MATCH="en-local,en-up,alpha-up" MOCK_GUM_CHOOSE="Remove" MOCK_GUM_CONFIRM=0 \
+	MOCK_FZF_MATCH="en-local,en-up,alpha-up" MOCK_MENU_PICK="Remove" MOCK_GUM_CONFIRM=0 \
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Skipping 'alpha-up'"* ]]
@@ -220,7 +233,7 @@ teardown() {
 
 @test "list-batch: Remove & Unused prints local list and upstream notice; declining aborts safely" {
 	MOCK_FZF_MATCH="en-local,en-up,alpha-local" \
-		MOCK_GUM_CHOOSE="Remove & archive local to unused" \
+		MOCK_MENU_PICK="Remove & archive local to unused" \
 		MOCK_GUM_CONFIRM=1 \
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
@@ -236,7 +249,7 @@ teardown() {
 
 @test "list-batch: Remove & Unused removes local with -u, upstream without -u, archives unenabled local, runs GC once" {
 	MOCK_FZF_MATCH="en-local,en-up,alpha-local" \
-		MOCK_GUM_CHOOSE="Remove & archive local to unused" \
+		MOCK_MENU_PICK="Remove & archive local to unused" \
 		run "$PNIX_ROOT/bin/pnix-list.sh" -y
 	[ "$status" -eq 0 ]
 	grep -qx "SKIP_GC=1 ARGS=-y -u en-local" "$REMOVE_LOG"

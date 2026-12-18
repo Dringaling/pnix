@@ -499,8 +499,8 @@ pnix_ui_pick() {
 }
 
 pnix_ui_menu() {
-  local multi=0 header="" height="" plain=0 tool=gum
-  local line i item answer mode fzf rc=0
+  local multi=0 header="" height="" plain=0 with_desc=0
+  local line i item answer fzf selected=""
   local -a lines=() args=() tokens=() picked=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -520,8 +520,11 @@ pnix_ui_menu() {
         plain=1
         shift
         ;;
+      --with-desc)
+        with_desc=1
+        shift
+        ;;
       --tool)
-        tool="${2:-gum}"
         shift 2
         ;;
       --)
@@ -540,28 +543,48 @@ pnix_ui_menu() {
     done
   fi
   [ ${#lines[@]} -gt 0 ] || return 1
-  mode="$(pnix_ui_mode)"
-  [ "$mode" = "fzf" ] && tool=fzf
-  if [ "$plain" -eq 0 ] && pnix_ui_capture_enabled; then
-    if [ "$tool" != "fzf" ] && pnix_ui_use_tool_capture gum; then
-      rc=0
-      _pnix_ui_run_gum_choose "$multi" "$header" "$height" "${lines[@]}" || rc=$?
-      [ "$rc" -eq 0 ] && return 0
-      [ "$rc" -eq 1 ] && return 1
+  if [ "$plain" -eq 0 ] && pnix_ui_capture_enabled && pnix_ui_use_tool_capture fzf; then
+    fzf="$(pnix_ui_tool fzf)" || return 1
+    if [ -z "$height" ]; then
+      height="$(pnix_ui_height)"
+      case "$height" in
+        '~'*) ;;
+        *) height="~${height}" ;;
+      esac
     fi
-    if pnix_ui_use_tool_capture fzf; then
-      fzf="$(pnix_ui_tool fzf)"
-      args=(--height "${height:-$(pnix_ui_height)}" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
-      [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
-      [ -n "$header" ] && args+=(--header "$header")
-      printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}"
-      return $?
+    args=(--height "$height" --layout=reverse --border "--color=$PNIX_UI_FZF_COLOR")
+    args+=(--bind "${PNIX_UI_KEY_CONFIRM}:accept" --bind "${PNIX_UI_KEY_CANCEL}:abort")
+    [ "$multi" -eq 1 ] && args+=(--multi --marker='✓ ' --pointer='▶')
+    [ -n "$header" ] && args+=(--header "$header")
+    if [ "$with_desc" -eq 1 ]; then
+      args+=(
+        --delimiter=$'\t'
+        --with-nth=1
+        --nth=1
+        '--preview=printf "%s\n" {2}'
+        '--preview-window=right:50%:wrap,<80(down:4:wrap)'
+      )
     fi
+    selected="$(printf '%s\n' "${lines[@]}" | _pnix_ui_run_fzf "$fzf" "${args[@]}")" || return 1
+    [ -n "$selected" ] || return 1
+    if [ "$with_desc" -eq 1 ]; then
+      while IFS= read -r item; do
+        [ -n "$item" ] || continue
+        printf '%s\n' "${item%%$'\t'*}"
+      done <<< "$selected"
+    else
+      printf '%s\n' "$selected"
+    fi
+    return 0
   fi
   [ -n "$header" ] && printf '\n==> %s\n' "$header" >&2
   i=1
   for item in "${lines[@]}"; do
-    printf '  %2d) %s\n' "$i" "$item" >&2
+    if [ "$with_desc" -eq 1 ] && [[ "$item" == *$'\t'* ]]; then
+      printf '  %2d) %s — %s\n' "$i" "${item%%$'\t'*}" "${item#*$'\t'}" >&2
+    else
+      printf '  %2d) %s\n' "$i" "$item" >&2
+    fi
     i=$((i + 1))
   done
   printf '> ' >&2
@@ -587,14 +610,16 @@ pnix_ui_menu() {
     if [ "$item" -lt 1 ] || [ "$item" -gt ${#lines[@]} ]; then
       return 1
     fi
-    picked+=("${lines[$((item - 1))]}")
+    line="${lines[$((item - 1))]}"
+    [ "$with_desc" -eq 1 ] && line="${line%%$'\t'*}"
+    picked+=("$line")
   done
   [ ${#picked[@]} -gt 0 ] || return 1
   printf '%s\n' "${picked[@]}"
 }
 
 pnix_ui_ask() {
-  local prompt="" default="" plain=0 answer="" gum
+  local prompt="" default="" plain=0 answer="" gum rc=0
   local -a args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -627,7 +652,12 @@ pnix_ui_ask() {
     args=(input)
     [ -n "$prompt" ] && args+=(--prompt "$prompt > ")
     [ -n "$default" ] && args+=(--value "$default")
-    answer="$("$gum" "${args[@]}")" || return 1
+    rc=0
+    answer="$("$gum" "${args[@]}")" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      [ "$rc" -eq 130 ] && return 130
+      return 1
+    fi
     [ -n "$answer" ] || answer="$default"
     [ -n "$answer" ] || return 1
     printf '%s\n' "$answer"
@@ -641,7 +671,7 @@ pnix_ui_ask() {
 }
 
 pnix_ui_confirm() {
-  local prompt="" default="no" plain=0 answer suffix gum
+  local prompt="" default="no" plain=0 answer suffix gum rc=0
   local -a args=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -680,9 +710,10 @@ pnix_ui_confirm() {
     args=(confirm)
     [ "$default" = "yes" ] && args+=(--default)
     args+=("$prompt")
-    if "$gum" "${args[@]}"; then
-      return 0
-    fi
+    rc=0
+    "$gum" "${args[@]}" || rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    [ "$rc" -eq 130 ] && return 130
     return 1
   fi
   if [ "$default" = "yes" ]; then
@@ -788,6 +819,10 @@ pnix_ui_run() {
   if [ "$rc" -eq 0 ]; then
     [ "$keep" -eq 1 ] || rm -f "$log"
     return 0
+  fi
+  if [ "$rc" -eq 130 ]; then
+    [ "$keep" -eq 1 ] || rm -f "$log"
+    return 130
   fi
   log_err_t msg.ui_run_failed "$rc" >&2 || true
   if [ -r "$log" ]; then

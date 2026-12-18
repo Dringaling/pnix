@@ -101,6 +101,18 @@ EOF
 @test "select: interactive mixed profile and package selection ignores other:* and passes clean rows to actions menu" {
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
+is_menu=0
+for arg in "$@"; do
+  [ "$arg" = "--nth=1" ] && is_menu=1
+done
+if [ "$is_menu" -eq 1 ]; then
+  {
+    printf '%s\n' "$*"
+    cat
+  } >"${MOCK_MENU_ARGS:?}"
+  printf 'Exit\n'
+  exit 0
+fi
 cat >/dev/null
 printf 'profile:office\toffice\n'
 printf 'void:libreoffice\tlibreoffice\n'
@@ -108,17 +120,12 @@ printf 'other:foreign-app:deadbeef01:1001\tforeign-app\n'
 EOF
 	cat >"$STUB/gum" <<'EOF'
 #!/usr/bin/env bash
-if [ "$1" = "choose" ]; then
-  printf '%s\n' "$*" >"${MOCK_GUM_ARGS:?}"
-  printf 'Exit\n'
-  exit 0
-fi
 exit 0
 EOF
 	chmod +x "$STUB/fzf" "$STUB/gum"
 	export PNIX_FZF_BIN="$STUB/fzf"
 	export PNIX_GUM_BIN="$STUB/gum"
-	export MOCK_GUM_ARGS="$BATS_TEST_TMPDIR/gum.args"
+	export MOCK_MENU_ARGS="$BATS_TEST_TMPDIR/menu.args"
 	export PNIX_UI=auto
 	export PNIX_ASSUME_TTY=1
 	unset PNIX_NO_PROMPT
@@ -126,6 +133,6 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-select.sh" --scope all
 	[ "$status" -eq 0 ]
 	# Mixed profiles + packages menu should appear, and foreign-app must not leak.
-	[ -s "$MOCK_GUM_ARGS" ]
-	! grep -q 'foreign-app' "$MOCK_GUM_ARGS"
+	[ -s "$MOCK_MENU_ARGS" ]
+	! grep -q 'foreign-app' "$MOCK_MENU_ARGS"
 }

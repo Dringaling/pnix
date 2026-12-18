@@ -143,7 +143,10 @@ pnix_actions_menu() {
   PNIX_ACTIONS_TAGS="$(printf '%s\n' "${package_tags[@]}" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)"
 
   if [ ${#profile_names[@]} -gt 0 ] && [ ${#package_names[@]} -gt 0 ]; then
-    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_profiles_first)" "$(pnix_msg msg.actions_packages_first)" "$(pnix_msg msg.actions_exit)")" || return 1
+    choice="$(pnix_ui_menu --with-desc -- \
+      "$(pnix_msg msg.actions_profiles_first)"$'\t'"$(pnix_msg msg.actions_menu_profiles_first_desc)" \
+      "$(pnix_msg msg.actions_packages_first)"$'\t'"$(pnix_msg msg.actions_menu_packages_first_desc)" \
+      "$(pnix_msg msg.actions_exit)"$'\t'"$(pnix_msg msg.actions_menu_exit_desc)")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_profiles_first)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
       "$(pnix_msg msg.actions_packages_first)") pnix_actions_menu "$assume_yes" "$no_install" "${package_rows[@]}" ;;
@@ -153,7 +156,10 @@ pnix_actions_menu() {
   fi
 
   if [ ${#profile_names[@]} -gt 0 ]; then
-    choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_install_profiles)" "$(pnix_msg msg.actions_details)" "$(pnix_msg msg.actions_exit)")" || return 1
+    choice="$(pnix_ui_menu --with-desc -- \
+      "$(pnix_msg msg.actions_install_profiles)"$'\t'"$(pnix_msg msg.actions_menu_install_profiles_desc)" \
+      "$(pnix_msg msg.actions_details)"$'\t'"$(pnix_msg msg.actions_menu_details_desc)" \
+      "$(pnix_msg msg.actions_exit)"$'\t'"$(pnix_msg msg.actions_menu_exit_desc)")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_install_profiles)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
       "$(pnix_msg msg.actions_details)")
@@ -169,7 +175,12 @@ pnix_actions_menu() {
   fi
 
   [ ${#package_names[@]} -gt 0 ] || return 0
-  choice="$(pnix_ui_menu -- "$(pnix_msg msg.actions_create)" "$(pnix_msg msg.actions_add)" "$(pnix_msg msg.actions_replace)" "$(pnix_msg msg.actions_edit)" "$(pnix_msg msg.actions_exit)")" || return 1
+  choice="$(pnix_ui_menu --with-desc -- \
+    "$(pnix_msg msg.actions_create)"$'\t'"$(pnix_msg msg.actions_menu_create_desc)" \
+    "$(pnix_msg msg.actions_add)"$'\t'"$(pnix_msg msg.actions_menu_add_desc)" \
+    "$(pnix_msg msg.actions_replace)"$'\t'"$(pnix_msg msg.actions_menu_replace_desc)" \
+    "$(pnix_msg msg.actions_edit)"$'\t'"$(pnix_msg msg.actions_menu_edit_desc)" \
+    "$(pnix_msg msg.actions_exit)"$'\t'"$(pnix_msg msg.actions_menu_exit_desc)")" || return 1
   case "$choice" in
     "$(pnix_msg msg.actions_create)") pnix_actions_create "$assume_yes" "$no_install" "${package_names[@]}" ;;
     "$(pnix_msg msg.actions_add)") pnix_actions_modify merge "$assume_yes" "$no_install" "${package_names[@]}" ;;

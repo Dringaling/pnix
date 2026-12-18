@@ -85,3 +85,12 @@ msg.list_no_token|No ownership token yet; run pnix-install first.
 msg.list_remove_auto_yes_warn|WARNING: Accepting the next prompt will auto-accept every per-profile confirmation (OWNED_PATHS/file removal/hooks) without asking again.
 msg.list_remove_auto_yes_confirm|Auto-accept all per-profile confirmations during this removal batch?
 msg.list_recover_confirm|Recover snapshot(s) for %s profile(s)?
+msg.list_action_install_desc|Build and install the selected profile metapackage(s) via pnix-install.
+msg.list_action_update_desc|Update the selected already-installed profile(s) via pnix-install -u.
+msg.list_action_reinstall_desc|Force rebuild and reinstall the selected profile(s) with --force (also migrates legacy tokens).
+msg.list_action_edit_desc|Open the selected profile(s) in your editor (copies upstream profiles to local first).
+msg.list_action_recover_desc|Restore missing profile .conf files from sealed installation snapshots via pnix-recover.
+msg.list_action_remove_desc|Uninstall metapackage(s) and disable enabled symlink(s) while keeping profile .conf files intact.
+msg.list_action_remove_unused_desc|Remove metapackage(s) and move local profile definitions into local/unused/ (upstream stays untouched).
+msg.list_action_gc_token_desc|Clean up old or legacy ownership token packages via pnix-gc --token.
+msg.list_action_cancel_desc|Exit without running any action on the selected profile(s).

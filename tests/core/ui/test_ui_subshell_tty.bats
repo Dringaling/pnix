@@ -70,6 +70,13 @@ EOF
 printf '%s\n' "$*" >>"${FZF_LOG:?}"
 mapfile -t lines
 [ "${#lines[@]}" -gt 0 ] || exit 1
+if [ -n "${MOCK_FZF_QUEUE:-}" ] && [ -s "$MOCK_FZF_QUEUE" ]; then
+  val="$(head -n1 "$MOCK_FZF_QUEUE")"
+  tail -n +2 "$MOCK_FZF_QUEUE" >"${MOCK_FZF_QUEUE}.tmp"
+  mv "${MOCK_FZF_QUEUE}.tmp" "$MOCK_FZF_QUEUE"
+  printf '%s\n' "$val"
+  exit 0
+fi
 if [[ "$*" == *"--header-lines"* ]] && [ "${#lines[@]}" -gt 1 ]; then
   printf '%s\n' "${lines[1]}"
 else
@@ -294,20 +301,20 @@ PY
 }
 
 @test "subshell-tty: pnix-flow survives a failed search and returns to the main menu" {
-	local choose_q="$BATS_TEST_TMPDIR/choose.queue"
+	local fzf_q="$BATS_TEST_TMPDIR/fzf.queue"
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
-	export MOCK_GUM_CHOOSE_QUEUE="$choose_q"
+	export MOCK_FZF_QUEUE="$fzf_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
 	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
 
 	# 1) Pick Search, search for non-existent keyword (fails), then 2) Pick Exit.
-	printf 'Search and add\nExit\n' >"$choose_q"
+	printf 'Search and add\nExit\n' >"$fzf_q"
 	printf 'zzz-no-such-package-xyz\n' >"$input_q"
 
 	run run_in_capture_pty all_tty '
 		"$PNIX_ROOT/bin/pnix-flow.sh"
 	'
 	[ "$status" -eq 0 ]
-	# gum choose was invoked at least twice (Search, then Exit after surviving failed search)
-	[ "$(grep -c '^choose ' "$GUM_LOG")" -ge 2 ]
+	# fzf menu was invoked at least twice (Search, then Exit after surviving failed search)
+	[ "$(wc -l <"$FZF_LOG")" -ge 2 ]
 }
