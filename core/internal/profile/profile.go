@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"pnix-core/internal/catalog"
 )
 
 // Profile holds parsed metadata from a .conf file without executing shell code.
@@ -257,6 +259,30 @@ func hasSource(sources []string, target string) bool {
 	return false
 }
 
+// MergeTags unions tag lists (space or comma separated) into one space-separated
+// string. Order is first-list-first; duplicates are dropped by folded
+// (case/diacritic-insensitive) comparison, keeping the first casing seen.
+func MergeTags(lists ...string) string {
+	seen := make(map[string]struct{})
+	var out []string
+	for _, raw := range lists {
+		for _, tg := range strings.FieldsFunc(raw, func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\t'
+		}) {
+			key := catalog.FoldVI(tg)
+			if key == "" {
+				continue
+			}
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			out = append(out, tg)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
 // Discover scans local overlay and upstream profile directories.
 func Discover(opts DiscoverOptions) ([]Entry, error) {
 	distro := opts.Distro
@@ -337,6 +363,17 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 
 		if idx, exists := byName[name]; exists {
 			entries[idx].Sources = appendUnique(entries[idx].Sources, src)
+			mergedTags := entries[idx].Profile.Tags
+			if src == "local" || src == "cached" {
+				var extra string
+				if preParsed != nil {
+					extra = preParsed.Tags
+				} else if parsed, err := ParseConf(confPath); err == nil {
+					extra = parsed.Tags
+				}
+				mergedTags = MergeTags(mergedTags, extra)
+				entries[idx].Profile.Tags = mergedTags
+			}
 			if specificSource && src == sourceFilter {
 				var p Profile
 				if preParsed != nil {
@@ -356,6 +393,7 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 				entries[idx].Path = entryPath
 				entries[idx].Conf = confPath
 				entries[idx].Profile = p
+				entries[idx].Profile.Tags = mergedTags
 			}
 			return
 		}

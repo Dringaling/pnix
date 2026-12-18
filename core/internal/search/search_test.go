@@ -4,6 +4,8 @@
 package search
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -894,5 +896,47 @@ func TestExactMetadataSearchAndRanking(t *testing.T) {
 	bdStr := FormatScoreBreakdown(res[0])
 	if !strings.Contains(bdStr, "meta=") {
 		t.Errorf("FormatScoreBreakdown(%q) = %q, want substring 'meta='", res[0].Name, bdStr)
+	}
+}
+
+// Regression: a local overlay conf with fewer TAGS must not hide upstream
+// catalog tags from search (e.g. fcitx5-ngosen not found by "input").
+func TestLocalOverlayKeepsUpstreamTagsSearchable(t *testing.T) {
+	root := t.TempDir()
+	upstream := filepath.Join(root, "upstream")
+	local := filepath.Join(root, "local")
+	if err := os.MkdirAll(filepath.Join(upstream, "catalog"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"fcitx5-ngosen\tNgosen\t1.0_1\tpnix,input,vi,vietnamese,fcitx5,ime,desktop\tcached_profiles/void/fcitx5-ngosen/fcitx5-ngosen.conf\t\n"
+	if err := os.WriteFile(filepath.Join(upstream, "catalog", "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(local, "cached_profiles", "void", "fcitx5-ngosen")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	conf := "NAME=fcitx5-ngosen\nDESC=\"Local\"\nTAGS=\"pnix\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "fcitx5-ngosen.conf"), []byte(conf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := profile.Discover(profile.DiscoverOptions{
+		Distro: "void", ProfilesRoot: upstream, LocalRoot: local, SourceFilter: "available",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"input", "vietnamese", "ime", "#input", "input vi"} {
+		res := Run(Options{Query: q, Distro: "void", Scope: "profile", Profiles: entries})
+		found := false
+		for _, r := range res {
+			if r.Name == "fcitx5-ngosen" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("query %q did not match local fcitx5-ngosen (tags lost); results=%d", q, len(res))
+		}
 	}
 }

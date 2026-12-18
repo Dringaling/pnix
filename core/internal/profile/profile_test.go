@@ -278,3 +278,96 @@ func TestDiscoverProfilesTSVBadHeaderFailFast(t *testing.T) {
 		t.Fatalf("expected fail-fast error with pnix-update, got: %v", err)
 	}
 }
+
+// mergedTagsFixture builds a TSV-backed upstream plus an optional local overlay
+// conf for profile "ngosen" and returns the discovered entry.
+func mergedTagsFixture(t *testing.T, tsvTags, localTags string, withLocalTags bool) Entry {
+	t.Helper()
+	root := t.TempDir()
+	upstream := filepath.Join(root, "upstream")
+	local := filepath.Join(root, "local")
+	catDir := filepath.Join(upstream, "catalog")
+	if err := os.MkdirAll(catDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"ngosen\tUpstream\t1.0\t" + tsvTags + "\tcached_profiles/void/ngosen/ngosen.conf\t\n"
+	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(local, "cached_profiles", "void", "ngosen")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	conf := "NAME=ngosen\nDESC=\"Local\"\n"
+	if withLocalTags {
+		conf += "TAGS=\"" + localTags + "\"\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ngosen.conf"), []byte(conf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Discover(DiscoverOptions{
+		Distro:       "void",
+		ProfilesRoot: upstream,
+		LocalRoot:    local,
+		SourceFilter: "available",
+	})
+	if err != nil {
+		t.Fatalf("Discover failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1: %+v", len(entries), entries)
+	}
+	if entries[0].Source != "local" || entries[0].Profile.Desc != "Local" {
+		t.Fatalf("entry = %+v, want local source to keep winning other fields", entries[0])
+	}
+	return entries[0]
+}
+
+func splitTagsForTest(raw string) []string {
+	return strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+}
+
+func TestDiscoverUnionsLocalAndUpstreamTags(t *testing.T) {
+	e := mergedTagsFixture(t, "pnix,input,vi,vietnamese,fcitx5,ime,desktop", "pnix", true)
+	want := []string{"pnix", "input", "vi", "vietnamese", "fcitx5", "ime", "desktop"}
+	if got := splitTagsForTest(e.Profile.Tags); !slices.Equal(got, want) {
+		t.Errorf("tags = %v, want %v (local first, upstream appended, no duplicates)", got, want)
+	}
+}
+
+func TestDiscoverTagsDedupeFoldCaseInsensitive(t *testing.T) {
+	e := mergedTagsFixture(t, "pnix,Input,VI", "PNIX input Dev", true)
+	want := []string{"PNIX", "input", "Dev", "VI"}
+	if got := splitTagsForTest(e.Profile.Tags); !slices.Equal(got, want) {
+		t.Errorf("tags = %v, want %v (first casing kept, folded duplicates dropped)", got, want)
+	}
+}
+
+func TestDiscoverTagsUnionEmptySides(t *testing.T) {
+	cases := []struct {
+		name      string
+		tsv       string
+		local     string
+		withLocal bool
+		want      []string
+	}{
+		{"local empty value", "input,vi", "", true, []string{"input", "vi"}},
+		{"local TAGS missing", "input,vi", "", false, []string{"input", "vi"}},
+		{"upstream empty", "", "pnix dev", true, []string{"pnix", "dev"}},
+		{"both empty", "", "", true, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := mergedTagsFixture(t, tc.tsv, tc.local, tc.withLocal)
+			got := splitTagsForTest(e.Profile.Tags)
+			if len(got) != len(tc.want) || (len(got) > 0 && !slices.Equal(got, tc.want)) {
+				t.Errorf("tags = %q -> %v, want %v", e.Profile.Tags, got, tc.want)
+			}
+			if strings.HasPrefix(e.Profile.Tags, " ") || strings.HasSuffix(e.Profile.Tags, " ") ||
+				strings.HasPrefix(e.Profile.Tags, ",") || strings.HasSuffix(e.Profile.Tags, ",") {
+				t.Errorf("tags %q has stray separator", e.Profile.Tags)
+			}
+		})
+	}
+}
