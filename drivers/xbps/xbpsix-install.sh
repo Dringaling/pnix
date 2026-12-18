@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
+# PNIX_EXTRA_HELP: xbpsix-src xbpsix-vup
 set -Eeuo pipefail
 
 # ------------------------------------------------------------------------------

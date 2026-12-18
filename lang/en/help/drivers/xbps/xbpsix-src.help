@@ -1,6 +1,8 @@
 ## xbpsix-src — Backend: xbps (Void Linux)
 
-Source-build driver that compiles Void Linux templates with `xbps-src` and installs the resulting `.xbps` packages. Called automatically by `pnix-install` when a profile declares `SRC_DEPS`.
+Source-build driver that compiles Void Linux templates with `xbps-src` and installs the resulting `.xbps` packages.
+
+- **Activated automatically by:** `xbpsix-install` (`pnix-install`) when a profile declares `SRC_DEPS`, and `xbpsix-gc` (`pnix-gc`) when `$PNIX_SRC_DIR` exists for optional workspace cleanup.
 
 ### Settings (profile or environment)
 

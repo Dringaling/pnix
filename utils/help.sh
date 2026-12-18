@@ -92,7 +92,64 @@ pnix_mark_backend_called() {
   fi
 }
 
-# Show help for a pnix command, concatenating pnix and backend help files.
+# Extract whitespace- or comma-separated help targets from static
+# "# PNIX_EXTRA_HELP: <name>..." comment lines in a file without executing it.
+_pnix_help_extra_from_file() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+  awk '
+    /^[[:space:]]*#[[:space:]]*PNIX_EXTRA_HELP:[[:space:]]*/ {
+      sub(/^[[:space:]]*#[[:space:]]*PNIX_EXTRA_HELP:[[:space:]]*/, "")
+      gsub(/[,;]/, " ")
+      for (i = 1; i <= NF; i++) {
+        if ($i != "") {
+          print $i
+        }
+      }
+    }
+  ' "$file"
+}
+
+# Resolve static "# PNIX_EXTRA_HELP:" targets for a command or driver.
+# Prefers the driver script (.sh) over the canonical en help file.
+# Usage: _pnix_help_extra <script_name> [search_dir]
+_pnix_help_extra() {
+  local name="$1" dir="${2:-}" backend root rel candidate extra
+  local -a sources=()
+  name="${name%.sh}"
+
+  if [ -n "$dir" ]; then
+    sources+=("${dir}/${name}.sh")
+    sources+=("${dir}/${name}.en.help")
+  else
+    root="${PNIX_ROOT:-}"
+    if [ -z "$root" ]; then
+      root="$(_pnix_msg_root)"
+    fi
+    case "$name" in
+      ?*ix-*)
+        backend="${name%%ix-*}"
+        sources+=("${root}/drivers/${backend}/${name}.sh")
+        ;;
+    esac
+    rel="$(_pnix_help_rel "$name")"
+    sources+=("${root}/lang/en/help/${rel}")
+  fi
+
+  for candidate in "${sources[@]}"; do
+    [ -f "$candidate" ] || continue
+    extra="$(_pnix_help_extra_from_file "$candidate")"
+    if [ -n "$extra" ]; then
+      printf '%s\n' "$extra"
+      return 0
+    fi
+  done
+
+  return 0
+}
+
+# Show help for a pnix command, concatenating pnix, backend, and any static
+# "# PNIX_EXTRA_HELP:" sub-backend help files (deduplicated, cycle-safe).
 # Usage: show_help <script_name> [search_dir] [backend_script_name]
 #   script_name         e.g. "pnix-install"
 #   search_dir          optional fixture directory holding <name>.<lang>.help
@@ -101,18 +158,41 @@ pnix_mark_backend_called() {
 # Returns 0 on success, 1 if no help file could be found.
 show_help() {
   local name="$1" search_dir="${2:-}" backend_name="${3:-}"
-  local candidate
+  local candidate base_name base_backend item extra
+  local idx=0
   local -a help_files=()
+  local -a queue=()
+  local -A seen=()
 
-  if candidate="$(_pnix_help_file "$name" "$search_dir")"; then
-    help_files+=("$candidate")
-  fi
+  base_name="${name%.sh}"
+  queue+=("$base_name")
+  seen["$base_name"]=1
 
   if [ -n "$backend_name" ]; then
-    if candidate="$(_pnix_help_file "$backend_name" "$search_dir")"; then
-      help_files+=("$candidate")
+    base_backend="${backend_name%.sh}"
+    if [ -z "${seen[$base_backend]+x}" ]; then
+      queue+=("$base_backend")
+      seen["$base_backend"]=1
     fi
   fi
+
+  while [ "$idx" -lt "${#queue[@]}" ]; do
+    item="${queue[$idx]}"
+    idx=$((idx + 1))
+
+    if candidate="$(_pnix_help_file "$item" "$search_dir")"; then
+      help_files+=("$candidate")
+    fi
+
+    while IFS= read -r extra; do
+      [ -n "$extra" ] || continue
+      extra="${extra%.sh}"
+      if [ -z "${seen[$extra]+x}" ]; then
+        seen["$extra"]=1
+        queue+=("$extra")
+      fi
+    done < <(_pnix_help_extra "$item" "$search_dir")
+  done
 
   if [ "${#help_files[@]}" -eq 0 ]; then
     log_err_t msg.no_help_file_found_for "${name}" >&2

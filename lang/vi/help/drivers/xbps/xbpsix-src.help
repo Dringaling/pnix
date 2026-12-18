@@ -1,6 +1,8 @@
 ## xbpsix-src — Backend: xbps (Void Linux)
 
-Driver biên dịch gói từ mã nguồn qua `xbps-src` và cài file `.xbps` vừa tạo. Được `pnix-install` gọi tự động khi profile khai báo `SRC_DEPS`.
+Driver biên dịch gói từ mã nguồn qua `xbps-src` và cài file `.xbps` vừa tạo.
+
+- **Tự động kích hoạt bởi:** `xbpsix-install` (`pnix-install`) khi profile khai báo `SRC_DEPS`, và `xbpsix-gc` (`pnix-gc`) khi `$PNIX_SRC_DIR` tồn tại để dọn dẹp workspace tùy chọn.
 
 ### Cài đặt (trong profile hoặc biến môi trường)
 

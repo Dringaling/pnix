@@ -1,6 +1,8 @@
 ## xbpsix-vup — Backend: xbps (Void Linux)
 
-VUP (Void User Packages) driver that prepares and updates community packages via `vuru` and indexes `.xbps` artifacts in a local cache repository. Called automatically by `pnix-install` when a profile declares `VUP_DEPS`.
+VUP (Void User Packages) driver that prepares and updates community packages via `vuru` and indexes `.xbps` artifacts in a local cache repository.
+
+- **Activated automatically by:** `xbpsix-install` (`pnix-install`) when a profile declares `VUP_DEPS`.
 
 ### Settings (profile or environment)
 

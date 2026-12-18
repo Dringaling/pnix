@@ -1,6 +1,8 @@
 ## xbpsix-vup — Backend: xbps (Void Linux)
 
-Driver VUP (Void User Packages) chuẩn bị và cập nhật các gói cộng đồng qua `vuru` và đánh chỉ mục `.xbps` trong kho cache cục bộ. Được `pnix-install` gọi tự động khi profile khai báo `VUP_DEPS`.
+Driver VUP (Void User Packages) chuẩn bị và cập nhật các gói cộng đồng qua `vuru` và đánh chỉ mục `.xbps` trong kho cache cục bộ.
+
+- **Tự động kích hoạt bởi:** `xbpsix-install` (`pnix-install`) khi profile khai báo `VUP_DEPS`.
 
 ### Thiết lập (profile hoặc biến môi trường)
 
