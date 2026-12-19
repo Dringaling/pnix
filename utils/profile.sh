@@ -313,7 +313,7 @@ VERSION="1.0_1"
 DESC="Metapackage dependencies for __NAME__"
 DEPS="
 "
-TAGS="pnix"
+TAGS="pkg"
 MAINTAINER="pnix <pnix@localhost>"
 HOMEPAGE="https://github.com/Dringaling/pnix"
 LICENSE="CC0-1.0"
@@ -334,10 +334,10 @@ FORCE="true"
   fi
 
   if [ -n "$requested_tags" ]; then
-    tags="${requested_tags} pnix"
+    tags="${requested_tags//,/ }"
   else
     tags="$(pnix_list_field "$conf" TAGS || true)"
-    [ -n "$tags" ] || tags="pnix"
+    [ -n "$tags" ] || tags="pkg"
   fi
   _pnix_profile_set_field "$conf" NAME "$name"
   _pnix_profile_set_field "$conf" DESC "$desc"

@@ -38,6 +38,7 @@ NAME="myapp"
 VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
+TAGS="pkg"
 EOF
 	cat >"$dir/myapp-hooks.sh" <<'EOF'
 post_install() { :; }

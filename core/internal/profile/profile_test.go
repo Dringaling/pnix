@@ -214,7 +214,7 @@ func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
 	upstream := filepath.Join(root, "upstream")
 	local := filepath.Join(root, "local")
 
-	catDir := filepath.Join(upstream, "catalog")
+	catDir := filepath.Join(upstream, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
 
 func TestDiscoverProfilesTSVBadHeaderFailFast(t *testing.T) {
 	root := t.TempDir()
-	catDir := filepath.Join(root, "catalog")
+	catDir := filepath.Join(root, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func mergedTagsFixture(t *testing.T, tsvTags, localTags string, withLocalTags bo
 	root := t.TempDir()
 	upstream := filepath.Join(root, "upstream")
 	local := filepath.Join(root, "local")
-	catDir := filepath.Join(upstream, "catalog")
+	catDir := filepath.Join(upstream, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

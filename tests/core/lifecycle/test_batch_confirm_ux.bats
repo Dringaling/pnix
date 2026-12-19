@@ -27,6 +27,7 @@ NAME="$name"
 VERSION="1.0_1"
 DESC="profile $name"
 DEPS="jq"
+TAGS="pkg"
 EOF
 }
 

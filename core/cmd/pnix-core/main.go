@@ -547,7 +547,7 @@ func cmdRecommend(args []string) error {
 	}
 	recFile := os.Getenv("PNIX_RECOMMEND_FILE")
 	if recFile == "" && profilesRoot != "" {
-		recFile = filepath.Join(profilesRoot, "catalog", *distro+"-recommend.tsv")
+		recFile = filepath.Join(profilesRoot, "catalog", *distro, *distro+"-recommend.tsv")
 	}
 	var rules []recommend.Rule
 	if recFile != "" {

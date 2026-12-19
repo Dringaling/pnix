@@ -5,6 +5,8 @@ msg.profile_name_prompt|Tên profile
 msg.profile_invalid_name|Tên profile không hợp lệ: %s
 msg.profile_exists|Profile đã tồn tại: %s
 msg.profile_invalid_desc|Mô tả không được chứa dấu ngoặc kép.
+msg.profile_empty_tags|Profile %s chưa có TAGS; hãy thêm ít nhất một tag trong taxonomy.toml (vd TAGS="pkg").
+msg.profile_unknown_tag|Profile %s dùng tag '%s' không có trong taxonomy.toml.
 msg.profile_invalid_tags|Tag không được chứa dấu ngoặc kép.
 msg.profile_bad_deps|Profile tạo ra không phải Bash hợp lệ: %s
 msg.profile_no_packages|Chưa chọn gói nào; dùng --allow-empty để tạo profile rỗng.

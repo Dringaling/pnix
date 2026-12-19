@@ -524,14 +524,14 @@ func cut6(line string) ([6]string, bool) {
 	return cols, true
 }
 
-// loadProfilesTSV loads upstream cached profiles from catalog/<distro>-profiles.tsv.
+// loadProfilesTSV loads upstream cached profiles from catalog/<distro>/<distro>-profiles.tsv.
 // Returns (true, nil) if the TSV file was found and loaded, (false, nil) if missing,
 // or (false, err) on invalid header/schema.
 func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, confPath, name string, preParsed *Profile)) (bool, error) {
 	if profilesRoot == "" {
 		return false, nil
 	}
-	tsvPath := filepath.Join(profilesRoot, "catalog", distro+"-profiles.tsv")
+	tsvPath := filepath.Join(profilesRoot, "catalog", distro, distro+"-profiles.tsv")
 	f, err := os.Open(tsvPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

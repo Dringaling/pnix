@@ -225,12 +225,12 @@ EOF
 
 @test "catalog-check.sh passes on valid community repos and catalog TSVs" {
 	local fake_profiles="${TEST_TMP}/profiles"
-	mkdir -p "${fake_profiles}/catalog"
-	cat >"${fake_profiles}/catalog/void-community-repos.tsv" <<'EOF'
+	mkdir -p "${fake_profiles}/catalog/void"
+	cat >"${fake_profiles}/catalog/void/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
 repo-a	https://example.test/repo-a		x86_64	Repo A
 EOF
-	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
 EOF
@@ -241,14 +241,14 @@ EOF
 
 @test "catalog-check.sh fails on wrong column count, duplicate (pkg, repo_id), or unknown repo_id" {
 	local fake_profiles="${TEST_TMP}/profiles-bad"
-	mkdir -p "${fake_profiles}/catalog"
-	cat >"${fake_profiles}/catalog/void-community-repos.tsv" <<'EOF'
+	mkdir -p "${fake_profiles}/catalog/void"
+	cat >"${fake_profiles}/catalog/void/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
 repo-a	https://example.test/repo-a		x86_64	Repo A
 EOF
 
 	# 1. Wrong column count (5 instead of 6)
-	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a
 EOF
@@ -256,7 +256,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 2. Duplicate (pkg, repo_id)
-	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 alpha-pkg	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
 alpha-pkg	Alpha desc 2	repo-a	repo-a	https://example.test/repo-a	
@@ -265,7 +265,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 3. Unknown repo_id
-	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 alpha-pkg	Alpha desc	unknown-repo	unknown-repo	https://example.test/unknown	
 EOF
@@ -273,7 +273,7 @@ EOF
 	[ "$status" -ne 0 ]
 
 	# 4. Hardcoded version in pkg column
-	cat >"${fake_profiles}/catalog/void-community.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 alpha-pkg-1.2.3_1	Alpha desc	repo-a	repo-a	https://example.test/repo-a	
 EOF
@@ -283,8 +283,8 @@ EOF
 
 @test "catalog-check.sh validates official, keyword-map, and recommend TSVs standalone without Go binary" {
 	local fake_profiles="${TEST_TMP}/profiles-standalone"
-	mkdir -p "${fake_profiles}/catalog"
-	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
+	mkdir -p "${fake_profiles}/catalog/void"
+	cat >"${fake_profiles}/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Office suite	void	office		
 zathura	PDF viewer	void	pdf		
@@ -293,7 +293,7 @@ EOF
 phrase	expand
 van ban	document
 EOF
-	cat >"${fake_profiles}/catalog/void-recommend.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key
 tag	office	package	libreoffice	90	office_lang
 EOF
@@ -303,13 +303,13 @@ EOF
 	[ "$status" -eq 0 ]
 
 	# Duplicate package in official TSV must fail
-	printf 'libreoffice\tDuplicate\tvoid\toffice\t\t\n' >>"${fake_profiles}/catalog/void-official.tsv"
+	printf 'libreoffice\tDuplicate\tvoid\toffice\t\t\n' >>"${fake_profiles}/catalog/void/void-official.tsv"
 	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
 		"${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]
 
 	# Fix official TSV, break keyword-map with unnormalized phrase
-	cat >"${fake_profiles}/catalog/void-official.tsv" <<'EOF'
+	cat >"${fake_profiles}/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Office suite	void	office		
 EOF
@@ -320,7 +320,7 @@ EOF
 
 	# Fix keyword-map, break void-recommend.tsv with wrong column count
 	printf 'phrase\texpand\nvan ban\tdocument\n' >"${fake_profiles}/catalog/keyword-map.tsv"
-	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tpackage\n' >"${fake_profiles}/catalog/void-recommend.tsv"
+	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\ntag\toffice\tpackage\n' >"${fake_profiles}/catalog/void/void-recommend.tsv"
 	run env PNIX_PROFILES_ROOT="$fake_profiles" PNIX_CORE_BIN=/nonexistent \
 		"${PNIX_ROOT}/scripts/catalog-check.sh"
 	[ "$status" -ne 0 ]

@@ -15,8 +15,8 @@ if [ -z "${PNIX_PROFILES_ROOT:-}" ]; then
   fi
 fi
 
-REPOS_FILE="${PNIX_PROFILES_ROOT}/catalog/void-community-repos.tsv"
-OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/void-community.tsv"
+REPOS_FILE="${PNIX_PROFILES_ROOT}/catalog/void/void-community-repos.tsv"
+OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/void/void-community.tsv"
 ONLY_REPO=""
 
 usage() {

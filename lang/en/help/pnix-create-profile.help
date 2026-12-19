@@ -16,7 +16,7 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | Flag | Description |
 | --- | --- |
 | `--desc <text>` | Short description (default: `Metapackage dependencies for <name>`). |
-| `--tags <list>` | Extra tags; `pnix` is always included. |
+| `--tags <list>` | Tags from taxonomy.toml (comma or space separated); defaults to `pkg` when omitted. |
 | `--packages <list>` | Comma- or newline-separated package names (merged with positional packages). |
 | `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
 | `--template <file>` | Custom `.conf` template file. |

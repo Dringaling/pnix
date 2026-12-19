@@ -12,7 +12,7 @@ setup_file() {
 
 setup() {
 	pnix_test_setup
-	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/profiles/void/office"
+	mkdir -p "$PNIX_ROOT/catalog/void" "$PNIX_ROOT/profiles/void/office"
 	cat >"$PNIX_ROOT/profiles/void/office/office.conf" <<'EOF'
 NAME="office"
 VERSION="1.0_1"
@@ -22,7 +22,7 @@ DEPS="
 "
 TAGS="office"
 EOF
-	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Bộ văn phòng	void	office,doc		
 EOF

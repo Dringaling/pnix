@@ -211,6 +211,22 @@ pnix_manifest_check() {
   [ "$MANIFEST_ERRORS" -eq "$before" ]
 }
 
+if [ -n "${PNIX_TAXONOMY:-}" ]; then
+  TAXONOMY="$PNIX_TAXONOMY"
+elif [ -f "${target}/catalog/taxonomy.toml" ]; then
+  TAXONOMY="${target}/catalog/taxonomy.toml"
+else
+  TAXONOMY="${PNIX_ROOT}/../pnix-profiles/catalog/taxonomy.toml"
+fi
+declare -A _PNIX_TAXONOMY_TAGS=()
+_PNIX_HAVE_TAXONOMY=0
+if [ -f "$TAXONOMY" ]; then
+  while IFS= read -r _tg; do
+    [ -n "$_tg" ] && _PNIX_TAXONOMY_TAGS["$_tg"]=1
+  done < <(awk '/^\[tags\]/{t=1;next} /^\[/{t=0} t && /^[a-z0-9]+[ \t]*=/{sub(/[ \t]*=.*/,"");print}' "$TAXONOMY")
+  _PNIX_HAVE_TAXONOMY=1
+fi
+
 count=0
 bad=0
 for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
@@ -225,6 +241,21 @@ for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
     if pnix_profile_validate "$dir"; then
       count=$((count + 1))
       pnix_manifest_check "$dir" || bad=1
+      _pname="$(basename "$dir")"
+      _pconf="${dir}/${_pname}.conf"
+      if ! pnix_profile_has_tags "$_pconf"; then
+        log_err_t msg.profile_empty_tags "$_pname"
+        bad=1
+      elif [ "$_PNIX_HAVE_TAXONOMY" -eq 1 ]; then
+        _raw_tags="$(pnix_conf_field "$_pconf" TAGS || true)"
+        _raw_tags="${_raw_tags//,/ }"
+        for _tg in $_raw_tags; do
+          if [ -z "${_PNIX_TAXONOMY_TAGS[$_tg]+x}" ]; then
+            log_err_t msg.profile_unknown_tag "$_pname" "$_tg"
+            bad=1
+          fi
+        done
+      fi
     else
       log_err_t msg.check_profiles_invalid "$dir"
       bad=1

@@ -194,6 +194,7 @@ PRE_DEP_PROFILES="
   dep-base
 "
 DEPS="pkg-good"
+TAGS="pkg"
 EOF
 	run "$PNIX_ROOT/scripts/check-profiles.sh" "$root"
 	[ "$status" -eq 0 ]
@@ -205,6 +206,7 @@ VERSION="1.0_1"
 DESC="Bad app"
 PRE_DEP_PROFILES="Invalid/Name"
 DEPS="pkg-bad"
+TAGS="pkg"
 EOF
 	run "$PNIX_ROOT/scripts/check-profiles.sh" "$root"
 	[ "$status" -ne 0 ]

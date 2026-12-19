@@ -29,6 +29,7 @@ NAME="${name}"
 VERSION="1.0_1"
 DESC="Test profile ${name}"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-${name}"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-${name}-1.0_1"
@@ -84,6 +85,7 @@ NAME="bgdemo"
 VERSION="1.0_1"
 DESC="Hook background daemon lock test"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	cat >"$WORK/bgdemo/bgdemo-hooks.sh" <<EOF
 post_install() {

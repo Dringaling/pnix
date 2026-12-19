@@ -24,8 +24,8 @@ setup() {
 	source "$PNIX_ROOT/utils/actions.sh"
 	export PNIX_DISTRO=void
 	export PNIX_UI=plain
-	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/cached_profiles/void/office"
-	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
+	mkdir -p "$PNIX_ROOT/catalog/void" "$PNIX_ROOT/cached_profiles/void/office"
+	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Bộ văn phòng	void	office,doc		
 EOF
@@ -92,7 +92,7 @@ EOF
 }
 
 @test "select: empty candidate set exits non-zero" {
-	rm -f "$PNIX_ROOT/catalog/void-official.tsv"
+	rm -f "$PNIX_ROOT/catalog/void/void-official.tsv"
 	rm -rf "$PNIX_ROOT/cached_profiles/void/office"
 	run "$PNIX_ROOT/bin/pnix-select.sh" --plain --scope void
 	[ "$status" -eq 1 ]

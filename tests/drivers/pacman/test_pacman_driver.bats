@@ -246,6 +246,7 @@ DEPS="main-pkg"
 PRE_DEPS="
   stage-one-pkg
 "
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-staged"
 	run "$PNIX_ROOT/drivers/pacman/pacmanix-why.sh" stage-one-pkg
@@ -310,6 +311,7 @@ DESC="shared"
 DEPS="curl"
 pre_install() { touch "$BATS_TEST_TMPDIR/pac_inst_hook"; }
 pre_remove() { touch "$BATS_TEST_TMPDIR/pac_rm_hook"; }
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-shared"
 	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-shared"
@@ -382,6 +384,7 @@ DESC="test profile"
 DEPS="curl"
 pre_remove() { touch "$BATS_TEST_TMPDIR/pac_pre_rm"; }
 post_remove() { touch "$BATS_TEST_TMPDIR/pac_post_rm"; }
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-app"
 	export MOCK_EXPLICIT_PKGS="pnix-deadbeef00-app"

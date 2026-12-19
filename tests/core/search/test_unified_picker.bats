@@ -22,7 +22,7 @@ setup() {
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/vn-typing" \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/my-browser" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void"
 
@@ -53,18 +53,18 @@ go tieng viet	vietnamese
 trinh duyet	browser
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 fcitx5-unikey	Bộ gõ Unikey	void	input,vietnamese		
 brave-bin	Trình duyệt Brave	void	browser,web		
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-repos.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
 librewolf	https://example.org/librewolf		x86_64	LibreWolf repo
 EOF

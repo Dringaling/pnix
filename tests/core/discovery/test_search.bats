@@ -19,13 +19,13 @@ setup() {
 	# shellcheck source=../utils/search.sh
 	source "$PNIX_ROOT/utils/search.sh"
 
-	mkdir -p "$PNIX_ROOT/catalog" "$PNIX_ROOT/profiles/void/office" "$PNIX_ROOT/profiles/void/onlyprofile"
+	mkdir -p "$PNIX_ROOT/catalog/void" "$PNIX_ROOT/profiles/void/office" "$PNIX_ROOT/profiles/void/onlyprofile"
 	make_conf "$PNIX_ROOT/profiles/void/office/office.conf" office "Office profile" "office"
 	make_conf "$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile.conf" onlyprofile "Only profile" "only"
 	cat >"$PNIX_ROOT/profiles/void/onlyprofile/onlyprofile-hooks.sh" <<'HOOKS'
 post_install() { :; }
 HOOKS
-	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'CATALOG'
+	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'CATALOG'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Bộ văn phòng	void	office,doc		
 zathura	Đọc PDF	void	pdf,viewer		
@@ -285,8 +285,8 @@ EOF
 }
 
 @test "search: additive ranking relative order for word and soan thao, --explain-score, and no recommend mixing" {
-	mkdir -p "$PNIX_ROOT/catalog/lang/vi"
-	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'CATALOG'
+	mkdir -p "$PNIX_ROOT/catalog/void/lang/vi"
+	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'CATALOG'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice	Productivity suite compatible with Microsoft Office	void	office,doc		
 onlyoffice-bin	Modern office suite for text documents	void	office,doc		
@@ -298,13 +298,13 @@ phrase	expand
 word	#office,#doc,word,writer,libreoffice,onlyoffice,wps
 soan thao	#office,#doc,libreoffice,onlyoffice,wps,writer
 MAP
-	cat >"$PNIX_ROOT/catalog/lang/vi/void-desc-override.tsv" <<'OV'
+	cat >"$PNIX_ROOT/catalog/void/lang/vi/void-desc-override.tsv" <<'OV'
 scope	name	desc
 void	libreoffice	Bộ văn phòng đầy đủ, tương thích Word/Excel
 void	onlyoffice-bin	Bộ văn phòng giao diện hiện đại
 void	wps-office	Bộ văn phòng WPS
 OV
-	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'REC'
+	cat >"$PNIX_ROOT/catalog/void/void-recommend.tsv" <<'REC'
 source_kind	source	target_kind	target	weight	reason_key
 tag	office	package	unrelated-rec-pkg	95	generic
 REC

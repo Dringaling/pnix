@@ -70,21 +70,21 @@ fi
 CATALOG_DIR="${PNIX_PROFILES_ROOT}/catalog"
 shopt -s nullglob
 if [ -n "$DISTRO" ]; then
-  OFFICIAL_FILES=("${CATALOG_DIR}/${DISTRO}-official.tsv")
+  OFFICIAL_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-official.tsv")
   [ -f "${OFFICIAL_FILES[0]}" ] || OFFICIAL_FILES=()
-  COMMUNITY_FILES=("${CATALOG_DIR}/${DISTRO}-community.tsv")
+  COMMUNITY_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-community.tsv")
   [ -f "${COMMUNITY_FILES[0]}" ] || COMMUNITY_FILES=()
-  PROFILES_FILES=("${CATALOG_DIR}/${DISTRO}-profiles.tsv")
+  PROFILES_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-profiles.tsv")
   [ -f "${PROFILES_FILES[0]}" ] || PROFILES_FILES=()
-  RECOMMEND_FILES=("${CATALOG_DIR}/${DISTRO}-recommend.tsv")
+  RECOMMEND_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-recommend.tsv")
   [ -f "${RECOMMEND_FILES[0]}" ] || RECOMMEND_FILES=()
-  OVERRIDE_FILES=("${CATALOG_DIR}"/lang/*/"${DISTRO}-desc-override.tsv")
+  OVERRIDE_FILES=("${CATALOG_DIR}/${DISTRO}"/lang/*/"${DISTRO}-desc-override.tsv")
 else
-  OFFICIAL_FILES=("${CATALOG_DIR}"/*-official.tsv)
-  COMMUNITY_FILES=("${CATALOG_DIR}"/*-community.tsv)
-  PROFILES_FILES=("${CATALOG_DIR}"/*-profiles.tsv)
-  RECOMMEND_FILES=("${CATALOG_DIR}"/*-recommend.tsv)
-  OVERRIDE_FILES=("${CATALOG_DIR}"/lang/*/*-desc-override.tsv)
+  OFFICIAL_FILES=("${CATALOG_DIR}"/*/*-official.tsv)
+  COMMUNITY_FILES=("${CATALOG_DIR}"/*/*-community.tsv)
+  PROFILES_FILES=("${CATALOG_DIR}"/*/*-profiles.tsv)
+  RECOMMEND_FILES=("${CATALOG_DIR}"/*/*-recommend.tsv)
+  OVERRIDE_FILES=("${CATALOG_DIR}"/*/lang/*/*-desc-override.tsv)
 fi
 shopt -u nullglob
 
@@ -234,7 +234,7 @@ done
 # Validate community repos and community catalogs.
 for file in "${COMMUNITY_FILES[@]}"; do
   base="$(basename "$file" -community.tsv)"
-  repos_file="${CATALOG_DIR}/${base}-community-repos.tsv"
+  repos_file="$(dirname "$file")/${base}-community-repos.tsv"
   if [ -f "$repos_file" ]; then
     if ! awk -F'\t' '
       function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
@@ -492,3 +492,11 @@ for ov_file in "${OVERRIDE_FILES[@]}"; do
     exit 1
   fi
 done
+
+if [ "${PNIX_SKIP_TAXONOMY_CHECK:-0}" != "1" ] && [ -x "${PNIX_ROOT}/scripts/catalog-taxonomy-check.sh" ]; then
+  if [ -n "$DISTRO" ]; then
+    "${PNIX_ROOT}/scripts/catalog-taxonomy-check.sh" --distro "$DISTRO" || exit 1
+  else
+    "${PNIX_ROOT}/scripts/catalog-taxonomy-check.sh" || exit 1
+  fi
+fi

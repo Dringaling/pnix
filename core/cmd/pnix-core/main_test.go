@@ -16,7 +16,7 @@ func setupQueryFixture(t *testing.T) (string, string, string) {
 	root := t.TempDir()
 	profilesRoot := filepath.Join(root, "profiles-root")
 	localRoot := filepath.Join(root, "local-root")
-	catDir := filepath.Join(profilesRoot, "catalog")
+	catDir := filepath.Join(profilesRoot, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -768,7 +768,7 @@ func TestCmdQueryExplainOutputsTermGroups(t *testing.T) {
 
 func TestCmdPreviewByIDDescOverlay(t *testing.T) {
 	_, profilesRoot, _ := setupQueryFixture(t)
-	langDir := filepath.Join(profilesRoot, "catalog", "lang", "vi")
+	langDir := filepath.Join(profilesRoot, "catalog", "void", "lang", "vi")
 	if err := os.MkdirAll(langDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

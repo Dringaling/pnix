@@ -85,6 +85,7 @@ NAME="badhook"
 VERSION="1.0_1"
 DESC="bad hooks"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	cat >"$PNIX_ROOT/local/cached_profiles/void/badhook/badhook-hooks.sh" <<'EOF'
 post_install() {
@@ -106,6 +107,7 @@ NAME="failprof"
 VERSION="1.0_1"
 DESC="fail mid-way"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	# Put a binary (NUL byte) file in assets/ so pnix_snapshot_write fails mid-way.
 	printf '\x00\x01\x02' >"$PNIX_ROOT/local/cached_profiles/void/failprof/assets/bin.dat"
@@ -130,6 +132,7 @@ NAME="tokapp"
 VERSION="1.0_1"
 DESC="token app"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	# Existing valid snapshot belongs to deadbeef00, NOT 1111111111.
 	pnix_snapshot_write "$PNIX_ROOT/local/cached_profiles/void/tokapp/tokapp.conf" \
@@ -156,6 +159,7 @@ NAME="keepapp"
 VERSION="1.0_1"
 DESC="keep me"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	# Existing valid snapshot under deadbeef00, while the package uses 1111111111.
 	pnix_snapshot_write "$PNIX_ROOT/local/cached_profiles/void/keepapp/keepapp.conf" \
@@ -188,6 +192,7 @@ NAME="toklist"
 VERSION="1.0_1"
 DESC="token list"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	# Valid snapshot belongs to deadbeef00, but the installed package is 1111111111.
 	pnix_snapshot_write "$PNIX_ROOT/local/cached_profiles/void/toklist/toklist.conf" \
@@ -220,6 +225,7 @@ NAME="notok"
 VERSION="1.0_1"
 DESC="no token"
 DEPS="jq"
+TAGS="pkg"
 EOF
 
 	run "$PNIX_ROOT/bin/pnix-install.sh" -f -y notok
@@ -245,6 +251,7 @@ NAME="legnosnap"
 VERSION="1.0_1"
 DESC="legacy no snap"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-1111111111-legnosnap"
 	export MOCK_MANUAL_PKGS="pnix-1111111111-legnosnap-1.0_1"
@@ -268,6 +275,7 @@ NAME="legsnap"
 VERSION="1.0_1"
 DESC="legacy snap"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	# Simulate a legacy snapshot dir in installed/ without meta or SNAPSHOT_HASH.
 	mkdir -p "$PNIX_STATE_DIR/void/installed/legsnap"
@@ -297,6 +305,7 @@ NAME="curnosnap"
 VERSION="1.0_1"
 DESC="cur no snap"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-curnosnap"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-curnosnap-1.0_1"
@@ -320,6 +329,7 @@ NAME="nometa"
 VERSION="1.0_1"
 DESC="missing meta"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	mkdir -p "$PNIX_STATE_DIR/void/installed/nometa"
 	cp "$PNIX_ROOT/local/cached_profiles/void/nometa/nometa.conf" \
@@ -344,6 +354,7 @@ NAME="foreign"
 VERSION="1.0_1"
 DESC="other user"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-foreign"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-foreign-1.0_1"
@@ -370,6 +381,7 @@ NAME="casec"
 VERSION="1.0_1"
 DESC="other user different token"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-1111111111-casec"
 	export MOCK_MANUAL_PKGS="pnix-1111111111-casec-1.0_1"
@@ -396,6 +408,7 @@ NAME="failre"
 VERSION="1.0_1"
 DESC="fail mid reinstall"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	ln -sfn "../../cached_profiles/void/failre" "$PNIX_ROOT/local/profiles/void/failre"
 
@@ -418,6 +431,7 @@ NAME="bmm"
 VERSION="1.0_1"
 DESC="backend mismatch"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	mkdir -p "$PNIX_STATE_DIR/void/installed/bmm"
 	cp "$PNIX_ROOT/local/cached_profiles/void/bmm/bmm.conf" \
@@ -437,6 +451,7 @@ NAME="realdir"
 VERSION="1.0_1"
 DESC="real dir in profiles"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	ln -sfn "/nonexistent/target/dang" "$PNIX_ROOT/local/profiles/void/dang"
 	mkdir -p "$PNIX_ROOT/local/cached_profiles/void/dang"
@@ -445,6 +460,7 @@ NAME="dang"
 VERSION="1.0_1"
 DESC="dangling symlink"
 DEPS="jq"
+TAGS="pkg"
 EOF
 
 	run "$PNIX_ROOT/bin/pnix-install.sh" -f -y realdir

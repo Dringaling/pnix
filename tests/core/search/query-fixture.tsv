@@ -1,0 +1,29 @@
+# query<TAB>assertion<TAB>arg<TAB>mode   (assertions: top1|any10|forbid|nonzero; mode: repo|smoke|both)
+wps office	top1	wps-office-src	repo
+wps office	nonzero	-	both
+notes	any10	obsidian	repo
+fonts	any10	base-fonts|vietnamese-fonts|font-awesome	repo
+network monitor	nonzero	-	smoke
+terminal	any10	tmux|beauty-terminal|alacritty	repo
+email client	any10	thunderbird	repo
+virtualization	any10	qemu|virt-manager|virtualbox-ose	repo
+gaming	any10	bottles|wine	repo
+graphics	any10	gimp|inkscape	repo
+windows	any10	wine|bottles	repo
+doc pdf	any10	zathura|okular|evince	repo
+giam sat	any10	htop|btop	repo
+do hoa 3d	nonzero	-	smoke
+chinh sua anh	any10	gimp	repo
+xem phim	any10	vlc|mpv	repo
+quản lý mật khẩu	any10	keepassxc	repo
+hình nền	forbid	#archive	both
+hình nền	nonzero	-	repo
+thu muc gan day	forbid	#mail	both
+thu muc gan day	any10	recent-folders	repo
+co so du lieu	any10	sqlite|postgresql|redis	smoke
+tieng anh	forbid	#image	both
+gõ tiếng việt	any10	fcitx5-lotus|fcitx5-unikey|fcitx5-ngosen	repo
+thu muc	forbid	#mail	both
+thu muc	any10	recent-folders|copy-image-to-clipboard	repo
+tri thuc	any10	obsidian	repo
+sao chep anh	any10	copy-image-to-clipboard	repo

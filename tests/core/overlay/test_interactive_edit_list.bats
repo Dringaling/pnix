@@ -17,7 +17,7 @@ setup() {
 	export PNIX_LOCAL_PROFILES_ROOT="$PNIX_PROFILES_ROOT/local"
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/unused/void"
@@ -234,7 +234,7 @@ EOF
 @test "recommend-interactive: bare pnix-recommend on TTY picks source profile and prints table" {
 	make_profile "$PNIX_PROFILES_ROOT/cached_profiles/void/office" office "Office suite" "office productivity"
 	make_profile "$PNIX_PROFILES_ROOT/cached_profiles/void/fonts" fonts "Office fonts" "fonts office"
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-recommend.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key
 profile	office	profile	fonts	90	fonts
 EOF

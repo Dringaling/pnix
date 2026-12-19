@@ -188,8 +188,8 @@ _is_valid_driver() {
 _distro_has_profiles_data() {
   local distro="$1" base
   local -a roots=("$PROFILES_ROOT" "$PROFILES_ROOT/local" "$LOCAL_PROFILES_ROOT")
-  [ -f "$PROFILES_ROOT/catalog/${distro}-official.tsv" ] && return 0
-  [ -f "$PROFILES_ROOT/catalog/${distro}-catalog.tsv" ] && return 0
+  [ -f "$PROFILES_ROOT/catalog/${distro}/${distro}-official.tsv" ] && return 0
+  [ -f "$PROFILES_ROOT/catalog/${distro}/${distro}-catalog.tsv" ] && return 0
   _nullglob_push
   for base in "${roots[@]}"; do
     [ -n "$base" ] || continue

@@ -120,12 +120,14 @@ NAME="__NAME__"
 VERSION="1.0_1"
 DESC="Basic starter template"
 DEPS=""
+TAGS="pkg"
 EOF
 	cat >"$PNIX_LOCAL_PROFILES_ROOT/unused/void/old-app/old-app.conf" <<'EOF'
 NAME="old-app"
 VERSION="0.9_1"
 DESC="Archived old app"
 DEPS="oldpkg"
+TAGS="pkg"
 EOF
 }
 

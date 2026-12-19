@@ -5,6 +5,8 @@ msg.profile_name_prompt|Profile name
 msg.profile_invalid_name|Invalid profile name: %s
 msg.profile_exists|Profile already exists: %s
 msg.profile_invalid_desc|Description must not contain double quotes.
+msg.profile_empty_tags|Profile %s has no TAGS; add at least one tag from taxonomy.toml (e.g. TAGS="pkg").
+msg.profile_unknown_tag|Profile %s uses tag '%s' not in taxonomy.toml.
 msg.profile_invalid_tags|Tags must not contain double quotes.
 msg.profile_bad_deps|Generated profile is not valid Bash: %s
 msg.profile_no_packages|No packages selected; use --allow-empty to create an empty profile.

@@ -47,7 +47,7 @@ EOF
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/up-a" \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/up-b" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/loc-a" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/unused/void"
@@ -59,6 +59,7 @@ NAME="$p"
 VERSION="1.0_1"
 DESC="Upstream $p"
 DEPS="pkg-$p"
+TAGS="pkg"
 EOF
 	done
 	cat >"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/loc-a/loc-a.conf" <<'EOF'
@@ -66,8 +67,9 @@ NAME="loc-a"
 VERSION="1.0_1"
 DESC="Local loc-a"
 DEPS="pkg-loc-a"
+TAGS="pkg"
 EOF
-	printf 'pkg-up-a\tUpstream A pkg\ttest\t-\n' >"$PNIX_PROFILES_ROOT/catalog/void-catalog.tsv"
+	printf 'pkg-up-a\tUpstream A pkg\ttest\t-\n' >"$PNIX_PROFILES_ROOT/catalog/void/void-catalog.tsv"
 }
 
 teardown() {

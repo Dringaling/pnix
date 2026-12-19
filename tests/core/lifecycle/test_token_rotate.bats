@@ -54,6 +54,7 @@ NAME="$name"
 VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
+TAGS="pkg"
 EOF
 	pnix_snapshot_write "$dir/$name.conf" "pnix-$token-$name" "$token" 0
 	pnix_snapshot_commit "$name"
@@ -129,6 +130,7 @@ NAME="hooked"
 VERSION="1.0_1"
 DESC="Hook test"
 DEPS=""
+TAGS="pkg"
 EOF
 	cat >"$dir/hooked-hooks.sh" <<EOF
 pre_remove() { echo pre_remove >>"$marker"; }
@@ -163,6 +165,7 @@ VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
 # cached-v2
+TAGS="pkg"
 EOF
 	rotate -y
 	[ "$status" -eq 0 ]

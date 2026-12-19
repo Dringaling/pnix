@@ -42,6 +42,7 @@ VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
 $extra
+TAGS="pkg"
 EOF
 	printf '%s\n' "$hook" >"$dir/$name-hooks.sh"
 	printf '%s\n' "$dir/$name.conf"

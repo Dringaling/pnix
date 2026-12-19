@@ -98,7 +98,7 @@ EOF
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/office" \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/fonts" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void"
 	cp -a "$PROFILES_ROOT/templates" "$PNIX_PROFILES_ROOT/templates"
@@ -118,11 +118,11 @@ DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
 	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\nlibreoffice\tOffice suite\tvoid\toffice,doc\t\t\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/void-official.tsv"
+		>"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv"
 	printf 'phrase\texpand\nvan ban\tdocument\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv"
 	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\nprofile\toffice\tprofile\tfonts\t90\tfonts\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/void-recommend.tsv"
+		>"$PNIX_PROFILES_ROOT/catalog/void/void-recommend.tsv"
 
 	# Stub xbpsix-search.sh so repo queries and --deps work cleanly offline.
 	cat >"$PNIX_ROOT/drivers/xbps/xbpsix-search.sh" <<'EOF'

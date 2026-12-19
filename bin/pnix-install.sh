@@ -650,6 +650,12 @@ install_one() {
     fi
   fi
 
+  if ! pnix_profile_has_tags "$REGISTERED_CONF"; then
+    log_err_t msg.profile_empty_tags "${stem}"
+    rollback_profile
+    return 1
+  fi
+
   # Hooks disabled by --no-hooks or HOOKS=false: skip validation and tips.
   # The driver still warns when the profile actually defines hooks.
   if pnix_hooks_enabled "$(pnix_conf_field "$conf" HOOKS || true)"; then

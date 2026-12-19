@@ -229,6 +229,7 @@ NAME="archive"
 VERSION="1.0_1"
 DESC="Archive & compression tools"
 DEPS="tar"
+TAGS="pkg"
 EOF
 	cat >"$dir/archive-hooks.sh" <<EOF
 pre_remove() { : >"\$BATS_TEST_TMPDIR/pre_remove-ran"; }

@@ -247,20 +247,20 @@ EOF
 	mkdir -p \
 		"$root/cached_profiles/void/goodprof" \
 		"$root/cached_profiles/debian/badprof" \
-		"$root/catalog"
+		"$root/catalog/void" "$root/catalog/debian"
 	cat >"$root/cached_profiles/void/goodprof/goodprof.conf" <<'EOF'
 NAME="goodprof"
 VERSION="1.0_1"
 DESC="Valid void profile"
 DEPS="curl"
-TAGS="test"
+TAGS="pkg"
 EOF
 	# Intentionally malformed debian profile (wrong NAME).
 	cat >"$root/cached_profiles/debian/badprof/badprof.conf" <<'EOF'
 NAME="wrongname"
 EOF
-	printf 'good\tpkg-a\tGood package\ttest\tgoodprof\t-\n' >"$root/catalog/void-catalog.tsv"
-	printf 'broken-only-two-cols\n' >"$root/catalog/debian-catalog.tsv"
+	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\npkg-a\tGood package\tvoid\tpkg\t\t\n' >"$root/catalog/void/void-official.tsv"
+	printf 'broken-only-two-cols\n' >"$root/catalog/debian/debian-official.tsv"
 
 	run "$REAL_ROOT/scripts/check-profiles.sh" --distro void "$root"
 	[ "$status" -eq 0 ]

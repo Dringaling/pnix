@@ -61,6 +61,7 @@ VERSION="1.0_1"
 DESC="Test profile $name"
 DEPS="curl"
 $extra
+TAGS="pkg"
 EOF
 	if [ -n "$hook" ]; then
 		printf '%s\n' "$hook" >"$dir/$name-hooks.sh"
@@ -117,6 +118,7 @@ NAME="shared"
 VERSION="1.0_1"
 DESC="Shared"
 DEPS="curl"
+TAGS="pkg"
 EOF
 	printf 'pre_install() { touch "%s/pre_install_ran"; }\n' "$BATS_TEST_TMPDIR" \
 		>"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/shared/shared-hooks.sh"

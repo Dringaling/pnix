@@ -645,6 +645,15 @@ pnix_conf_validate() {
   return 0
 }
 
+# Succeed only when the profile conf declares at least one non-blank TAGS token.
+pnix_profile_has_tags() {
+  local conf="${1:-}" tags
+  [ -f "$conf" ] || return 1
+  tags="$(pnix_conf_field "$conf" TAGS || true)"
+  tags="${tags//,/ }"
+  [[ "$tags" =~ [^[:space:]] ]]
+}
+
 # Validate a directory-layout profile. Rejects symlinks, binary files, NAME
 # mismatches, non-text hooks, and malformed .pnix-origin metadata.
 pnix_profile_validate() {

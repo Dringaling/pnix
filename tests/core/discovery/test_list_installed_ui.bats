@@ -146,6 +146,7 @@ NAME="tools"
 VERSION="1.0_1"
 DESC="Everyday CLI tools"
 DEPS="ripgrep fd"
+TAGS="pkg"
 EOF
 	local inst="$BATS_TEST_TMPDIR/inst.tsv"
 	printf 'name\tstate\ttoken\towner_uid\ntools\tinstalled\t9f8e7d6c5b\t1001\n' >"$inst"

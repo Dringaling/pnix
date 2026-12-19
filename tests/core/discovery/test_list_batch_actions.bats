@@ -133,6 +133,7 @@ NAME="$p"
 VERSION="1.0_1"
 DESC="Upstream $p"
 DEPS="pkg-$p"
+TAGS="pkg"
 EOF
 	done
 	for p in alpha-local zeta-local en-local; do
@@ -141,6 +142,7 @@ NAME="$p"
 VERSION="1.0_1"
 DESC="Local $p"
 DEPS="pkg-$p"
+TAGS="pkg"
 EOF
 	done
 	ln -s "$PNIX_PROFILES_ROOT/cached_profiles/void/en-up" \
@@ -153,12 +155,14 @@ NAME="__NAME__"
 VERSION="1.0_1"
 DESC="Starter template"
 DEPS=""
+TAGS="pkg"
 EOF
 	cat >"$PNIX_LOCAL_PROFILES_ROOT/unused/void/old-unused/old-unused.conf" <<'EOF'
 NAME="old-unused"
 VERSION="0.1_1"
 DESC="Archived"
 DEPS="oldpkg"
+TAGS="pkg"
 EOF
 }
 

@@ -228,7 +228,7 @@ func Load(profilesRoot, distro, explicitCatalogFile string) (*Catalog, error) {
 
 	mainFile := explicitCatalogFile
 	if mainFile == "" && profilesRoot != "" {
-		mainFile = filepath.Join(profilesRoot, "catalog", distro+"-official.tsv")
+		mainFile = filepath.Join(profilesRoot, "catalog", distro, distro+"-official.tsv")
 	}
 	if mainFile != "" {
 		pkgs, err := loadPkgTSV(mainFile)
@@ -242,7 +242,7 @@ func Load(profilesRoot, distro, explicitCatalogFile string) (*Catalog, error) {
 	}
 
 	if profilesRoot != "" {
-		commFile := filepath.Join(profilesRoot, "catalog", distro+"-community.tsv")
+		commFile := filepath.Join(profilesRoot, "catalog", distro, distro+"-community.tsv")
 		pkgs, err := loadPkgTSV(commFile)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
@@ -251,7 +251,7 @@ func Load(profilesRoot, distro, explicitCatalogFile string) (*Catalog, error) {
 		} else {
 			cat.Community = pkgs
 		}
-		reposFile := filepath.Join(profilesRoot, "catalog", distro+"-community-repos.tsv")
+		reposFile := filepath.Join(profilesRoot, "catalog", distro, distro+"-community-repos.tsv")
 		if repos, err := loadCommunityRepos(reposFile); err == nil {
 			cat.Repos = repos
 		}
@@ -345,7 +345,7 @@ func loadCommunityRepos(path string) (map[string]CommunityRepo, error) {
 	return out, sc.Err()
 }
 
-// LoadDescOverlay loads optional catalog/lang/<lang>/<distro>-desc-override.tsv keyed by (scope, name).
+// LoadDescOverlay loads optional catalog/<distro>/lang/<lang>/<distro>-desc-override.tsv keyed by (scope, name).
 // A missing file is silently ignored and returns an empty map with nil error.
 func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
 	out := make(DescOverlay)
@@ -355,7 +355,7 @@ func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
 	if distro == "" {
 		distro = "void"
 	}
-	path := filepath.Join(profilesRoot, "catalog", "lang", lang, distro+"-desc-override.tsv")
+	path := filepath.Join(profilesRoot, "catalog", distro, "lang", lang, distro+"-desc-override.tsv")
 	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

@@ -41,6 +41,7 @@ VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
 $deps
+TAGS="pkg"
 EOF
 	printf '%s\n' "$dir/$name.conf"
 }

@@ -37,6 +37,7 @@ VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
 $extra
+TAGS="pkg"
 EOF
 	if [ -n "$hook" ]; then
 		printf '%s\n' "$hook" >"$dir/$name-hooks.sh"

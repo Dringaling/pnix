@@ -27,7 +27,7 @@ VERSION="1.0_1"
 DESC="Template description"
 DEPS="
 "
-TAGS="pnix metapackage"
+TAGS="pkg"
 EOF
 	STUB="$BATS_TEST_TMPDIR/bin"
 	mkdir -p "$STUB"
@@ -62,7 +62,25 @@ teardown() {
 	[ "$status" -eq 0 ]
 	conf="$PNIX_ROOT/cached_profiles/void/myprofile/myprofile.conf"
 	[[ "$(cat "$conf")" == *'DESC="My tools"'* ]]
-	[[ "$(cat "$conf")" == *'TAGS="tools,dev pnix"'* ]]
+	[[ "$(cat "$conf")" == *'TAGS="tools dev"'* ]]
+	[[ "$(cat "$conf")" != *'pnix"'* ]]
+}
+
+@test "create: omitted --tags defaults to taxonomy tag pkg, never pnix" {
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" --no-install myprofile a
+	[ "$status" -eq 0 ]
+	conf="$PNIX_ROOT/cached_profiles/void/myprofile/myprofile.conf"
+	[[ "$(cat "$conf")" == *'TAGS="pkg"'* ]]
+}
+
+@test "check-profiles: profile with empty TAGS is rejected" {
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" --no-install myprofile a
+	[ "$status" -eq 0 ]
+	conf="$PNIX_ROOT/cached_profiles/void/myprofile/myprofile.conf"
+	sed -i 's/^TAGS=.*/TAGS=""/' "$conf"
+	PNIX_LANG=en run "$PNIX_ROOT/scripts/check-profiles.sh" --distro void "$PNIX_ROOT"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"has no TAGS"* ]]
 }
 
 @test "create: --no-enable skips the profiles symlink" {

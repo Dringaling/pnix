@@ -13,7 +13,7 @@ import (
 
 func TestLoadPkgTSVUnifiedSchema(t *testing.T) {
 	dir := t.TempDir()
-	catDir := filepath.Join(dir, "catalog")
+	catDir := filepath.Join(dir, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestLoadPkgTSVBadHeaderFailFast(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			catDir := filepath.Join(dir, "catalog")
+			catDir := filepath.Join(dir, "catalog", "void")
 			if err := os.MkdirAll(catDir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +121,7 @@ func TestLoadPkgTSVBadHeaderFailFast(t *testing.T) {
 
 func TestLoadMissingCommunityNoError(t *testing.T) {
 	dir := t.TempDir()
-	catDir := filepath.Join(dir, "catalog")
+	catDir := filepath.Join(dir, "catalog", "void")
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestLoadDescOverlay(t *testing.T) {
 	}
 
 	// Valid overlay file with (scope, name) keying.
-	langDir := filepath.Join(dir, "catalog", "lang", "vi")
+	langDir := filepath.Join(dir, "catalog", "void", "lang", "vi")
 	if err := os.MkdirAll(langDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

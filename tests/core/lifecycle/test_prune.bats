@@ -41,6 +41,7 @@ VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
 $extra
+TAGS="pkg"
 EOF
 	printf 'post_install() { :; }\n' >"$dir/$name-hooks.sh"
 	printf '%s\n' "$dir/$name.conf"
@@ -117,6 +118,7 @@ NAME="myapp"
 VERSION="1.0_1"
 DESC="Test profile"
 DEPS=""
+TAGS="pkg"
 EOF
 	cat >"$dir/myapp-hooks.sh" <<EOF
 prune() { printf 'prune|%s|%s|%s\\n' "\$PNIX_HOOK_PHASE" "\$PNIX_OLD_PROFILE_DIR" "\$PNIX_NEW_PROFILE_DIR" >> "\$BATS_TEST_TMPDIR/prune.log"; }

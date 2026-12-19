@@ -32,7 +32,7 @@ setup() {
 	source "$PNIX_ROOT/utils/recommend.sh"
 	export PNIX_DISTRO=void
 	export PNIX_UI=plain
-	mkdir -p "$PNIX_ROOT/catalog"
+	mkdir -p "$PNIX_ROOT/catalog/void"
 	make_profile onlyoffice "pnix metapackage office" "Bộ văn phòng"
 	make_profile fcitx5-lotus "pnix metapackage input" "Bộ gõ Lotus"
 	make_profile vietnamese-fonts "pnix metapackage font" "Font tiếng Việt"
@@ -42,13 +42,13 @@ setup() {
 	make_profile theme-tools "theme" "Theme tools"
 	make_profile fallback-src "alpha beta" "Fallback source"
 	make_profile fallback-dst "alpha beta" "Fallback destination"
-	cat >"$PNIX_ROOT/catalog/void-official.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 libreoffice-i18n-vi	Gói tiếng Việt	void	office,doc		
 code-oss	VS Code	void	dev,editor		
 font-awesome	Bộ icon	void	font,theme		
 EOF
-	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key
 tag	office	profile	fcitx5-lotus	90	input
 tag	office	profile	vietnamese-fonts	80	fonts
@@ -77,7 +77,7 @@ teardown() {
 }
 
 @test "recommend: parses valid rows and ignores comments" {
-	run pnix_recommend_rows "$PNIX_ROOT/catalog/void-recommend.tsv"
+	run pnix_recommend_rows "$PNIX_ROOT/catalog/void/void-recommend.tsv"
 	[ "$status" -eq 0 ]
 	[ "${#lines[@]}" -eq 6 ]
 	[[ "${lines[0]}" == *"fcitx5-lotus"* ]]
@@ -277,14 +277,14 @@ EOF
 	make_profile tag-font-b "extra-font" "Font profile B"
 	make_profile tag-font-inst "extra-font" "Installed font profile"
 
-	cat >"$PNIX_ROOT/catalog/void-recommend.tsv" <<'EOF'
+	cat >"$PNIX_ROOT/catalog/void/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key
 tag	office	tag	extra-font	65	fonts
 profile	tag-src	profile	tag-font-a	95	input
 profile	tag-src	profile	tag-font-b	40	generic
 EOF
 
-	run pnix_recommend_rows "$PNIX_ROOT/catalog/void-recommend.tsv"
+	run pnix_recommend_rows "$PNIX_ROOT/catalog/void/void-recommend.tsv"
 	[ "$status" -eq 0 ]
 	[ "${#lines[@]}" -eq 3 ]
 

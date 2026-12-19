@@ -16,7 +16,7 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | Cờ | Mô tả |
 | --- | --- |
 | `--desc <text>` | Mô tả ngắn (mặc định: `Metapackage dependencies for <name>`). |
-| `--tags <list>` | Tag bổ sung; luôn tự thêm `pnix`. |
+| `--tags <list>` | Tag theo taxonomy.toml (phân tách bằng dấu phẩy hoặc khoảng trắng); mặc định `pkg` nếu bỏ trống. |
 | `--packages <list>` | Danh sách tên gói phân tách bằng dấu phẩy hoặc xuống dòng (gộp với tham số vị trí). |
 | `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
 | `--template <file>` | File template `.conf` tuỳ chọn. |

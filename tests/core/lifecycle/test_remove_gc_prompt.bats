@@ -25,12 +25,14 @@ NAME="pkga"
 VERSION="1.0_1"
 DESC="pkg a"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	cat >"$PNIX_ROOT/local/cached_profiles/void/pkgb/pkgb.conf" <<'EOF'
 NAME="pkgb"
 VERSION="1.0_1"
 DESC="pkg b"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-pkga pnix-deadbeef00-pkgb"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-pkga-1.0_1 pnix-deadbeef00-pkgb-1.0_1"
@@ -48,6 +50,7 @@ NAME="pkga"
 VERSION="1.0_1"
 DESC="pkg a"
 DEPS="jq"
+TAGS="pkg"
 EOF
 	local gc_stub="$BATS_TEST_TMPDIR/gc_stub"
 	cat >"$gc_stub" <<'EOF'

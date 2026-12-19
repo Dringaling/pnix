@@ -269,6 +269,7 @@ EOF
 NAME=myapp
 VERSION=1.0
 DESC=test
+TAGS="pkg"
 EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 1 ]

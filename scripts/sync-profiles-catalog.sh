@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# scripts/sync-profiles-catalog.sh - Generate catalog/<distro>-profiles.tsv from upstream cached_profiles.
+# scripts/sync-profiles-catalog.sh - Generate catalog/<distro>/<distro>-profiles.tsv from upstream cached_profiles.
 set -Eeuo pipefail
 
 PNIX_ROOT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." > /dev/null 2>&1 && pwd)"
@@ -27,7 +27,7 @@ Scan upstream cached_profiles/<distro>/ and write a deterministic 6-column TSV:
 
 Options:
   --distro <name>  Distro name (default: void).
-  --out <path>     Output TSV path (default: <PNIX_PROFILES_ROOT>/catalog/<distro>-profiles.tsv).
+  --out <path>     Output TSV path (default: <PNIX_PROFILES_ROOT>/catalog/<distro>/<distro>-profiles.tsv).
   -h, --help       Show this help.
 HELP
 }
@@ -69,7 +69,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ -n "$OUT_FILE" ] || OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/${DISTRO}-profiles.tsv"
+[ -n "$OUT_FILE" ] || OUT_FILE="${PNIX_PROFILES_ROOT}/catalog/${DISTRO}/${DISTRO}-profiles.tsv"
 SRC_DIR="${PNIX_PROFILES_ROOT}/cached_profiles/${DISTRO}"
 
 if [ ! -d "$SRC_DIR" ]; then

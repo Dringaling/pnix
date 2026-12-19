@@ -905,12 +905,12 @@ func TestLocalOverlayKeepsUpstreamTagsSearchable(t *testing.T) {
 	root := t.TempDir()
 	upstream := filepath.Join(root, "upstream")
 	local := filepath.Join(root, "local")
-	if err := os.MkdirAll(filepath.Join(upstream, "catalog"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(upstream, "catalog", "void"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
 		"fcitx5-ngosen\tNgosen\t1.0_1\tpnix,input,vi,vietnamese,fcitx5,ime,desktop\tcached_profiles/void/fcitx5-ngosen/fcitx5-ngosen.conf\t\n"
-	if err := os.WriteFile(filepath.Join(upstream, "catalog", "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(upstream, "catalog", "void", "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(local, "cached_profiles", "void", "fcitx5-ngosen")
@@ -938,5 +938,65 @@ func TestLocalOverlayKeepsUpstreamTagsSearchable(t *testing.T) {
 		if !found {
 			t.Errorf("query %q did not match local fcitx5-ngosen (tags lost); results=%d", q, len(res))
 		}
+	}
+}
+
+// Module 193: verify real keyword-map.tsv phrase reachability, 4-word phrases,
+// token-hijack prevention, and plural expansion.
+func TestKeywordMapNormalizedRules(t *testing.T) {
+	kmPath := filepath.Join("..", "..", "..", "..", "pnix-profiles", "catalog", "keyword-map.tsv")
+	if _, err := os.Stat(kmPath); err != nil {
+		t.Skipf("sibling pnix-profiles keyword-map.tsv not present: %v", err)
+	}
+	km, err := catalog.LoadKeywordMap(kmPath)
+	if err != nil {
+		t.Fatalf("LoadKeywordMap: %v", err)
+	}
+
+	// B1: every phrase in keyword-map.tsv expands cleanly (no window cutoff).
+	for _, r := range km.Rules {
+		groups := ParseQuery(r.Phrase, km)
+		if len(groups) == 0 || !groups[0].IsExpanded {
+			t.Errorf("phrase %q did not expand (got %+v)", r.Phrase, groups)
+		}
+	}
+
+	hasTag := func(groups []TermGroup, tag string) bool {
+		for _, g := range groups {
+			for _, term := range g.Terms {
+				if term.TagOnly && term.Value == tag {
+					return true
+				}
+			}
+		}
+		return false
+	}
+
+	// B2: 4-word phrases work natively via MaxPhraseWords().
+	if g := ParseQuery("quản lý mật khẩu", km); !hasTag(g, "password") {
+		t.Errorf("quản lý mật khẩu should expand to #password, got %+v", g)
+	}
+	if g := ParseQuery("thu muc gan day", km); !hasTag(g, "file") || hasTag(g, "mail") {
+		t.Errorf("thu muc gan day should expand to #file without #mail, got %+v", g)
+	}
+
+	// B3: no token hijacking on multi-word VN queries.
+	for _, tc := range []struct {
+		query  string
+		forbid string
+	}{
+		{"thu muc", "mail"},
+		{"hình nền", "archive"},
+		{"tieng anh", "image"},
+	} {
+		if g := ParseQuery(tc.query, km); hasTag(g, tc.forbid) {
+			t.Errorf("query %q hijacked into #%s: %+v", tc.query, tc.forbid, g)
+		}
+	}
+
+	// B4: plural "notes" expands to both #note and #knowledge.
+	gNotes := ParseQuery("notes", km)
+	if !hasTag(gNotes, "note") || !hasTag(gNotes, "knowledge") {
+		t.Errorf("notes should expand to #note and #knowledge, got %+v", gNotes)
 	}
 }

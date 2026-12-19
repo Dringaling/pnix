@@ -40,6 +40,7 @@ VERSION="1.0_1"
 DESC="Test profile $name"
 DEPS=""
 $extra
+TAGS="pkg"
 EOF
 	mkdir -p "$PNIX_ROOT/profiles/void"
 	ln -sfn "$dir" "$PNIX_ROOT/profiles/void/$name"

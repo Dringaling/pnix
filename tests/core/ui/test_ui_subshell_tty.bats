@@ -93,7 +93,7 @@ EOF
 	mkdir -p \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/office" \
 		"$PNIX_PROFILES_ROOT/cached_profiles/void/fonts" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void"
 	cat >"$PNIX_PROFILES_ROOT/cached_profiles/void/office/office.conf" <<'EOF'
@@ -111,9 +111,9 @@ DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
 	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\nprofile\toffice\tprofile\tfonts\t90\tfonts\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/void-recommend.tsv"
+		>"$PNIX_PROFILES_ROOT/catalog/void/void-recommend.tsv"
 	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n' \
-		>"$PNIX_PROFILES_ROOT/catalog/void-official.tsv"
+		>"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv"
 }
 
 teardown() {

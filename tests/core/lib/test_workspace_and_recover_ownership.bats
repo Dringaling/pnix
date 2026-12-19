@@ -153,6 +153,7 @@ NAME="libreoffice-test"
 VERSION="1.0_1"
 DESC="Flat misplaced"
 DEPS=""
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-0e418d6736-libreoffice-test"
 	export MOCK_MANUAL_PKGS="pnix-0e418d6736-libreoffice-test-1.0_1"
@@ -265,6 +266,7 @@ NAME="libreoffice-test"
 VERSION="1.0_1"
 DESC="Misplaced"
 DEPS=""
+TAGS="pkg"
 EOF
 	mkdir -p "$HOME/.config/pnix/local/unused/void/archivedapp"
 	cat >"$HOME/.config/pnix/local/unused/void/archivedapp/archivedapp.conf" <<'EOF'
@@ -272,6 +274,7 @@ NAME="archivedapp"
 VERSION="1.0_1"
 DESC="Archived"
 DEPS=""
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-0e418d6736-libreoffice-test pnix-0e418d6736-archivedapp"
 	export MOCK_MANUAL_PKGS="pnix-0e418d6736-libreoffice-test-1.0_1 pnix-0e418d6736-archivedapp-1.0_1"

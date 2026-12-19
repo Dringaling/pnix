@@ -99,11 +99,13 @@ teardown() {
 NAME="myprof"
 VERSION="1.0"
 DEPS="git"
+TAGS="pkg"
 EOF
 	cat >"$upstream/cached_profiles/void/upprof/upprof.conf" <<'EOF'
 NAME="upprof"
 VERSION="1.0"
 DEPS="curl"
+TAGS="pkg"
 EOF
 	export PNIX_PROFILES_ROOT="$upstream"
 

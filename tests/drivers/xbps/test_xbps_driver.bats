@@ -227,6 +227,7 @@ PRE_DEPS="
   repo-b
 "
 DEPS="curl"
+TAGS="pkg"
 EOF
 
 	export MOCK_CREATE_META_LOG="$BATS_TEST_TMPDIR/create-meta.log"
@@ -266,6 +267,7 @@ DESC="Shared"
 DEPS="curl"
 pre_install() { touch "$BATS_TEST_TMPDIR/inst_hook"; }
 pre_remove() { touch "$BATS_TEST_TMPDIR/rm_hook"; }
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-shared"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-shared-1.0_1"

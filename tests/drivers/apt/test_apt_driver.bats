@@ -250,6 +250,7 @@ DEPS="main-pkg"
 PRE_DEPS="
   stage-one-pkg
 "
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-staged"
 	run "$PNIX_ROOT/drivers/apt/aptix-why.sh" stage-one-pkg
@@ -326,6 +327,7 @@ DESC="shared"
 DEPS="curl"
 pre_install() { touch "$BATS_TEST_TMPDIR/apt_inst_hook"; }
 pre_remove() { touch "$BATS_TEST_TMPDIR/apt_rm_hook"; }
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-shared"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-shared"
@@ -398,6 +400,7 @@ DESC="test profile"
 DEPS="curl"
 pre_remove() { touch "$BATS_TEST_TMPDIR/apt_pre_rm"; }
 post_remove() { touch "$BATS_TEST_TMPDIR/apt_post_rm"; }
+TAGS="pkg"
 EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-app"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-app"

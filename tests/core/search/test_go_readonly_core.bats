@@ -19,7 +19,7 @@ setup() {
 	export PNIX_NO_PROMPT=1
 
 	mkdir -p "$PNIX_PROFILES_ROOT/cached_profiles/void/vn-typing" \
-		"$PNIX_PROFILES_ROOT/catalog" \
+		"$PNIX_PROFILES_ROOT/catalog/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/profiles/void" \
 		"$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void"
 
@@ -38,18 +38,18 @@ phrase	expand
 go tieng viet	vietnamese
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-official.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 fcitx5-unikey	Bo go Unikey	void	input,vietnamese		
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community.tsv" <<'EOF'
 pkg	desc	repo_id	tags	repo_url	long_desc
 Bottles	Run Windows software	osowoso	osowoso,wine	https://repo.osowoso.org/x86_64	
 librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
 EOF
 
-	cat >"$PNIX_PROFILES_ROOT/catalog/void-community-repos.tsv" <<'EOF'
+	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community-repos.tsv" <<'EOF'
 repo_id	repo_url	crc_profile	arch	notes
 osowoso	https://repo.osowoso.org/x86_64		x86_64	oSoWoSo repo
 librewolf	https://example.org/librewolf	crc-librewolf	x86_64	LibreWolf repo
