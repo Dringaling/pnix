@@ -43,3 +43,14 @@ msg.ui_plain_err|Thất bại (%s): %s
 msg.ui_gc_opt_dry_only_desc|Hiển thị các gói mồ côi sẽ bị gỡ mà không thay đổi gì.
 msg.ui_gc_opt_dry_then_real_desc|Hiển thị kết quả chạy thử trước, rồi hỏi xác nhận trước khi dọn thật.
 msg.ui_gc_opt_skip_desc|Bỏ qua dọn dẹp lúc này. Có thể chạy pnix-gc sau.
+msg.pnix_menu_header|Chọn lệnh muốn chạy (Esc để thoát):
+msg.pnix_menu_list_desc|Duyệt profile và gói đã cài kèm menu thao tác ngữ cảnh (khuyên dùng).
+msg.pnix_menu_flow_desc|Luồng tương tác tìm kiếm, tạo nháp và cài hàng loạt (khuyên dùng).
+msg.pnix_menu_install_desc|Kiểm tra, đóng gói và cài đặt một hoặc nhiều profile.
+msg.pnix_menu_profile_sync_desc|So sánh profile cục bộ với upstream và đồng bộ thay đổi.
+msg.pnix_menu_recover_desc|Dựng lại snapshot đã cài bị thiếu/hỏng hoặc xoay token.
+msg.pnix_menu_edit_desc|Fork (nếu là upstream) và chỉnh sửa profile hoặc hooks.
+msg.pnix_menu_remove_desc|Gỡ metapackage của profile mà không xóa đệ quy gói phụ thuộc.
+msg.pnix_menu_contribute_desc|Kiểm tra và gửi thay đổi profile cục bộ lên upstream.
+msg.pnix_menu_exit|Thoát
+msg.pnix_menu_exit_desc|Đóng menu này mà không chạy lệnh nào.

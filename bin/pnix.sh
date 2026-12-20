@@ -100,12 +100,35 @@ README_FILE="$(resolve_readme_file "$LANG_CODE")" || {
   exit 1
 }
 
+# ------------------------------------------------------------------------------
+# 5. RENDER README & OPTIONAL INTERACTIVE COMMAND MENU
+# ------------------------------------------------------------------------------
+pnix_show_launcher_menu() {
+  local choice exit_label target
+  pnix_ui_capture_enabled && pnix_ui_use_tool_capture fzf || return 0
+  exit_label="$(pnix_msg msg.pnix_menu_exit)"
+  choice="$(pnix_ui_menu --with-desc \
+    --header "$(pnix_msg msg.pnix_menu_header)" -- \
+    "pnix-list"$'\t'"$(pnix_msg msg.pnix_menu_list_desc)" \
+    "pnix-flow"$'\t'"$(pnix_msg msg.pnix_menu_flow_desc)" \
+    "pnix-install"$'\t'"$(pnix_msg msg.pnix_menu_install_desc)" \
+    "pnix-profile-sync"$'\t'"$(pnix_msg msg.pnix_menu_profile_sync_desc)" \
+    "pnix-recover"$'\t'"$(pnix_msg msg.pnix_menu_recover_desc)" \
+    "pnix-edit"$'\t'"$(pnix_msg msg.pnix_menu_edit_desc)" \
+    "pnix-remove"$'\t'"$(pnix_msg msg.pnix_menu_remove_desc)" \
+    "pnix-contribute"$'\t'"$(pnix_msg msg.pnix_menu_contribute_desc)" \
+    "$exit_label"$'\t'"$(pnix_msg msg.pnix_menu_exit_desc)")" || return 0
+  [ -n "$choice" ] || return 0
+  [ "$choice" = "$exit_label" ] && return 0
+  target="${PNIX_ROOT}/bin/${choice}.sh"
+  [ -x "$target" ] || return 0
+  exec "$target"
+}
+
 if [ "$PLAIN" -eq 1 ]; then
   cat "$README_FILE"
   exit 0
 fi
 
-if pnix_ui_markdown "$README_FILE"; then
-  exit 0
-fi
-cat "$README_FILE"
+pnix_ui_markdown "$README_FILE" || cat "$README_FILE"
+pnix_show_launcher_menu

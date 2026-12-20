@@ -161,7 +161,7 @@ For everyday use, **you never need to memorize a single CLI flag**. Only two com
    ```
    Browse local profiles and installed packages with a live preview, then pick an action (`Install`, `Update`, `Reinstall`, `Edit`, `Remove`, `Archive`) straight from the menu.
 
-*(Tip: Run `pnix` anytime to reopen this quick guide right inside your terminal.)*
+*(Tip: Run `pnix` anytime to reopen this quick guide; closing it on a TTY opens an interactive menu of suggested commands.)*
 
 <details>
 <summary><strong>For power users: Core CLI commands</strong> (all 20 commands &amp; flags are in <a href="docs/cli-reference.en.md">docs/cli-reference.en.md</a>)</summary>

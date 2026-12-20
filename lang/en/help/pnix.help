@@ -3,7 +3,7 @@
 Display the `pnix` README in your terminal, automatically matching your configured interface language (`PNIX_LANG` / `.pnix.local.config`) and falling back to `README.md` when a localized README is not available.
 
 - **Scope:** Read-only documentation viewer (never modifies files or packages).
-- **Interactive:** On a TTY with `gum`, renders formatted Markdown and opens a soft-wrapped pager automatically when longer than the terminal height (`PNIX_UI_MARKDOWN=auto|pager|plain`). Falls back to plain `cat` when non-interactive or when `--plain` is passed.
+- **Interactive:** On a TTY with `gum`, renders formatted Markdown and opens a soft-wrapped pager when longer than the terminal height (`PNIX_UI_MARKDOWN=auto|pager|plain`). After closing the README on a TTY with `fzf`, opens a suggested command menu with EN/VI descriptions (`pnix-list`, `pnix-flow`, `pnix-install`, `pnix-profile-sync`, `pnix-recover`, `pnix-edit`, `pnix-remove`, `pnix-contribute`). Falls back to plain `cat` when non-interactive or when `--plain` is passed.
 
 ## Usage
 

@@ -13,7 +13,7 @@ Everyday users only need `pnix-flow` and `pnix-list` (plus `pnix` to view the qu
 
 | Command | Scope | Description |
 | --- | --- | --- |
-| `pnix` | Local documentation | Render `README.<lang>.md` in your configured language (`PNIX_LANG`, fallback to `README.md`; supports `--lang`, `--plain`). |
+| `pnix` | Local documentation & quick launcher | Render `README.<lang>.md` (`PNIX_LANG`, fallback `README.md`; supports `--lang`, `--plain`). On a TTY (without `--plain`), opens a suggested command `fzf` menu after closing the README. |
 | `pnix-flow` | Search, draft & batch-install | Guided interactive session: search profiles/catalogs/repos, collect draft packages, create/update profiles, and install in one batch. |
 | `pnix-list` | Local profiles & installed packages | Browse profiles and installed `pnix metapackages` (displayed via `views.tsv` on TTY with lazy `fzf_preview`, scroll via `Ctrl+U/D` / `Alt+↑↓`, contextual actions `Install`/`Update`/`Reinstall (--force)`/`Edit`/`Recover`/`Remove`/`Archive`/`gc-token`; 6-case ownership `A/F/B/E/C/D` + `no-meta`; supports `--scope`, `--source`, `--state`, `--long`, `--details`, `--installed`, `--all-tokens`, `--pkg-names`, `--action`, `--plain`). |
 

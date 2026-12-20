@@ -43,3 +43,14 @@ msg.ui_plain_err|Failed (%s): %s
 msg.ui_gc_opt_dry_only_desc|Show which orphan packages would be removed without changing anything.
 msg.ui_gc_opt_dry_then_real_desc|Show the dry-run result first, then ask before the real cleanup.
 msg.ui_gc_opt_skip_desc|Skip garbage collection now. You can run pnix-gc later.
+msg.pnix_menu_header|Choose a command to run (Esc to exit):
+msg.pnix_menu_list_desc|Browse profiles and installed packages with contextual actions (recommended).
+msg.pnix_menu_flow_desc|Guided search, draft, and batch-install workflow (recommended).
+msg.pnix_menu_install_desc|Validate, build, and install one or more profiles.
+msg.pnix_menu_profile_sync_desc|Compare local profile forks against upstream and sync changes.
+msg.pnix_menu_recover_desc|Rebuild missing or corrupted installed snapshots or rotate token.
+msg.pnix_menu_edit_desc|Fork (if upstream) and edit a profile or its hooks script.
+msg.pnix_menu_remove_desc|Remove profile metapackages without recursive dependency removal.
+msg.pnix_menu_contribute_desc|Validate and submit local profile changes upstream.
+msg.pnix_menu_exit|Exit
+msg.pnix_menu_exit_desc|Close this menu without running any command.

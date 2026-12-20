@@ -147,3 +147,89 @@ EOF
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"Unknown option"* ]]
 }
+
+@test "pnix: TTY launcher menu lists 9 items in order with EN/VI descriptions and execs choice" {
+	local stub="$BATS_TEST_TMPDIR/stub"
+	local fzf_in="$BATS_TEST_TMPDIR/fzf_input.tsv"
+	local exec_marker="$BATS_TEST_TMPDIR/exec_marker"
+	mkdir -p "$stub"
+	cat >"$stub/fzf" <<EOF
+#!/usr/bin/env bash
+cat >"$fzf_in"
+printf '%s\n' "pnix-list	stub"
+EOF
+	chmod +x "$stub/fzf"
+
+	cat >"$PNIX_ROOT/bin/pnix-list.sh" <<EOF
+#!/usr/bin/env bash
+printf 'EXEC_LIST_OK\n' >"$exec_marker"
+EOF
+	chmod +x "$PNIX_ROOT/bin/pnix-list.sh"
+
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_ASSUME_TTY=1 PNIX_UI_MARKDOWN=plain PNIX_HEADER=off \
+		PNIX_LANG=en run env -u PNIX_NO_PROMPT "$PNIX_ROOT/bin/pnix.sh"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$exec_marker")" = "EXEC_LIST_OK" ]
+
+	run cut -f1 "$fzf_in"
+	[ "$status" -eq 0 ]
+	[ "$output" = $'pnix-list\npnix-flow\npnix-install\npnix-profile-sync\npnix-recover\npnix-edit\npnix-remove\npnix-contribute\nExit' ]
+	grep -q '^pnix-list	.*(recommended)' "$fzf_in"
+	grep -q '^pnix-flow	.*(recommended)' "$fzf_in"
+
+	rm -f "$fzf_in" "$exec_marker"
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_ASSUME_TTY=1 PNIX_UI_MARKDOWN=plain PNIX_HEADER=off \
+		PNIX_LANG=vi run env -u PNIX_NO_PROMPT "$PNIX_ROOT/bin/pnix.sh"
+	[ "$status" -eq 0 ]
+	grep -q '^pnix-list	.*(khuyên dùng)' "$fzf_in"
+	grep -q '^pnix-flow	.*(khuyên dùng)' "$fzf_in"
+	grep -q '^Thoát	' "$fzf_in"
+}
+
+@test "pnix: TTY launcher menu exits 0 on Exit selection or cancel" {
+	local stub="$BATS_TEST_TMPDIR/stub"
+	mkdir -p "$stub"
+	cat >"$stub/fzf" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf 'Exit\tstub\n'
+EOF
+	chmod +x "$stub/fzf"
+
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_ASSUME_TTY=1 PNIX_UI_MARKDOWN=plain PNIX_HEADER=off \
+		PNIX_LANG=en run env -u PNIX_NO_PROMPT "$PNIX_ROOT/bin/pnix.sh"
+	[ "$status" -eq 0 ]
+
+	cat >"$stub/fzf" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+exit 130
+EOF
+	chmod +x "$stub/fzf"
+
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_ASSUME_TTY=1 PNIX_UI_MARKDOWN=plain PNIX_HEADER=off \
+		PNIX_LANG=en run env -u PNIX_NO_PROMPT "$PNIX_ROOT/bin/pnix.sh"
+	[ "$status" -eq 0 ]
+}
+
+@test "pnix: non-TTY, PNIX_NO_PROMPT=1, and --plain skip launcher menu" {
+	local stub="$BATS_TEST_TMPDIR/stub"
+	local fzf_log="$BATS_TEST_TMPDIR/fzf.log"
+	mkdir -p "$stub"
+	cat >"$stub/fzf" <<EOF
+#!/usr/bin/env bash
+touch "$fzf_log"
+cat >/dev/null
+EOF
+	chmod +x "$stub/fzf"
+
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_NO_PROMPT=1 PNIX_ASSUME_TTY=1 PNIX_UI_MARKDOWN=plain PNIX_HEADER=off \
+		run "$PNIX_ROOT/bin/pnix.sh"
+	[ "$status" -eq 0 ]
+	[ ! -e "$fzf_log" ]
+
+	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=fzf PNIX_ASSUME_TTY=1 PNIX_HEADER=off \
+		run env -u PNIX_NO_PROMPT "$PNIX_ROOT/bin/pnix.sh" --plain
+	[ "$status" -eq 0 ]
+	[ ! -e "$fzf_log" ]
+}

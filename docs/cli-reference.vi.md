@@ -13,7 +13,7 @@ Người dùng hằng ngày chỉ cần `pnix-flow` và `pnix-list` (cùng lện
 
 | Lệnh | Phạm vi | Chức năng |
 | --- | --- | --- |
-| `pnix` | Đọc hướng dẫn tại chỗ | Hiển thị `README.<lang>.md` ngay trên terminal theo ngôn ngữ đã cài (`PNIX_LANG`, tự rơi về `README.md`; hỗ trợ `--lang`, `--plain`). |
+| `pnix` | Đọc hướng dẫn & mở nhanh lệnh | Hiển thị `README.<lang>.md` (`PNIX_LANG`, tự rơi về `README.md`; hỗ trợ `--lang`, `--plain`). Trên TTY (không `--plain`), khi đóng tài liệu sẽ mở menu `fzf` gợi ý lệnh. |
 | `pnix-flow` | Tìm kiếm, tạo mới & cài hàng loạt | Phiên tương tác trọn gói: tìm trên profile/catalog/kho gói, gom gói nháp, tạo/cập nhật profile và cài đặt một lần. |
 | `pnix-list` | Profile trên máy & gói đã cài | Duyệt danh sách profiles và `pnix metapackage` đã cài (hiển thị theo `views.tsv` trên TTY kèm lazy `fzf_preview`, scroll bằng `Ctrl+U/D` / `Alt+↑↓`, menu ngữ cảnh `Cài`/`Cập nhật`/`Cài lại (--force)`/`Sửa`/`Khôi phục`/`Gỡ`/`Archive`/`gc-token`; 6 trường hợp sở hữu `A/F/B/E/C/D` + `no-meta`; hỗ trợ `--scope`, `--source`, `--state`, `--long`, `--details`, `--installed`, `--all-tokens`, `--pkg-names`, `--action`, `--plain`). |
 

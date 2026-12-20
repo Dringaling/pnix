@@ -161,7 +161,7 @@ Chạy `pnix-update` bất cứ lúc nào để nâng cấp (profile cá nhân, 
    ```
    Duyệt profile cục bộ và gói đã cài kèm khung xem trước trực tiếp, rồi chọn thao tác (`Cài`, `Cập nhật`, `Cài lại`, `Sửa`, `Gỡ`, `Archive`) ngay trên menu.
 
-*(Mẹo: Gõ `pnix` bất cứ lúc nào để mở lại nhanh trang hướng dẫn này ngay trên terminal.)*
+*(Mẹo: Gõ `pnix` bất cứ lúc nào để mở lại nhanh trang hướng dẫn này; khi đóng trên TTY sẽ mở menu tương tác gợi ý lệnh.)*
 
 <details>
 <summary><strong>Dành cho Power User: Nhóm lệnh thực thi cốt lõi</strong> (xem đủ 20 lệnh &amp; cờ tại <a href="docs/cli-reference.vi.md">docs/cli-reference.vi.md</a>)</summary>
