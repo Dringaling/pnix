@@ -85,3 +85,6 @@ msg.reconfig_views_invalid_mode|%s:%s: invalid view mode '%s' (expected fzf_list
 msg.reconfig_views_core_missing|pnix-core binary not found at %s (run 'make build-core' first)
 msg.reconfig_views_validate_failed|Validation failed for %s; fix the error above and re-run 'make reconfig-views'.
 msg.reconfig_views_valid|Validated %s successfully.
+msg.uninstall_menu_opt1_desc|Stop here. Run pnix-list and pnix-remove first, then uninstall again for a clean result.
+msg.uninstall_menu_opt2_desc|Remove the pnix program but keep your config and state, so reinstalling can resume.
+msg.uninstall_menu_opt3_desc|Remove the program and also delete config and state. Installed packages can no longer be tracked.

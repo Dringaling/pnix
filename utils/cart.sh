@@ -360,11 +360,11 @@ pnix_cart_resume() {
     [ -n "$name" ] && printf '  - %s\n' "$name"
   done < "$cleaned"
   while true; do
-    choice="$(pnix_ui_menu -- \
-      "$(pnix_msg msg.cart_reuse)" \
-      "$(pnix_msg msg.cart_reset)" \
-      "$(pnix_msg msg.cart_details)" \
-      "$(pnix_msg msg.cart_exit)")" || {
+    choice="$(pnix_ui_menu --with-desc -- \
+      "$(pnix_msg msg.cart_reuse)"$'\t'"$(pnix_msg msg.cart_reuse_desc)" \
+      "$(pnix_msg msg.cart_reset)"$'\t'"$(pnix_msg msg.cart_reset_desc)" \
+      "$(pnix_msg msg.cart_details)"$'\t'"$(pnix_msg msg.cart_details_desc)" \
+      "$(pnix_msg msg.cart_exit)"$'\t'"$(pnix_msg msg.cart_exit_desc)")" || {
       rm -f "$cleaned" "$installed_cache"
       return 1
     }

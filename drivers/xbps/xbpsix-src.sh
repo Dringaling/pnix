@@ -157,7 +157,11 @@ _handle_dirty_repo() {
     opt2="$(pnix_msg msg.dirty_opt_reset_pull)"
     opt3="$(pnix_msg msg.dirty_opt_continue)"
     opt4="$(pnix_msg msg.dirty_opt_abort)"
-    choice="$(pnix_ui_menu --header "$(pnix_msg msg.dirty_tree_prompt_header "$SRC_DIR")" "$opt1" "$opt2" "$opt3" "$opt4" || true)"
+    choice="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.dirty_tree_prompt_header "$SRC_DIR")" -- \
+      "$opt1"$'\t'"$(pnix_msg msg.dirty_opt_temp_clone_desc)" \
+      "$opt2"$'\t'"$(pnix_msg msg.dirty_opt_reset_pull_desc)" \
+      "$opt3"$'\t'"$(pnix_msg msg.dirty_opt_continue_desc)" \
+      "$opt4"$'\t'"$(pnix_msg msg.dirty_opt_abort_desc)" || true)"
     case "$choice" in
       1\)*)
         _clone_temp_src || return 1

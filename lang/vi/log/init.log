@@ -8,3 +8,5 @@ msg.init_list_moved|pnix-init không còn liệt kê profile; hãy dùng 'pnix-l
 msg.init_template_prompt|Chọn mẫu template profile:
 msg.init_template_full|Đầy đủ (mọi field hỗ trợ kèm chú thích)
 msg.init_template_minimal|Tối giản (chỉ các field cốt lõi, không chú thích)
+msg.init_template_full_desc|Mọi trường được hỗ trợ kèm chú thích giải thích. Phù hợp để học định dạng.
+msg.init_template_minimal_desc|Chỉ các trường thiết yếu và không có chú thích. Phù hợp nếu đã quen định dạng.

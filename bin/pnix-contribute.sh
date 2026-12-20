@@ -336,9 +336,11 @@ if [ -z "$fork" ] && [ "$WIZARD" -eq 1 ] && [ "$DRY_RUN" -eq 0 ] && [ "$ASSUME_N
     opt_create="$(pnix_msg msg.contribute_fork_menu_create)"
     opt_enter="$(pnix_msg msg.contribute_fork_menu_enter)"
     opt_cancel="$(pnix_msg msg.contribute_fork_menu_cancel)"
-    fork_choice="$(pnix_ui_menu \
-      --header "$(pnix_msg msg.contribute_fork_menu_header)" \
-      -- "$opt_create" "$opt_enter" "$opt_cancel")" || {
+    fork_choice="$(pnix_ui_menu --with-desc \
+      --header "$(pnix_msg msg.contribute_fork_menu_header)" -- \
+      "$opt_create"$'\t'"$(pnix_msg msg.contribute_fork_menu_create_desc)" \
+      "$opt_enter"$'\t'"$(pnix_msg msg.contribute_fork_menu_enter_desc)" \
+      "$opt_cancel"$'\t'"$(pnix_msg msg.contribute_fork_menu_cancel_desc)")" || {
       log_info_t msg.contribute_cancelled
       exit 0
     }

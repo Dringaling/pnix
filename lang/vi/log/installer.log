@@ -85,3 +85,6 @@ msg.reconfig_views_invalid_mode|%s:%s: chế độ hiển thị không hợp l�
 msg.reconfig_views_core_missing|Không tìm thấy binary pnix-core tại %s (hãy chạy 'make build-core' trước)
 msg.reconfig_views_validate_failed|Kiểm tra cấu hình %s thất bại; hãy sửa lỗi ở trên rồi chạy lại 'make reconfig-views'.
 msg.reconfig_views_valid|Đã kiểm tra %s hợp lệ.
+msg.uninstall_menu_opt1_desc|Dừng tại đây. Chạy pnix-list và pnix-remove trước, rồi gỡ cài đặt lại để sạch hoàn toàn.
+msg.uninstall_menu_opt2_desc|Gỡ chương trình pnix nhưng giữ cấu hình và trạng thái để cài lại có thể tiếp tục.
+msg.uninstall_menu_opt3_desc|Gỡ chương trình và xoá cả cấu hình lẫn trạng thái. Các gói đã cài sẽ không còn được theo dõi.

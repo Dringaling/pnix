@@ -181,6 +181,17 @@ Ngoài ra còn có: `pnix-update`, `pnix-profile-sync` (đồng bộ 3 chiều),
 
 ---
 
+## Tìm kiếm hiểu ý bạn (tiếng Anh hoặc tiếng Việt)
+
+- **Sẵn 9.600+ gói của Void được gắn tags**: ~8.700 gói chính thức của Void cùng ~870 gói phổ biến từ cộng đồng *không có* trong kho chính thức, đã gắn tags và mô tả sẵn.
+- **Nhanh**: khởi tạo 1–2 giây, tải preview khoảng 8 ms.
+- **Gõ tự nhiên**: `go tieng viet`, `chụp màn hình`, `pdf editor` đều ra đúng gói (vd. `fcitx5-unikey`), trong khi `xbps-query -Rs` chỉ khớp chuỗi trong tên/mô tả.
+- **Giảm ma sát khi đóng gói bộ cài**: tìm trong `pnix-search`/`pnix-flow`, thêm vào bản nháp rồi tạo hoặc cập nhật profile ngay trong trình chọn.
+
+Xem thiết kế tại [Tìm kiếm & Khám phá](docs/search-and-discovery.vi.md).
+
+---
+
 ## Câu hỏi thường gặp (FAQ)
 
 <details>
@@ -232,6 +243,7 @@ Nếu bạn muốn đóng góp cho `pnix`, đừng cố làm phần lõi thông 
 - **[Lộ trình phát triển & Non-Goals](ROADMAP.vi.md)** — Trọng tâm `pnix-profiles`, lộ trình `v1.0` → `v2.0` → `v3.0` & triết lý phần mềm có điểm dừng.
 - **[Kiến trúc kỹ thuật](docs/architecture.vi.md)** — Chi tiết bất biến kiến trúc, metapackage và lộ trình chuyển đổi Go/TOML.
 - **[Cài đặt chi tiết & Cấu trúc thư mục](docs/getting-started.vi.md)** — File nén Releases, kiểm tra SHA-256, cài từ `git`, bố cục XDG và bộ font đi kèm.
+- **[Tìm kiếm & Khám phá](docs/search-and-discovery.vi.md)** — Thiết kế tìm kiếm 3 lớp và định dạng catalog.
 - **[Hướng dẫn người dùng đầy đủ](docs/user-guide.vi.md)** — Quy trình tìm kiếm, tạo/sửa profile, đồng bộ và đóng góp.
 - **[Hướng dẫn viết Hooks](docs/hooks-guide.vi.md)** — Vòng đời hook và API `pnix_hook_*` cho người tạo profile.
 - **[Danh mục 20 lệnh CLI & Scripting](docs/cli-reference.vi.md)** — Toàn bộ lệnh, cờ tùy chọn, khôi phục snapshot và chế độ tự động.

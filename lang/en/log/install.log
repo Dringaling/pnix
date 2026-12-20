@@ -42,3 +42,6 @@ msg.pre_dep_cycle|Circular PRE_DEP_PROFILES dependency detected: %s
 msg.pre_dep_not_found|Pre-dep profile '%s' (required by '%s') not found.
 msg.pre_dep_invalid|Invalid PRE_DEP_PROFILES entry '%s' in '%s'.
 msg.manual_audit_header|New manual packages added during this install session (%s):
+msg.install_mode_update_desc|Install the profile, then refresh package indexes and upgrade outdated packages. Safest for keeping the system consistent.
+msg.install_mode_only_desc|Install only what the profile needs; do not refresh indexes or upgrade anything else.
+msg.install_mode_skip_desc|Do nothing and exit without changing the system.

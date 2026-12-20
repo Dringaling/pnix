@@ -19,3 +19,7 @@ msg.cart_reset_confirm|Xoá file giỏ?
 msg.cart_legacy_profile|Dòng giỏ cũ cho profile '%s'; giữ lại.
 msg.cart_legacy_package_skipped|Dòng giỏ cũ cho package '%s'; bỏ qua.
 msg.cart_corrupt_backup|File giỏ hỏng; đã chuyển tới %s.
+msg.cart_reuse_desc|Giữ các profile của phiên trước và tiếp tục với chúng.
+msg.cart_reset_desc|Xoá trống giỏ và bắt đầu lại (có hỏi xác nhận).
+msg.cart_details_desc|Hiển thị nguồn và ghi chú của từng profile trong giỏ.
+msg.cart_exit_desc|Thoát mà không cài gì; giỏ được giữ nguyên.

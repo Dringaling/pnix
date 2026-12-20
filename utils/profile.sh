@@ -202,7 +202,9 @@ pnix_profile_prompt_template_variant() {
   fi
   full_label="$(pnix_msg msg.init_template_full)"
   min_label="$(pnix_msg msg.init_template_minimal)"
-  if ! choice="$(pnix_ui_menu --header "$(pnix_msg msg.init_template_prompt)" -- "$full_label" "$min_label")"; then
+  if ! choice="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.init_template_prompt)" -- \
+    "$full_label"$'\t'"$(pnix_msg msg.init_template_full_desc)" \
+    "$min_label"$'\t'"$(pnix_msg msg.init_template_minimal_desc)")"; then
     printf 'full\n'
     return 0
   fi

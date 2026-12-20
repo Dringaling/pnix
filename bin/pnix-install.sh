@@ -169,8 +169,10 @@ if pnix_is_interactive; then
     opt_update="$(pnix_msg msg.install_mode_update)"
     opt_only="$(pnix_msg msg.install_mode_only)"
     opt_skip="$(pnix_msg msg.install_mode_skip)"
-    mode_choice="$(pnix_ui_menu --header "$(pnix_msg msg.install_mode_header)" \
-      "$opt_update" "$opt_only" "$opt_skip" || true)"
+    mode_choice="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.install_mode_header)" -- \
+      "$opt_update"$'\t'"$(pnix_msg msg.install_mode_update_desc)" \
+      "$opt_only"$'\t'"$(pnix_msg msg.install_mode_only_desc)" \
+      "$opt_skip"$'\t'"$(pnix_msg msg.install_mode_skip_desc)" || true)"
     case "$mode_choice" in
       "$opt_update") export PNIX_UPDATE=1 ;;
       "$opt_only") export PNIX_UPDATE=0 ;;

@@ -257,7 +257,10 @@ _prompt_package_action() {
   opt2="$(pnix_msg msg.uninstall_menu_opt2)"
   opt3="$(pnix_msg msg.uninstall_menu_opt3)"
 
-  selected="$(pnix_ui_menu --header "$(pnix_msg msg.uninstall_menu_header)" -- "$opt1" "$opt2" "$opt3" || true)"
+  selected="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.uninstall_menu_header)" -- \
+    "$opt1"$'\t'"$(pnix_msg msg.uninstall_menu_opt1_desc)" \
+    "$opt2"$'\t'"$(pnix_msg msg.uninstall_menu_opt2_desc)" \
+    "$opt3"$'\t'"$(pnix_msg msg.uninstall_menu_opt3_desc)" || true)"
   case "$selected" in
     "$opt2") choice="2" ;;
     "$opt3") choice="3" ;;

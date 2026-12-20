@@ -19,3 +19,7 @@ msg.cart_reset_confirm|Clear the cart file?
 msg.cart_legacy_profile|Legacy cart row for profile '%s'; kept.
 msg.cart_legacy_package_skipped|Legacy cart row for package '%s'; skipped.
 msg.cart_corrupt_backup|Cart file was corrupt; moved to %s.
+msg.cart_reuse_desc|Keep the profiles from the previous session and continue with them.
+msg.cart_reset_desc|Empty the cart file and start fresh (asks for confirmation).
+msg.cart_details_desc|Show the origin and notes of each profile in the cart.
+msg.cart_exit_desc|Leave without installing anything; the cart is kept.

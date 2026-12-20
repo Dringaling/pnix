@@ -40,3 +40,6 @@ msg.ui_open_log_pager|Open the full log in the pager?
 msg.ui_live_log_hint|Ctrl+O: open log · Ctrl+C: cancel
 msg.ui_plain_ok|Completed: %s
 msg.ui_plain_err|Failed (%s): %s
+msg.ui_gc_opt_dry_only_desc|Show which orphan packages would be removed without changing anything.
+msg.ui_gc_opt_dry_then_real_desc|Show the dry-run result first, then ask before the real cleanup.
+msg.ui_gc_opt_skip_desc|Skip garbage collection now. You can run pnix-gc later.

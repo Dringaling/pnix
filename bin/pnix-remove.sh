@@ -713,7 +713,10 @@ _prompt_missing_snapshot_choice() {
   else
     menu_args+=(--plain)
   fi
-  selected="$(pnix_ui_menu "${menu_args[@]}" -- "$opt_a" "$opt_b" "$opt_c" || true)"
+  selected="$(pnix_ui_menu --with-desc "${menu_args[@]}" -- \
+    "$opt_a"$'\t'"$(pnix_msg msg.ui_remove_missing_snap_opt_a_desc)" \
+    "$opt_b"$'\t'"$(pnix_msg msg.ui_remove_missing_snap_opt_b_desc)" \
+    "$opt_c"$'\t'"$(pnix_msg msg.ui_remove_missing_snap_opt_c_desc)" || true)"
   case "$selected" in
     "$opt_b") printf 'b\n' ;;
     "$opt_c") printf 'c\n' ;;
@@ -903,8 +906,10 @@ if [ "$REMOVED_ANY" -eq 1 ]; then
     GC_OPT_DRY="$(pnix_msg msg.ui_gc_opt_dry_only)"
     GC_OPT_BOTH="$(pnix_msg msg.ui_gc_opt_dry_then_real)"
     GC_OPT_SKIP="$(pnix_msg msg.ui_gc_opt_skip)"
-    GC_CHOICE="$(pnix_ui_menu --header "$(pnix_msg msg.ui_gc_menu_header)" -- \
-      "$GC_OPT_DRY" "$GC_OPT_BOTH" "$GC_OPT_SKIP")" || GC_CHOICE=""
+    GC_CHOICE="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.ui_gc_menu_header)" -- \
+      "$GC_OPT_DRY"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_only_desc)" \
+      "$GC_OPT_BOTH"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_then_real_desc)" \
+      "$GC_OPT_SKIP"$'\t'"$(pnix_msg msg.ui_gc_opt_skip_desc)")" || GC_CHOICE=""
     case "$GC_CHOICE" in
       "$GC_OPT_DRY") run_gc --dry-run ;;
       "$GC_OPT_BOTH")

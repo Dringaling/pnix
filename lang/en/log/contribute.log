@@ -57,3 +57,6 @@ msg.contribute_edit_body_confirm|Edit Pull Request description in your editor?
 msg.contribute_summary_header|Contribution plan:
 msg.contribute_summary_target|Target: %s (%s) <- %s (%s)
 msg.contribute_summary_profiles|Profiles: %s
+msg.contribute_fork_menu_create_desc|Uses the GitHub CLI to fork the upstream profiles repo to your account.
+msg.contribute_fork_menu_enter_desc|Type a fork URL or an existing git remote name that you already own.
+msg.contribute_fork_menu_cancel_desc|Stop the contribute wizard without changes.

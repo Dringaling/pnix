@@ -61,3 +61,7 @@ msg.removing_xbps_src_masterdir_and_old|Đang xoá masterdir và distfiles cũ c
 msg.xbps_src_purge_distfiles_failed|xbps-src purge-distfiles thất bại.
 msg.removing_cached_binary_packages_in|Đang xoá binary packages trong cache %s.
 msg.invalid_command|Lệnh không hợp lệ: %s
+msg.dirty_opt_temp_clone_desc|An toàn nhất: build từ bản clone tạm mới, giữ nguyên chỉnh sửa cục bộ.
+msg.dirty_opt_reset_pull_desc|Huỷ mọi chỉnh sửa chưa commit bằng git reset --hard và clean, rồi pull bản mới nhất.
+msg.dirty_opt_continue_desc|Build nguyên trạng. Có thể lỗi hoặc sai phiên bản nếu cây mã nguồn đã cũ.
+msg.dirty_opt_abort_desc|Bỏ qua lần build nguồn này và quay lại, không thay đổi gì.

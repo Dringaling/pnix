@@ -111,8 +111,10 @@ pnix_remove_owned_paths() {
     while IFS= read -r path; do
       printf '    %s\n' "$path" >&2
     done <<< "$paths"
-    choice="$(pnix_ui_menu --header "$header" -- \
-      "$delete_label" "$trash_label" "$keep_label")" || choice="$trash_label"
+    choice="$(pnix_ui_menu --with-desc --header "$header" -- \
+      "$delete_label"$'\t'"$(pnix_msg msg.hook_remove_owned_delete_desc)" \
+      "$trash_label"$'\t'"$(pnix_msg msg.hook_remove_owned_trash_desc)" \
+      "$keep_label"$'\t'"$(pnix_msg msg.hook_remove_owned_keep_desc)")" || choice="$trash_label"
     case "$choice" in
       "$delete_label") action="delete" ;;
       "$keep_label") action="keep" ;;

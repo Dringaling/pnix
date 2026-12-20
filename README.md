@@ -181,6 +181,17 @@ Also available: `pnix-update`, `pnix-profile-sync` (3-way fork sync), `pnix-cont
 
 ---
 
+## Search that understands you (English or Vietnamese)
+
+- **9,600+ Void packages with tags out of the box**: ~8,700 official Void packages plus ~870 popular community packages that are *not* in the official repo, all pre-tagged and described.
+- **Fast**: 1–2 s to initialize, ~8 ms to load each preview.
+- **Type naturally**: `go tieng viet`, `chụp màn hình`, `pdf editor` all find the right packages (e.g. `fcitx5-unikey`), where plain `xbps-query -Rs` only matches package names/descriptions literally.
+- **Less friction when packaging a profile**: find in `pnix-search`/`pnix-flow`, add to the draft, and create or update a profile without leaving the picker.
+
+See [Search & Discovery](docs/search-and-discovery.en.md) for the design.
+
+---
+
 ## Frequently Asked Questions (FAQ)
 
 <details>
@@ -233,6 +244,7 @@ If you want to contribute to `pnix`, don't make the core smarter or heavier — 
 - **[Roadmap & Non-Goals](ROADMAP.md)** — `pnix-profiles` focus, `v1.0` → `v2.0` → `v3.0`, & finishable-software philosophy.
 - **[Technical Architecture](docs/architecture.en.md)** — Core invariants, metapackage internals, and Go/TOML migration details.
 - **[Getting Started & Offline Install](docs/getting-started.en.md)** — Release tarballs, SHA-256 verification, `git clone`, XDG layout, and bundled fonts.
+- **[Search & Discovery](docs/search-and-discovery.en.md)** — 3-layer search design and catalog format.
 - **[Full User Guide](docs/user-guide.en.md)** — Complete walkthrough of profiles, search, syncing, and contributing.
 - **[Writing Profile Hooks](docs/hooks-guide.en.md)** — Hook lifecycle and `pnix_hook_*` API for profile authors.
 - **[Full CLI & Scripting Reference](docs/cli-reference.en.md)** — All 20 commands, flags, recovery snapshots, and non-interactive mode.

@@ -40,3 +40,6 @@ msg.ui_open_log_pager|Mở toàn bộ log bằng pager?
 msg.ui_live_log_hint|Ctrl+O: mở log · Ctrl+C: huỷ
 msg.ui_plain_ok|Hoàn tất: %s
 msg.ui_plain_err|Thất bại (%s): %s
+msg.ui_gc_opt_dry_only_desc|Hiển thị các gói mồ côi sẽ bị gỡ mà không thay đổi gì.
+msg.ui_gc_opt_dry_then_real_desc|Hiển thị kết quả chạy thử trước, rồi hỏi xác nhận trước khi dọn thật.
+msg.ui_gc_opt_skip_desc|Bỏ qua dọn dẹp lúc này. Có thể chạy pnix-gc sau.

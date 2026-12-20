@@ -57,3 +57,6 @@ msg.contribute_edit_body_confirm|Mở editor để chỉnh sửa nội dung mô 
 msg.contribute_summary_header|Kế hoạch đóng góp:
 msg.contribute_summary_target|Đích: %s (%s) <- %s (%s)
 msg.contribute_summary_profiles|Profiles: %s
+msg.contribute_fork_menu_create_desc|Dùng GitHub CLI để fork kho profile upstream về tài khoản của bạn.
+msg.contribute_fork_menu_enter_desc|Nhập URL fork hoặc tên git remote bạn đã có.
+msg.contribute_fork_menu_cancel_desc|Dừng trình hướng dẫn đóng góp, không thay đổi gì.

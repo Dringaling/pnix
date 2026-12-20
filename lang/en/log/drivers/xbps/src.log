@@ -61,3 +61,7 @@ msg.removing_xbps_src_masterdir_and_old|Removing xbps-src masterdir and old dist
 msg.xbps_src_purge_distfiles_failed|xbps-src purge-distfiles failed.
 msg.removing_cached_binary_packages_in|Removing cached binary packages in %s.
 msg.invalid_command|Invalid command: %s
+msg.dirty_opt_temp_clone_desc|Safest: builds from a fresh temporary clone and leaves your local edits untouched.
+msg.dirty_opt_reset_pull_desc|Discards all uncommitted edits with git reset --hard and clean, then pulls the latest.
+msg.dirty_opt_continue_desc|Build as-is. May fail or give a wrong version if the tree is out of date.
+msg.dirty_opt_abort_desc|Skip this source build and return without changes.

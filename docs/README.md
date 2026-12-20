@@ -8,6 +8,7 @@ Welcome to the `pnix` documentation index. Guides are split by audience so every
 ## For everyday users
 - **Getting Started & Offline Install:** [English](getting-started.en.md) | [Tiếng Việt](getting-started.vi.md)
 - **Full User Guide:** [English](user-guide.en.md) | [Tiếng Việt](user-guide.vi.md)
+- **Search & Discovery (3-layer search, catalog):** [English](search-and-discovery.en.md) | [Tiếng Việt](search-and-discovery.vi.md)
 
 ## For profile authors & power users
 - **Writing Profile Hooks (`-hooks.sh`):** [English](hooks-guide.en.md) | [Tiếng Việt](hooks-guide.vi.md)
