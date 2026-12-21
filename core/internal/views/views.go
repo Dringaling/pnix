@@ -163,6 +163,10 @@ func ExtractField(e entry.Entry, field string) (FieldValue, error) {
 		return FieldValue{Kind: KindString, Str: e.Desc}, nil
 	case "desc_overlay":
 		return FieldValue{Kind: KindString, Str: e.DescOverlay}, nil
+	case "note":
+		return FieldValue{Kind: KindString, Str: e.Note}, nil
+	case "note_overlay":
+		return FieldValue{Kind: KindString, Str: e.NoteOverlay}, nil
 	case "long_desc":
 		return FieldValue{Kind: KindString, Str: e.LongDesc}, nil
 	case "tags":

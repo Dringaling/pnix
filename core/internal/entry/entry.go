@@ -91,6 +91,8 @@ type Entry struct {
 	// Group 3: Description & Search
 	Desc        string
 	DescOverlay string
+	Note        string
+	NoteOverlay string
 	LongDesc    string
 	Tags        []string
 	Version     string

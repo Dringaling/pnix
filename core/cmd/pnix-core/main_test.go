@@ -29,10 +29,10 @@ func setupQueryFixture(t *testing.T) (string, string, string) {
 
 	profilesTSV := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
 		"tmux\tTerminal multiplexer\t1.0.0\tterminal\tcached_profiles/void/tmux/tmux.conf\t\n"
-	officialTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
-		"zathura\tPDF viewer\tvoid\tpdf\t\t\n"
-	commTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
-		"librewolf\tPrivacy browser\tlibrewolf\tbrowser\thttps://example.org/lw\t\n"
+	officialTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
+		"zathura\tvoid\tPDF viewer\t\tpdf\t\t\n"
+	commTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
+		"librewolf\tlibrewolf\tPrivacy browser\t\tbrowser\thttps://example.org/lw\t\n"
 
 	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(profilesTSV), 0o644); err != nil {
 		t.Fatal(err)
@@ -772,9 +772,9 @@ func TestCmdPreviewByIDDescOverlay(t *testing.T) {
 	if err := os.MkdirAll(langDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ovTSV := "scope\tname\tdesc\n" +
-		"void\tzathura\tTrình đọc PDF nhẹ\n"
-	if err := os.WriteFile(filepath.Join(langDir, "void-desc-override.tsv"), []byte(ovTSV), 0o644); err != nil {
+	ovTSV := "scope\trepo_id\tname\tdesc_overlay\tnote_overlay\n" +
+		"void\t\tzathura\tTrình đọc PDF nhẹ\t\n"
+	if err := os.WriteFile(filepath.Join(langDir, "void-overlay.tsv"), []byte(ovTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pnixRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))

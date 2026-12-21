@@ -14,17 +14,18 @@ import (
 )
 
 const (
-	pkgTSVHeader          = "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc"
-	keywordMapTSVHeader   = "phrase\texpand"
-	descOverrideTSVHeader = "scope\tname\tdesc"
-	scannerMaxBuf         = 256 * 1024
+	pkgTSVHeader        = "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc"
+	keywordMapTSVHeader = "phrase\texpand"
+	overlayTSVHeader    = "scope\trepo_id\tname\tdesc_overlay\tnote_overlay"
+	scannerMaxBuf       = 256 * 1024
 )
 
 // PkgRow is a unified row from <distro>-official.tsv or <distro>-community.tsv.
 type PkgRow struct {
 	Package  string
-	Desc     string
 	RepoID   string
+	Desc     string
+	Note     string
 	Tags     []string
 	RepoURL  string
 	LongDesc string
@@ -46,21 +47,77 @@ type Catalog struct {
 	Repos     map[string]CommunityRepo
 }
 
-// DescOverlayKey uniquely identifies a localized description override by (scope, name).
-type DescOverlayKey struct {
-	Scope string
-	Name  string
+// OverlayEntry holds localized description and note overlays without overwriting base values.
+type OverlayEntry struct {
+	DescOverlay string
+	NoteOverlay string
 }
 
-// DescOverlay maps (scope, name) to a localized description string without overwriting Entry.Desc.
-type DescOverlay map[DescOverlayKey]string
+// DescOverlayKey uniquely identifies a localized overlay entry by (scope, repo_id, name).
+type DescOverlayKey struct {
+	Scope  string
+	RepoID string
+	Name   string
+}
 
-// Get returns the localized description for (scope, name), or "" if absent.
-func (d DescOverlay) Get(scope, name string) string {
-	if len(d) == 0 {
-		return ""
+// DescOverlay maps (scope, repo_id, name) to localized desc/note overlays and tracks first-seen fallbacks.
+type DescOverlay struct {
+	entries      map[DescOverlayKey]OverlayEntry
+	firstByScope map[string]OverlayEntry // key: scope + "\x00" + name
+}
+
+// NewDescOverlay constructs an empty DescOverlay.
+func NewDescOverlay() DescOverlay {
+	return DescOverlay{
+		entries:      make(map[DescOverlayKey]OverlayEntry),
+		firstByScope: make(map[string]OverlayEntry),
 	}
-	return d[DescOverlayKey{Scope: scope, Name: name}]
+}
+
+// Set inserts an overlay entry for (scope, repoID, name), preserving first-seen order for scope fallback.
+func (d *DescOverlay) Set(scope, repoID, name string, ov OverlayEntry) {
+	if d.entries == nil {
+		d.entries = make(map[DescOverlayKey]OverlayEntry)
+	}
+	if d.firstByScope == nil {
+		d.firstByScope = make(map[string]OverlayEntry)
+	}
+	d.entries[DescOverlayKey{Scope: scope, RepoID: repoID, Name: name}] = ov
+	skey := scope + "\x00" + name
+	if _, exists := d.firstByScope[skey]; !exists {
+		d.firstByScope[skey] = ov
+	}
+}
+
+// Lookup resolves overlay with priority:
+// For community: (community, repoID, name) -> (community, "", name) -> first (community, *, name) -> first (distro, *, name).
+// For official/other: (scope, repoID, name) -> (scope, "", name) -> first (scope, *, name).
+func (d DescOverlay) Lookup(distro, scope, repoID, name string) OverlayEntry {
+	if len(d.entries) == 0 {
+		return OverlayEntry{}
+	}
+	if ov, ok := d.entries[DescOverlayKey{Scope: scope, RepoID: repoID, Name: name}]; ok {
+		return ov
+	}
+	if repoID != "" {
+		if ov, ok := d.entries[DescOverlayKey{Scope: scope, RepoID: "", Name: name}]; ok {
+			return ov
+		}
+	}
+	if ov, ok := d.firstByScope[scope+"\x00"+name]; ok {
+		return ov
+	}
+	if scope == "community" && distro != "" {
+		if ov, ok := d.firstByScope[distro+"\x00"+name]; ok {
+			return ov
+		}
+	}
+	return OverlayEntry{}
+}
+
+// Get returns the localized description overlay for (scope, name), or "" if absent.
+func (d DescOverlay) Get(scope, name string) string {
+	return d.Lookup("", scope, "", name).DescOverlay
 }
 
 // KeywordRule is a row from keyword-map.tsv (phrase\texpand).
@@ -183,22 +240,22 @@ func Normalize(text string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// cut6 splits a TSV line into exactly 6 columns using strings.Cut (no CSV quoting).
-func cut6(line string) ([6]string, bool) {
-	var cols [6]string
+// cutN splits a TSV line into exactly n columns using strings.Cut (no CSV quoting).
+func cutN(line string, n int) ([]string, bool) {
+	cols := make([]string, n)
 	rest := line
-	for i := 0; i < 5; i++ {
+	for i := 0; i < n-1; i++ {
 		c, after, ok := strings.Cut(rest, "\t")
 		if !ok {
-			return cols, false
+			return nil, false
 		}
 		cols[i] = c
 		rest = after
 	}
 	if strings.Contains(rest, "\t") {
-		return cols, false
+		return nil, false
 	}
-	cols[5] = rest
+	cols[n-1] = rest
 	return cols, true
 }
 
@@ -290,17 +347,18 @@ func loadPkgTSV(path string) ([]PkgRow, error) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		cols, ok := cut6(line)
+		cols, ok := cutN(line, 7)
 		if !ok {
-			return nil, fmt.Errorf("invalid column count in %s:%d (expected 6); run pnix-update to sync catalog schema", path, lineNo)
+			return nil, fmt.Errorf("invalid column count in %s:%d (expected 7); run pnix-update to sync catalog schema", path, lineNo)
 		}
 		out = append(out, PkgRow{
 			Package:  cols[0],
-			Desc:     cols[1],
-			RepoID:   cols[2],
-			Tags:     parseTags(cols[3]),
-			RepoURL:  cols[4],
-			LongDesc: cols[5],
+			RepoID:   cols[1],
+			Desc:     cols[2],
+			Note:     cols[3],
+			Tags:     parseTags(cols[4]),
+			RepoURL:  cols[5],
+			LongDesc: cols[6],
 		})
 	}
 	if err := sc.Err(); err != nil {
@@ -345,23 +403,23 @@ func loadCommunityRepos(path string) (map[string]CommunityRepo, error) {
 	return out, sc.Err()
 }
 
-// LoadDescOverlay loads optional catalog/<distro>/lang/<lang>/<distro>-desc-override.tsv keyed by (scope, name).
-// A missing file is silently ignored and returns an empty map with nil error.
+// LoadDescOverlay loads optional catalog/<distro>/lang/<lang>/<distro>-overlay.tsv (5 columns).
+// A missing file is silently ignored and returns an empty overlay with nil error.
 func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
-	out := make(DescOverlay)
+	out := NewDescOverlay()
 	if profilesRoot == "" || lang == "" {
 		return out, nil
 	}
 	if distro == "" {
 		distro = "void"
 	}
-	path := filepath.Join(profilesRoot, "catalog", distro, "lang", lang, distro+"-desc-override.tsv")
+	path := filepath.Join(profilesRoot, "catalog", distro, "lang", lang, distro+"-overlay.tsv")
 	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return out, nil
 		}
-		return nil, fmt.Errorf("open desc overlay %s: %w", path, err)
+		return DescOverlay{}, fmt.Errorf("open overlay %s: %w", path, err)
 	}
 	defer f.Close()
 
@@ -370,13 +428,13 @@ func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
 
 	if !sc.Scan() {
 		if err := sc.Err(); err != nil {
-			return nil, fmt.Errorf("read %s: %w", path, err)
+			return DescOverlay{}, fmt.Errorf("read %s: %w", path, err)
 		}
-		return nil, fmt.Errorf("invalid header in %s (empty file, expected %q)", path, descOverrideTSVHeader)
+		return DescOverlay{}, fmt.Errorf("invalid header in %s (empty file, expected %q)", path, overlayTSVHeader)
 	}
 	header := strings.TrimRight(sc.Text(), "\r")
-	if header != descOverrideTSVHeader {
-		return nil, fmt.Errorf("invalid header in %s (got %q, expected %q)", path, header, descOverrideTSVHeader)
+	if header != overlayTSVHeader {
+		return DescOverlay{}, fmt.Errorf("invalid header in %s (got %q, expected %q)", path, header, overlayTSVHeader)
 	}
 
 	lineNo := 1
@@ -386,23 +444,23 @@ func LoadDescOverlay(profilesRoot, lang, distro string) (DescOverlay, error) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		scope, rest, ok := strings.Cut(line, "\t")
+		cols, ok := cutN(line, 5)
 		if !ok {
-			return nil, fmt.Errorf("invalid column count in %s:%d (expected 3)", path, lineNo)
+			return DescOverlay{}, fmt.Errorf("invalid column count in %s:%d (expected 5)", path, lineNo)
 		}
-		name, desc, ok := strings.Cut(rest, "\t")
-		if !ok || strings.Contains(desc, "\t") {
-			return nil, fmt.Errorf("invalid column count in %s:%d (expected 3)", path, lineNo)
-		}
-		scope = strings.TrimSpace(scope)
-		name = strings.TrimSpace(name)
+		scope := strings.TrimSpace(cols[0])
+		repoID := strings.TrimSpace(cols[1])
+		name := strings.TrimSpace(cols[2])
 		if scope == "" || name == "" {
 			continue
 		}
-		out[DescOverlayKey{Scope: scope, Name: name}] = desc
+		out.Set(scope, repoID, name, OverlayEntry{
+			DescOverlay: cols[3],
+			NoteOverlay: cols[4],
+		})
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("scan %s: %w", path, err)
+		return DescOverlay{}, fmt.Errorf("scan %s: %w", path, err)
 	}
 	return out, nil
 }

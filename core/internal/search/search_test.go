@@ -379,11 +379,10 @@ func TestEmptyQuerySortAndTieBreak(t *testing.T) {
 			{Package: "xyz", Desc: "other", RepoID: "arepo"},
 		},
 	}
-	ov := catalog.DescOverlay{
-		{Scope: "community", Name: "ab"}:  "needle",
-		{Scope: "community", Name: "cd"}:  "needle",
-		{Scope: "community", Name: "xyz"}: "needle",
-	}
+	ov := catalog.NewDescOverlay()
+	ov.Set("community", "", "ab", catalog.OverlayEntry{DescOverlay: "needle"})
+	ov.Set("community", "", "cd", catalog.OverlayEntry{DescOverlay: "needle"})
+	ov.Set("community", "", "xyz", catalog.OverlayEntry{DescOverlay: "needle"})
 	tieRes := Run(Options{Query: "needle", Distro: "void", Scope: "all", Catalog: tieCat, DescOverlay: ov, Weights: &w})
 	if len(tieRes) != 5 {
 		t.Fatalf("tieRes len = %d, want 5: %+v", len(tieRes), tieRes)
@@ -501,12 +500,11 @@ func fixture046() (*catalog.Catalog, *catalog.KeywordMap, catalog.DescOverlay) {
 			{Phrase: "wps office", Expand: "wps-office,wps,#office"},
 		},
 	}
-	ov := catalog.DescOverlay{
-		{Scope: "void", Name: "libreoffice"}:    "Bộ văn phòng đầy đủ, tương thích Word/Excel",
-		{Scope: "void", Name: "onlyoffice-bin"}: "Bộ văn phòng giao diện hiện đại",
-		{Scope: "void", Name: "wps-office"}:     "Bộ văn phòng WPS",
-		{Scope: "void", Name: "fcitx5-unikey"}:  "Bộ gõ Unikey cho Fcitx5",
-	}
+	ov := catalog.NewDescOverlay()
+	ov.Set("void", "", "libreoffice", catalog.OverlayEntry{DescOverlay: "Bộ văn phòng đầy đủ, tương thích Word/Excel"})
+	ov.Set("void", "", "onlyoffice-bin", catalog.OverlayEntry{DescOverlay: "Bộ văn phòng giao diện hiện đại"})
+	ov.Set("void", "", "wps-office", catalog.OverlayEntry{DescOverlay: "Bộ văn phòng WPS"})
+	ov.Set("void", "", "fcitx5-unikey", catalog.OverlayEntry{DescOverlay: "Bộ gõ Unikey cho Fcitx5"})
 	return cat, km, ov
 }
 
@@ -682,9 +680,8 @@ func TestFuzzyNeverRunsOnDescOrOverlayOrLongDesc(t *testing.T) {
 			},
 		},
 	}
-	ov := catalog.DescOverlay{
-		{Scope: "void", Name: "plain-tool"}: "fast compiler 5 overlay",
-	}
+	ov := catalog.NewDescOverlay()
+	ov.Set("void", "", "plain-tool", catalog.OverlayEntry{DescOverlay: "fast compiler 5 overlay"})
 
 	// "fc5" is a subsequence of "fast compiler 5" in desc/desc_overlay/long_desc,
 	// but NOT in name or tags -> must NOT match.
@@ -712,9 +709,8 @@ func TestSevenFieldMatching(t *testing.T) {
 			},
 		},
 	}
-	ov := catalog.DescOverlay{
-		{Scope: "community", Name: "alpha-app"}: "Mô tả tiếng Việt đặc biệt",
-	}
+	ov := catalog.NewDescOverlay()
+	ov.Set("community", "osowoso", "alpha-app", catalog.OverlayEntry{DescOverlay: "Mô tả tiếng Việt đặc biệt", NoteOverlay: "Lưu ý tiếng Việt"})
 
 	queries := []string{
 		"alpha-app", // name

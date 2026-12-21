@@ -19,16 +19,16 @@ func TestLoadPkgTSVUnifiedSchema(t *testing.T) {
 	}
 
 	// 4-row fixture from discussions/046 + embedded quotes + empty optional columns.
-	officialTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
-		"libreoffice\tProductivity suite compatible with \"Microsoft Office\"\tvoid\toffice,doc\t\tFull-featured open-source office suite - Writer, Calc, Impress.\n" +
-		"onlyoffice-bin\tModern office suite for text documents, spreadsheets, and presentations\tvoid\toffice,doc\t\tDesktop editors with high compatibility for DOCX, XLSX, and PPTX formats.\n" +
-		"wps-office\tWPS Office suite for documents, spreadsheets, and presentations\tvoid\toffice,doc\t\tLightweight office productivity suite with a familiar ribbon interface.\n" +
-		"fcitx5-unikey\tUnikey Vietnamese input method engine for Fcitx5\tvoid\tinput,vi\t\tProvides Telex, VNI, and VIQR Vietnamese typing methods under Fcitx5.\n" +
-		"bare-pkg\tPackage with empty optional fields\tvoid\t\t\t\n"
+	officialTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
+		"libreoffice\tvoid\tProductivity suite compatible with \"Microsoft Office\"\t\toffice,doc\t\tFull-featured open-source office suite - Writer, Calc, Impress.\n" +
+		"onlyoffice-bin\tvoid\tModern office suite for text documents, spreadsheets, and presentations\t\toffice,doc\t\tDesktop editors with high compatibility for DOCX, XLSX, and PPTX formats.\n" +
+		"wps-office\tvoid\tWPS Office suite for documents, spreadsheets, and presentations\t\toffice,doc\t\tLightweight office productivity suite with a familiar ribbon interface.\n" +
+		"fcitx5-unikey\tvoid\tUnikey Vietnamese input method engine for Fcitx5\tVietnamese IME\tinput,vi\t\tProvides Telex, VNI, and VIQR Vietnamese typing methods under Fcitx5.\n" +
+		"bare-pkg\tvoid\tPackage with empty optional fields\t\t\t\t\n"
 
-	commTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
-		"Bottles\tRun \"Windows\" software and games on Linux\tosowoso\tosowoso\thttps://repo.osowoso.org/x86_64\t\n" +
-		"librewolf\tPrivacy browser\tlibrewolf\tbrowser,librewolf\thttps://example.org/lw\tFork of Firefox - privacy focused\n"
+	commTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
+		"Bottles\tosowoso\tRun \"Windows\" software and games on Linux\t\tosowoso\thttps://repo.osowoso.org/x86_64\t\n" +
+		"librewolf\tlibrewolf\tPrivacy browser\tFirefox fork\tbrowser,librewolf\thttps://example.org/lw\tFork of Firefox - privacy focused\n"
 
 	reposTSV := "repo_id\trepo_url\tcrc_profile\tarch\tnotes\n" +
 		"osowoso\thttps://repo.osowoso.org/x86_64\t\tx86_64\toSoWoSo repo\n"
@@ -125,8 +125,8 @@ func TestLoadMissingCommunityNoError(t *testing.T) {
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mainTSV := "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n" +
-		"zathura\tPDF viewer\tvoid\tpdf\t\t\n"
+	mainTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
+		"zathura\tvoid\tPDF viewer\t\tpdf\t\t\n"
 	if err := os.WriteFile(filepath.Join(catDir, "void-official.tsv"), []byte(mainTSV), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -241,11 +241,14 @@ func TestLoadDescOverlay(t *testing.T) {
 	if err := os.MkdirAll(langDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tsv := "scope\tname\tdesc\n" +
-		"void\tlibreoffice\tBộ văn phòng đầy đủ, tương thích Word/Excel\n" +
-		"community\tfcitx5-lotus\tBộ gõ Lotus (community)\n" +
-		"profile\tfcitx5-lotus\tBộ gõ Lotus (profile)\n"
-	if err := os.WriteFile(filepath.Join(langDir, "void-desc-override.tsv"), []byte(tsv), 0o644); err != nil {
+	tsv := "scope\trepo_id\tname\tdesc_overlay\tnote_overlay\n" +
+		"void\t\tlibreoffice\tBộ văn phòng đầy đủ, tương thích Word/Excel\tGhi chú VI\n" +
+		"community\tosowoso\tfcitx5-lotus\tBộ gõ Lotus (osowoso)\t\n" +
+		"community\tbrgvos\tfcitx5-lotus\tBộ gõ Lotus (brgvos)\t\n" +
+		"community\t\tgeneric-comm\tGói community chung\t\n" +
+		"community\tosowoso\tonly-osowoso\tChỉ có ở osowoso\t\n" +
+		"void\tvoid\tofficial-only\tBản official fallback\t\n"
+	if err := os.WriteFile(filepath.Join(langDir, "void-overlay.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -253,17 +256,27 @@ func TestLoadDescOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDescOverlay() error = %v", err)
 	}
-	if got := ov.Get("void", "libreoffice"); got != "Bộ văn phòng đầy đủ, tương thích Word/Excel" {
-		t.Errorf("Get(void, libreoffice) = %q", got)
+	if got := ov.Lookup("void", "void", "void", "libreoffice"); got.DescOverlay != "Bộ văn phòng đầy đủ, tương thích Word/Excel" || got.NoteOverlay != "Ghi chú VI" {
+		t.Errorf("Lookup(void, libreoffice) = %+v", got)
 	}
-	if got := ov.Get("community", "fcitx5-lotus"); got != "Bộ gõ Lotus (community)" {
-		t.Errorf("Get(community, fcitx5-lotus) = %q", got)
+	// 1. Exact repo match
+	if got := ov.Lookup("void", "community", "brgvos", "fcitx5-lotus").DescOverlay; got != "Bộ gõ Lotus (brgvos)" {
+		t.Errorf("exact repo match = %q", got)
 	}
-	if got := ov.Get("profile", "fcitx5-lotus"); got != "Bộ gõ Lotus (profile)" {
-		t.Errorf("Get(profile, fcitx5-lotus) = %q", got)
+	// 2. Generic (community, "", name)
+	if got := ov.Lookup("void", "community", "other", "generic-comm").DescOverlay; got != "Gói community chung" {
+		t.Errorf("generic community match = %q", got)
 	}
-	if got := ov.Get("void", "fcitx5-lotus"); got != "" {
-		t.Errorf("Get(void, fcitx5-lotus) = %q, want empty", got)
+	// 3. Any community repo (first seen when multiple exist)
+	if got := ov.Lookup("void", "community", "other", "fcitx5-lotus").DescOverlay; got != "Bộ gõ Lotus (osowoso)" {
+		t.Errorf("first-seen community match = %q", got)
+	}
+	if got := ov.Lookup("void", "community", "other", "only-osowoso").DescOverlay; got != "Chỉ có ở osowoso" {
+		t.Errorf("single community repo fallback = %q", got)
+	}
+	// 4. Fallback to official distro
+	if got := ov.Lookup("void", "community", "other", "official-only").DescOverlay; got != "Bản official fallback" {
+		t.Errorf("official fallback = %q", got)
 	}
 	// Missing language (e.g. en) must still return empty with nil error.
 	enOv, err := LoadDescOverlay(dir, "en", "void")

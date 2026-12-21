@@ -466,12 +466,15 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 			if scope == "community" {
 				for _, cp := range cat.Community {
 					if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
+						ov := descOverlay.Lookup(distro, "community", cp.RepoID, cp.Package)
 						e = entry.Entry{
 							ID:          id,
 							Scope:       "community",
 							Name:        cp.Package,
 							Desc:        cp.Desc,
-							DescOverlay: descOverlay.Get("community", cp.Package),
+							DescOverlay: ov.DescOverlay,
+							Note:        cp.Note,
+							NoteOverlay: ov.NoteOverlay,
 							LongDesc:    cp.LongDesc,
 							Tags:        slices.Clone(cp.Tags),
 							Version:     "-",
@@ -486,12 +489,15 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 			} else {
 				for _, pk := range cat.Packages {
 					if pk.Package == name {
+						ov := descOverlay.Lookup(distro, distro, pk.RepoID, pk.Package)
 						e = entry.Entry{
 							ID:          id,
 							Scope:       distro,
 							Name:        pk.Package,
 							Desc:        pk.Desc,
-							DescOverlay: descOverlay.Get(distro, pk.Package),
+							DescOverlay: ov.DescOverlay,
+							Note:        pk.Note,
+							NoteOverlay: ov.NoteOverlay,
 							LongDesc:    pk.LongDesc,
 							Tags:        slices.Clone(pk.Tags),
 							Version:     "-",
@@ -1328,6 +1334,8 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			Snapshot:    rowSnap,
 			Desc:        r.Desc,
 			DescOverlay: r.DescOverlay,
+			Note:        r.Note,
+			NoteOverlay: r.NoteOverlay,
 			Tags:        splitTags(r.Tags),
 			Version:     r.Version,
 			RepoID:      r.RepoID,

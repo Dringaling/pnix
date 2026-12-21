@@ -30,6 +30,8 @@ type Weights struct {
 
 	DescOverlay int
 	Desc        int
+	NoteOverlay int
+	Note        int
 	ScopeRepo   int
 	LongDesc    int
 	MetaExact   int
@@ -53,6 +55,8 @@ func DefaultWeights() Weights {
 		TagsContains:        20,
 		DescOverlay:         25,
 		Desc:                20,
+		NoteOverlay:         15,
+		Note:                12,
 		ScopeRepo:           15,
 		LongDesc:            10,
 		MetaExact:           5,
@@ -69,6 +73,8 @@ type GroupBreakdown struct {
 	Tags        int
 	DescOverlay int
 	Desc        int
+	NoteOverlay int
+	Note        int
 	ScopeRepo   int
 	LongDesc    int
 	MetaExact   int
@@ -110,6 +116,12 @@ func FormatScoreBreakdown(r Result) string {
 		}
 		if g.Desc > 0 {
 			fields = append(fields, fmt.Sprintf("desc=%d", g.Desc))
+		}
+		if g.NoteOverlay > 0 {
+			fields = append(fields, fmt.Sprintf("note_overlay=%d", g.NoteOverlay))
+		}
+		if g.Note > 0 {
+			fields = append(fields, fmt.Sprintf("note=%d", g.Note))
 		}
 		if g.ScopeRepo > 0 {
 			fields = append(fields, fmt.Sprintf("scope_repo=%d", g.ScopeRepo))
@@ -153,6 +165,8 @@ type Result struct {
 	DepsCount    int
 	Desc         string
 	DescOverlay  string
+	Note         string
+	NoteOverlay  string
 	Tags         string
 	Installed    string   // for profile: primary source (local/cached/template/unused); for pkg: "-" or repo_id
 	Sources      []string // for profile: aggregated directory sources (never includes "enabled")
@@ -365,6 +379,8 @@ type searchableItem struct {
 	repoID      string
 	desc        string
 	descOverlay string
+	note        string
+	noteOverlay string
 	longDesc    string
 	sources     []string
 	states      []string
@@ -415,6 +431,8 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 	repoIDF := catalog.FoldVI(item.repoID)
 	descF := catalog.FoldVI(item.desc)
 	descOverlayF := catalog.FoldVI(item.descOverlay)
+	noteF := catalog.FoldVI(item.note)
+	noteOverlayF := catalog.FoldVI(item.noteOverlay)
 	longDescF := catalog.FoldVI(item.longDesc)
 	metaF := normalizeMetaValues(item.sources, item.states, item.syncState)
 
@@ -509,6 +527,22 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 				}
 			}
 
+			// 4b. note_overlay (contains only, never fuzzy)
+			if noteOverlayF != "" && strings.Contains(noteOverlayF, term.Value) {
+				groupMatched = true
+				if gb.NoteOverlay < w.NoteOverlay {
+					gb.NoteOverlay = w.NoteOverlay
+				}
+			}
+
+			// 4c. note (contains only, never fuzzy)
+			if noteF != "" && strings.Contains(noteF, term.Value) {
+				groupMatched = true
+				if gb.Note < w.Note {
+					gb.Note = w.Note
+				}
+			}
+
 			// 5. scope / repo_id (contains only, never fuzzy)
 			if (scopeF != "" && strings.Contains(scopeF, term.Value)) ||
 				(repoIDF != "" && strings.Contains(repoIDF, term.Value)) {
@@ -546,13 +580,13 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 		if !g.IsExpanded {
 			gb.RawBonus = w.RawTermBonus
 		}
-		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.ScopeRepo + gb.LongDesc + gb.MetaExact + gb.RawBonus
+		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.NoteOverlay + gb.Note + gb.ScopeRepo + gb.LongDesc + gb.MetaExact + gb.RawBonus
 		totalScore += gb.Total
 		bd.Groups = append(bd.Groups, gb)
 	}
 
 	if hasDiacritics && len(queryRawTokens) > 0 && w.ExactDiacriticBonus > 0 {
-		rawAll := strings.ToLower(item.name + " " + strings.Join(item.tags, " ") + " " + item.desc + " " + item.descOverlay + " " + item.longDesc)
+		rawAll := strings.ToLower(item.name + " " + strings.Join(item.tags, " ") + " " + item.desc + " " + item.descOverlay + " " + item.note + " " + item.noteOverlay + " " + item.longDesc)
 		if matchAllTokens(rawAll, queryRawTokens) {
 			bd.DiacriticBonus = w.ExactDiacriticBonus
 			totalScore += w.ExactDiacriticBonus
@@ -667,7 +701,7 @@ func Run(opts Options) []Result {
 
 	if opts.Catalog != nil && wantOfficial && opts.RepoFilter == "" {
 		for _, p := range opts.Catalog.Packages {
-			descOv := opts.DescOverlay.Get(distro, p.Package)
+			ov := opts.DescOverlay.Lookup(distro, distro, p.RepoID, p.Package)
 			baseScore := w.BaseOfficial
 			item := searchableItem{
 				name:        p.Package,
@@ -675,7 +709,9 @@ func Run(opts Options) []Result {
 				scope:       distro,
 				repoID:      p.RepoID,
 				desc:        p.Desc,
-				descOverlay: descOv,
+				descOverlay: ov.DescOverlay,
+				note:        p.Note,
+				noteOverlay: ov.NoteOverlay,
 				longDesc:    p.LongDesc,
 				baseScore:   baseScore,
 			}
@@ -688,7 +724,9 @@ func Run(opts Options) []Result {
 				Source:       "catalog",
 				Name:         p.Package,
 				Desc:         p.Desc,
-				DescOverlay:  descOv,
+				DescOverlay:  ov.DescOverlay,
+				Note:         p.Note,
+				NoteOverlay:  ov.NoteOverlay,
 				Tags:         strings.Join(p.Tags, ","),
 				Installed:    "-",
 				Extra:        strings.TrimSpace(p.RepoURL),
@@ -707,7 +745,7 @@ func Run(opts Options) []Result {
 			if opts.RepoFilter != "" && !strings.EqualFold(p.RepoID, opts.RepoFilter) {
 				continue
 			}
-			descOv := opts.DescOverlay.Get("community", p.Package)
+			ov := opts.DescOverlay.Lookup(distro, "community", p.RepoID, p.Package)
 			baseScore := w.BaseCommunity
 			item := searchableItem{
 				name:        p.Package,
@@ -715,7 +753,9 @@ func Run(opts Options) []Result {
 				scope:       "community",
 				repoID:      p.RepoID,
 				desc:        p.Desc,
-				descOverlay: descOv,
+				descOverlay: ov.DescOverlay,
+				note:        p.Note,
+				noteOverlay: ov.NoteOverlay,
 				longDesc:    p.LongDesc,
 				baseScore:   baseScore,
 			}
@@ -736,7 +776,9 @@ func Run(opts Options) []Result {
 				Source:       "community",
 				Name:         p.Package,
 				Desc:         p.Desc,
-				DescOverlay:  descOv,
+				DescOverlay:  ov.DescOverlay,
+				Note:         p.Note,
+				NoteOverlay:  ov.NoteOverlay,
 				Tags:         strings.Join(p.Tags, ","),
 				Installed:    p.RepoID,
 				Extra:        extra,

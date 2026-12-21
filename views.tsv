@@ -14,7 +14,7 @@ fzf_list	recover	name source state snapshot token desc
 fzf_list	list	name source state token snapshot desc
 fzf_list	select	name scope source state repo_id desc
 
-fzf_preview	all	name version desc_overlay desc tags notes warning repo_url sources states token snapshot sync-state deps src_deps vup_deps pre_dep_profiles pre_deps repos hooks conf_path hooks_path long_desc conf_details hooks_details
+fzf_preview	all	name version desc_overlay desc note_overlay note tags notes warning repo_url sources states token snapshot sync-state deps src_deps vup_deps pre_dep_profiles pre_deps repos hooks conf_path hooks_path long_desc conf_details hooks_details
 
 plain	all	name source state token snapshot desc
 plain	flow	name scope source state repo_id desc
