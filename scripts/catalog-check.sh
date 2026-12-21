@@ -18,7 +18,7 @@ Usage: catalog-check.sh [--strict] [--distro <name>]
 Validate unified v2 catalog TSV files under PNIX_PROFILES_ROOT:
   <distro>-official.tsv, <distro>-community.tsv, <distro>-community-repos.tsv,
   <distro>-profiles.tsv, <distro>-recommend.tsv, keyword-map.tsv,
-  and optional lang/<lang>/<distro>-desc-override.tsv.
+  and optional <distro>/lang/<lang>/<distro>-overlay.tsv.
 
 Options:
   --strict         Fail when no catalog files are found; verify recommend targets.
@@ -78,13 +78,13 @@ if [ -n "$DISTRO" ]; then
   [ -f "${PROFILES_FILES[0]}" ] || PROFILES_FILES=()
   RECOMMEND_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-recommend.tsv")
   [ -f "${RECOMMEND_FILES[0]}" ] || RECOMMEND_FILES=()
-  OVERRIDE_FILES=("${CATALOG_DIR}/${DISTRO}"/lang/*/"${DISTRO}-desc-override.tsv")
+  OVERLAY_FILES=("${CATALOG_DIR}/${DISTRO}"/lang/*/"${DISTRO}-overlay.tsv")
 else
   OFFICIAL_FILES=("${CATALOG_DIR}"/*/*-official.tsv)
   COMMUNITY_FILES=("${CATALOG_DIR}"/*/*-community.tsv)
   PROFILES_FILES=("${CATALOG_DIR}"/*/*-profiles.tsv)
   RECOMMEND_FILES=("${CATALOG_DIR}"/*/*-recommend.tsv)
-  OVERRIDE_FILES=("${CATALOG_DIR}"/*/lang/*/*-desc-override.tsv)
+  OVERLAY_FILES=("${CATALOG_DIR}"/*/lang/*/*-overlay.tsv)
 fi
 shopt -u nullglob
 
@@ -117,26 +117,26 @@ validate_pkg_tsv() {
       }
       { sub(/\r$/, "", $0) }
       FNR == 1 {
-        if ($0 != "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc") {
-          printf "error: %s:1: invalid header (expected pkg\\tdesc\\trepo_id\\ttags\\trepo_url\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
+        if ($0 != "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc") {
+          printf "error: %s:1: invalid header (expected name\\trepo_id\\tdesc\\tnote\\ttags\\trepo_url\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
           failed = 1; exit 1
         }
         next
       }
       /^[[:space:]]*$/ { next }
-      NF != 6 {
-        printf "error: %s:%d: expected 6 columns, got %d\n", FILENAME, FNR, NF > "/dev/stderr"
+      NF != 7 {
+        printf "error: %s:%d: expected 7 columns, got %d\n", FILENAME, FNR, NF > "/dev/stderr"
         failed = 1; exit 1
       }
       {
-        for (i = 1; i <= 6; i++) {
+        for (i = 1; i <= 7; i++) {
           if (has_csv_quote($i)) {
             printf "error: %s:%d: CSV-style quoted field in column %d\n", FILENAME, FNR, i > "/dev/stderr"
             failed = 1; exit 1
           }
         }
         if ($1 == "" || $2 == "" || $3 == "") {
-          printf "error: %s:%d: empty required field (pkg, desc, or repo_id)\n", FILENAME, FNR > "/dev/stderr"
+          printf "error: %s:%d: empty required field (name, repo_id, or desc)\n", FILENAME, FNR > "/dev/stderr"
           failed = 1; exit 1
         }
         if ($1 !~ /^[A-Za-z0-9][A-Za-z0-9+._-]*$/) {
@@ -144,27 +144,27 @@ validate_pkg_tsv() {
           failed = 1; exit 1
         }
         if ($1 ~ /-[0-9]+(\.[0-9]+)*_[0-9]+$/) {
-          printf "error: %s:%d: hardcoded version in pkg column: %s\n", FILENAME, FNR, $1 > "/dev/stderr"
+          printf "error: %s:%d: hardcoded version in name column: %s\n", FILENAME, FNR, $1 > "/dev/stderr"
           failed = 1; exit 1
         }
-        if (trim($4) == "-" || trim($5) == "-" || trim($6) == "-") {
+        if (trim($4) == "-" || trim($5) == "-" || trim($6) == "-" || trim($7) == "-") {
           printf "error: %s:%d: optional column must be empty instead of \"-\"\n", FILENAME, FNR > "/dev/stderr"
           failed = 1; exit 1
         }
-        if ($4 != "" && $4 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
-          printf "error: %s:%d: invalid tags %s\n", FILENAME, FNR, $4 > "/dev/stderr"
+        if ($5 != "" && $5 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
+          printf "error: %s:%d: invalid tags %s\n", FILENAME, FNR, $5 > "/dev/stderr"
           failed = 1; exit 1
         }
-        if (!($3 in valid_repo)) {
-          printf "error: %s:%d: unknown repo_id %s\n", FILENAME, FNR, $3 > "/dev/stderr"
+        if (!($2 in valid_repo)) {
+          printf "error: %s:%d: unknown repo_id %s\n", FILENAME, FNR, $2 > "/dev/stderr"
           failed = 1; exit 1
         }
-        if ($5 == "") {
+        if ($6 == "") {
           printf "error: %s:%d: empty repo_url for community package %s\n", FILENAME, FNR, $1 > "/dev/stderr"
           failed = 1; exit 1
         }
-        if (seen[$1 SUBSEP $3]++) {
-          printf "error: %s:%d: duplicate (pkg, repo_id): (%s, %s)\n", FILENAME, FNR, $1, $3 > "/dev/stderr"
+        if (seen[$1 SUBSEP $2]++) {
+          printf "error: %s:%d: duplicate (name, repo_id): (%s, %s)\n", FILENAME, FNR, $1, $2 > "/dev/stderr"
           failed = 1; exit 1
         }
         rows++
@@ -177,26 +177,26 @@ validate_pkg_tsv() {
       function has_csv_quote(s) { return (length(s) >= 2 && substr(s, 1, 1) == "\"" && substr(s, length(s), 1) == "\"") }
       { sub(/\r$/, "", $0) }
       NR == 1 {
-        if ($0 != "pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc") {
-          printf "error: %s:1: invalid header (expected pkg\\tdesc\\trepo_id\\ttags\\trepo_url\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
+        if ($0 != "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc") {
+          printf "error: %s:1: invalid header (expected name\\trepo_id\\tdesc\\tnote\\ttags\\trepo_url\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
           failed = 1; exit 1
         }
         next
       }
       /^[[:space:]]*$/ { next }
-      NF != 6 {
-        printf "error: %s:%d: expected 6 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+      NF != 7 {
+        printf "error: %s:%d: expected 7 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
         failed = 1; exit 1
       }
       {
-        for (i = 1; i <= 6; i++) {
+        for (i = 1; i <= 7; i++) {
           if (has_csv_quote($i)) {
             printf "error: %s:%d: CSV-style quoted field in column %d\n", FILENAME, NR, i > "/dev/stderr"
             failed = 1; exit 1
           }
         }
         if ($1 == "" || $2 == "" || $3 == "") {
-          printf "error: %s:%d: empty required field (pkg, desc, or repo_id)\n", FILENAME, NR > "/dev/stderr"
+          printf "error: %s:%d: empty required field (name, repo_id, or desc)\n", FILENAME, NR > "/dev/stderr"
           failed = 1; exit 1
         }
         if ($1 !~ /^[A-Za-z0-9][A-Za-z0-9+._-]*$/) {
@@ -204,15 +204,15 @@ validate_pkg_tsv() {
           failed = 1; exit 1
         }
         if ($1 ~ /-[0-9]+(\.[0-9]+)*_[0-9]+$/) {
-          printf "error: %s:%d: hardcoded version in pkg column: %s\n", FILENAME, NR, $1 > "/dev/stderr"
+          printf "error: %s:%d: hardcoded version in name column: %s\n", FILENAME, NR, $1 > "/dev/stderr"
           failed = 1; exit 1
         }
-        if (trim($4) == "-" || trim($5) == "-" || trim($6) == "-") {
+        if (trim($4) == "-" || trim($5) == "-" || trim($6) == "-" || trim($7) == "-") {
           printf "error: %s:%d: optional column must be empty instead of \"-\"\n", FILENAME, NR > "/dev/stderr"
           failed = 1; exit 1
         }
-        if ($4 != "" && $4 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
-          printf "error: %s:%d: invalid tags %s\n", FILENAME, NR, $4 > "/dev/stderr"
+        if ($5 != "" && $5 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
+          printf "error: %s:%d: invalid tags %s\n", FILENAME, NR, $5 > "/dev/stderr"
           failed = 1; exit 1
         }
         if (seen[$1]++) {
@@ -454,37 +454,50 @@ for rec_file in "${RECOMMEND_FILES[@]}"; do
   fi
 done
 
-# Validate optional lang/<lang>/<distro>-desc-override.tsv (3 columns: scope\tname\tdesc).
-for ov_file in "${OVERRIDE_FILES[@]}"; do
-  if ! awk -F'\t' '
+# Validate optional <distro>/lang/<lang>/<distro>-overlay.tsv (5 columns: scope\trepo_id\tname\tdesc_overlay\tnote_overlay).
+for ov_file in "${OVERLAY_FILES[@]}"; do
+  ov_distro="$(basename "$ov_file" -overlay.tsv)"
+  if ! awk -F'\t' -v distro="$ov_distro" '
     function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
     function has_csv_quote(s) { return (length(s) >= 2 && substr(s, 1, 1) == "\"" && substr(s, length(s), 1) == "\"") }
     { sub(/\r$/, "", $0) }
     NR == 1 {
-      if ($0 != "scope\tname\tdesc") {
-        printf "error: %s:1: invalid header (expected scope\\tname\\tdesc)\n", FILENAME > "/dev/stderr"
+      if ($0 != "scope\trepo_id\tname\tdesc_overlay\tnote_overlay") {
+        printf "error: %s:1: invalid header (expected scope\\trepo_id\\tname\\tdesc_overlay\\tnote_overlay)\n", FILENAME > "/dev/stderr"
         exit 1
       }
       next
     }
     /^[[:space:]]*$/ { next }
-    NF != 3 {
-      printf "error: %s:%d: expected 3 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+    NF != 5 {
+      printf "error: %s:%d: expected 5 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
       exit 1
     }
     {
-      for (i = 1; i <= 3; i++) {
+      for (i = 1; i <= 5; i++) {
         if (has_csv_quote($i)) {
           printf "error: %s:%d: CSV-style quoted field in column %d\n", FILENAME, NR, i > "/dev/stderr"
           exit 1
         }
-        if (trim($i) == "" || trim($i) == "-") {
-          printf "error: %s:%d: empty or dash value in column %d\n", FILENAME, NR, i > "/dev/stderr"
-          exit 1
-        }
       }
-      if (seen[$1 SUBSEP $2]++) {
-        printf "error: %s:%d: duplicate (scope, name): (%s, %s)\n", FILENAME, NR, $1, $2 > "/dev/stderr"
+      if ($1 != distro && $1 != "community") {
+        printf "error: %s:%d: invalid package overlay scope %s (expected %s or community)\n", FILENAME, NR, $1, distro > "/dev/stderr"
+        exit 1
+      }
+      if (trim($3) == "" || trim($3) == "-") {
+        printf "error: %s:%d: empty or dash name\n", FILENAME, NR > "/dev/stderr"
+        exit 1
+      }
+      if (trim($2) == "-" || trim($4) == "-" || trim($5) == "-") {
+        printf "error: %s:%d: optional column must be empty instead of \"-\"\n", FILENAME, NR > "/dev/stderr"
+        exit 1
+      }
+      if (trim($4) == "" && trim($5) == "") {
+        printf "error: %s:%d: empty desc_overlay and note_overlay\n", FILENAME, NR > "/dev/stderr"
+        exit 1
+      }
+      if (seen[$1 SUBSEP $2 SUBSEP $3]++) {
+        printf "error: %s:%d: duplicate (scope, repo_id, name): (%s, %s, %s)\n", FILENAME, NR, $1, $2, $3 > "/dev/stderr"
         exit 1
       }
     }

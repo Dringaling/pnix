@@ -118,9 +118,13 @@ check_tags() {
   awk -F'\t' -v kind="$kind" -v have_tax="$have_tax" -v taxf="$tax_file" '
     BEGIN { if (have_tax == 1) while ((getline l < taxf) > 0) tax[l] = 1 }
     function err(m) { printf "error: %s:%d: %s\n", FILENAME, NR, m > "/dev/stderr"; bad = 1 }
-    NR == 1 { next }
+    NR == 1 {
+      tag_col = 4
+      for (i = 1; i <= NF; i++) if ($i == "tags") tag_col = i
+      next
+    }
     {
-      raw = $4; gsub(/,/, " ", raw)
+      raw = $tag_col; gsub(/,/, " ", raw)
       n = split(raw, t, " ")
       if (n == 0) err("empty tags for " $1)
       if (kind == "profile" && n > 0 && (n < 2 || n > 8)) err("profile " $1 " must have 2-8 tags (has " n ")")
