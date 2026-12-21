@@ -196,6 +196,9 @@ func LoadDetails(e *entry.Entry) error {
 			if e.Desc == "" {
 				e.Desc = p.Desc
 			}
+			if e.Guide == "" {
+				e.Guide = p.Guide
+			}
 			if e.LongDesc == "" {
 				e.LongDesc = p.LongDesc
 			}

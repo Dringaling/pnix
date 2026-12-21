@@ -18,7 +18,10 @@ msg.core_field_desc|DESC
 msg.core_field_desc_overlay|LOCALIZED DESC
 msg.core_field_note|NOTE
 msg.core_field_note_overlay|LOCALIZED NOTE
+msg.core_field_guide|GUIDE
+msg.core_field_guide_overlay|LOCALIZED GUIDE
 msg.core_field_long_desc|LONG DESC
+msg.core_field_long_desc_overlay|LOCALIZED LONG DESC
 msg.core_field_tags|TAGS
 msg.core_field_version|VERSION
 msg.core_field_repo|REPO

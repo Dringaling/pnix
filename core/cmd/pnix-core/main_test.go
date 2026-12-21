@@ -27,8 +27,8 @@ func setupQueryFixture(t *testing.T) (string, string, string) {
 		t.Fatal(err)
 	}
 
-	profilesTSV := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
-		"tmux\tTerminal multiplexer\t1.0.0\tterminal\tcached_profiles/void/tmux/tmux.conf\t\n"
+	profilesTSV := "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"tmux\tTerminal multiplexer\t\t1.0.0\tterminal\tcached_profiles/void/tmux/tmux.conf\t\n"
 	officialTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +
 		"zathura\tvoid\tPDF viewer\t\tpdf\t\t\n"
 	commTSV := "name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n" +

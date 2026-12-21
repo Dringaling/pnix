@@ -18,7 +18,10 @@ msg.core_field_desc|MÔ TẢ
 msg.core_field_desc_overlay|MÔ TẢ (VI)
 msg.core_field_note|LƯU Ý
 msg.core_field_note_overlay|LƯU Ý (VI)
+msg.core_field_guide|HƯỚNG DẪN
+msg.core_field_guide_overlay|HƯỚNG DẪN (VI)
 msg.core_field_long_desc|MÔ TẢ DÀI
+msg.core_field_long_desc_overlay|MÔ TẢ DÀI (VI)
 msg.core_field_tags|TAG
 msg.core_field_version|PHIÊN BẢN
 msg.core_field_repo|REPO

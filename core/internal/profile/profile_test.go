@@ -218,9 +218,9 @@ func TestDiscoverFromProfilesTSVAndLocalOverlay(t *testing.T) {
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
-		"alpha\tTSV Alpha\t1.0.0\tcli\tcached_profiles/void/alpha/alpha.conf\t\n" +
-		"beta\tTSV Beta\t2.0.0\tdev,tools\tcached_profiles/void/beta/beta.conf\tBeta long description\n"
+	tsv := "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"alpha\tTSV Alpha\t\t1.0.0\tcli\tcached_profiles/void/alpha/alpha.conf\t\n" +
+		"beta\tTSV Beta\tRun beta --help\t2.0.0\tdev,tools\tcached_profiles/void/beta/beta.conf\tBeta long description\n"
 	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -290,8 +290,8 @@ func mergedTagsFixture(t *testing.T, tsvTags, localTags string, withLocalTags bo
 	if err := os.MkdirAll(catDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
-		"ngosen\tUpstream\t1.0\t" + tsvTags + "\tcached_profiles/void/ngosen/ngosen.conf\t\n"
+	tsv := "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"ngosen\tUpstream\t\t1.0\t" + tsvTags + "\tcached_profiles/void/ngosen/ngosen.conf\t\n"
 	if err := os.WriteFile(filepath.Join(catDir, "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -369,5 +369,41 @@ func TestDiscoverTagsUnionEmptySides(t *testing.T) {
 				t.Errorf("tags %q has stray separator", e.Profile.Tags)
 			}
 		})
+	}
+}
+
+func TestLoadProfilesOverrideAndOverlay(t *testing.T) {
+	root := t.TempDir()
+	catDir := filepath.Join(root, "catalog", "void")
+	langDir := filepath.Join(catDir, "lang", "vi")
+	if err := os.MkdirAll(langDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ovPath := filepath.Join(catDir, "void-profiles-override.tsv")
+	ovContent := "name\tdesc_override\tguide_override\tlong_desc_override\n" +
+		"tmux\tNew EN desc\tNew EN guide\tNew EN long desc\n"
+	if err := os.WriteFile(ovPath, []byte(ovContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	olPath := filepath.Join(langDir, "void-profiles-overlay.tsv")
+	olContent := "name\tdesc_overlay\tguide_overlay\tlong_desc_overlay\n" +
+		"tmux\tMô tả VI\tHướng dẫn VI\tMô tả dài VI\n"
+	if err := os.WriteFile(olPath, []byte(olContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ovr, err := LoadProfilesOverride(root, "void")
+	if err != nil {
+		t.Fatalf("LoadProfilesOverride error = %v", err)
+	}
+	if ovr["tmux"].DescOverride != "New EN desc" || ovr["tmux"].GuideOverride != "New EN guide" {
+		t.Errorf("override = %+v", ovr["tmux"])
+	}
+	ovl, err := LoadProfilesOverlay(root, "vi", "void")
+	if err != nil {
+		t.Fatalf("LoadProfilesOverlay error = %v", err)
+	}
+	if ovl["tmux"].DescOverlay != "Mô tả VI" || ovl["tmux"].LongDescOverlay != "Mô tả dài VI" {
+		t.Errorf("overlay = %+v", ovl["tmux"])
 	}
 }

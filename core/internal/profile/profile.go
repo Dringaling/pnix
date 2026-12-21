@@ -20,6 +20,7 @@ type Profile struct {
 	Name           string
 	Version        string
 	Desc           string
+	Guide          string
 	LongDesc       string
 	Tags           string
 	Deps           []string
@@ -136,6 +137,7 @@ func ParseConf(path string) (Profile, error) {
 		Name:           strings.TrimSpace(raw["NAME"]),
 		Version:        strings.TrimSpace(raw["VERSION"]),
 		Desc:           strings.TrimSpace(raw["DESC"]),
+		Guide:          strings.TrimSpace(raw["GUIDE"]),
 		LongDesc:       strings.TrimSpace(raw["LONG_DESC"]),
 		Tags:           strings.TrimSpace(raw["TAGS"]),
 		Repos:          strings.TrimSpace(raw["REPOS"]),
@@ -503,25 +505,155 @@ func Discover(opts DiscoverOptions) ([]Entry, error) {
 	return entries, nil
 }
 
-const profilesTSVHeader = "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc"
+const (
+	profilesTSVHeader         = "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc"
+	profilesOverrideTSVHeader = "name\tdesc_override\tguide_override\tlong_desc_override"
+	profilesOverlayTSVHeader  = "name\tdesc_overlay\tguide_overlay\tlong_desc_overlay"
+)
 
-// cut6 splits a TSV line into exactly 6 columns using strings.Cut.
-func cut6(line string) ([6]string, bool) {
-	var cols [6]string
+// ProfileOverride holds English-only replacement fields for a profile without editing .conf.
+type ProfileOverride struct {
+	DescOverride     string
+	GuideOverride    string
+	LongDescOverride string
+}
+
+// ProfileOverlay holds localized overlay fields for a profile.
+type ProfileOverlay struct {
+	DescOverlay     string
+	GuideOverlay    string
+	LongDescOverlay string
+}
+
+// cutN splits a TSV line into exactly n columns using strings.Cut.
+func cutN(line string, n int) ([]string, bool) {
+	cols := make([]string, n)
 	rest := line
-	for i := 0; i < 5; i++ {
+	for i := 0; i < n-1; i++ {
 		c, after, ok := strings.Cut(rest, "\t")
 		if !ok {
-			return cols, false
+			return nil, false
 		}
 		cols[i] = c
 		rest = after
 	}
 	if strings.Contains(rest, "\t") {
-		return cols, false
+		return nil, false
 	}
-	cols[5] = rest
+	cols[n-1] = rest
 	return cols, true
+}
+
+// LoadProfilesOverride loads optional catalog/<distro>/<distro>-profiles-override.tsv.
+// Missing file returns an empty map with nil error.
+func LoadProfilesOverride(profilesRoot, distro string) (map[string]ProfileOverride, error) {
+	out := make(map[string]ProfileOverride)
+	if profilesRoot == "" {
+		return out, nil
+	}
+	if distro == "" {
+		distro = "void"
+	}
+	path := filepath.Join(profilesRoot, "catalog", distro, distro+"-profiles-override.tsv")
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return out, nil
+		}
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 256*1024)
+	if !sc.Scan() {
+		if err := sc.Err(); err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		return nil, fmt.Errorf("invalid header in %s (empty file, expected %q)", path, profilesOverrideTSVHeader)
+	}
+	header := strings.TrimRight(sc.Text(), "\r")
+	if header != profilesOverrideTSVHeader {
+		return nil, fmt.Errorf("invalid header in %s (got %q, expected %q)", path, header, profilesOverrideTSVHeader)
+	}
+	lineNo := 1
+	for sc.Scan() {
+		lineNo++
+		line := strings.TrimRight(sc.Text(), "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		cols, ok := cutN(line, 4)
+		if !ok {
+			return nil, fmt.Errorf("invalid column count in %s:%d (expected 4)", path, lineNo)
+		}
+		name := strings.TrimSpace(cols[0])
+		if name == "" {
+			continue
+		}
+		out[name] = ProfileOverride{
+			DescOverride:     cols[1],
+			GuideOverride:    cols[2],
+			LongDescOverride: cols[3],
+		}
+	}
+	return out, sc.Err()
+}
+
+// LoadProfilesOverlay loads optional catalog/<distro>/lang/<lang>/<distro>-profiles-overlay.tsv.
+// Missing file returns an empty map with nil error.
+func LoadProfilesOverlay(profilesRoot, lang, distro string) (map[string]ProfileOverlay, error) {
+	out := make(map[string]ProfileOverlay)
+	if profilesRoot == "" || lang == "" {
+		return out, nil
+	}
+	if distro == "" {
+		distro = "void"
+	}
+	path := filepath.Join(profilesRoot, "catalog", distro, "lang", lang, distro+"-profiles-overlay.tsv")
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return out, nil
+		}
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 256*1024)
+	if !sc.Scan() {
+		if err := sc.Err(); err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		return nil, fmt.Errorf("invalid header in %s (empty file, expected %q)", path, profilesOverlayTSVHeader)
+	}
+	header := strings.TrimRight(sc.Text(), "\r")
+	if header != profilesOverlayTSVHeader {
+		return nil, fmt.Errorf("invalid header in %s (got %q, expected %q)", path, header, profilesOverlayTSVHeader)
+	}
+	lineNo := 1
+	for sc.Scan() {
+		lineNo++
+		line := strings.TrimRight(sc.Text(), "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		cols, ok := cutN(line, 4)
+		if !ok {
+			return nil, fmt.Errorf("invalid column count in %s:%d (expected 4)", path, lineNo)
+		}
+		name := strings.TrimSpace(cols[0])
+		if name == "" {
+			continue
+		}
+		out[name] = ProfileOverlay{
+			DescOverlay:     cols[1],
+			GuideOverlay:    cols[2],
+			LongDescOverlay: cols[3],
+		}
+	}
+	return out, sc.Err()
 }
 
 // loadProfilesTSV loads upstream cached profiles from catalog/<distro>/<distro>-profiles.tsv.
@@ -561,25 +693,27 @@ func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, co
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		cols, ok := cut6(line)
+		cols, ok := cutN(line, 7)
 		if !ok {
-			return false, fmt.Errorf("invalid column count in %s:%d (expected 6); run pnix-update to sync catalog schema", tsvPath, lineNo)
+			return false, fmt.Errorf("invalid column count in %s:%d (expected 7); run pnix-update to sync catalog schema", tsvPath, lineNo)
 		}
 		name := strings.TrimSpace(cols[0])
 		if name == "" {
 			continue
 		}
 		desc := cols[1]
-		ver := cols[2]
-		tags := cols[3]
-		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[4]))
-		longDesc := cols[5]
+		guide := cols[2]
+		ver := cols[3]
+		tags := cols[4]
+		confPath := filepath.Join(profilesRoot, strings.TrimSpace(cols[5]))
+		longDesc := cols[6]
 		entryPath := filepath.Dir(confPath)
 
 		p := Profile{
 			Name:     name,
 			Version:  ver,
 			Desc:     desc,
+			Guide:    guide,
 			LongDesc: longDesc,
 			Tags:     tags,
 		}

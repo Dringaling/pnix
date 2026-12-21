@@ -904,8 +904,8 @@ func TestLocalOverlayKeepsUpstreamTagsSearchable(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(upstream, "catalog", "void"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tsv := "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n" +
-		"fcitx5-ngosen\tNgosen\t1.0_1\tpnix,input,vi,vietnamese,fcitx5,ime,desktop\tcached_profiles/void/fcitx5-ngosen/fcitx5-ngosen.conf\t\n"
+	tsv := "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc\n" +
+		"fcitx5-ngosen\tNgosen\t\t1.0_1\tpnix,input,vi,vietnamese,fcitx5,ime,desktop\tcached_profiles/void/fcitx5-ngosen/fcitx5-ngosen.conf\t\n"
 	if err := os.WriteFile(filepath.Join(upstream, "catalog", "void", "void-profiles.tsv"), []byte(tsv), 0o644); err != nil {
 		t.Fatal(err)
 	}

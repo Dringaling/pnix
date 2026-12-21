@@ -89,15 +89,18 @@ type Entry struct {
 	SyncState   SyncState
 
 	// Group 3: Description & Search
-	Desc        string
-	DescOverlay string
-	Note        string
-	NoteOverlay string
-	LongDesc    string
-	Tags        []string
-	Version     string
-	RepoID      string
-	RepoURL     string
+	Desc            string
+	DescOverlay     string
+	Note            string
+	NoteOverlay     string
+	Guide           string
+	GuideOverlay    string
+	LongDesc        string
+	LongDescOverlay string
+	Tags            []string
+	Version         string
+	RepoID          string
+	RepoURL         string
 
 	// Group 4: Technical Details (Lazy Load)
 	Deps           []string

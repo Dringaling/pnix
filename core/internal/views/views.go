@@ -167,8 +167,14 @@ func ExtractField(e entry.Entry, field string) (FieldValue, error) {
 		return FieldValue{Kind: KindString, Str: e.Note}, nil
 	case "note_overlay":
 		return FieldValue{Kind: KindString, Str: e.NoteOverlay}, nil
+	case "guide":
+		return FieldValue{Kind: KindString, Str: e.Guide}, nil
+	case "guide_overlay":
+		return FieldValue{Kind: KindString, Str: e.GuideOverlay}, nil
 	case "long_desc":
 		return FieldValue{Kind: KindString, Str: e.LongDesc}, nil
+	case "long_desc_overlay":
+		return FieldValue{Kind: KindString, Str: e.LongDescOverlay}, nil
 	case "tags":
 		return FieldValue{Kind: KindSlice, Slice: e.Tags}, nil
 	case "version":

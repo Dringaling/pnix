@@ -302,10 +302,23 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 
 	scope, name, token, repoID := entry.ParseID(id)
 	var descOverlay catalog.DescOverlay
+	var profOverride map[string]profile.ProfileOverride
+	var profOverlay map[string]profile.ProfileOverlay
 	if scope != "other" {
-		descOverlay, err = catalog.LoadDescOverlay(resolveProfilesRoot(), coreCfg.Lang, distro)
+		pRoot := resolveProfilesRoot()
+		descOverlay, err = catalog.LoadDescOverlay(pRoot, coreCfg.Lang, distro)
 		if err != nil {
 			return err
+		}
+		if scope == "profile" {
+			profOverride, err = profile.LoadProfilesOverride(pRoot, distro)
+			if err != nil {
+				return err
+			}
+			profOverlay, err = profile.LoadProfilesOverlay(pRoot, coreCfg.Lang, distro)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	var e entry.Entry
@@ -403,21 +416,39 @@ func cmdPreviewByID(id, frontend, distro string, profiles []profile.Entry, cat *
 			if matchedConf.IsEnabled && (matchedRec == nil || !isTokenVariantState(matchedRec.State)) {
 				states = append(states, "enabled")
 			}
+			effDesc := matchedConf.Profile.Desc
+			effGuide := matchedConf.Profile.Guide
+			effLongDesc := matchedConf.Profile.LongDesc
+			if ov, ok := profOverride[matchedConf.Name]; ok {
+				if ov.DescOverride != "" {
+					effDesc = ov.DescOverride
+				}
+				if ov.GuideOverride != "" {
+					effGuide = ov.GuideOverride
+				}
+				if ov.LongDescOverride != "" {
+					effLongDesc = ov.LongDescOverride
+				}
+			}
+			pov := profOverlay[matchedConf.Name]
 			e = entry.Entry{
-				ID:          id,
-				Scope:       "profile",
-				Name:        matchedConf.Name,
-				Sources:     slices.Clone(matchedConf.Sources),
-				States:      states,
-				Token:       effToken,
-				Snapshot:    effSnap,
-				Desc:        matchedConf.Profile.Desc,
-				DescOverlay: descOverlay.Get("profile", matchedConf.Name),
-				LongDesc:    matchedConf.Profile.LongDesc,
-				Tags:        splitTags(matchedConf.Profile.Tags),
-				Version:     matchedConf.Profile.Version,
-				ConfPath:    matchedConf.Conf,
-				HooksPath:   hooksPath,
+				ID:              id,
+				Scope:           "profile",
+				Name:            matchedConf.Name,
+				Sources:         slices.Clone(matchedConf.Sources),
+				States:          states,
+				Token:           effToken,
+				Snapshot:        effSnap,
+				Desc:            effDesc,
+				DescOverlay:     pov.DescOverlay,
+				Guide:           effGuide,
+				GuideOverlay:    pov.GuideOverlay,
+				LongDesc:        effLongDesc,
+				LongDescOverlay: pov.LongDescOverlay,
+				Tags:            splitTags(matchedConf.Profile.Tags),
+				Version:         matchedConf.Profile.Version,
+				ConfPath:        matchedConf.Conf,
+				HooksPath:       hooksPath,
 			}
 			if syncMap != nil {
 				e.SyncState = entry.ParseSyncState(syncMap[matchedConf.Name])
@@ -1132,10 +1163,30 @@ func cmdQueryTo(args []string, out io.Writer) error {
 		}
 	}
 
+	profOverride, err := profile.LoadProfilesOverride(profilesRoot, *distro)
+	if err != nil {
+		return fmt.Errorf("load profiles override: %w", err)
+	}
+	profOverlay, err := profile.LoadProfilesOverlay(profilesRoot, coreCfg.Lang, *distro)
+	if err != nil {
+		return fmt.Errorf("load profiles overlay: %w", err)
+	}
+
 	entries := make([]profile.Entry, len(rowsMeta))
 	profileMeta := make([]search.ProfileMeta, len(rowsMeta))
 	for i, rm := range rowsMeta {
 		e := rm.entry
+		if ov, ok := profOverride[e.Name]; ok {
+			if ov.DescOverride != "" {
+				e.Profile.Desc = ov.DescOverride
+			}
+			if ov.GuideOverride != "" {
+				e.Profile.Guide = ov.GuideOverride
+			}
+			if ov.LongDescOverride != "" {
+				e.Profile.LongDesc = ov.LongDescOverride
+			}
+		}
 		if rm.hasInstalled {
 			if tok := strings.TrimSpace(rm.rec.Token); tok != "" && tok != "-" {
 				if e.Profile.Tags != "" {
@@ -1341,6 +1392,15 @@ func cmdQueryTo(args []string, out io.Writer) error {
 			RepoID:      r.RepoID,
 			RepoURL:     r.RepoURL,
 			ConfPath:    confPath,
+		}
+		if r.Source == "profile" {
+			if pov, ok := profOverlay[r.Name]; ok {
+				if e.DescOverlay == "" {
+					e.DescOverlay = pov.DescOverlay
+				}
+				e.GuideOverlay = pov.GuideOverlay
+				e.LongDescOverlay = pov.LongDescOverlay
+			}
 		}
 		if r.Source == "profile" && syncMap != nil {
 			e.SyncState = entry.ParseSyncState(syncMap[r.Name])
