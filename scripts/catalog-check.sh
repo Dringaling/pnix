@@ -76,6 +76,9 @@ if [ -n "$DISTRO" ]; then
   [ -f "${COMMUNITY_FILES[0]}" ] || COMMUNITY_FILES=()
   PROFILES_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-profiles.tsv")
   [ -f "${PROFILES_FILES[0]}" ] || PROFILES_FILES=()
+  PROFILES_OVERRIDE_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-profiles-override.tsv")
+  [ -f "${PROFILES_OVERRIDE_FILES[0]}" ] || PROFILES_OVERRIDE_FILES=()
+  PROFILES_OVERLAY_FILES=("${CATALOG_DIR}/${DISTRO}"/lang/*/"${DISTRO}-profiles-overlay.tsv")
   RECOMMEND_FILES=("${CATALOG_DIR}/${DISTRO}/${DISTRO}-recommend.tsv")
   [ -f "${RECOMMEND_FILES[0]}" ] || RECOMMEND_FILES=()
   OVERLAY_FILES=("${CATALOG_DIR}/${DISTRO}"/lang/*/"${DISTRO}-overlay.tsv")
@@ -83,6 +86,8 @@ else
   OFFICIAL_FILES=("${CATALOG_DIR}"/*/*-official.tsv)
   COMMUNITY_FILES=("${CATALOG_DIR}"/*/*-community.tsv)
   PROFILES_FILES=("${CATALOG_DIR}"/*/*-profiles.tsv)
+  PROFILES_OVERRIDE_FILES=("${CATALOG_DIR}"/*/*-profiles-override.tsv)
+  PROFILES_OVERLAY_FILES=("${CATALOG_DIR}"/*/lang/*/*-profiles-overlay.tsv)
   RECOMMEND_FILES=("${CATALOG_DIR}"/*/*-recommend.tsv)
   OVERLAY_FILES=("${CATALOG_DIR}"/*/lang/*/*-overlay.tsv)
 fi
@@ -270,41 +275,41 @@ for file in "${COMMUNITY_FILES[@]}"; do
   validate_pkg_tsv "$file" community "$repos_file" || exit 1
 done
 
-# Validate <distro>-profiles.tsv (6 columns, no deps_count).
+# Validate <distro>-profiles.tsv (7 columns: name, desc, guide, version, tags, conf_relpath, long_desc).
 for file in "${PROFILES_FILES[@]}"; do
   if ! awk -F'\t' '
     function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
     function has_csv_quote(s) { return (length(s) >= 2 && substr(s, 1, 1) == "\"" && substr(s, length(s), 1) == "\"") }
     { sub(/\r$/, "", $0) }
     NR == 1 {
-      if ($0 != "name\tdesc\tversion\ttags\tconf_relpath\tlong_desc") {
-        printf "error: %s:1: invalid header (expected name\\tdesc\\tversion\\ttags\\tconf_relpath\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
+      if ($0 != "name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc") {
+        printf "error: %s:1: invalid header (expected name\\tdesc\\tguide\\tversion\\ttags\\tconf_relpath\\tlong_desc); run pnix-update\n", FILENAME > "/dev/stderr"
         exit 1
       }
       next
     }
     /^[[:space:]]*$/ { next }
-    NF != 6 {
-      printf "error: %s:%d: expected 6 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+    NF != 7 {
+      printf "error: %s:%d: expected 7 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
       exit 1
     }
     {
-      for (i = 1; i <= 6; i++) {
+      for (i = 1; i <= 7; i++) {
         if (has_csv_quote($i)) {
           printf "error: %s:%d: CSV-style quoted field in column %d\n", FILENAME, NR, i > "/dev/stderr"
           exit 1
         }
       }
-      if ($1 == "" || $2 == "" || $5 == "") {
+      if ($1 == "" || $2 == "" || $6 == "") {
         printf "error: %s:%d: empty required field (name, desc, or conf_relpath)\n", FILENAME, NR > "/dev/stderr"
         exit 1
       }
-      if (trim($3) == "-" || trim($4) == "-" || trim($6) == "-") {
+      if (trim($3) == "-" || trim($4) == "-" || trim($5) == "-" || trim($7) == "-") {
         printf "error: %s:%d: optional column must be empty instead of \"-\"\n", FILENAME, NR > "/dev/stderr"
         exit 1
       }
-      if ($4 != "" && $4 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
-        printf "error: %s:%d: invalid tags %s\n", FILENAME, NR, $4 > "/dev/stderr"
+      if ($5 != "" && $5 !~ /^[a-z0-9][a-z0-9._-]*([,][a-z0-9][a-z0-9._-]*)*$/) {
+        printf "error: %s:%d: invalid tags %s\n", FILENAME, NR, $5 > "/dev/stderr"
         exit 1
       }
       if (seen[$1]++) {
@@ -313,6 +318,66 @@ for file in "${PROFILES_FILES[@]}"; do
       }
     }
   ' "$file"; then
+    exit 1
+  fi
+done
+
+# Validate <distro>-profiles-override.tsv (4 columns).
+for pov_file in "${PROFILES_OVERRIDE_FILES[@]}"; do
+  if ! awk -F'\t' '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    { sub(/\r$/, "", $0) }
+    NR == 1 {
+      if ($0 != "name\tdesc_override\tguide_override\tlong_desc_override") {
+        printf "error: %s:1: invalid header (expected name\\tdesc_override\\tguide_override\\tlong_desc_override)\n", FILENAME > "/dev/stderr"
+        exit 1
+      }
+      next
+    }
+    /^[[:space:]]*$/ { next }
+    NF != 4 {
+      printf "error: %s:%d: expected 4 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+      exit 1
+    }
+    trim($1) == "" || trim($1) == "-" {
+      printf "error: %s:%d: empty or dash name\n", FILENAME, NR > "/dev/stderr"
+      exit 1
+    }
+    seen[$1]++ {
+      printf "error: %s:%d: duplicate profile name %s\n", FILENAME, NR, $1 > "/dev/stderr"
+      exit 1
+    }
+  ' "$pov_file"; then
+    exit 1
+  fi
+done
+
+# Validate <distro>/lang/<lang>/<distro>-profiles-overlay.tsv (4 columns).
+for pov_file in "${PROFILES_OVERLAY_FILES[@]}"; do
+  if ! awk -F'\t' '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    { sub(/\r$/, "", $0) }
+    NR == 1 {
+      if ($0 != "name\tdesc_overlay\tguide_overlay\tlong_desc_overlay") {
+        printf "error: %s:1: invalid header (expected name\\tdesc_overlay\\tguide_overlay\\tlong_desc_overlay)\n", FILENAME > "/dev/stderr"
+        exit 1
+      }
+      next
+    }
+    /^[[:space:]]*$/ { next }
+    NF != 4 {
+      printf "error: %s:%d: expected 4 columns, got %d\n", FILENAME, NR, NF > "/dev/stderr"
+      exit 1
+    }
+    trim($1) == "" || trim($1) == "-" {
+      printf "error: %s:%d: empty or dash name\n", FILENAME, NR > "/dev/stderr"
+      exit 1
+    }
+    seen[$1]++ {
+      printf "error: %s:%d: duplicate profile name %s\n", FILENAME, NR, $1 > "/dev/stderr"
+      exit 1
+    }
+  ' "$pov_file"; then
     exit 1
   fi
 done
@@ -456,6 +521,9 @@ done
 
 # Validate optional <distro>/lang/<lang>/<distro>-overlay.tsv (5 columns: scope\trepo_id\tname\tdesc_overlay\tnote_overlay).
 for ov_file in "${OVERLAY_FILES[@]}"; do
+  case "$ov_file" in
+    *-profiles-overlay.tsv) continue ;;
+  esac
   ov_distro="$(basename "$ov_file" -overlay.tsv)"
   if ! awk -F'\t' -v distro="$ov_distro" '
     function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }

@@ -22,8 +22,8 @@ usage() {
   cat << 'HELP'
 Usage: sync-profiles-catalog.sh [--distro <name>] [--out <path>]
 
-Scan upstream cached_profiles/<distro>/ and write a deterministic 6-column TSV:
-  name	desc	version	tags	conf_relpath	long_desc
+Scan upstream cached_profiles/<distro>/ and write a deterministic 7-column TSV:
+  name	desc	guide	version	tags	conf_relpath	long_desc
 
 Options:
   --distro <name>  Distro name (default: void).
@@ -131,13 +131,15 @@ for entry in "$SRC_DIR"/*; do
   name="$(basename "$conf" .conf)"
   version="$(pnix_list_field "$conf" VERSION || true)"
   desc="$(pnix_list_field "$conf" DESC || true)"
+  guide="$(pnix_list_block "$conf" GUIDE || true)"
   long_desc="$(pnix_list_block "$conf" LONG_DESC || true)"
   tags="$(pnix_list_field "$conf" TAGS || true)"
   relpath="${conf#"${PNIX_PROFILES_ROOT}/"}"
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(sanitize_tsv "$name")" \
     "$(sanitize_tsv "$desc")" \
+    "$(sanitize_tsv "$guide")" \
     "$(sanitize_tsv "$version")" \
     "$(sanitize_tags "$tags")" \
     "$relpath" \
@@ -147,7 +149,7 @@ shopt -u nullglob
 
 SORTED_FILE="${WORK_DIR}/sorted.tsv"
 {
-  printf 'name\tdesc\tversion\ttags\tconf_relpath\tlong_desc\n'
+  printf 'name\tdesc\tguide\tversion\ttags\tconf_relpath\tlong_desc\n'
   LC_ALL=C sort -t $'\t' -k1,1 -u "$ROWS_FILE"
 } > "$SORTED_FILE"
 
