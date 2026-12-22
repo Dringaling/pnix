@@ -38,7 +38,6 @@ msg.list_remove_unused_confirm|Proceed with removing and archiving %s local prof
 msg.list_no_local_to_archive|No local profiles in selection to archive to unused/.
 msg.list_archived_local|Archived local profile to unused/: %s
 msg.list_gc_after_unused_hint|Tip: archived profiles in unused/ can be permanently removed by pnix-gc.
-msg.list_run_gc_confirm|Run pnix-gc now?
 msg.list_detail_profile|Profile: %s
 msg.list_detail_source|Source : %s
 msg.list_detail_path|Path   : %s

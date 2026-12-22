@@ -38,7 +38,6 @@ msg.list_remove_unused_confirm|Xác nhận gỡ và chuyển %s profile local v�
 msg.list_no_local_to_archive|Không có profile local nào trong lựa chọn để chuyển vào unused/.
 msg.list_archived_local|Đã chuyển profile local vào unused/: %s
 msg.list_gc_after_unused_hint|Lưu ý: các profile đã chuyển vào unused/ có thể bị xoá hẳn khi chạy pnix-gc.
-msg.list_run_gc_confirm|Chạy pnix-gc ngay bây giờ?
 msg.list_detail_profile|Profile  : %s
 msg.list_detail_source|Nguồn    : %s
 msg.list_detail_path|Đường dẫn: %s

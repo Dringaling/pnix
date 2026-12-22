@@ -836,3 +836,84 @@ pnix_query_installed_cache() {
   driver="$(pnix_query_driver)" || return 1
   "$driver" "$mode" > "$cache" 2> /dev/null || return 1
 }
+
+# Resolve the pnix-gc binary path (respects PNIX_GC_BIN).
+# Usage: pnix_gc_resolve_bin
+pnix_gc_resolve_bin() {
+  if [ -n "${PNIX_GC_BIN:-}" ] && [ -x "${PNIX_GC_BIN}" ]; then
+    printf '%s\n' "${PNIX_GC_BIN}"
+  elif [ -x "${PNIX_ROOT}/bin/pnix-gc.sh" ]; then
+    printf '%s\n' "${PNIX_ROOT}/bin/pnix-gc.sh"
+  elif [ -x "${PNIX_ROOT}/bin/pnix-gc" ]; then
+    printf '%s\n' "${PNIX_ROOT}/bin/pnix-gc"
+  elif command -v pnix-gc > /dev/null 2>&1; then
+    command -v pnix-gc
+  fi
+}
+
+_pnix_gc_exec() {
+  local gc_bin="$1" lock_held="$2"
+  shift 2
+  if [ -n "$gc_bin" ] && [ -x "$gc_bin" ]; then
+    if [ "$lock_held" -eq 1 ]; then
+      PNIX_STATE_LOCK_HELD=1 "$gc_bin" "$@"
+    else
+      "$gc_bin" "$@"
+    fi
+  else
+    log_warn_t msg.pnix_gc_not_found_skipping_garbage
+  fi
+}
+
+# Prompt and run pnix-gc follow-up after profile removal(s).
+# Uses the shared 3-option menu (default: dry-run only); non-interactive skips safely.
+# Usage: pnix_gc_prompt_followup [--assume-yes] [--assume-no] [--do-gc] [--lock-held]
+pnix_gc_prompt_followup() {
+  local assume_yes=0 assume_no=0 do_gc=0 lock_held=0 gc_bin=""
+  local opt_dry opt_both opt_skip choice
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --assume-yes) assume_yes=1 ;;
+      --assume-no) assume_no=1 ;;
+      --do-gc) do_gc=1 ;;
+      --lock-held) lock_held=1 ;;
+    esac
+    shift
+  done
+
+  if [ "${PNIX_SKIP_GC:-0}" = "1" ] || [ "${PNIX_REMOVE_SKIP_GC:-0}" = "1" ]; then
+    log_info_t msg.skipped_pnix_gc
+    return 0
+  fi
+
+  gc_bin="$(pnix_gc_resolve_bin)" || gc_bin=""
+  if [ "$do_gc" -eq 1 ]; then
+    _pnix_gc_exec "$gc_bin" "$lock_held"
+  elif [ "$assume_no" -eq 1 ]; then
+    log_info_t msg.skipped_pnix_gc
+  elif [ "$assume_yes" -eq 1 ]; then
+    _pnix_gc_exec "$gc_bin" "$lock_held"
+  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
+    log_info_t msg.skipped_pnix_gc_non_interactive
+  else
+    opt_dry="$(pnix_msg msg.ui_gc_opt_dry_only)"
+    opt_both="$(pnix_msg msg.ui_gc_opt_dry_then_real)"
+    opt_skip="$(pnix_msg msg.ui_gc_opt_skip)"
+    choice="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.ui_gc_menu_header)" -- \
+      "$opt_dry"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_only_desc)" \
+      "$opt_both"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_then_real_desc)" \
+      "$opt_skip"$'\t'"$(pnix_msg msg.ui_gc_opt_skip_desc)")" || choice=""
+    case "$choice" in
+      "$opt_dry") _pnix_gc_exec "$gc_bin" "$lock_held" --dry-run ;;
+      "$opt_both")
+        _pnix_gc_exec "$gc_bin" "$lock_held" --dry-run
+        if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_gc_confirm_real)"; then
+          _pnix_gc_exec "$gc_bin" "$lock_held"
+        else
+          log_info_t msg.skipped_pnix_gc
+        fi
+        ;;
+      *) log_info_t msg.skipped_pnix_gc ;;
+    esac
+  fi
+}

@@ -205,7 +205,15 @@ EOF
 	run pnix_ui_confirm --default yes --prompt 'Proceed?'
 	[ "$status" -eq 0 ]
 	grep -q -- '--default' "$MOCK_GUM_LOG"
+	! grep -q -- '--default=false' "$MOCK_GUM_LOG"
 	grep -q 'Proceed?' "$MOCK_GUM_LOG"
+
+	: >"$MOCK_GUM_LOG"
+	export MOCK_GUM_CONFIRM_RC=1
+	run pnix_ui_confirm --default no --prompt 'Dangerous?'
+	[ "$status" -eq 1 ]
+	grep -q -- '--default=false' "$MOCK_GUM_LOG"
+	grep -q 'Dangerous?' "$MOCK_GUM_LOG"
 }
 
 @test "ui: gum confirm cancel returns 130 (distinct from no=1)" {

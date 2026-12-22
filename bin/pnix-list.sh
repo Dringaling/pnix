@@ -797,13 +797,9 @@ print_batch_summary msg.list_remove_summary msg.list_remove_failed
 
 if [ "$_batch_ok" -gt 0 ] && [ "${PNIX_SKIP_GC:-0}" != "1" ]; then
   [ "$ARCHIVE_LOCAL" -eq 1 ] && log_info_t msg.list_gc_after_unused_hint
-  if [ "$ASSUME_YES" -eq 1 ] \
-    || pnix_ui_confirm --default no --prompt "$(pnix_msg msg.list_run_gc_confirm)"; then
-    gc_bin="${PNIX_GC_BIN:-${PNIX_ROOT}/bin/pnix-gc.sh}"
-    if [ -x "$gc_bin" ]; then
-      "$gc_bin" || true
-    fi
-  fi
+  gc_args=()
+  [ "$ASSUME_YES" -eq 1 ] && gc_args+=(--assume-yes)
+  pnix_gc_prompt_followup "${gc_args[@]}" || true
 fi
 
 [ "$_batch_fail" -eq 0 ]

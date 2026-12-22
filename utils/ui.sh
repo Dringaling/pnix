@@ -708,7 +708,11 @@ pnix_ui_confirm() {
   if [ "$plain" -eq 0 ] && pnix_ui_use_tool_capture gum; then
     gum="$(pnix_ui_tool gum)" || return 1
     args=(confirm)
-    [ "$default" = "yes" ] && args+=(--default)
+    if [ "$default" = "yes" ]; then
+      args+=(--default)
+    else
+      args+=(--default=false)
+    fi
     args+=("$prompt")
     rc=0
     "$gum" "${args[@]}" || rc=$?

@@ -41,14 +41,18 @@ if [ "$is_menu" -eq 1 ]; then
   for line in "${lines[@]}"; do
     printf '%s\n' "${line%%$'\t'*}" >>"${MENU_ITEMS:?}"
   done
-  if [ -n "${MOCK_MENU_PICK:-}" ]; then
+  pick="${MOCK_MENU_PICK:-}"
+  if [[ "$*" == *"Garbage collection (pnix-gc)"* ]]; then
+    pick="${MOCK_GC_MENU_PICK:-${lines[0]%%$'\t'*}}"
+  fi
+  if [ -n "$pick" ]; then
     for line in "${lines[@]}"; do
-      if [ "${line%%$'\t'*}" = "$MOCK_MENU_PICK" ]; then
+      if [ "${line%%$'\t'*}" = "$pick" ]; then
         printf '%s\n' "$line"
         exit 0
       fi
     done
-    printf '%s\n' "$MOCK_MENU_PICK"
+    printf '%s\n' "$pick"
     exit 0
   fi
   exit 130
@@ -103,7 +107,7 @@ exit 0
 EOF
 	cat >"$STUB/pnix-gc" <<'EOF'
 #!/usr/bin/env bash
-printf 'GC_RUN\n' >>"${GC_LOG:?}"
+printf 'GC_RUN%s\n' "${*:+ $*}" >>"${GC_LOG:?}"
 exit 0
 EOF
 	chmod +x "$STUB/pnix-install" "$STUB/pnix-remove" "$STUB/pnix-gc"
@@ -224,7 +228,7 @@ teardown() {
 	[[ "$output" == *"2 profile(s) succeeded, 0 failed."* ]]
 }
 
-@test "list-batch: Remove skips unenabled cached profile, removes enabled with PNIX_SKIP_GC=1, runs GC once" {
+@test "list-batch: Remove skips unenabled cached profile, removes enabled with PNIX_SKIP_GC=1, opens GC menu defaulting to dry-run" {
 	MOCK_FZF_MATCH="en-local,en-up,alpha-up" MOCK_MENU_PICK="Remove" MOCK_GUM_CONFIRM=0 \
 		run "$PNIX_ROOT/bin/pnix-list.sh"
 	[ "$status" -eq 0 ]
@@ -232,7 +236,22 @@ teardown() {
 	grep -qx "SKIP_GC=1 ARGS=-y en-local" "$REMOVE_LOG"
 	grep -qx "SKIP_GC=1 ARGS=-y en-up" "$REMOVE_LOG"
 	[ "$(wc -l <"$REMOVE_LOG" | tr -d ' ')" -eq 2 ]
+	grep -qx "Run dry-run only (preview, no removal)" <(head -n1 "$MENU_ITEMS")
+	grep -qx "GC_RUN --dry-run" "$GC_LOG"
 	[ "$(wc -l <"$GC_LOG" | tr -d ' ')" -eq 1 ]
+	! grep -q "Run pnix-gc now?" "$GUM_LOG"
+}
+
+@test "list-batch: Remove GC menu dry-run then real confirms with --default=false" {
+	MOCK_FZF_MATCH="en-local" MOCK_MENU_PICK="Remove" \
+		MOCK_GC_MENU_PICK="Run dry-run first, then confirm real cleanup" \
+		MOCK_GUM_CONFIRM=0 \
+		run "$PNIX_ROOT/bin/pnix-list.sh"
+	[ "$status" -eq 0 ]
+	grep -q "confirm --default=false Run the real 'pnix-gc' cleanup now?" "$GUM_LOG"
+	grep -qx "GC_RUN --dry-run" "$GC_LOG"
+	grep -qx "GC_RUN" "$GC_LOG"
+	[ "$(wc -l <"$GC_LOG" | tr -d ' ')" -eq 2 ]
 }
 
 @test "list-batch: Remove & Unused prints local list and upstream notice; declining aborts safely" {

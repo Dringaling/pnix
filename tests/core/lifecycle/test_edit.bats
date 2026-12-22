@@ -175,6 +175,23 @@ EOF
 	grep -q 'myapp-hooks.sh' "$EDITOR_ARGS"
 }
 
+@test "edit: after editing hooks, install prompt targets profile stem instead of -hooks.sh" {
+	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
+	printf 'post_install() { :; }\n' >"$PNIX_ROOT/profiles/void/myapp/myapp-hooks.sh"
+	local install_log="$BATS_TEST_TMPDIR/install.log"
+	cat >"$BATS_TEST_TMPDIR/pnix-install-stub" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$install_log"
+exit 0
+EOF
+	chmod +x "$BATS_TEST_TMPDIR/pnix-install-stub"
+	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1 PNIX_UI=plain PNIX_INSTALL_BIN='$BATS_TEST_TMPDIR/pnix-install-stub'; printf 'y\n' | '$PNIX_ROOT/bin/pnix-edit.sh' -n myapp-hooks.sh"
+	[ "$status" -eq 0 ]
+	grep -qx -- '-y myapp' "$install_log"
+	[[ "$output" == *"Install myapp now?"* ]]
+	[[ "$output" != *"Install myapp-hooks.sh now?"* ]]
+}
+
 @test "edit: PNIX_EDIT_HOOKS=0 never asks about hooks" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
 	run bash -c "unset PNIX_NO_PROMPT; export PNIX_ASSUME_TTY=1; export PNIX_EDIT_HOOKS=0; printf '\n' | '$PNIX_ROOT/bin/pnix-edit.sh' myapp"

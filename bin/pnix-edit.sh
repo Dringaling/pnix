@@ -241,6 +241,7 @@ fi
 
 STEM="$(pnix_conf_stem "$TARGET")"
 if [ "$MODE" = "hooks" ]; then
+  STEM="${STEM%.sh}"
   STEM="${STEM%-hooks}"
 fi
 

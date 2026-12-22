@@ -872,57 +872,12 @@ fi
 # ------------------------------------------------------------------------------
 # 9. GC FOLLOW-UP (once after all removals)
 # ------------------------------------------------------------------------------
-GC_BIN=""
-if [ -n "${PNIX_GC_BIN:-}" ] && [ -x "${PNIX_GC_BIN}" ]; then
-  GC_BIN="${PNIX_GC_BIN}"
-elif [ -x "${PNIX_ROOT}/bin/pnix-gc.sh" ]; then
-  GC_BIN="${PNIX_ROOT}/bin/pnix-gc.sh"
-elif [ -x "${PNIX_ROOT}/bin/pnix-gc" ]; then
-  GC_BIN="${PNIX_ROOT}/bin/pnix-gc"
-elif command -v pnix-gc > /dev/null 2>&1; then
-  GC_BIN="$(command -v pnix-gc)"
-fi
-
-run_gc() {
-  if [ -n "$GC_BIN" ] && [ -x "$GC_BIN" ]; then
-    PNIX_STATE_LOCK_HELD=1 "$GC_BIN" "$@"
-  else
-    log_warn_t msg.pnix_gc_not_found_skipping_garbage
-  fi
-}
-
 if [ "$REMOVED_ANY" -eq 1 ]; then
-  if [ "${PNIX_SKIP_GC:-0}" = "1" ] || [ "${PNIX_REMOVE_SKIP_GC:-0}" = "1" ]; then
-    log_info_t msg.skipped_pnix_gc
-  elif [ "$DO_GC" = true ]; then
-    run_gc
-  elif [ "${ASSUME_NO:-false}" = "true" ]; then
-    log_info_t msg.skipped_pnix_gc
-  elif [ "${ASSUME_YES:-false}" = "true" ]; then
-    run_gc
-  elif [ "${PNIX_NO_PROMPT:-0}" = "1" ]; then
-    log_info_t msg.skipped_pnix_gc_non_interactive
-  else
-    GC_OPT_DRY="$(pnix_msg msg.ui_gc_opt_dry_only)"
-    GC_OPT_BOTH="$(pnix_msg msg.ui_gc_opt_dry_then_real)"
-    GC_OPT_SKIP="$(pnix_msg msg.ui_gc_opt_skip)"
-    GC_CHOICE="$(pnix_ui_menu --with-desc --header "$(pnix_msg msg.ui_gc_menu_header)" -- \
-      "$GC_OPT_DRY"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_only_desc)" \
-      "$GC_OPT_BOTH"$'\t'"$(pnix_msg msg.ui_gc_opt_dry_then_real_desc)" \
-      "$GC_OPT_SKIP"$'\t'"$(pnix_msg msg.ui_gc_opt_skip_desc)")" || GC_CHOICE=""
-    case "$GC_CHOICE" in
-      "$GC_OPT_DRY") run_gc --dry-run ;;
-      "$GC_OPT_BOTH")
-        run_gc --dry-run
-        if pnix_ui_confirm --default no --prompt "$(pnix_msg msg.ui_gc_confirm_real)"; then
-          run_gc
-        else
-          log_info_t msg.skipped_pnix_gc
-        fi
-        ;;
-      *) log_info_t msg.skipped_pnix_gc ;;
-    esac
-  fi
+  GC_ARGS=(--lock-held)
+  [ "$DO_GC" = true ] && GC_ARGS+=(--do-gc)
+  [ "${ASSUME_NO:-false}" = "true" ] && GC_ARGS+=(--assume-no)
+  [ "${ASSUME_YES:-false}" = "true" ] && GC_ARGS+=(--assume-yes)
+  pnix_gc_prompt_followup "${GC_ARGS[@]}"
 fi
 
 exit "$EXIT_CODE"
