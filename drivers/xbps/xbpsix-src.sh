@@ -344,6 +344,14 @@ _build_pkg() {
   }
 }
 
+# Ensure a cached .xbps is registered in $BINPKGS_DIR's repodata index.
+_ensure_binpkg_indexed() {
+  local pkg="$1" ver="$2" pkgfile="$3"
+  if [ "$(xbps-query -i --repository="$BINPKGS_DIR" -R -p pkgver "$pkg" 2> /dev/null || true)" != "${pkg}-${ver}" ]; then
+    xbps-rindex -a "$pkgfile" > /dev/null 2>&1 || true
+  fi
+}
+
 # Build + install one source package. Skips when the installed/recorded version
 # matches the template version and reuses a matching binpkg already present in
 # $BINPKGS_DIR; PNIX_SRC_FORCE=1 overrides both.
@@ -369,6 +377,7 @@ _build_one() {
   fi
   if [ -n "$pkgfile" ]; then
     src_info_t msg.already_available "$pkg" "${ver}" "$pkgfile"
+    _ensure_binpkg_indexed "$pkg" "$ver" "$pkgfile"
   else
     _build_pkg "$pkg" "$ver" || return 1
     built_file="$(_find_hostdir_binpkg "$pkg" "$ver")"
@@ -383,10 +392,10 @@ _build_one() {
   src_info_t msg.installing_package_from "$pkg" "$BINPKGS_DIR"
   pnix_ui_run_plain --title "$(pnix_msg msg.installing_package_from "$pkg" "$BINPKGS_DIR")" \
     -- elevate xbps-install -y --repository="$BINPKGS_DIR" "$pkg" || {
-    src_err_t msg.installing_failed_xbps_install "$pkg"
-    src_err_t msg.tip_check_sudo_doas_permissions_and
-    return 1
-  }
+      src_err_t msg.installing_failed_xbps_install "$pkg"
+      src_err_t msg.tip_check_sudo_doas_permissions_and
+      return 1
+    }
   pnix_src_record_set "$pkg" "$ver" "$BINPKGS_DIR" || src_warn_t msg.cannot_write_the_source_record_for "$pkg"
 
   if [ "$SRC_KEEP_BINPKGS" != "true" ]; then

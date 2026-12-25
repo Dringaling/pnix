@@ -341,9 +341,9 @@ if [ -z "$fork" ] && [ "$WIZARD" -eq 1 ] && [ "$DRY_RUN" -eq 0 ] && [ "$ASSUME_N
       "$opt_create"$'\t'"$(pnix_msg msg.contribute_fork_menu_create_desc)" \
       "$opt_enter"$'\t'"$(pnix_msg msg.contribute_fork_menu_enter_desc)" \
       "$opt_cancel"$'\t'"$(pnix_msg msg.contribute_fork_menu_cancel_desc)")" || {
-      log_info_t msg.contribute_cancelled
-      exit 0
-    }
+        log_info_t msg.contribute_cancelled
+        exit 0
+      }
     case "$fork_choice" in
       "$opt_create")
         create_fork_via_gh || exit 1

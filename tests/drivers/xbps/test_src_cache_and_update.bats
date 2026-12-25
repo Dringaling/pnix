@@ -146,6 +146,7 @@ EOF
 	[ "$status" -eq 0 ]
 	! grep -q 'pkg brave-bin' "$ARGS"
 	! grep -q 'bootstrap-update' "$ARGS"
+	grep -q "xbps-rindex -a ${BINPKGS_DIR}/brave-bin-1.2.3_1.x86_64.xbps" "$BATS_TEST_TMPDIR/backend-args"
 	grep -q "xbps-install -y --repository=${BINPKGS_DIR} brave-bin" "$BATS_TEST_TMPDIR/backend-args"
 }
 
