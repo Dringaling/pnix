@@ -27,6 +27,7 @@ type Profile struct {
 	DepsCount      int
 	PreDeps        []string
 	SrcDeps        []string
+	VupDeps        []string
 	Repos          string
 	PreDepProfiles string
 	Hooks          string
@@ -149,6 +150,7 @@ func ParseConf(path string) (Profile, error) {
 		DepsCount:      len(deps),
 		PreDeps:        parseWordList(raw["PRE_DEPS"]),
 		SrcDeps:        parseWordList(raw["SRC_DEPS"]),
+		VupDeps:        parseWordList(raw["VUP_DEPS"]),
 		RawFields:      raw,
 	}
 	return p, nil

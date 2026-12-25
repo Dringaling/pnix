@@ -61,14 +61,25 @@ func Scan(opts ScanOptions) ([]UnusedPreDep, error) {
 		origin[name] = org
 
 		confPath := filepath.Join(snapDir, name+".conf")
-		if p, err := profile.ParseConf(confPath); err == nil && p.PreDepProfiles != "" {
+		if p, err := profile.ParseConf(confPath); err == nil {
 			seenDep := make(map[string]bool)
-			for _, dep := range parsePreDepList(p.PreDepProfiles) {
-				if dep == name || !installedSet[dep] || seenDep[dep] {
-					continue
+			addEdge := func(dep string) {
+				if dep == "" || dep == name || !installedSet[dep] || seenDep[dep] {
+					return
 				}
 				seenDep[dep] = true
 				edges[name] = append(edges[name], dep)
+			}
+			if p.PreDepProfiles != "" {
+				for _, dep := range parsePreDepList(p.PreDepProfiles) {
+					addEdge(dep)
+				}
+			}
+			if len(p.SrcDeps) > 0 && name != "xbps-src-tools" {
+				addEdge("xbps-src-tools")
+			}
+			if len(p.VupDeps) > 0 && name != "vup-tools" {
+				addEdge("vup-tools")
 			}
 		}
 	}

@@ -217,8 +217,8 @@ func LoadDetails(e *entry.Entry) error {
 			if len(e.SrcDeps) == 0 {
 				e.SrcDeps = p.SrcDeps
 			}
-			if len(e.VupDeps) == 0 && p.RawFields["VUP_DEPS"] != "" {
-				e.VupDeps = strings.Fields(p.RawFields["VUP_DEPS"])
+			if len(e.VupDeps) == 0 {
+				e.VupDeps = p.VupDeps
 			}
 			if len(e.Repos) == 0 && p.Repos != "" {
 				e.Repos = strings.Fields(p.Repos)

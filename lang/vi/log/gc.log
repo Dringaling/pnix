@@ -31,7 +31,7 @@ msg.gc_force_token_conflict|Không thể dùng đồng thời --force và --toke
 msg.gc_token_is_current|Token '%s' là token hiện tại của bạn; hãy dùng 'pnix-gc' thường hoặc 'pnix-remove'.
 msg.gc_active_skipped_case_d|Loại '%s' khỏi danh sách bảo vệ active vì gói đang cài thuộc về %s (Case D).
 msg.gc_snapshot_be_type2_skipped|Bỏ qua --prune cho snapshot old/legacy-token '%s' vì gói vẫn đang cài; hãy dùng 'pnix-remove --token %s %s'.
-msg.gc_pre_dep_unused_found|Tìm thấy %s profile pre-dep không còn được tham chiếu (cài tự động qua PRE_DEP_PROFILES):
+msg.gc_pre_dep_unused_found|Tìm thấy %s profile pre-dep không còn được tham chiếu (cài tự động qua PRE_DEP_PROFILES/SRC_DEPS/VUP_DEPS):
 msg.gc_pre_dep_dry_run_would_remove|[DRY-RUN] Sẽ gỡ %s profile pre-dep không còn dùng qua pnix-remove.
 msg.gc_pre_dep_skipped|Đã bỏ qua việc gỡ các profile pre-dep không còn dùng.
 msg.ui_gc_pre_dep_confirm|Gỡ %s profile pre-dep không còn dùng?
