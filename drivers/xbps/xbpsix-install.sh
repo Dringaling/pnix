@@ -507,6 +507,71 @@ normalize_deps() {
 
 # Build one metapackage into the local repository and install it.
 # Args: name, version, description, normalized deps, long description.
+diagnose_xbps_install_failure() {
+  local rc="$1" err_log="$2"
+  [ -f "$err_log" ] || return 0
+  if [ "$rc" -ne 19 ] \
+    && ! grep -qE '(^MISSING:|Transaction aborted due to unresolved dependencies)' "$err_log"; then
+    return 0
+  fi
+  local -a missing_pkgs=()
+  mapfile -t missing_pkgs < <(awk '
+    /^MISSING:/ {
+      pkg = $2
+      sub(/[<>=].*$/, "", pkg)
+      if (pkg != "" && !seen[pkg]++) print pkg
+    }
+  ' "$err_log")
+  if [ "${#missing_pkgs[@]}" -eq 0 ]; then
+    log_info_t msg.xbps_missing_deps_hint
+    return 0
+  fi
+  local missing_csv
+  missing_csv="$(
+    IFS=,
+    printf '%s' "${missing_pkgs[*]}"
+  )"
+  log_err_t msg.xbps_missing_deps "$missing_csv"
+  local core_bin="" matched_any=0 pkg qout src qname _q3 _q4 _q5 repo_id repo_url
+  if [ -n "${PNIX_CORE_BIN:-}" ] && [ -x "$PNIX_CORE_BIN" ]; then
+    core_bin="$PNIX_CORE_BIN"
+  elif declare -F pnix_core_bin > /dev/null 2>&1; then
+    core_bin="$(pnix_core_bin 2> /dev/null || true)"
+  elif [ -n "${PNIX_ROOT:-}" ] && [ -x "${PNIX_ROOT}/libexec/pnix-core" ]; then
+    core_bin="${PNIX_ROOT}/libexec/pnix-core"
+  fi
+  if [ -n "$core_bin" ] && [ -x "$core_bin" ]; then
+    for pkg in "${missing_pkgs[@]}"; do
+      qout="$("$core_bin" query --distro "${PNIX_DISTRO:-void}" --scope community --format tsv --query "$pkg" 2> /dev/null || true)"
+      while IFS=$'\t' read -r src qname _q3 _q4 _q5 repo_id _; do
+        [ "$src" = "community" ] && [ "$qname" = "$pkg" ] || continue
+        repo_url="$("$core_bin" field --distro "${PNIX_DISTRO:-void}" --id "community:${pkg}:${repo_id}" repo_url 2> /dev/null || true)"
+        log_info_t msg.xbps_missing_dep_community_hint "$pkg" "${repo_id:--}" "${repo_url:--}" "${repo_id:--}"
+        matched_any=1
+      done <<< "$qout"
+    done
+  fi
+  if [ "$matched_any" -eq 0 ]; then
+    log_info_t msg.xbps_missing_deps_hint
+  fi
+}
+
+run_xbps_install_with_diag() {
+  local title="$1"
+  shift
+  local err_log="${TMP_DIR}/xbps-install.err" rc=0
+  : > "$err_log"
+  set +e
+  pnix_ui_run_plain --title "$title" -- elevate xbps-install "$@" 2>&1 | tee "$err_log"
+  rc="${PIPESTATUS[0]}"
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    diagnose_xbps_install_failure "$rc" "$err_log"
+    return "$rc"
+  fi
+  return 0
+}
+
 build_and_install() {
   local pkg="$1" ver="$2" desc="$3" deps="$4" long_desc="$5"
   local pkg_destdir meta_dest owner_uid owner_user token_created installed_at
@@ -555,11 +620,11 @@ build_and_install() {
   )
   log_info_t msg.installing_via_xbps_install "$pkg"
   if [ "$META_ONLY" = true ]; then
-    pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
-      -- elevate xbps-install -y -f "--repository=$TMP_DIR" "$pkg"
+    run_xbps_install_with_diag "$(pnix_msg msg.ui_installing_package "$pkg")" \
+      -y -f "--repository=$TMP_DIR" "$pkg"
   else
-    pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
-      -- elevate xbps-install -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
+    run_xbps_install_with_diag "$(pnix_msg msg.ui_installing_package "$pkg")" \
+      -Suy "${INSTALL_ARGS[@]}" "${REPO_ARGS[@]}" "${BACKEND_FLAGS[@]}" "$pkg"
   fi
 }
 

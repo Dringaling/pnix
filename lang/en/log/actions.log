@@ -30,3 +30,4 @@ msg.actions_menu_add_desc|Append the selected package(s) to an existing profile'
 msg.actions_menu_replace_desc|Overwrite an existing profile's DEPS with only the selected package(s).
 msg.actions_menu_edit_desc|Pick an existing profile and open its .conf file directly in your editor.
 msg.actions_menu_exit_desc|Close this action menu without making any changes.
+msg.actions_community_repo_missing|Could not resolve community repository URL for '%s' (repo_id: %s). Aborting to avoid a broken profile.

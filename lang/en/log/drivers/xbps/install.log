@@ -11,3 +11,6 @@ msg.building_source_package_s|Building source package(s): %s
 msg.source_build_failed_for|Source build failed for '%s'.
 msg.marking_source_packages_as_dependencies|Marking source-built packages as dependencies: %s
 msg.cannot_mark_source_packages_as_dependencies|Cannot mark source-built packages as dependencies: %s
+msg.xbps_missing_deps|Unresolved package dependency(ies): %s
+msg.xbps_missing_dep_community_hint|Package '%s' is in community repo '%s' (%s). Add it to REPOS or install profile 'crc-%s' if available.
+msg.xbps_missing_deps_hint|Check REPOS URLs, package spelling, or whether the package belongs in SRC_DEPS / VUP_DEPS.

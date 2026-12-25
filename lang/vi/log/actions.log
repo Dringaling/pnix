@@ -30,3 +30,4 @@ msg.actions_menu_add_desc|Thêm các gói đã chọn vào DEPS của một prof
 msg.actions_menu_replace_desc|Ghi đè toàn bộ DEPS của một profile có sẵn, chỉ giữ lại các gói đã chọn.
 msg.actions_menu_edit_desc|Chọn một profile có sẵn và mở trực tiếp tệp .conf trong trình soạn thảo.
 msg.actions_menu_exit_desc|Đóng menu hành động này mà không thực hiện thay đổi nào.
+msg.actions_community_repo_missing|Không tra được URL repository cộng đồng cho '%s' (repo_id: %s). Dừng lại để tránh tạo profile hỏng.

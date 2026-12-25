@@ -18,6 +18,7 @@ pnix-create-profile [OPTIONS] <name> [package...]
 | `--desc <text>` | Short description (default: `Metapackage dependencies for <name>`). |
 | `--tags <list>` | Tags from taxonomy.toml (comma or space separated); defaults to `pkg` when omitted. |
 | `--packages <list>` | Comma- or newline-separated package names (merged with positional packages). |
+| `--repos <urls>` | Comma- or space-separated third-party repository URLs written to `REPOS` (repeatable). |
 | `--from-file <file>` | Read packages one per line (`#` comments and blank lines ignored). |
 | `--template <file>` | Custom `.conf` template file. |
 | `--hooks-template <file>` | Custom hooks template file. |

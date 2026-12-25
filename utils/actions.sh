@@ -53,12 +53,60 @@ pnix_actions_join_packages() {
   )"
 }
 
+pnix_actions_resolve_repos() {
+  local item rest pkg repo_id core_bin out idx url
+  local -a comm_ids=() comm_pkgs=() comm_repos=() id_args=() urls=()
+  local -A seen_url=()
+  for item in "$@"; do
+    case "$item" in
+      community:*)
+        rest="${item#community:}"
+        pkg="${rest%%:*}"
+        repo_id="${rest#*:}"
+        [ "$repo_id" = "$rest" ] && repo_id=""
+        comm_ids+=("$item")
+        comm_pkgs+=("$pkg")
+        comm_repos+=("$repo_id")
+        id_args+=(--id "$item")
+        ;;
+    esac
+  done
+  [ "${#comm_ids[@]}" -gt 0 ] || return 0
+  core_bin="$(pnix_core_bin 2> /dev/null || true)"
+  if [ -z "$core_bin" ] || [ ! -x "$core_bin" ]; then
+    log_err_t msg.actions_community_repo_missing "${comm_pkgs[0]}" "${comm_repos[0]:--}"
+    return 1
+  fi
+  if ! out="$("$core_bin" field --distro "${PNIX_DISTRO:-void}" "${id_args[@]}" repo_url 2> /dev/null)"; then
+    log_err_t msg.actions_community_repo_missing "${comm_pkgs[0]}" "${comm_repos[0]:--}"
+    return 1
+  fi
+  local -a out_lines=()
+  mapfile -t out_lines <<< "$out"
+  for ((idx = 0; idx < ${#comm_ids[@]}; idx++)); do
+    url="${out_lines[$idx]:-}"
+    if [ -z "$url" ]; then
+      log_err_t msg.actions_community_repo_missing "${comm_pkgs[$idx]}" "${comm_repos[$idx]:--}"
+      return 1
+    fi
+    if [ -z "${seen_url[$url]:-}" ]; then
+      seen_url["$url"]=1
+      urls+=("$url")
+    fi
+  done
+  printf '%s\n' "$(
+    IFS=,
+    printf '%s' "${urls[*]}"
+  )"
+}
+
 pnix_actions_create() {
   local assume_yes="${1:-0}" no_install="${2:-0}"
   shift 2 || true
-  local name desc tags packages
+  local name desc tags packages repos=""
   export PNIX_ACTIONS_LAST_NAME=""
   packages="$(pnix_actions_join_packages "$@")" || return 1
+  repos="$(pnix_actions_resolve_repos "$@")" || return 1
   name="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_name)")" || return 1
   [ -n "$name" ] || return 1
   export PNIX_ACTIONS_LAST_NAME="$name"
@@ -68,6 +116,7 @@ pnix_actions_create() {
     tags="${tags:+$tags,}${PNIX_ACTIONS_TAGS}"
   fi
   local -a args=("$name" --packages "$packages" --desc "$desc" --no-enable)
+  [ -n "$repos" ] && args+=(--repos "$repos")
   [ -n "$tags" ] && args+=(--tags "$tags")
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)
@@ -85,15 +134,17 @@ pnix_actions_update_profile() {
   local name="${1:-}" mode="${2:-merge}" assume_yes="${3:-0}" no_install="${4:-0}"
   shift 4 || true
   [ -n "$name" ] || return 1
-  local packages conf rc=0
+  local packages repos="" conf rc=0
   export PNIX_ACTIONS_LAST_NAME="$name"
   packages="$(pnix_actions_join_packages "$@")" || return 1
+  repos="$(pnix_actions_resolve_repos "$@")" || return 1
   conf="$(pnix_profile_resolve_writable "$name" 2> /dev/null || true)"
   if [ -n "$conf" ]; then
     printf '%s\n' "$(pnix_msg msg.actions_current_deps "$(pnix_profile_read_deps "$conf" | paste -sd, -)")"
   fi
   printf '%s\n' "$(pnix_msg msg.actions_selected_packages "$(printf '%s' "$packages" | tr ',' ' ')")"
   local -a args=("$name" --packages "$packages")
+  [ -n "$repos" ] && args+=(--repos "$repos")
   [ "$mode" = "replace" ] && args+=(--replace)
   [ "$assume_yes" -eq 1 ] && args+=(--yes)
   [ "$no_install" -eq 1 ] && args+=(--no-install)
@@ -136,17 +187,26 @@ pnix_actions_install() {
 pnix_actions_menu() {
   local assume_yes="${1:-0}" no_install="${2:-0}"
   shift 2 || true
-  local row source name tags choice
+  local row source name _c3 _c4 tags col6 choice
   local -a profile_names=() package_names=() package_tags=() profile_rows=() package_rows=()
   for row in "$@"; do
     [ -n "$row" ] || continue
-    IFS=$'\t' read -r source name _ _ tags _ <<< "$row"
+    IFS=$'\t' read -r source name _c3 _c4 tags col6 _ <<< "$row"
     source="${source#[}"
     source="${source%]}"
     case "$source" in
       profile)
         profile_names+=("$name")
         profile_rows+=("$row")
+        ;;
+      community)
+        if [ -n "${col6:-}" ] && [ "$col6" != "-" ]; then
+          package_names+=("community:${name}:${col6}")
+        else
+          package_names+=("community:${name}")
+        fi
+        package_rows+=("$row")
+        [ -n "$tags" ] && [ "$tags" != "-" ] && package_tags+=("$tags")
         ;;
       *)
         package_names+=("$name")

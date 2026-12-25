@@ -20,6 +20,7 @@ pnix_self_update_autocheck "$@"
 DESC=""
 TAGS=""
 PACKAGES=""
+REPOS_RAW=""
 FROM_FILE=""
 TEMPLATE=""
 HOOKS_TEMPLATE=""
@@ -53,6 +54,11 @@ while [ "$#" -gt 0 ]; do
     --packages)
       pnix_cli_require_arg "$@"
       PACKAGES="${2:-}"
+      shift 2
+      ;;
+    --repos)
+      pnix_cli_require_arg "$@"
+      REPOS_RAW="${REPOS_RAW:+$REPOS_RAW$'\n'}${2:-}"
       shift 2
       ;;
     --from-file)
@@ -158,6 +164,11 @@ if [ ${#PACKAGE_LIST[@]} -eq 0 ] && [ "$ALLOW_EMPTY" -eq 0 ]; then
   exit 1
 fi
 
+REPO_LIST=()
+if [ -n "$REPOS_RAW" ]; then
+  mapfile -t REPO_LIST < <(pnix_profile_normalize_repos "$REPOS_RAW")
+fi
+
 CONF="$(pnix_profile_conf "$NAME")"
 HOOKS="$(pnix_profile_hooks "$NAME")"
 LINK="$(pnix_local_profiles_dir)/${NAME}"
@@ -165,12 +176,18 @@ LINK="$(pnix_local_profiles_dir)/${NAME}"
 if [ "$DRY_RUN" -eq 1 ]; then
   log_info_t msg.profile_dry_run "$CONF"
   printf '%s\n' "${PACKAGE_LIST[@]}"
+  if [ "${#REPO_LIST[@]}" -gt 0 ]; then
+    printf 'REPOS: %s\n' "${REPO_LIST[*]}"
+  fi
   exit 0
 fi
 
 pnix_profile_create "$NAME" "$DESC" "$TAGS" "$TEMPLATE" "$HOOKS_TEMPLATE" "$VARIANT" "$NO_ENABLE" "$LOCAL_LINK" || exit 1
 if [ ${#PACKAGE_LIST[@]} -gt 0 ]; then
   pnix_profile_write_deps "$CONF" replace "${PACKAGE_LIST[@]}" || exit 1
+fi
+if [ ${#REPO_LIST[@]} -gt 0 ]; then
+  pnix_profile_write_repos "$CONF" replace "${REPO_LIST[@]}" || exit 1
 fi
 
 if [ "$QUIET" -eq 0 ]; then

@@ -17,6 +17,7 @@ pnix-update-profile [OPTIONS] <name> [package...]
 | --- | --- |
 | `--replace` | Thay thế toàn bộ khối `DEPS` thay vì gộp thêm. |
 | `--packages <list>` | Danh sách gói phân tách bằng dấu phẩy hoặc xuống dòng. |
+| `--repos <urls>` | Danh sách URL repository bên thứ ba để gộp hoặc thay thế trong `REPOS` (có thể truyền lặp). |
 | `--from-file <file>` | Đọc mỗi dòng một gói (bỏ qua chú thích `#` và dòng trống). |
 | `--allow-empty` | Cho phép thay `DEPS` bằng danh sách rỗng. |
 | `-y, --yes, --assume-yes, --no-confirm` | Bỏ qua câu hỏi xác nhận ghi và cài đặt. |

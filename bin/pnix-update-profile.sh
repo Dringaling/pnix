@@ -22,6 +22,8 @@ unset PNIX_PROFILE_MODE
 
 REPLACE=0
 PACKAGES=""
+REPOS_RAW=""
+HAS_REPOS=0
 FROM_FILE=""
 ALLOW_EMPTY=0
 ASSUME_YES=0
@@ -51,6 +53,12 @@ while [ "$#" -gt 0 ]; do
     --packages)
       pnix_cli_require_arg "$@"
       PACKAGES="${2:-}"
+      shift 2
+      ;;
+    --repos)
+      pnix_cli_require_arg "$@"
+      HAS_REPOS=1
+      REPOS_RAW="${REPOS_RAW:+$REPOS_RAW$'\n'}${2:-}"
       shift 2
       ;;
     --from-file)
@@ -117,6 +125,8 @@ fi
 export PNIX_APPLY_YES="$ASSUME_YES"
 export PNIX_APPLY_DRY_RUN="$DRY_RUN"
 export PNIX_APPLY_NO_BACKUP="$NO_BACKUP"
+export PNIX_APPLY_HAS_REPOS="$HAS_REPOS"
+export PNIX_APPLY_REPOS="$REPOS_RAW"
 MODE="merge"
 [ "$REPLACE" -eq 1 ] && MODE="replace"
 pnix_profile_apply "$MODE" "$NAME" "${PACKAGE_LIST[@]}" || exit 1

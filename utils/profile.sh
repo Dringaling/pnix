@@ -539,6 +539,129 @@ pnix_profile_write_deps() {
   return 0
 }
 
+pnix_profile_normalize_repos() {
+  local raw line tok
+  local -A seen=()
+  for raw in "$@"; do
+    [ -n "$raw" ] || continue
+    while IFS= read -r line; do
+      line="${line%%#*}"
+      line="${line//,/ }"
+      for tok in $line; do
+        tok="${tok#repository=}"
+        while [ "${#tok}" -gt 1 ] && [[ "$tok" == */ ]]; do
+          tok="${tok%/}"
+        done
+        [ -n "$tok" ] || continue
+        [ -n "${seen[$tok]:-}" ] && continue
+        seen["$tok"]=1
+        printf '%s\n' "$tok"
+      done
+    done <<< "$raw"
+  done
+}
+
+pnix_profile_read_repos() {
+  local conf="${1:-}" raw=""
+  [ -f "$conf" ] || return 1
+  if declare -F pnix_list_block > /dev/null 2>&1; then
+    raw="$(pnix_list_block "$conf" REPOS || true)"
+  else
+    raw="$(awk '
+      /^REPOS="/ {
+        sub(/^REPOS="/, "")
+        if (/"$/) { sub(/"$/, ""); print; next }
+        inblock = 1; print; next
+      }
+      inblock {
+        if (/^"/) { inblock = 0; next }
+        print
+      }
+    ' "$conf")"
+  fi
+  [ -n "$raw" ] && pnix_profile_normalize_repos "$raw"
+  return 0
+}
+
+pnix_profile_write_repos() {
+  local conf="${1:-}" mode="${2:-merge}"
+  shift 2 || true
+  local tmp repo_val="" warn_val="" has_active_warn=0
+  local -a existing=() combined=() new_repos=()
+  [ -f "$conf" ] || return 1
+  if [ "$mode" = "merge" ]; then
+    mapfile -t existing < <(pnix_profile_read_repos "$conf")
+    combined=("${existing[@]}" "$@")
+  else
+    combined=("$@")
+  fi
+  if [ "${#combined[@]}" -gt 0 ]; then
+    mapfile -t new_repos < <(pnix_profile_normalize_repos "${combined[@]}")
+  fi
+  if [ "${#new_repos[@]}" -gt 0 ]; then
+    repo_val="$(printf '%s ' "${new_repos[@]}")"
+    repo_val="${repo_val% }"
+    if awk '
+      /^WARNING="/ {
+        v = $0
+        sub(/^WARNING="/, "", v)
+        sub(/"$/, "", v)
+        if (v != "") { found = 1; exit 0 }
+      }
+      END { exit !found }
+    ' "$conf"; then
+      has_active_warn=1
+    else
+      warn_val="$(pnix_msg msg.profile_third_party_repo_warning)"
+    fi
+  fi
+
+  tmp="$(mktemp "${conf}.XXXXXX")"
+  awk -v repo_val="$repo_val" -v warn_val="$warn_val" -v has_warn="$has_active_warn" '
+    function print_repos() {
+      if (repo_val == "") {
+        print "REPOS=\"\""
+      } else {
+        print "REPOS=\"" repo_val "\""
+      }
+      repos_done = 1
+    }
+    BEGIN { repos_done = 0; warn_done = (warn_val == "" || has_warn == 1); in_repos = 0 }
+    {
+      if (!in_repos && $0 ~ /^REPOS="/) {
+        print_repos()
+        if ($0 !~ /^REPOS=".*"$/) in_repos = 1
+        next
+      }
+      if (in_repos) {
+        if ($0 ~ /^"/) in_repos = 0
+        next
+      }
+      if (!repos_done && $0 ~ /^#[[:space:]]*REPOS=/) {
+        print_repos()
+        next
+      }
+      if (!warn_done && $0 ~ /^#[[:space:]]*WARNING=/) {
+        print "WARNING=\"" warn_val "\""
+        warn_done = 1
+        next
+      }
+      print
+    }
+    END {
+      if (!repos_done) print_repos()
+      if (!warn_done) print "WARNING=\"" warn_val "\""
+    }
+  ' "$conf" > "$tmp"
+  if ! bash -n "$tmp" 2> /dev/null; then
+    rm -f "$tmp"
+    log_err_t msg.profile_bad_deps "$conf"
+    return 1
+  fi
+  mv "$tmp" "$conf"
+  return 0
+}
+
 pnix_profile_resolve_writable() {
   local name="${1:-}" conf
   conf="$(pnix_resolve_conf "$name" 2> /dev/null || true)"
@@ -567,6 +690,16 @@ pnix_profile_apply() {
   if ! pnix_profile_write_deps "$tmp" "$mode" "$@"; then
     rm -f "$tmp"
     return 1
+  fi
+  if [ "${PNIX_APPLY_HAS_REPOS:-0}" = "1" ]; then
+    local -a apply_repos=()
+    if [ -n "${PNIX_APPLY_REPOS:-}" ]; then
+      mapfile -t apply_repos < <(pnix_profile_normalize_repos "$PNIX_APPLY_REPOS")
+    fi
+    if ! pnix_profile_write_repos "$tmp" "$mode" "${apply_repos[@]}"; then
+      rm -f "$tmp"
+      return 1
+    fi
   fi
   if diff -q "$conf" "$tmp" > /dev/null 2>&1; then
     rm -f "$tmp"
