@@ -217,3 +217,57 @@ EOF
 
 	[ -d "$fresh_dir" ]
 }
+
+@test "session isolation: read-only XDG_CACHE_HOME falls back to per-user TMPDIR sessions dir" {
+	local ro_cache="$BATS_TEST_TMPDIR/ro-cache"
+	mkdir -p "$ro_cache"
+	chmod 0500 "$ro_cache"
+
+	local expected_dir="$ISO_TMP/pnix-test-sessions-$(id -u)"
+	local sfile="$expected_dir/ro-sess.session"
+
+	(
+		unset PNIX_TEST_SESSIONS_DIR
+		export XDG_CACHE_HOME="$ro_cache"
+		export TMPDIR="$ISO_TMP"
+		export BATS_RUN_TMPDIR="$ISO_TMP/bats-run-ro"
+		export PNIX_TEST_SESSION_ID="ro-sess"
+		pnix_test_session_register
+		[ -f "$sfile" ]
+		grep -q '^TMP_DIR=.*bats-run-ro$' "$sfile"
+		pnix_test_session_unregister
+		[ ! -f "$sfile" ]
+	)
+	local rc=$?
+	chmod 0700 "$ro_cache"
+	[ "$rc" -eq 0 ]
+}
+
+@test "session isolation: dead session never deletes TMP_DIR still used by a live bats process" {
+	local live_bats_dir="$ISO_TMP/bats-run-live-worker"
+	mkdir -p "$live_bats_dir"
+	BATS_RUN_TMPDIR="$live_bats_dir" sleep 30 </dev/null >/dev/null 2>&1 3>&- &
+	local live_pid=$!
+	BG_PIDS+=("$live_pid")
+
+	cat >"$ISO_SESSIONS/dead-worker.session" <<EOF
+SESSION_ID=dead-worker
+PID=99999999
+PROC_NAME=bash
+START_TIME=12345
+TMP_DIR=${live_bats_dir}
+CREATED_AT=1700000000
+EOF
+
+	TMPDIR="$ISO_TMP" PNIX_TEST_SESSIONS_DIR="$ISO_SESSIONS" \
+		BATS_RUN_TMPDIR="$ISO_TMP/bats-run-other" \
+		PNIX_TEST_SESSION_ID="other-sess" \
+		pnix_test_purge_leftovers
+
+	[ -d "$live_bats_dir" ]
+	[ ! -f "$ISO_SESSIONS/dead-worker.session" ]
+}
+
+@test "session isolation: pnix_test_setup isolates PNIX_TEST_SESSIONS_DIR inside BATS_TEST_TMPDIR" {
+	[[ "$PNIX_TEST_SESSIONS_DIR" == "$BATS_TEST_TMPDIR/"* ]]
+}

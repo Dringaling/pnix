@@ -22,8 +22,19 @@ export PNIX_TESTS_DIR
 unset _pnix_tests_self _pnix_tests_dir
 
 # Directory holding active test-session metadata files.
+# Falls back to a per-user directory under $TMPDIR when $HOME/.cache is
+# read-only (e.g. sandboxed or CI environments).
 _pnix_test_sessions_dir() {
-  printf '%s\n' "${PNIX_TEST_SESSIONS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions}"
+  if [ -n "${PNIX_TEST_SESSIONS_DIR:-}" ]; then
+    printf '%s\n' "$PNIX_TEST_SESSIONS_DIR"
+    return 0
+  fi
+  local primary="${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions"
+  if { [ -d "$primary" ] && [ -w "$primary" ]; } || mkdir -p "$primary" 2> /dev/null; then
+    printf '%s\n' "$primary"
+    return 0
+  fi
+  printf '%s\n' "${TMPDIR:-/tmp}/pnix-test-sessions-$(id -u)"
 }
 
 # Read a KEY=VALUE field from a .session file without sourcing it.
@@ -173,6 +184,9 @@ pnix_test_purge_leftovers() {
   for dir in "${stale_dirs[@]}"; do
     [ -n "$dir" ] && [ -d "$dir" ] || continue
     [ -z "${live_dirs[$dir]:-}" ] || continue
+    if _pnix_dir_used_by_live_bats "$dir"; then
+      continue
+    fi
     chmod -R u+w "$dir" 2> /dev/null || true
     rm -rf "$dir" 2> /dev/null || true
   done
@@ -233,6 +247,9 @@ pnix_test_setup() {
   export PNIX_PKG_META_DIR="$BATS_TEST_TMPDIR/pkg-meta"
   # Backend build dirs follow TMPDIR, so keep them inside the sandbox.
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
+  # Keep per-test session registry calls inside the sandbox so unit tests that
+  # exercise pnix_test_purge_leftovers never touch the parent suite's sessions.
+  export PNIX_TEST_SESSIONS_DIR="$BATS_TEST_TMPDIR/test-sessions"
   mkdir -p "$PNIX_ROOT" "$TMPDIR"
   cp -a "$REAL_ROOT/bin" "$REAL_ROOT/utils" "$REAL_ROOT/drivers" "$PNIX_ROOT/"
   for _readme in "$REAL_ROOT"/README*.md; do

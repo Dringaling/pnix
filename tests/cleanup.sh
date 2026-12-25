@@ -60,7 +60,16 @@ run() {
 }
 
 # Collect active test session TMP_DIRs so cleanup never touches live sessions.
-SESSIONS_DIR="${PNIX_TEST_SESSIONS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions}"
+# Scan both the primary cache dir and the read-only-HOME fallback under $TMPDIR.
+declare -a SESSIONS_DIRS=()
+if [ -n "${PNIX_TEST_SESSIONS_DIR:-}" ]; then
+  SESSIONS_DIRS=("$PNIX_TEST_SESSIONS_DIR")
+else
+  SESSIONS_DIRS=(
+    "${XDG_CACHE_HOME:-$HOME/.cache}/pnix/test-sessions"
+    "${TMPDIR:-/tmp}/pnix-test-sessions-$(id -u)"
+  )
+fi
 declare -A ACTIVE_SESSION_DIRS=()
 
 _cleanup_session_kv() {
@@ -97,8 +106,9 @@ _cleanup_session_alive() {
   return 0
 }
 
-if [ -d "$SESSIONS_DIR" ]; then
-  for sf in "$SESSIONS_DIR"/*.session; do
+for sdir in "${SESSIONS_DIRS[@]}"; do
+  [ -d "$sdir" ] || continue
+  for sf in "$sdir"/*.session; do
     [ -f "$sf" ] || continue
     stmp="$(_cleanup_session_kv "$sf" TMP_DIR || true)"
     if _cleanup_session_alive "$sf"; then
@@ -107,7 +117,19 @@ if [ -d "$SESSIONS_DIR" ]; then
       rm -f "$sf" 2> /dev/null || true
     fi
   done
-fi
+done
+
+_cleanup_dir_used_by_live_bats() {
+  local dir="$1" env_file
+  [ -n "$dir" ] || return 1
+  for env_file in /proc/[0-9]*/environ; do
+    [ -r "$env_file" ] || continue
+    if grep -qxF "BATS_RUN_TMPDIR=${dir}" < <(tr '\0' '\n' < "$env_file" 2> /dev/null); then
+      return 0
+    fi
+  done
+  return 1
+}
 
 # Fresh dirs may belong to a suite that has not registered its .session yet.
 DEFAULT_STALE_AGE=7200
@@ -141,6 +163,9 @@ if [ "$CLEAN_ALL" -eq 1 ]; then
       continue
     fi
     _cleanup_dir_is_fresh "$d" && continue
+    if _cleanup_dir_used_by_live_bats "$d"; then
+      continue
+    fi
     run chmod -R u+w "$d"
     run rm -rf "$d"
   done
