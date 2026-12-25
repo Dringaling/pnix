@@ -64,6 +64,14 @@ msg.rotate_snapshot_meta_failed|Đã xoay gói nhưng không cập nhật đư�
 msg.rotate_partial_hint|Xoay token dừng giữa chừng. Chạy lại với --from-token %s để chuyển nốt gói sang %s
 msg.rotate_no_packages|Không có gói nào dùng token %s; chỉ token trong state thay đổi.
 msg.rotate_gc_hint|Chạy pnix-gc để dọn dependency còn sót lại từ các gói cũ.
+msg.recover_mode_conflict|Không thể dùng đồng thời --snapshot và --meta.
+msg.recover_mode_rotate_conflict|Không thể dùng --snapshot hoặc --meta cùng với --rotate-token.
+msg.recover_meta_skip_valid|Gói %s đã có file .meta; bỏ qua.
+msg.recover_meta_needs_snapshot|Không thể khôi phục .meta cho %s khi chưa có snapshot hợp lệ. Hãy chạy 'pnix-recover %s' hoặc 'pnix-recover --snapshot %s' trước.
+msg.recover_meta_would|Sẽ khôi phục .meta cho %s (%s, token %s) từ snapshot %s
+msg.recover_meta_would_after_snap|Sau đó sẽ khôi phục .meta cho %s (%s, token %s) từ snapshot vừa dựng lại.
+msg.recover_meta_done|Đã khôi phục .meta cho %s (%s, token %s) từ snapshot %s
+msg.recover_meta_failed|Không thể khôi phục .meta cho %s (%s).
 msg.ui_recover_pick|Chọn profile cần khôi phục
 msg.ui_recover_profile|Dựng lại bản chụp cho %s?
 msg.ui_recover_batch_confirm|Dựng lại bản chụp cho %s profile?

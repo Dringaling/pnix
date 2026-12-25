@@ -38,6 +38,8 @@ ENV_TOKEN="${PNIX_TOKEN:-}"
 OPT_TOKEN=""
 OPT_FROM_TOKEN=""
 ROTATE_TOKEN=false
+MODE_SNAPSHOT=false
+MODE_META=false
 DO_ALL=false
 DRY_RUN=false
 ASSUME_YES=false
@@ -68,6 +70,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --rotate-token)
       ROTATE_TOKEN=true
+      shift
+      ;;
+    --snapshot)
+      MODE_SNAPSHOT=true
+      shift
+      ;;
+    --meta)
+      MODE_META=true
       shift
       ;;
     --from-token | --from-token=*)
@@ -114,6 +124,14 @@ if [ "$ROTATE_TOKEN" != true ] && [ -n "$OPT_FROM_TOKEN" ]; then
 fi
 if [ "$ROTATE_TOKEN" = true ] && [ -n "$OPT_TOKEN" ]; then
   log_err_t msg.rotate_token_conflict
+  exit 1
+fi
+if [ "$MODE_SNAPSHOT" = true ] && [ "$MODE_META" = true ]; then
+  log_err_t msg.recover_mode_conflict
+  exit 1
+fi
+if [ "$ROTATE_TOKEN" = true ] && { [ "$MODE_SNAPSHOT" = true ] || [ "$MODE_META" = true ]; }; then
+  log_err_t msg.recover_mode_rotate_conflict
   exit 1
 fi
 
@@ -275,7 +293,35 @@ fi
 CAND_FILE=""
 trap 'rm -f "${CAND_FILE:-}"' EXIT
 
-declare -A INSTALLED_TOK=() INSTALLED_MULTI=() INSTALLED_ALL=()
+declare -A INSTALLED_TOK=() INSTALLED_MULTI=() INSTALLED_ALL=() INSTALLED_META_MISSING=()
+
+# Mark "<profile>:<token>" entries whose main package or any installed -rN
+# stage helper is missing its package-owned .meta descriptor.
+collect_missing_meta() {
+  local cur_uid pkg prof tok uid meta_file key
+  cur_uid="$(pnix_current_uid)"
+  while IFS=$'\t' read -r pkg prof tok uid _ _; do
+    [ -n "$pkg" ] || continue
+    pnix_uid_is_other_user "${uid:--}" "$cur_uid" && continue
+    [ -n "$tok" ] && [ "$tok" != "-" ] || tok="$(pnix_pkg_token_from_name "$pkg" 2> /dev/null || true)"
+    [ -n "$tok" ] || continue
+    if [ -z "$prof" ] || [ "$prof" = "-" ]; then
+      prof="$(pnix_pkg_profile_from_name "$pkg" 2> /dev/null || true)"
+    fi
+    [ -n "$prof" ] || continue
+    meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+    if [ -z "$meta_file" ] || [ ! -f "$meta_file" ]; then
+      key="${prof}:${tok}"
+      INSTALLED_META_MISSING["$key"]=1
+    fi
+  done < <(pnix_list_installed_tsv || true)
+}
+
+pkg_needs_meta() {
+  local name="$1" tok="$2" key
+  key="${name}:${tok}"
+  [ -n "${INSTALLED_META_MISSING[$key]:-}" ]
+}
 
 # Collect installed own/legacy pnix packages (A, F, B, E; always excludes C/D).
 collect_installed_profiles() {
@@ -291,7 +337,10 @@ collect_installed_profiles() {
     INSTALLED_ALL["$name"]=1
   done
 
-  [ -z "$EXPLICIT_TOKEN" ] || return 0
+  [ -z "$EXPLICIT_TOKEN" ] || {
+    collect_missing_meta
+    return 0
+  }
 
   for i in "${!PNIX_INV_BE_PROFS[@]}"; do
     name="${PNIX_INV_BE_PROFS[$i]}"
@@ -311,6 +360,7 @@ collect_installed_profiles() {
       esac
     fi
   done
+  collect_missing_meta
 }
 
 # Print installed snapshot names that fail validation.
@@ -325,13 +375,24 @@ broken_snapshot_names() {
   done
 }
 
-# Print installed profile names whose snapshot is missing or invalid for the
-# token that owns the installed package.
+# Print installed profile names that need recovery for the active mode.
 invalid_installed_names() {
-  local name
+  local name tok snap_ok=0 meta_missing=0
   for name in "${!INSTALLED_ALL[@]}"; do
-    [ "$(pnix_snapshot_status "$name" "${INSTALLED_TOK[$name]:-}")" = "valid" ] \
-      || printf '%s\n' "$name"
+    tok="${INSTALLED_TOK[$name]:-}"
+    snap_ok=0
+    [ "$(pnix_snapshot_status "$name" "$tok")" = "valid" ] && snap_ok=1
+    meta_missing=0
+    pkg_needs_meta "$name" "$tok" && meta_missing=1
+    if [ "$MODE_META" = true ]; then
+      [ "$meta_missing" -eq 1 ] && printf '%s\n' "$name"
+    elif [ "$MODE_SNAPSHOT" = true ]; then
+      [ "$snap_ok" -eq 0 ] && printf '%s\n' "$name"
+    else
+      if [ "$snap_ok" -eq 0 ] || [ "$meta_missing" -eq 1 ]; then
+        printf '%s\n' "$name"
+      fi
+    fi
   done
 }
 
@@ -416,9 +477,38 @@ report_missing_definition() {
   done
 }
 
-# Rebuild one snapshot from the current profile definition.
+# Rebuild and reinstall package-owned .meta strictly from a valid snapshot.
+recover_meta_only() {
+  local name="$1" pkg="$2" pkg_tok="$3" snap_dir snap_conf driver
+  snap_dir="$(pnix_snapshot_installed_dir "$name" 2> /dev/null || true)"
+  snap_conf="${snap_dir}/${name}.conf"
+  if [ -z "$snap_dir" ] \
+    || [ "$(pnix_snapshot_status "$name" "$pkg_tok")" != "valid" ] \
+    || [ ! -f "$snap_conf" ]; then
+    log_err_t msg.recover_meta_needs_snapshot "$name"
+    return 1
+  fi
+  if [ "$DRY_RUN" = true ]; then
+    log_info_t msg.recover_meta_would "$name" "$pkg" "$pkg_tok" "$snap_conf"
+    return 0
+  fi
+  driver="${PNIX_ROOT}/drivers/${PNIX_BACKEND}/${PNIX_BACKEND}ix-install.sh"
+  if ! PNIX_META_ONLY=1 PNIX_TOKEN="$pkg_tok" PNIX_NO_HOOKS=1 \
+    PNIX_PRESERVE_SNAPSHOT=1 PNIX_STATE_LOCK_HELD=1 \
+    PNIX_SELF_UPDATE_CHECK=0 \
+    "$driver" "$snap_conf"; then
+    log_err_t msg.recover_meta_failed "$name" "$pkg"
+    return 1
+  fi
+  log_info_t msg.recover_meta_done "$name" "$pkg" "$pkg_tok" "$snap_conf"
+  return 0
+}
+
+# Rebuild one snapshot from the current profile definition and/or recover its
+# package-owned .meta from the valid snapshot.
 recover_one() {
   local name="$1" conf installed pkg pkg_tok hooks staging
+  local snap_valid=false needs_meta=false
   installed="$(pnix_snapshot_installed_dir "$name")" || return 1
   if [ -n "${INSTALLED_MULTI[$name]:-}" ]; then
     log_err_t msg.recover_multi_token "$name" "${INSTALLED_MULTI[$name]}"
@@ -433,60 +523,88 @@ recover_one() {
     fi
     return 0
   fi
-  # Reuse the installed snapshot only when it belongs to the package's token.
-  if [ "$(pnix_snapshot_status "$name" "$pkg_tok")" = "valid" ]; then
+  pkg="$(pnix_pkg_name "$name" "$pkg_tok")" || return 1
+  [ "$(pnix_snapshot_status "$name" "$pkg_tok")" = "valid" ] && snap_valid=true
+  pkg_needs_meta "$name" "$pkg_tok" && needs_meta=true
+
+  # --meta strictly requires an already-valid snapshot; never fall back.
+  if [ "$MODE_META" = true ]; then
+    if [ "$needs_meta" != true ]; then
+      log_info_t msg.recover_meta_skip_valid "$name"
+      return 0
+    fi
+    recover_meta_only "$name" "$pkg" "$pkg_tok"
+    return $?
+  fi
+
+  if [ "$MODE_SNAPSHOT" = true ]; then
+    if [ "$snap_valid" = true ]; then
+      log_info_t msg.recover_skip_valid "$name"
+      return 0
+    fi
+  elif [ "$snap_valid" = true ] && [ "$needs_meta" != true ]; then
     log_info_t msg.recover_skip_valid "$name"
     return 0
   fi
-  conf="$(pnix_resolve_conf "$name" "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED" || true)"
-  if [ -z "$conf" ]; then
-    report_missing_definition "$name"
-    return 1
-  fi
-  if ! pnix_conf_validate --require-fields "$conf"; then
-    log_err_t msg.recover_invalid_definition "$name"
-    return 1
-  fi
-  if [ "$(basename "$(dirname "$conf")")" = "$(pnix_conf_stem "$conf")" ] \
-    && ! pnix_profile_validate "$(dirname "$conf")"; then
-    log_err_t msg.recover_invalid_definition "$name"
-    return 1
-  fi
-  hooks="$(pnix_conf_hooks "$conf")" || return 1
-  if [ -f "$hooks" ] && { ! pnix_file_is_text "$hooks" || ! pnix_bash_syntax_ok "$hooks"; }; then
-    log_err_t msg.recover_invalid_definition "$name"
-    return 1
-  fi
-  if pnix_snapshot_duplicate_owned "$conf" "$name" > /dev/null; then
-    log_err_t msg.recover_owned_conflict "$name"
-    return 1
-  fi
-  pkg="$(pnix_pkg_name "$name" "$pkg_tok")" || return 1
-  if [ "$DRY_RUN" = true ]; then
-    log_info_t msg.recover_would "$name" "$pkg" "$pkg_tok" "$conf"
-    return 0
-  fi
-  staging="$(pnix_snapshot_staging_dir "$name")" || return 1
-  # Build the replacement before touching the old snapshot, so a failed write
-  # leaves the installed snapshot in place.
-  if ! pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1; then
-    pnix_snapshot_rm "$staging" || true
-    log_err_t msg.snapshot_failed "$name"
-    return 1
-  fi
-  if [ -d "$installed" ]; then
-    if ! pnix_snapshot_quarantine "$name" > /dev/null; then
-      pnix_snapshot_rm "$staging" || true
+
+  if [ "$snap_valid" != true ]; then
+    conf="$(pnix_resolve_conf "$name" "$LOCAL_PROFILES" "$LOCAL_CACHED" "$UPSTREAM_CACHED" || true)"
+    if [ -z "$conf" ]; then
+      report_missing_definition "$name"
       return 1
     fi
-    log_info_t msg.recover_quarantined "$name" "$(pnix_snapshot_broken_root)"
+    if ! pnix_conf_validate --require-fields "$conf"; then
+      log_err_t msg.recover_invalid_definition "$name"
+      return 1
+    fi
+    if [ "$(basename "$(dirname "$conf")")" = "$(pnix_conf_stem "$conf")" ] \
+      && ! pnix_profile_validate "$(dirname "$conf")"; then
+      log_err_t msg.recover_invalid_definition "$name"
+      return 1
+    fi
+    hooks="$(pnix_conf_hooks "$conf")" || return 1
+    if [ -f "$hooks" ] && { ! pnix_file_is_text "$hooks" || ! pnix_bash_syntax_ok "$hooks"; }; then
+      log_err_t msg.recover_invalid_definition "$name"
+      return 1
+    fi
+    if pnix_snapshot_duplicate_owned "$conf" "$name" > /dev/null; then
+      log_err_t msg.recover_owned_conflict "$name"
+      return 1
+    fi
+    if [ "$DRY_RUN" = true ]; then
+      log_info_t msg.recover_would "$name" "$pkg" "$pkg_tok" "$conf"
+      if [ "$MODE_SNAPSHOT" != true ] && [ "$needs_meta" = true ]; then
+        log_info_t msg.recover_meta_would_after_snap "$name" "$pkg" "$pkg_tok"
+      fi
+      return 0
+    fi
+    staging="$(pnix_snapshot_staging_dir "$name")" || return 1
+    # Build the replacement before touching the old snapshot, so a failed write
+    # leaves the installed snapshot in place.
+    if ! pnix_snapshot_write "$conf" "$pkg" "$pkg_tok" 1; then
+      pnix_snapshot_rm "$staging" || true
+      log_err_t msg.snapshot_failed "$name"
+      return 1
+    fi
+    if [ -d "$installed" ]; then
+      if ! pnix_snapshot_quarantine "$name" > /dev/null; then
+        pnix_snapshot_rm "$staging" || true
+        return 1
+      fi
+      log_info_t msg.recover_quarantined "$name" "$(pnix_snapshot_broken_root)"
+    fi
+    if ! pnix_snapshot_commit "$name"; then
+      pnix_snapshot_rm "$staging" || true
+      log_err_t msg.snapshot_failed "$name"
+      return 1
+    fi
+    log_info_t msg.recover_done "$name" "$pkg" "$pkg_tok" "$conf"
   fi
-  if ! pnix_snapshot_commit "$name"; then
-    pnix_snapshot_rm "$staging" || true
-    log_err_t msg.snapshot_failed "$name"
-    return 1
+
+  if [ "$MODE_SNAPSHOT" != true ] && [ "$needs_meta" = true ]; then
+    recover_meta_only "$name" "$pkg" "$pkg_tok"
+    return $?
   fi
-  log_info_t msg.recover_done "$name" "$pkg" "$pkg_tok" "$conf"
   return 0
 }
 

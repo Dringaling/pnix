@@ -34,3 +34,4 @@ msg.self_update_release_no_write|No write permission for %s.
 msg.self_update_release_updated|Updated %s to %s.
 msg.self_update_autocheck_release_notice|New pnix release available: %s -> %s (run pnix-update).
 msg.self_update_source_copy_hint|%s was installed as a local source copy (no .git and no release MANIFEST). Update by running 'git pull && ./install.sh --copy' in your source repo, or reinstall with '--link' or pnix-install.sh.
+msg.self_update_no_meta_hint|%s installed profile(s) are missing package .meta descriptors (no-meta). Run 'pnix-recover -a' to rebuild them without overwriting snapshots.

@@ -254,6 +254,43 @@ if [ "$PROFILES_CHANGED" -eq 1 ] && [ "$DO_SYNC" -eq 1 ]; then
   fi
 fi
 
+# ------------------------------------------------------------------------------
+# 6. HINT ABOUT INSTALLED PACKAGES MISSING .meta
+# ------------------------------------------------------------------------------
+hint_no_meta_packages() {
+  local cur_uid pkg prof tok uid meta_file key count=0
+  local -A seen=()
+  # shellcheck source=../utils/list.sh
+  . "${PNIX_ROOT}/utils/list.sh"
+  cur_uid="$(pnix_current_uid)"
+  while IFS=$'\t' read -r pkg prof tok uid _ _; do
+    [ -n "$pkg" ] || continue
+    pnix_uid_is_other_user "${uid:--}" "$cur_uid" && continue
+    [ -n "$tok" ] && [ "$tok" != "-" ] || tok="$(pnix_pkg_token_from_name "$pkg" 2> /dev/null || true)"
+    [ -n "$tok" ] || continue
+    if [ -z "$prof" ] || [ "$prof" = "-" ]; then
+      prof="$(pnix_pkg_profile_from_name "$pkg" 2> /dev/null || true)"
+    fi
+    [ -n "$prof" ] || continue
+    meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+    if [ -z "$meta_file" ] || [ ! -f "$meta_file" ]; then
+      [ "$(pnix_list_snapshot_state "$prof" "$tok")" = "valid" ] || continue
+      key="${prof}:${tok}"
+      if [ -z "${seen[$key]:-}" ]; then
+        seen["$key"]=1
+        count=$((count + 1))
+      fi
+    fi
+  done < <(pnix_list_installed_tsv 2> /dev/null || true)
+  if [ "$count" -gt 0 ]; then
+    log_warn_t msg.self_update_no_meta_hint "$count"
+  fi
+}
+
+if [ "$CHECK" -eq 0 ] && [ "$QUIET" -eq 0 ]; then
+  hint_no_meta_packages
+fi
+
 if [ "$CHECK" -eq 1 ] && [ "$UPDATES" -eq 1 ]; then
   exit 1
 fi

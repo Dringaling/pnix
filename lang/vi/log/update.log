@@ -34,3 +34,4 @@ msg.self_update_release_no_write|Không có quyền ghi vào %s.
 msg.self_update_release_updated|Đã cập nhật %s lên %s.
 msg.self_update_autocheck_release_notice|Có bản release pnix mới: %s -> %s (chạy pnix-update).
 msg.self_update_source_copy_hint|%s được cài dạng bản copy từ mã nguồn cục bộ (không có .git và không có MANIFEST release). Để cập nhật, chạy 'git pull && ./install.sh --copy' trong repo nguồn, hoặc cài lại bằng '--link' hay pnix-install.sh.
+msg.self_update_no_meta_hint|Phát hiện %s profile đã cài bị thiếu file .meta của gói (no-meta). Chạy 'pnix-recover -a' để khôi phục mà không ghi đè snapshot.

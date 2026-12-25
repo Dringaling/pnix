@@ -64,6 +64,14 @@ msg.rotate_snapshot_meta_failed|Rotated the package but could not update the sna
 msg.rotate_partial_hint|Rotation stopped. Re-run with --from-token %s to finish moving packages to %s
 msg.rotate_no_packages|No installed packages use token %s; only the state token will change.
 msg.rotate_gc_hint|Run pnix-gc to clean dependencies left by the old packages.
+msg.recover_mode_conflict|--snapshot and --meta cannot be used together.
+msg.recover_mode_rotate_conflict|--snapshot and --meta cannot be used with --rotate-token.
+msg.recover_meta_skip_valid|Package %s already has its .meta descriptor; skipping.
+msg.recover_meta_needs_snapshot|Cannot recover .meta for %s without a valid snapshot. Run 'pnix-recover %s' or 'pnix-recover --snapshot %s' first.
+msg.recover_meta_would|Would recover .meta for %s (%s, token %s) from snapshot %s
+msg.recover_meta_would_after_snap|Would then recover .meta for %s (%s, token %s) from the rebuilt snapshot.
+msg.recover_meta_done|Recovered .meta for %s (%s, token %s) from snapshot %s
+msg.recover_meta_failed|Failed to recover .meta for %s (%s).
 msg.ui_recover_pick|Select profiles to recover
 msg.ui_recover_profile|Rebuild the snapshot for %s?
 msg.ui_recover_batch_confirm|Rebuild snapshot(s) for %s profile(s)?

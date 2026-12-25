@@ -352,7 +352,7 @@ remove_one() {
     if [ "$PICKED_PROFILE" = true ] \
       || pnix_ui_confirm --default no \
         --prompt "$(pnix_msg msg.ui_recover_before_remove "$profile_stem")"; then
-      if PNIX_STATE_LOCK_HELD=1 "$PNIX_ROOT/bin/pnix-recover.sh" "$profile_stem" --yes; then
+      if PNIX_STATE_LOCK_HELD=1 "$PNIX_ROOT/bin/pnix-recover.sh" --snapshot "$profile_stem" --yes; then
         snapshot_dir="$(pnix_snapshot_installed_dir "$profile_stem" 2> /dev/null || true)"
         if [ "$(pnix_snapshot_status "$profile_stem")" = "valid" ]; then
           from_snapshot=true
@@ -800,7 +800,7 @@ _dispatch_picked_rows() {
       for item in "${group2[@]}"; do
         IFS=$'\t' read -r p_name p_tok p_badge <<< "$item"
         if PNIX_STATE_LOCK_HELD=1 PNIX_TOKEN="$p_tok" \
-          "$PNIX_ROOT/bin/pnix-recover.sh" --yes --token "$p_tok" "$p_name"; then
+          "$PNIX_ROOT/bin/pnix-recover.sh" --snapshot --yes --token "$p_tok" "$p_name"; then
           if [ "$(pnix_snapshot_status "$p_name" "$p_tok")" = "valid" ]; then
             if ! remove_one "$p_name" "$p_tok"; then
               EXIT_CODE=1

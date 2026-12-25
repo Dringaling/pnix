@@ -111,7 +111,13 @@ REPLACES=""
 FORCE=""
 
 . "$CONF_FILE"
-if [ "${PNIX_FORCE:-0}" = "1" ]; then
+META_ONLY=false
+if [ "${PNIX_META_ONLY:-0}" = "1" ]; then
+  META_ONLY=true
+  FORCE="true"
+  PNIX_NO_HOOKS=1
+  export PNIX_NO_HOOKS
+elif [ "${PNIX_FORCE:-0}" = "1" ]; then
   FORCE="true"
 fi
 
@@ -207,7 +213,7 @@ update_installed() {
 
 # Idempotency: skip the whole build when the profile and its helpers are
 # unchanged since the last successful install (FORCE=true overrides).
-if [ "${FORCE:-false}" != "true" ]; then
+if [ "$META_ONLY" != true ] && [ "${FORCE:-false}" != "true" ]; then
   RECORD="$(pnix_record_get "$PKG_NAME" || true)"
   if [ -n "$RECORD" ]; then
     rec_digest="${RECORD%% *}"
@@ -254,10 +260,12 @@ if [ -n "$INSTALLED_VERSION" ]; then
     fi
   fi
 fi
-if [ "$HOOK_PHASE" = "upgrade" ]; then
-  pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
-else
-  pnix_hook_run pre_install install fresh
+if [ "$META_ONLY" != true ]; then
+  if [ "$HOOK_PHASE" = "upgrade" ]; then
+    pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
+  else
+    pnix_hook_run pre_install install fresh
+  fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -284,7 +292,7 @@ normalize_deps() {
 # Build one metapackage (PKGBUILD) and install it.
 # Args: name, version, description, normalized deps.
 build_and_install() {
-  local pkg="$1" ver="$2" desc="$3" deps="$4"
+  local pkg="$1" ver="$2" desc="$3" deps="$4" pkgrel="${5:-1}"
   local build_dir="${TMP_DIR}/build-${pkg}" pkgfile
   local meta_file="${build_dir}/${pkg}.meta"
   local owner_uid owner_user token_created installed_at
@@ -307,7 +315,7 @@ build_and_install() {
   {
     echo "pkgname=${pkg}"
     echo "pkgver=${ver}"
-    echo "pkgrel=1"
+    echo "pkgrel=${pkgrel}"
     echo "pkgdesc=\"${desc}\""
     echo "arch=('${ARCH}')"
     echo "url=\"${HOMEPAGE}\""
@@ -369,6 +377,50 @@ rollback_installed_stages() {
 # 8. INSTALL
 # ------------------------------------------------------------------------------
 CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
+
+# Meta-only recovery: rebuild and reinstall only packages missing .meta,
+# keeping the currently installed version, without repo sync, DEPS upgrade,
+# hooks, or state digest updates.
+if [ "$META_ONLY" = true ]; then
+  split_pacman_ver() {
+    local full="$1"
+    if [[ "$full" == *-* ]]; then
+      _pm_ver="${full%-*}"
+      _pm_rel="${full##*-}"
+    else
+      _pm_ver="$full"
+      _pm_rel="1"
+    fi
+  }
+  STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+  if [ -n "$STAGE_TABLE" ]; then
+    while IFS=$'\t' read -r stage stage_deps; do
+      [ -n "$stage" ] || continue
+      helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+      if backend_pkg_is_installed "$helper" && [ ! -f "$(pnix_pkg_meta_file "$helper")" ]; then
+        helper_ver="$(pkg_installed_version "$helper" || true)"
+        _pm_ver="$PKG_VERSION"
+        _pm_rel="1"
+        [ -n "$helper_ver" ] && split_pacman_ver "$helper_ver"
+        if ! build_and_install "$helper" "$_pm_ver" \
+          "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" "$_pm_rel"; then
+          log_err_t msg.pre_requisite_stage_failed_for "$stage" "$NAME"
+          exit 1
+        fi
+      fi
+    done <<< "$STAGE_TABLE"
+  fi
+  if [ ! -f "$(pnix_pkg_meta_file "$PKG_NAME")" ]; then
+    _pm_ver="$PKG_VERSION"
+    _pm_rel="1"
+    [ -n "$INSTALLED_VERSION" ] && split_pacman_ver "$INSTALLED_VERSION"
+    if ! build_and_install "$PKG_NAME" "$_pm_ver" "$DESC" "$CLEAN_DEPS" "$_pm_rel"; then
+      log_err_t msg.main_metapackage_install_failed_for "$PKG_NAME"
+      exit 1
+    fi
+  fi
+  exit 0
+fi
 
 # Pre-requisite stages run in order, each in its own transaction.
 STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"

@@ -78,6 +78,9 @@ recover() {
 	conf="$(make_definition myapp)"
 	pnix_snapshot_write "$conf" pnix-deadbeef00-myapp deadbeef00 0
 	pnix_snapshot_commit myapp
+	pnix_pkg_meta_write "$PNIX_PKG_META_DIR/pnix-deadbeef00-myapp.meta" \
+		pnix-deadbeef00-myapp myapp deadbeef00 "$(id -u)" "$(id -un)" \
+		"2024-01-01T00:00:00Z" "2024-01-01T00:00:00Z" void
 	recover myapp --yes
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"already has a valid snapshot"* ]]

@@ -112,7 +112,13 @@ PRIORITY="optional"
 FORCE=""
 
 . "$CONF_FILE"
-if [ "${PNIX_FORCE:-0}" = "1" ]; then
+META_ONLY=false
+if [ "${PNIX_META_ONLY:-0}" = "1" ]; then
+  META_ONLY=true
+  FORCE="true"
+  PNIX_NO_HOOKS=1
+  export PNIX_NO_HOOKS
+elif [ "${PNIX_FORCE:-0}" = "1" ]; then
   FORCE="true"
 fi
 
@@ -193,7 +199,7 @@ update_installed() {
 
 # Idempotency: skip the whole build when the profile and its helpers are
 # unchanged since the last successful install (FORCE=true overrides).
-if [ "${FORCE:-false}" != "true" ]; then
+if [ "$META_ONLY" != true ] && [ "${FORCE:-false}" != "true" ]; then
   RECORD="$(pnix_record_get "$PKG_NAME" || true)"
   if [ -n "$RECORD" ]; then
     rec_digest="${RECORD%% *}"
@@ -241,10 +247,12 @@ if [ -n "$INSTALLED_VERSION" ]; then
     fi
   fi
 fi
-if [ "$HOOK_PHASE" = "upgrade" ]; then
-  pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
-else
-  pnix_hook_run pre_install install fresh
+if [ "$META_ONLY" != true ]; then
+  if [ "$HOOK_PHASE" = "upgrade" ]; then
+    pnix_hook_run pre_upgrade upgrade "$HOOK_REASON"
+  else
+    pnix_hook_run pre_install install fresh
+  fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -317,12 +325,19 @@ build_and_install() {
   fi
 
   local -a apt_args=(install -y)
-  if [ "${FORCE:-false}" = "true" ]; then
+  if [ "$META_ONLY" = true ]; then
+    apt_args+=(--reinstall --no-upgrade)
+  elif [ "${FORCE:-false}" = "true" ]; then
     apt_args+=(--reinstall)
   fi
   log_info_t msg.installing_via_apt_get "$pkg"
-  pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
-    -- elevate apt-get "${apt_args[@]}" "${BACKEND_FLAGS[@]}" "$deb"
+  if [ "$META_ONLY" = true ]; then
+    pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
+      -- elevate apt-get "${apt_args[@]}" "$deb"
+  else
+    pnix_ui_run_plain --title "$(pnix_msg msg.ui_installing_package "$pkg")" \
+      -- elevate apt-get "${apt_args[@]}" "${BACKEND_FLAGS[@]}" "$deb"
+  fi
 }
 
 # Stage helpers installed by this run, so a later failure can undo them.
@@ -361,6 +376,34 @@ ensure_equivs() {
 ensure_equivs
 
 CLEAN_DEPS="$(normalize_deps "${DEPS:-}")"
+
+# Meta-only recovery: rebuild and reinstall only packages missing .meta,
+# keeping the currently installed version, without repo sync, DEPS upgrade,
+# hooks, or state digest updates.
+if [ "$META_ONLY" = true ]; then
+  STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
+  if [ -n "$STAGE_TABLE" ]; then
+    while IFS=$'\t' read -r stage stage_deps; do
+      [ -n "$stage" ] || continue
+      helper="$(pnix_stage_pkg_name "$PKG_NAME" "$stage")"
+      if backend_pkg_is_installed "$helper" && [ ! -f "$(pnix_pkg_meta_file "$helper")" ]; then
+        helper_ver="$(pkg_installed_version "$helper" || true)"
+        if ! build_and_install "$helper" "${helper_ver:-$PKG_VERSION}" \
+          "Pre-requisite stage $stage for $NAME" "$(normalize_deps "$stage_deps")" ""; then
+          log_err_t msg.pre_requisite_stage_failed_for "$stage" "$NAME"
+          exit 1
+        fi
+      fi
+    done <<< "$STAGE_TABLE"
+  fi
+  if [ ! -f "$(pnix_pkg_meta_file "$PKG_NAME")" ]; then
+    if ! build_and_install "$PKG_NAME" "${INSTALLED_VERSION:-$PKG_VERSION}" "$DESC" "$CLEAN_DEPS" "${LONG_DESC:-}"; then
+      log_err_t msg.main_metapackage_install_failed_for "$PKG_NAME"
+      exit 1
+    fi
+  fi
+  exit 0
+fi
 
 # Pre-requisite stages run in order, each in its own transaction.
 STAGE_TABLE="$(pnix_pre_deps_stages "${PRE_DEPS:-}")"
