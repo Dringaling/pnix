@@ -297,8 +297,16 @@ func TestAdditiveRankingRawBonusAndLocalBonus(t *testing.T) {
 		NameFuzzy:        25,
 		TagsExact:        60,
 		TagsContains:     20,
-		DescOverlay:      25,
-		Desc:             20,
+		DescBase:         30,
+		DescTokenRatio:   0.50,
+		DescPhraseRatio:  1.00,
+		DescMax:          65,
+		DescK:            30,
+		NoteBase:         12,
+		NoteTokenRatio:   0.25,
+		NotePhraseRatio:  0.50,
+		NoteMax:          25,
+		NoteK:            20,
 		ScopeRepo:        15,
 		LongDesc:         10,
 		RawTermBonus:     10,
@@ -366,8 +374,7 @@ func TestEmptyQuerySortAndTieBreak(t *testing.T) {
 	// Use custom Weights so official (base=20) + desc(20) = 40 ties community (base=0) + desc(40) if needed,
 	// or test each tie-breaker explicitly.
 	w := DefaultWeights()
-	w.Desc = 20
-	w.DescOverlay = 40 // so community with desc_overlay(40)+raw(10)+base(0)=50 ties official with desc(20)+raw(10)+base(20)=50
+	w.BaseOfficial = 0 // equal base so tie-breakers (len(name) -> name -> id) govern cleanly
 	tieCat := &catalog.Catalog{
 		Packages: []catalog.PkgRow{
 			{Package: "long-official-name", Desc: "needle", RepoID: "void"},
@@ -387,14 +394,14 @@ func TestEmptyQuerySortAndTieBreak(t *testing.T) {
 	if len(tieRes) != 5 {
 		t.Fatalf("tieRes len = %d, want 5: %+v", len(tieRes), tieRes)
 	}
-	// All 5 have TotalScore == 50.
-	// Order: BaseScore 20 (long-official-name) > len=2 "ab" id "community:ab:arepo" > len=2 "ab" id "community:ab:zrepo" > len=2 "cd" > len=3 "xyz".
+	// All 5 have identical TotalScore and BaseScore (0).
+	// Order: len=2 "ab" id "community:ab:arepo" > len=2 "ab" id "community:ab:zrepo" > len=2 "cd" > len=3 "xyz" > len=18 "long-official-name".
 	wantIDs := []string{
-		"void:long-official-name",
 		"community:ab:arepo",
 		"community:ab:zrepo",
 		"community:cd:arepo",
 		"community:xyz:arepo",
+		"void:long-official-name",
 	}
 	for i, wantID := range wantIDs {
 		if tieRes[i].ID != wantID {
@@ -417,9 +424,9 @@ func TestExplainScoreBreakdownMatchesTotal(t *testing.T) {
 		t.Fatalf("got %d results, want 3", len(res))
 	}
 	for _, r := range res {
-		sum := r.Breakdown.BaseScore + r.Breakdown.DiacriticBonus
+		sum := r.Breakdown.BaseScore + r.Breakdown.DescScore + r.Breakdown.NoteScore
 		for _, g := range r.Breakdown.Groups {
-			gSum := g.Name + g.Tags + g.DescOverlay + g.Desc + g.ScopeRepo + g.LongDesc + g.RawBonus
+			gSum := g.Name + g.Tags + g.ScopeRepo + g.LongDesc + g.MetaExact + g.RawBonus
 			if gSum != g.Total {
 				t.Errorf("%s group %q field sum %d != g.Total %d", r.ID, g.Raw, gSum, g.Total)
 			}
@@ -437,7 +444,7 @@ func TestExplainScoreBreakdownMatchesTotal(t *testing.T) {
 
 func TestDefaultWeightsComplete(t *testing.T) {
 	w := DefaultWeights()
-	if w.BaseProfile != 100 || w.BaseProfileLocal != 5 || w.BaseOfficial != 20 || w.BaseCommunity != 0 {
+	if w.BaseProfile != 120 || w.BaseProfileLocal != 5 || w.BaseOfficial != 20 || w.BaseCommunity != 0 {
 		t.Errorf("unexpected base weights: %+v", w)
 	}
 	if w.NameExact != 120 || w.NamePrefix != 70 || w.NameContains != 45 || w.NameFuzzy != 25 {
@@ -446,7 +453,7 @@ func TestDefaultWeightsComplete(t *testing.T) {
 	if w.HashTagExact != 100 || w.TagsExact != 60 || w.AutoTagsExact != 35 || w.TagsContains != 20 {
 		t.Errorf("unexpected tag weights: %+v", w)
 	}
-	if w.DescOverlay != 25 || w.Desc != 20 || w.ScopeRepo != 15 || w.LongDesc != 10 || w.RawTermBonus != 10 {
+	if w.DescBase != 30 || w.DescMax != 65 || w.DescK != 30 || w.NoteBase != 12 || w.NoteMax != 25 || w.NoteK != 20 || w.ScopeRepo != 15 || w.LongDesc != 10 || w.RawTermBonus != 10 {
 		t.Errorf("unexpected field/raw weights: %+v", w)
 	}
 }

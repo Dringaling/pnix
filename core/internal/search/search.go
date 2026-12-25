@@ -30,69 +30,79 @@ type Weights struct {
 	AutoTagsExact int
 	TagsContains  int
 
-	DescOverlay int
-	Desc        int
-	NoteOverlay int
-	Note        int
-	ScopeRepo   int
-	LongDesc    int
-	MetaExact   int
+	DescBase        float64
+	DescTokenRatio  float64
+	DescPhraseRatio float64
+	DescMax         float64
+	DescK           float64
 
-	RawTermBonus        int
-	ExactDiacriticBonus int
+	NoteBase        float64
+	NoteTokenRatio  float64
+	NotePhraseRatio float64
+	NoteMax         float64
+	NoteK           float64
+
+	ScopeRepo    int
+	LongDesc     int
+	MetaExact    int
+	RawTermBonus int
 }
 
-// DefaultWeights returns the canonical additive ranking weights.
+// DefaultWeights returns the canonical additive ranking weights with BM25 saturation for desc/note blocks.
 func DefaultWeights() Weights {
 	return Weights{
-		BaseProfile:         100,
-		BaseProfileLocal:    5,
-		BaseOfficial:        20,
-		BaseCommunity:       0,
-		NameExact:           120,
-		NamePrefix:          70,
-		NameContains:        45,
-		NameFuzzy:           25,
-		HashTagExact:        100,
-		TagsExact:           60,
-		AutoTagsExact:       35,
-		TagsContains:        20,
-		DescOverlay:         25,
-		Desc:                20,
-		NoteOverlay:         15,
-		Note:                12,
-		ScopeRepo:           15,
-		LongDesc:            10,
-		MetaExact:           5,
-		RawTermBonus:        10,
-		ExactDiacriticBonus: 50,
+		BaseProfile:      120,
+		BaseProfileLocal: 5,
+		BaseOfficial:     20,
+		BaseCommunity:    0,
+		NameExact:        120,
+		NamePrefix:       70,
+		NameContains:     45,
+		NameFuzzy:        25,
+		HashTagExact:     100,
+		TagsExact:        60,
+		AutoTagsExact:    35,
+		TagsContains:     20,
+		DescBase:         30,
+		DescTokenRatio:   0.50,
+		DescPhraseRatio:  1.00,
+		DescMax:          65,
+		DescK:            30,
+		NoteBase:         12,
+		NoteTokenRatio:   0.25,
+		NotePhraseRatio:  0.50,
+		NoteMax:          25,
+		NoteK:            20,
+		ScopeRepo:        15,
+		LongDesc:         10,
+		MetaExact:        5,
+		RawTermBonus:     10,
 	}
 }
 
 // GroupBreakdown records per-field scores contributed by one TermGroup.
 type GroupBreakdown struct {
-	Raw         string
-	IsExpanded  bool
-	Name        int
-	Tags        int
-	DescOverlay int
-	Desc        int
-	NoteOverlay int
-	Note        int
-	ScopeRepo   int
-	LongDesc    int
-	MetaExact   int
-	RawBonus    int
-	Total       int
+	Raw        string
+	IsExpanded bool
+	Name       int
+	Tags       int
+	ScopeRepo  int
+	LongDesc   int
+	MetaExact  int
+	RawBonus   int
+	Total      int
 }
 
 // ScoreBreakdown holds the additive score decomposition for one Result.
 type ScoreBreakdown struct {
-	BaseScore      int
-	LocalBonus     int
-	Groups         []GroupBreakdown
-	DiacriticBonus int
-	Total          int
+	BaseScore  int
+	LocalBonus int
+	Groups     []GroupBreakdown
+	DescRaw    float64
+	DescScore  int
+	NoteRaw    float64
+	NoteScore  int
+	Total      int
 }
 
 // FormatScoreBreakdown formats a single-line human-readable breakdown for --explain-score.
@@ -115,18 +125,6 @@ func FormatScoreBreakdown(r Result) string {
 		if g.Tags > 0 {
 			fields = append(fields, fmt.Sprintf("tags=%d", g.Tags))
 		}
-		if g.DescOverlay > 0 {
-			fields = append(fields, fmt.Sprintf("desc_overlay=%d", g.DescOverlay))
-		}
-		if g.Desc > 0 {
-			fields = append(fields, fmt.Sprintf("desc=%d", g.Desc))
-		}
-		if g.NoteOverlay > 0 {
-			fields = append(fields, fmt.Sprintf("note_overlay=%d", g.NoteOverlay))
-		}
-		if g.Note > 0 {
-			fields = append(fields, fmt.Sprintf("note=%d", g.Note))
-		}
 		if g.ScopeRepo > 0 {
 			fields = append(fields, fmt.Sprintf("scope_repo=%d", g.ScopeRepo))
 		}
@@ -141,8 +139,11 @@ func FormatScoreBreakdown(r Result) string {
 		}
 		fmt.Fprintf(&sb, " g%d(%s):%s(=%d)", i+1, g.Raw, strings.Join(fields, ","), g.Total)
 	}
-	if b.DiacriticBonus > 0 {
-		fmt.Fprintf(&sb, " diacritic=%d", b.DiacriticBonus)
+	if b.DescScore > 0 {
+		fmt.Fprintf(&sb, " desc=%.1f->%d", b.DescRaw, b.DescScore)
+	}
+	if b.NoteScore > 0 {
+		fmt.Fprintf(&sb, " note=%.1f->%d", b.NoteRaw, b.NoteScore)
 	}
 	return sb.String()
 }
@@ -508,7 +509,7 @@ func normalizeMetaValues(sources, states []string, syncState string) []string {
 	return out
 }
 
-func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string, hasDiacritics bool, w Weights) (int, ScoreBreakdown, bool) {
+func scoreItem(item searchableItem, groups []TermGroup, nq nativeQuery, w Weights) (int, ScoreBreakdown, bool) {
 	bd := ScoreBreakdown{
 		BaseScore:  item.baseScore,
 		LocalBonus: item.localBonus,
@@ -531,9 +532,6 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 			autoTagsF = append(autoTagsF, f)
 		}
 	}
-	allTagsF := make([]string, 0, len(manualTagsF)+len(autoTagsF))
-	allTagsF = append(allTagsF, manualTagsF...)
-	allTagsF = append(allTagsF, autoTagsF...)
 	scopeF := catalog.FoldVI(item.scope)
 	repoIDF := catalog.FoldVI(item.repoID)
 	descF := catalog.FoldVI(item.desc)
@@ -545,6 +543,10 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 
 	totalScore := item.baseScore
 	bd.Groups = make([]GroupBreakdown, 0, len(groups))
+	rawDesc := 0.0
+	rawNote := 0.0
+	descAsciiMatched := false
+	noteAsciiMatched := false
 
 	for _, g := range groups {
 		gb := GroupBreakdown{
@@ -552,6 +554,8 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 			IsExpanded: g.IsExpanded,
 		}
 		groupMatched := false
+		groupDescHit := false
+		groupNoteHit := false
 
 		for _, term := range g.Terms {
 			if term.Value == "" {
@@ -659,36 +663,18 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 				}
 			}
 
-			// 3. desc_overlay (contains only, never fuzzy)
-			if descOverlayF != "" && strings.Contains(descOverlayF, term.Value) {
+			// 3. unified desc block (Desc + DescOverlay, max once per group)
+			if (descOverlayF != "" && strings.Contains(descOverlayF, term.Value)) ||
+				(descF != "" && strings.Contains(descF, term.Value)) {
 				groupMatched = true
-				if gb.DescOverlay < w.DescOverlay {
-					gb.DescOverlay = w.DescOverlay
-				}
+				groupDescHit = true
 			}
 
-			// 4. desc (contains only, never fuzzy)
-			if descF != "" && strings.Contains(descF, term.Value) {
+			// 4. unified note block (Note + NoteOverlay, max once per group)
+			if (noteOverlayF != "" && strings.Contains(noteOverlayF, term.Value)) ||
+				(noteF != "" && strings.Contains(noteF, term.Value)) {
 				groupMatched = true
-				if gb.Desc < w.Desc {
-					gb.Desc = w.Desc
-				}
-			}
-
-			// 4b. note_overlay (contains only, never fuzzy)
-			if noteOverlayF != "" && strings.Contains(noteOverlayF, term.Value) {
-				groupMatched = true
-				if gb.NoteOverlay < w.NoteOverlay {
-					gb.NoteOverlay = w.NoteOverlay
-				}
-			}
-
-			// 4c. note (contains only, never fuzzy)
-			if noteF != "" && strings.Contains(noteF, term.Value) {
-				groupMatched = true
-				if gb.Note < w.Note {
-					gb.Note = w.Note
-				}
+				groupNoteHit = true
 			}
 
 			// 5. scope / repo_id (contains only, never fuzzy)
@@ -725,21 +711,40 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 		if !groupMatched {
 			return 0, ScoreBreakdown{}, false
 		}
+		if groupDescHit {
+			rawDesc += w.DescBase
+			descAsciiMatched = true
+		}
+		if groupNoteHit {
+			rawNote += w.NoteBase
+			noteAsciiMatched = true
+		}
 		if !g.IsExpanded {
 			gb.RawBonus = w.RawTermBonus
 		}
-		gb.Total = gb.Name + gb.Tags + gb.DescOverlay + gb.Desc + gb.NoteOverlay + gb.Note + gb.ScopeRepo + gb.LongDesc + gb.MetaExact + gb.RawBonus
+		gb.Total = gb.Name + gb.Tags + gb.ScopeRepo + gb.LongDesc + gb.MetaExact + gb.RawBonus
 		totalScore += gb.Total
 		bd.Groups = append(bd.Groups, gb)
 	}
 
-	if hasDiacritics && len(queryRawTokens) > 0 && w.ExactDiacriticBonus > 0 {
-		rawAll := strings.ToLower(item.name + " " + strings.Join(allTagsF, " ") + " " + item.desc + " " + item.descOverlay + " " + item.note + " " + item.noteOverlay + " " + item.longDesc)
-		if matchAllTokens(rawAll, queryRawTokens) {
-			bd.DiacriticBonus = w.ExactDiacriticBonus
-			totalScore += w.ExactDiacriticBonus
-		}
+	// Parallel Native Overlay Ranking (precision boost only on filtered candidates; no double-counting ASCII base).
+	descNativeText := item.descOverlay
+	if descNativeText == "" {
+		descNativeText = item.desc
 	}
+	rawDesc += matchNativeField(descNativeText, nq, w.DescBase, w.DescTokenRatio, w.DescPhraseRatio, descAsciiMatched)
+
+	noteNativeText := item.noteOverlay
+	if noteNativeText == "" {
+		noteNativeText = item.note
+	}
+	rawNote += matchNativeField(noteNativeText, nq, w.NoteBase, w.NoteTokenRatio, w.NotePhraseRatio, noteAsciiMatched)
+
+	bd.DescRaw = rawDesc
+	bd.DescScore = bm25SaturateInt(rawDesc, w.DescMax, w.DescK)
+	bd.NoteRaw = rawNote
+	bd.NoteScore = bm25SaturateInt(rawNote, w.NoteMax, w.NoteK)
+	totalScore += bd.DescScore + bd.NoteScore
 
 	bd.Total = totalScore
 	return totalScore, bd, true
@@ -780,9 +785,7 @@ func Run(opts Options) []Result {
 	wantCommunity := scope == "all" || scope == "community" || scope == "catalog"
 
 	groups := ParseQuery(opts.Query, opts.KeywordMap)
-	queryRawLower := strings.ToLower(strings.TrimSpace(opts.Query))
-	queryRawTokens := strings.Fields(queryRawLower)
-	hasDiacritics := queryRawLower != "" && queryRawLower != catalog.FoldVI(queryRawLower)
+	nq := parseNativeQuery(opts.Query)
 
 	var results []Result
 	pkgTagIndex := buildPkgTagIndex(opts.Catalog)
@@ -825,7 +828,7 @@ func Run(opts Options) []Result {
 				baseScore:   baseScore,
 				localBonus:  localBonus,
 			}
-			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
+			score, bd, ok := scoreItem(item, groups, nq, w)
 			if !ok {
 				continue
 			}
@@ -873,7 +876,7 @@ func Run(opts Options) []Result {
 				longDesc:    p.LongDesc,
 				baseScore:   baseScore,
 			}
-			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
+			score, bd, ok := scoreItem(item, groups, nq, w)
 			if !ok {
 				continue
 			}
@@ -919,7 +922,7 @@ func Run(opts Options) []Result {
 				longDesc:    p.LongDesc,
 				baseScore:   baseScore,
 			}
-			score, bd, ok := scoreItem(item, groups, queryRawTokens, hasDiacritics, w)
+			score, bd, ok := scoreItem(item, groups, nq, w)
 			if !ok {
 				continue
 			}
