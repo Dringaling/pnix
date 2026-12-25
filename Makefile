@@ -26,7 +26,9 @@ test-profile:
 
 $(foreach arg,$(sort $(_POS_ARGS)),$(eval $(arg):;@:))
 else
-.PHONY: all build build-core test-go install uninstall tests test-host test-cores test-drivers test-profiles lint configure reconfig-views check-profiles
+PNIX_VM ?= pnix-vm
+
+.PHONY: all build build-core test-go install uninstall tests test-host test-cores test-drivers test-profiles test-vm test-vm-profile test-vm-release lint configure reconfig-views check-profiles
 
 all:
 	@echo "Dùng 'make build-core' để biên dịch binary Go pnix-core (cần profile pnix-dev)"
@@ -81,6 +83,31 @@ test-profiles:
 
 check-profiles:
 	@scripts/check-profiles.sh
+
+test-vm:
+	@PNIX_ROOT=$(CURDIR) PNIX_VM="$(PNIX_VM)" $(CURDIR)/scripts/vm-test.sh \
+		$(if $(VM),--vm "$(VM)") \
+		$(if $(NO_RESET),--no-reset) \
+		$(if $(STOP),--stop) \
+		$(if $(SKIP_REMOVE),--skip-remove)
+
+test-vm-profile:
+	@test -n "$(PROFILE)" || { echo "error: PROFILE=<name> is required (e.g. make test-vm-profile PROFILE=tmux)" >&2; exit 2; }
+	@PNIX_ROOT=$(CURDIR) PNIX_VM="$(PNIX_VM)" $(CURDIR)/scripts/vm-test.sh \
+		--profile "$(PROFILE)" \
+		$(if $(VM),--vm "$(VM)") \
+		$(if $(PHASE),--phase "$(PHASE)") \
+		$(if $(NO_RESET),--no-reset) \
+		$(if $(STOP),--stop) \
+		$(if $(SKIP_REMOVE),--skip-remove)
+
+test-vm-release:
+	@PNIX_ROOT=$(CURDIR) PNIX_VM="$(PNIX_VM)" $(CURDIR)/scripts/vm-test.sh \
+		--release \
+		$(if $(PROFILE),--profile "$(PROFILE)") \
+		$(if $(VM),--vm "$(VM)") \
+		$(if $(NO_RESET),--no-reset) \
+		$(if $(STOP),--stop)
 
 build: build-core
 
