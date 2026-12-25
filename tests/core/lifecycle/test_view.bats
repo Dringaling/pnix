@@ -117,7 +117,7 @@ EOF
 
 	PNIX_VIEW_FORCE_TTY=1 PNIX_GUM_BIN="$gum_stub" run "$PNIX_ROOT/bin/pnix-view.sh" alpha
 	[ "$status" -eq 0 ]
-	grep -q 'pager --soft-wrap' "$gum_log"
+	grep -q 'pager --soft-wrap --show-line-numbers' "$gum_log"
 	grep -q '\[REPO\] alpha' "$gum_log"
 
 	local less_log="$BATS_TEST_TMPDIR/less.log"
@@ -129,9 +129,46 @@ cat >>"$less_log"
 EOF
 	chmod +x "$less_stub"
 
-	PNIX_VIEW_FORCE_TTY=1 PNIX_GUM_BIN="/nonexistent" PNIX_LESS_BIN="$less_stub" run "$PNIX_ROOT/bin/pnix-view.sh" beta
+	PNIX_VIEW_FORCE_TTY=1 PNIX_UI=plain PNIX_LESS_BIN="$less_stub" run "$PNIX_ROOT/bin/pnix-view.sh" beta
 	[ "$status" -eq 0 ]
 	grep -q '\[REPO\] beta' "$less_log"
+}
+
+@test "view: TTY resolves vendored gum via pnix_ui_tool when gum is not in PATH" {
+	local arch fake_root gum_log less_log less_stub
+	arch="$(uname -m)"
+	fake_root="$BATS_TEST_TMPDIR/fake-root"
+	gum_log="$BATS_TEST_TMPDIR/vendor-gum.log"
+	less_log="$BATS_TEST_TMPDIR/fallback-less.log"
+	mkdir -p "$fake_root/bin" "$fake_root/vendor/gum/$arch"
+	cp "$PNIX_ROOT/bin/pnix-view.sh" "$fake_root/bin/pnix-view.sh"
+	chmod +x "$fake_root/bin/pnix-view.sh"
+	ln -s "$PNIX_ROOT/utils" "$fake_root/utils"
+	ln -s "$PNIX_ROOT/lang" "$fake_root/lang"
+
+	cat >"$fake_root/vendor/gum/$arch/gum" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >"$gum_log"
+cat >>"$gum_log"
+EOF
+	chmod +x "$fake_root/vendor/gum/$arch/gum"
+
+	less_stub="$BATS_TEST_TMPDIR/less-trap"
+	cat >"$less_stub" <<EOF
+#!/usr/bin/env bash
+printf 'LESS_CALLED\n' >"$less_log"
+cat >>"$less_log"
+EOF
+	chmod +x "$less_stub"
+
+	# Unset PNIX_GUM_BIN and keep gum off PATH; pnix-view must still use vendored gum, not less.
+	env -u PNIX_GUM_BIN PNIX_VIEW_FORCE_TTY=1 PNIX_UI=auto PNIX_LESS_BIN="$less_stub" \
+		PATH="/usr/bin:/bin" \
+		"$fake_root/bin/pnix-view.sh" alpha
+	[ -f "$gum_log" ]
+	[ ! -f "$less_log" ]
+	grep -q 'pager --soft-wrap --show-line-numbers' "$gum_log"
+	grep -q '\[REPO\] alpha' "$gum_log"
 }
 
 @test "view: help works in EN and VI" {

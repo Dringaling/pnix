@@ -131,7 +131,12 @@ pnix_pick_tags() {
     esac
   done
 
-  local fzf_bin="${PNIX_FZF_BIN:-}"
+  local fzf_bin=""
+  if declare -F pnix_ui_tool > /dev/null 2>&1; then
+    fzf_bin="$(pnix_ui_tool fzf 2> /dev/null || true)"
+  elif [ -n "${PNIX_FZF_BIN:-}" ] && [ -x "${PNIX_FZF_BIN}" ]; then
+    fzf_bin="${PNIX_FZF_BIN}"
+  fi
   if [ -z "$fzf_bin" ]; then
     fzf_bin="$(command -v fzf 2> /dev/null || true)"
   fi

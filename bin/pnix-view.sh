@@ -131,12 +131,12 @@ emit_stream() {
 # 6. OUTPUT (PAGER IN TTY, RAW STDOUT IN NON-TTY)
 # ------------------------------------------------------------------------------
 if [ "$IS_TTY" -eq 1 ]; then
-  GUM_BIN="${PNIX_GUM_BIN:-}"
-  if [ -z "$GUM_BIN" ]; then
-    GUM_BIN="$(command -v gum 2> /dev/null || true)"
+  GUM_BIN=""
+  if [ "$(pnix_ui_mode)" != "plain" ]; then
+    GUM_BIN="$(pnix_ui_tool gum 2> /dev/null || command -v gum 2> /dev/null || true)"
   fi
   if [ -n "$GUM_BIN" ] && [ -x "$GUM_BIN" ]; then
-    emit_stream | "$GUM_BIN" pager --soft-wrap
+    emit_stream | "$GUM_BIN" pager --soft-wrap --show-line-numbers
     exit 0
   fi
   LESS_BIN="${PNIX_LESS_BIN:-}"
