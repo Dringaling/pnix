@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# scripts/vm-test.sh - Opt-in E2E test wrapper bridging Makefile to pnix-vm.
+# scripts/vm-test.sh - Opt-in E2E test wrapper bridging Makefile to pnix-vm (single & multi-worker).
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" > /dev/null 2>&1 && pwd)"
@@ -9,7 +9,9 @@ PNIX_ROOT="${PNIX_ROOT:-$(cd -P "${SCRIPT_DIR}/.." > /dev/null 2>&1 && pwd)}"
 
 PNIX_VM="${PNIX_VM:-pnix-vm}"
 VM_SLOT="${VM:-pnix-void-t1}"
+DISTRO_PREFIX="${PNIX_DISTRO:-void}"
 PROFILE="${PROFILE:-}"
+PROFILES_RAW="${PROFILES:-}"
 PHASE="${PHASE:-install}"
 SKIP_REMOVE="${SKIP_REMOVE:-0}"
 NO_RESET="${NO_RESET:-0}"
@@ -24,18 +26,19 @@ usage() {
   cat << 'EOF'
 Usage: scripts/vm-test.sh [options]
 
-Opt-in E2E test runner delegating VM lifecycle to pnix-vm (Module 213).
+Opt-in E2E test runner delegating VM lifecycle to pnix-vm (Modules 213-215).
 
 Options:
   --vm <slot>           VM slot name (default: pnix-void-t1; slots t1..t10 -> .10..19)
   --profile <name>      Profile name to test (optional for smoke test)
+  --profiles <a,b,...>  Comma-separated list of profiles for batch / multi-worker runs
   --phase <p>           install | remove | full (default: install)
   --skip-remove         Skip remove phase even when --phase full is requested
   --no-reset            Reuse running VM state without resetting overlay
-  --stop                Stop VM after run finishes
+  --stop                Stop VM after run finishes (auto-enabled when --jobs >= 2)
   --transfer <mode>     ssh | http (default: ssh)
   --release             Package working tree/git archive as tarball via HTTP transfer
-  --jobs <N>            Worker count (default: 1; see Module 215)
+  --jobs <N>            Parallel worker count (1..10, default: 1; recommended <= 3)
   -h, --help            Show this help
 EOF
 }
@@ -52,6 +55,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --profile)
       PROFILE="${2:?--profile requires a value}"
+      shift 2
+      ;;
+    --profiles)
+      PROFILES_RAW="${2:?--profiles requires a value}"
       shift 2
       ;;
     --phase)
@@ -105,6 +112,19 @@ case "$TRANSFER" in
     exit 2
     ;;
 esac
+
+if ! [[ "$JOBS" =~ ^[0-9]+$ ]] || [ "$JOBS" -lt 1 ] || [ "$JOBS" -gt 10 ]; then
+  echo "error: invalid --jobs '$JOBS' (expected integer 1..10 for slots 192.168.122.10..19)" >&2
+  exit 2
+fi
+
+if [ "$JOBS" -gt 3 ]; then
+  echo "warn: --jobs $JOBS exceeds recommended 2-3 workers on USB SSD box; I/O contention may occur" >&2
+fi
+
+if [ "$JOBS" -ge 2 ]; then
+  STOP=1
+fi
 
 if [ "$SKIP_REMOVE" = "1" ] && [ "$PHASE" = "full" ]; then
   PHASE="install"
@@ -189,45 +209,102 @@ build_guest_cmd() {
   printf '%s' "$cmd"
 }
 
-GUEST_CMD="$(build_guest_cmd "$PHASE" "$PROFILE")"
+run_one_job() {
+  local slot="$1" prof="$2" result_file="$3"
+  local ts label run_log_dir lock_file guest_cmd start_ts end_ts dur rc=0
+  local -a vm_args=()
+  ts="$(date +%Y%m%d-%H%M%S)"
+  label="${prof:-smoke}"
+  run_log_dir="${VM_LOG_ROOT}/${ts}-${slot}-${label}"
+  mkdir -p "$run_log_dir" "$VM_LOCK_DIR"
+  lock_file="${VM_LOCK_DIR}/${slot}.lock"
+  guest_cmd="$(build_guest_cmd "$PHASE" "$prof")"
 
-TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
-LABEL="${PROFILE:-smoke}"
-RUN_LOG_DIR="${VM_LOG_ROOT}/${TIMESTAMP}-${VM_SLOT}-${LABEL}"
-mkdir -p "$RUN_LOG_DIR" "$VM_LOCK_DIR"
+  vm_args=(test "$slot" --transfer "$TRANSFER" --source "$SOURCE_ARG")
+  [ "$NO_RESET" = "1" ] && vm_args+=(--no-reset)
+  [ "$STOP" = "1" ] && vm_args+=(--stop)
+  vm_args+=(-- "$guest_cmd")
 
-LOCK_FILE="${VM_LOCK_DIR}/${VM_SLOT}.lock"
+  start_ts="$(date +%s)"
+  if command -v flock > /dev/null 2>&1; then
+    (
+      flock -x 9
+      "$VM_BIN" "${vm_args[@]}" > "${run_log_dir}/stdout.log" 2> "${run_log_dir}/stderr.log"
+    ) 9> "$lock_file" || rc=$?
+  else
+    "$VM_BIN" "${vm_args[@]}" > "${run_log_dir}/stdout.log" 2> "${run_log_dir}/stderr.log" || rc=$?
+  fi
+  end_ts="$(date +%s)"
+  dur=$((end_ts - start_ts))
 
-VM_ARGS=(test "$VM_SLOT" --transfer "$TRANSFER" --source "$SOURCE_ARG")
-[ "$NO_RESET" = "1" ] && VM_ARGS+=(--no-reset)
-[ "$STOP" = "1" ] && VM_ARGS+=(--stop)
-VM_ARGS+=(-- "$GUEST_CMD")
-
-run_locked() {
-  local rc=0
-  "$VM_BIN" "${VM_ARGS[@]}" > "${RUN_LOG_DIR}/stdout.log" 2> "${RUN_LOG_DIR}/stderr.log" || rc=$?
-  cat > "${RUN_LOG_DIR}/meta.env" << EOF
-TIMESTAMP=${TIMESTAMP}
-VM_SLOT=${VM_SLOT}
-PROFILE=${LABEL}
+  cat > "${run_log_dir}/meta.env" << EOF
+TIMESTAMP=${ts}
+VM_SLOT=${slot}
+PROFILE=${label}
 PHASE=${PHASE}
 TRANSFER=${TRANSFER}
 GIT_COMMIT=${GIT_COMMIT}
 GIT_DIRTY=${GIT_DIRTY}
 JOBS=${JOBS}
+DURATION_SEC=${dur}
 EXIT_CODE=${rc}
 EOF
+  printf '%s\t%s\t%s\t%s\n' "$label" "$slot" "$dur" "$rc" > "$result_file"
   return "$rc"
 }
 
-rc=0
-if command -v flock > /dev/null 2>&1; then
-  (
-    flock -x 9
-    run_locked
-  ) 9> "$LOCK_FILE" || rc=$?
+# Build target profile list.
+TARGET_PROFILES=()
+if [ -n "$PROFILES_RAW" ]; then
+  IFS=',' read -r -a TARGET_PROFILES <<< "$PROFILES_RAW"
+elif [ -n "$PROFILE" ]; then
+  TARGET_PROFILES=("$PROFILE")
 else
-  run_locked || rc=$?
+  TARGET_PROFILES=("")
 fi
 
-exit "$rc"
+if [ "${#TARGET_PROFILES[@]}" -eq 1 ] && [ "$JOBS" -eq 1 ]; then
+  res_file="${TMP_WORK}/job-0.tsv"
+  rc=0
+  run_one_job "$VM_SLOT" "${TARGET_PROFILES[0]}" "$res_file" || rc=$?
+  exit "$rc"
+fi
+
+# Multi-worker batch orchestration across slots t1..t<JOBS>.
+mkdir -p "${TMP_WORK}/results"
+active_pids=()
+job_idx=0
+overall_rc=0
+
+wait_for_slot() {
+  local pid
+  for pid in "${active_pids[@]}"; do
+    wait "$pid" || overall_rc=1
+  done
+  active_pids=()
+}
+
+for prof in "${TARGET_PROFILES[@]}"; do
+  slot_num=$(((job_idx % JOBS) + 1))
+  slot_name="pnix-${DISTRO_PREFIX}-t${slot_num}"
+  res_file="${TMP_WORK}/results/job-${job_idx}.tsv"
+  run_one_job "$slot_name" "$prof" "$res_file" &
+  active_pids+=("$!")
+  job_idx=$((job_idx + 1))
+  if [ "${#active_pids[@]}" -ge "$JOBS" ]; then
+    wait_for_slot
+  fi
+done
+wait_for_slot
+
+printf '%-24s %-16s %-10s %-8s %s\n' "PROFILE" "SLOT" "STATUS" "EXIT" "DURATION"
+for ((i = 0; i < job_idx; i++)); do
+  res_file="${TMP_WORK}/results/job-${i}.tsv"
+  [ -f "$res_file" ] || continue
+  IFS=$'\t' read -r r_prof r_slot r_dur r_rc < "$res_file"
+  r_status="PASS"
+  [ "$r_rc" -ne 0 ] && r_status="FAIL"
+  printf '%-24s %-16s %-10s %-8s %ss\n' "$r_prof" "$r_slot" "$r_status" "$r_rc" "$r_dur"
+done
+
+exit "$overall_rc"

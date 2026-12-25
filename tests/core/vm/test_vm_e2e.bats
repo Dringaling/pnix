@@ -78,3 +78,27 @@ EOF
 	[ "$status" -eq 2 ]
 	[[ "$output" == *"PROFILE=<name> is required"* ]]
 }
+
+@test "vm-test multi-worker: rejects --jobs out of 1..10 range" {
+	run bash "$PNIX_ROOT/scripts/vm-test.sh" --jobs 11 --profiles "a,b"
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"invalid --jobs"* ]]
+}
+
+@test "vm-test multi-worker: runs batch across slots with auto --stop and prints summary" {
+	run bash "$PNIX_ROOT/scripts/vm-test.sh" --jobs 2 --profiles "tmux,git,vim"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"PROFILE"* ]]
+	[[ "$output" == *"tmux"* ]]
+	[[ "$output" == *"git"* ]]
+	[[ "$output" == *"vim"* ]]
+	[[ "$output" == *"PASS"* ]]
+	grep -q 'pnix-void-t1.*--stop' "$MOCK_VM_LOG"
+	grep -q 'pnix-void-t2.*--stop' "$MOCK_VM_LOG"
+}
+
+@test "vm-test multi-worker: warns when --jobs exceeds recommended 3 workers" {
+	run bash "$PNIX_ROOT/scripts/vm-test.sh" --jobs 4 --profiles "tmux,git"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"exceeds recommended 2-3 workers"* ]]
+}
