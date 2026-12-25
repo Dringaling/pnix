@@ -1,0 +1,34 @@
+# pnix-view
+
+Read a profile's `.conf` and optional `*-hooks.sh` in a single read-only stream with **zero side-effects** (never creates local overrides or workspace state).
+
+- **Scope:** One existing profile resolved from local override (`[LOCAL]`) or upstream repo (`[REPO]`).
+
+## Usage
+
+```bash
+pnix-view [OPTIONS] [<profile>]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-h, --help` | Show this help. |
+
+## Behavior
+
+- **TTY with `<profile>`:** Opens the combined `[LOCAL]` / `[REPO]` stream in `gum pager` (falls back to `less`).
+- **TTY without `<profile>`:** Opens a single-profile picker, then displays the selected profile in the pager (Esc exits `0`).
+- **Non-TTY with `<profile>`:** Writes raw content directly to `stdout` with no pager and no ANSI escape codes.
+- **Non-TTY without `<profile>`:** Prints available profiles and usage guidance to `stderr` with empty `stdout`, exiting non-zero.
+
+## Examples
+
+```bash
+# View a profile interactively
+pnix-view tmux
+
+# Pipe raw profile contents to grep or another tool
+pnix-view tmux | grep '^DEPS=' -A 5
+```

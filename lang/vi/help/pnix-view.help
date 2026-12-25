@@ -1,0 +1,34 @@
+# pnix-view
+
+Đọc tĩnh nội dung `.conf` và `*-hooks.sh` (nếu có) của một profile trong một luồng duy nhất với **tuyệt đối không có side-effect** (không tạo bản local override hay ghi state).
+
+- **Phạm vi:** Một profile hiện có được phân giải từ bản local (`[LOCAL]`) hoặc repo upstream (`[REPO]`).
+
+## Cách dùng
+
+```bash
+pnix-view [TUỲ CHỌN] [<profile>]
+```
+
+## Tùy chọn
+
+| Cờ | Mô tả |
+| --- | --- |
+| `-h, --help` | Hiển thị hướng dẫn này. |
+
+## Hành vi
+
+- **TTY có `<profile>`:** Mở nội dung kèm tiêu đề `[LOCAL]` / `[REPO]` trong `gum pager` (dự phòng `less`).
+- **TTY không tham số:** Mở danh sách chọn 1 profile rồi mở pager xem nội dung (nhấn Esc thoát `0`).
+- **Non-TTY có `<profile>`:** In nội dung thô ra `stdout`, tắt pager và mã màu ANSI.
+- **Non-TTY không tham số:** In danh sách profile khả dụng và hướng dẫn ra `stderr`, `stdout` để trống, thoát mã khác `0`.
+
+## Ví dụ
+
+```bash
+# Xem nội dung profile tương tác
+pnix-view tmux
+
+# Đưa nội dung thô qua pipe
+pnix-view tmux | grep '^DEPS=' -A 5
+```

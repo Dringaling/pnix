@@ -23,6 +23,8 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/search.sh"
 # shellcheck source=../utils/profile-picker.sh
 . "${PNIX_ROOT}/utils/profile-picker.sh"
+# shellcheck source=../utils/actions.sh
+. "${PNIX_ROOT}/utils/actions.sh"
 
 # ------------------------------------------------------------------------------
 # 3. DETECT ENVIRONMENT
@@ -372,6 +374,16 @@ declare -A SEEN_NAME=() SEEN_OTOK=() SEEN_MIGRATE=() SEEN_RECOVER_OLD=() ENABLED
 PROFILES_ENABLED_DIR="$(pnix_local_profiles_dir)"
 UNUSED_DIR="$(pnix_local_unused_dir)"
 
+needs_recover() {
+  local name="$1" tok="$2" pkg meta_file
+  [ "$(pnix_list_snapshot_state "$name" "$tok")" != "valid" ] && return 0
+  [ -n "$tok" ] && [ "$tok" != "-" ] || return 1
+  pkg="$(pnix_pkg_name "$name" "$tok" 2> /dev/null || true)"
+  [ -n "$pkg" ] || return 1
+  meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+  [ -z "$meta_file" ] || [ ! -f "$meta_file" ]
+}
+
 while IFS= read -r sel; do
   [ -n "$sel" ] || continue
   case "$sel" in
@@ -412,7 +424,7 @@ while IFS= read -r sel; do
         OLD_TOKENS+=("$tok")
       fi
       if [ -n "$tok" ] && [ "$tok" != "-" ] && [ -z "${SEEN_RECOVER_OLD["$tok:$name"]:-}" ] \
-        && [ "$(pnix_list_snapshot_state "$name" "$tok")" != "valid" ]; then
+        && needs_recover "$name" "$tok"; then
         SEEN_RECOVER_OLD["$tok:$name"]=1
         RECOVER_OLD_ENTRIES+=("${tok}"$'\t'"${name}")
       fi
@@ -442,7 +454,7 @@ while IFS= read -r sel; do
   case "$status" in installed | unregistered) is_installed=1 ;; esac
   if [ "$is_installed" -eq 1 ]; then
     INSTALLED_MAP[$name]=1
-    [ "$(pnix_list_snapshot_state "$name" "${tok:-$CUR_TOKEN}")" = "valid" ] || RECOVER_NAMES+=("$name")
+    needs_recover "$name" "${tok:-$CUR_TOKEN}" && RECOVER_NAMES+=("$name")
   fi
   if [ -n "$resolved_conf" ]; then
     CONF_NAMES+=("$name")
@@ -496,6 +508,7 @@ fi
 
 CHOSEN_ACTION="$ACTION"
 if [ -z "$CHOSEN_ACTION" ]; then
+  act_view="$(pnix_msg msg.list_action_view)"
   act_install="$(pnix_msg msg.list_action_install)"
   act_install_desc="$(pnix_msg msg.list_action_install_desc)"
   CONF_ACTION="install"
@@ -512,6 +525,9 @@ if [ -z "$CHOSEN_ACTION" ]; then
   act_gc="$(pnix_msg msg.list_installed_action_gc_token "${#OLD_TOKENS[@]}")"
   act_cancel="$(pnix_msg msg.list_action_cancel)"
   menu_items=()
+  if [ "${#CONF_NAMES[@]}" -eq 1 ] && [ "${#PRINT_NAMES[@]}" -eq 1 ]; then
+    menu_items+=("${act_view}"$'\t'"$(pnix_msg msg.list_action_view_desc)")
+  fi
   [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("${act_install}"$'\t'"${act_install_desc}")
   [ "$HAS_REINSTALL" -eq 1 ] && menu_items+=("${act_reinstall}"$'\t'"$(pnix_msg msg.list_action_reinstall_desc)")
   [ "${#CONF_NAMES[@]}" -gt 0 ] && menu_items+=("${act_edit}"$'\t'"$(pnix_msg msg.list_action_edit_desc)")
@@ -520,19 +536,26 @@ if [ -z "$CHOSEN_ACTION" ]; then
   [ "${#LOCAL_ARCHIVE_NAMES[@]}" -gt 0 ] && menu_items+=("${act_remove_unused}"$'\t'"$(pnix_msg msg.list_action_remove_unused_desc)")
   [ "${#OLD_TOKENS[@]}" -gt 0 ] && menu_items+=("${act_gc}"$'\t'"$(pnix_msg msg.list_action_gc_token_desc)")
   menu_items+=("${act_cancel}"$'\t'"$(pnix_msg msg.list_action_cancel_desc)")
-  choice="$(pnix_ui_menu --with-desc \
-    --header "$(pnix_msg msg.list_action_header "${#PRINT_NAMES[@]}")" \
-    -- "${menu_items[@]}")" || exit 0
-  case "$choice" in
-    "$act_install") CHOSEN_ACTION="$CONF_ACTION" ;;
-    "$act_reinstall") CHOSEN_ACTION="reinstall" ;;
-    "$act_edit") CHOSEN_ACTION="edit" ;;
-    "$act_recover") CHOSEN_ACTION="recover" ;;
-    "$act_remove") CHOSEN_ACTION="remove" ;;
-    "$act_remove_unused") CHOSEN_ACTION="remove-unused" ;;
-    "$act_gc") CHOSEN_ACTION="gc-token" ;;
-    *) exit 0 ;;
-  esac
+  while true; do
+    choice="$(pnix_ui_menu --with-desc \
+      --header "$(pnix_msg msg.list_action_header "${#PRINT_NAMES[@]}")" \
+      -- "${menu_items[@]}")" || exit 0
+    case "$choice" in
+      "$act_view")
+        pnix_actions_view "${CONF_NAMES[0]}" || true
+        continue
+        ;;
+      "$act_install") CHOSEN_ACTION="$CONF_ACTION" ;;
+      "$act_reinstall") CHOSEN_ACTION="reinstall" ;;
+      "$act_edit") CHOSEN_ACTION="edit" ;;
+      "$act_recover") CHOSEN_ACTION="recover" ;;
+      "$act_remove") CHOSEN_ACTION="remove" ;;
+      "$act_remove_unused") CHOSEN_ACTION="remove-unused" ;;
+      "$act_gc") CHOSEN_ACTION="gc-token" ;;
+      *) exit 0 ;;
+    esac
+    break
+  done
 fi
 
 _batch_ok=0

@@ -28,7 +28,7 @@ teardown() {
 	[ "$flat_log" -eq 0 ]
 }
 
-@test "centralized-lang: lang/en/help holds all 41 help files (20 bin + 9 xbps + 6 apt + 6 pacman)" {
+@test "centralized-lang: lang/en/help holds all 42 help files (21 bin + 9 xbps + 6 apt + 6 pacman)" {
 	local bin_count xbps_count apt_count pacman_count total
 	bin_count="$(find "$PNIX_ROOT/lang/en/help" -maxdepth 1 -type f \( -name 'pnix.help' -o -name 'pnix-*.help' \) | wc -l)"
 	xbps_count="$(find "$PNIX_ROOT/lang/en/help/drivers/xbps" -maxdepth 1 -type f -name 'xbpsix-*.help' | wc -l)"
@@ -36,11 +36,11 @@ teardown() {
 	pacman_count="$(find "$PNIX_ROOT/lang/en/help/drivers/pacman" -maxdepth 1 -type f -name 'pacmanix-*.help' | wc -l)"
 	total="$(find "$PNIX_ROOT/lang/en/help" -type f -name '*.help' | wc -l)"
 
-	[ "$bin_count" -eq 20 ]
+	[ "$bin_count" -eq 21 ]
 	[ "$xbps_count" -eq 9 ]
 	[ "$apt_count" -eq 6 ]
 	[ "$pacman_count" -eq 6 ]
-	[ "$total" -eq 41 ]
+	[ "$total" -eq 42 ]
 }
 
 @test "centralized-lang: shared driver_gc.log and driver_install.log are backend-neutral" {

@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (view) - English
+# Format: key|printf-style template. Keep %s placeholders.
+msg.view_only_one_profile|Only one profile can be viewed at a time.
+msg.view_missing_profile|Profile name is required in non-interactive mode (usage: pnix-view <profile>). Available profiles:
+msg.view_profile_not_found|Profile not found: %s
+msg.ui_pick_view_profile|Select a profile to view (Enter: open, Esc: cancel)

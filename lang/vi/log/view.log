@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Dringaling
+# SPDX-License-Identifier: MPL-2.0
+# pnix messages (view) - Tiếng Việt
+# Định dạng: key|mẫu printf. Giữ nguyên các placeholder %s.
+msg.view_only_one_profile|Chỉ có thể xem một profile mỗi lần.
+msg.view_missing_profile|Cần truyền tên profile khi chạy non-interactive (cách dùng: pnix-view <profile>). Các profile khả dụng:
+msg.view_profile_not_found|Không tìm thấy profile: %s
+msg.ui_pick_view_profile|Chọn một profile để xem (Enter: mở, Esc: huỷ)

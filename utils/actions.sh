@@ -175,6 +175,12 @@ pnix_actions_modify() {
   pnix_actions_update_profile "$name" "$mode" "$assume_yes" "$no_install" "$@"
 }
 
+pnix_actions_view() {
+  local name="${1:-}"
+  [ -n "$name" ] || return 1
+  "${PNIX_VIEW_BIN:-${PNIX_ROOT}/bin/pnix-view.sh}" "$name"
+}
+
 pnix_actions_edit() {
   local no_install="${1:-0}" name
   export PNIX_ACTIONS_LAST_NAME=""
