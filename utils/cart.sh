@@ -163,6 +163,15 @@ pnix_cart_clear() {
   _pnix_listfile_clear "$file"
 }
 
+_pnix_cart_valid_namespaced_payload() {
+  local val="${1:-}"
+  [ -n "$val" ] || return 1
+  case "$val" in
+    *".."* | *"/"* | *" "* | *$'\t'* | *$'\r'*) return 1 ;;
+  esac
+  [[ "$val" =~ ^[a-z0-9][a-z0-9+._-]*(:[a-zA-Z0-9+._-]+)+$ ]]
+}
+
 pnix_cart_validate_file() {
   local file="${1:-}" line lineno=0
   [ -f "$file" ] || return 1
@@ -170,7 +179,7 @@ pnix_cart_validate_file() {
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     [ -n "$line" ] || continue
-    if [[ "$line" != *:* ]] || ! _pnix_cart_valid_payload "$line"; then
+    if ! _pnix_cart_valid_namespaced_payload "$line"; then
       log_err_t msg.flow_cart_bad_row "$file" "$lineno" "$line"
       return 1
     fi
@@ -303,7 +312,7 @@ pnix_cart_clean_file() {
   : > "$dest"
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$line" ] || continue
-    [[ "$line" == *:* ]] && _pnix_cart_valid_payload "$line" || return 1
+    _pnix_cart_valid_namespaced_payload "$line" || return 1
     printf '%s\n' "$line" >> "$dest"
   done < "$source"
 }

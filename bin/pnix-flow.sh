@@ -89,8 +89,8 @@ cleanup_flow() {
   esac
 }
 trap cleanup_flow EXIT
-PNIX_FLOW_CART_FILE="$SESSION_DIR/cart.tsv"
-PNIX_FLOW_DRAFT_FILE="$SESSION_DIR/draft.tsv"
+PNIX_FLOW_CART_FILE="$SESSION_DIR/cart.list"
+PNIX_FLOW_DRAFT_FILE="$SESSION_DIR/draft.list"
 export PNIX_FLOW_CART_FILE PNIX_FLOW_DRAFT_FILE
 pnix_cart_init
 pnix_draft_init

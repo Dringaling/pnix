@@ -40,7 +40,7 @@ EOF
 	export MOCK_UPDATE_LOG="$BATS_TEST_TMPDIR/update.log"
 	export MOCK_INSTALL_LOG="$BATS_TEST_TMPDIR/install.log"
 	export MOCK_EDIT_LOG="$BATS_TEST_TMPDIR/edit.log"
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
 
 	mkdir -p "$PNIX_ROOT/profiles/void/onlyoffice" "$PNIX_ROOT/profiles/void/fcitx5-lotus"
 	cat >"$PNIX_ROOT/profiles/void/onlyoffice/onlyoffice.conf" <<'EOF'

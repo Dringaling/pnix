@@ -277,7 +277,7 @@ PY
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
 	export MOCK_FZF_MENU_QUEUE="$choose_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
 
 	cat >"$PNIX_ROOT/bin/pnix-search.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -308,7 +308,7 @@ EOF
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
 	export MOCK_FZF_MENU_QUEUE="$choose_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
 
 	cat >"$PNIX_ROOT/bin/pnix-search.sh" <<'EOF'
 #!/usr/bin/env bash

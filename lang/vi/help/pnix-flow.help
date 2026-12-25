@@ -37,5 +37,5 @@ pnix-flow
 pnix-flow gõ tiếng việt
 
 # Lưu giỏ profile giữa nhiều phiên
-pnix-flow --cart ~/.local/state/pnix/cart.tsv
+pnix-flow --cart ~/.local/state/pnix/cart.list
 ```

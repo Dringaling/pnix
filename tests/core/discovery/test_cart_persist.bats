@@ -20,9 +20,9 @@ setup() {
 	export PNIX_UI=fzf
 	export PNIX_ASSUME_TTY=1
 	unset PNIX_NO_PROMPT
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
-	export PNIX_FLOW_CART_FILE="$BATS_TEST_TMPDIR/session-cart.tsv"
-	export PNIX_FLOW_DRAFT_FILE="$BATS_TEST_TMPDIR/session-draft.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
+	export PNIX_FLOW_CART_FILE="$BATS_TEST_TMPDIR/session-cart.list"
+	export PNIX_FLOW_DRAFT_FILE="$BATS_TEST_TMPDIR/session-draft.list"
 	export MOCK_FZF_QUEUE="$BATS_TEST_TMPDIR/fzf.queue"
 	unset PNIX_CART_INSTALLED_CACHE PNIX_CART_INSTALLED_KNOWN PNIX_CART_INSTALLED_READY MOCK_MANUAL_PKGS
 	export PNIX_BACKEND=xbps

@@ -124,7 +124,7 @@ make_installed_profile() {
 	run "$PNIX_ROOT/bin/pnix-select.sh" --plain -y --scope profile
 	[ "$status" -eq 0 ]
 
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
 	printf 'profile:up-a\n' >"$PNIX_CART_FILE"
 	run "$PNIX_ROOT/bin/pnix-cart.sh" clear -y
 	[ "$status" -eq 0 ]

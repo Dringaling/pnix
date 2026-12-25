@@ -141,3 +141,79 @@ func TestCmdFieldErrors(t *testing.T) {
 		t.Fatalf("expected usage error code=2, got code=%d err=%v", code, err)
 	}
 }
+
+func TestCmdFieldHardeningAtomicNewlineAndEmpty(t *testing.T) {
+	profilesRoot, _ := setupFieldFixture(t)
+
+	// 1. Atomic stdout on partial batch failure: middle ID missing -> exit 1, stdout MUST be empty.
+	var out bytes.Buffer
+	code, err := cmdFieldTo([]string{
+		"--distro", "void",
+		"--id", "community:bitwarden:d77void",
+		"--id", "community:missing:norepo",
+		"--id", "community:bitwarden:odyssey",
+		"repo_url",
+	}, strings.NewReader(""), &out)
+	if err == nil || code != 1 {
+		t.Fatalf("expected error code=1, got code=%d err=%v", code, err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected atomic empty stdout on partial failure, got %q", out.String())
+	}
+	if !strings.Contains(err.Error(), "community:missing:norepo") {
+		t.Fatalf("expected error to name missing ID, got %v", err)
+	}
+
+	// 2. Newline sanitization: field containing \n / \r\n must output strictly 1 line per payload.
+	localRoot := os.Getenv("PNIX_LOCAL_PROFILES_ROOT")
+	mlDir := filepath.Join(localRoot, "cached_profiles", "void", "multiline")
+	if err := os.MkdirAll(mlDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mlConf := "NAME=\"multiline\"\nVERSION=\"1.0\"\nDESC=\"line one\r\nline two\nline three\"\nDEPS=\"\"\nTAGS=\"cli\"\n"
+	if err := os.WriteFile(filepath.Join(mlDir, "multiline.conf"), []byte(mlConf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = profilesRoot
+	out.Reset()
+	code, err = cmdFieldTo([]string{"--distro", "void", "--id", "profile:multiline", "desc"}, strings.NewReader(""), &out)
+	if err != nil || code != 0 {
+		t.Fatalf("multiline desc failed: code=%d err=%v", code, err)
+	}
+	gotLines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	if len(gotLines) != 1 || gotLines[0] != "line one line two line three" {
+		t.Fatalf("expected single sanitized line, got %q", out.String())
+	}
+
+	// 3. Empty field contrast: default preserves empty line; --skip-empty omits it.
+	out.Reset()
+	code, err = cmdFieldTo([]string{
+		"--distro", "void",
+		"--id", "void:zathura",
+		"--id", "community:bitwarden:d77void",
+		"repo_url",
+	}, strings.NewReader(""), &out)
+	if err != nil || code != 0 {
+		t.Fatalf("default empty failed: code=%d err=%v", code, err)
+	}
+	wantDefault := "\nhttps://repo.d77void.example/x86_64\n"
+	if out.String() != wantDefault {
+		t.Fatalf("default empty output: got %q, want %q", out.String(), wantDefault)
+	}
+
+	out.Reset()
+	code, err = cmdFieldTo([]string{
+		"--distro", "void",
+		"--skip-empty",
+		"--id", "void:zathura",
+		"--id", "community:bitwarden:d77void",
+		"repo_url",
+	}, strings.NewReader(""), &out)
+	if err != nil || code != 0 {
+		t.Fatalf("--skip-empty failed: code=%d err=%v", code, err)
+	}
+	wantSkipped := "https://repo.d77void.example/x86_64\n"
+	if out.String() != wantSkipped {
+		t.Fatalf("--skip-empty output: got %q, want %q", out.String(), wantSkipped)
+	}
+}

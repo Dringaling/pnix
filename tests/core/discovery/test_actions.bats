@@ -105,3 +105,9 @@ teardown() {
 	[ "$status" -eq 0 ]
 	grep -q -- '--replace' "$MOCK_UPDATE_LOG"
 }
+
+@test "actions: pnix_actions_join_packages extracts 2nd field for 2-part and 3-part payloads" {
+	run pnix_actions_join_packages "void:tmux" "community:bitwarden:d77void" "void:ImageMagick"
+	[ "$status" -eq 0 ]
+	[ "$output" = "tmux,bitwarden,ImageMagick" ]
+}

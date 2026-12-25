@@ -207,18 +207,23 @@ func fieldNeedsLazyDetails(field string) bool {
 	}
 }
 
+var fieldNewlineReplacer = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
 func formatFieldValue(fv views.FieldValue) string {
+	var s string
 	switch fv.Kind {
 	case views.KindBool:
 		if fv.Bool {
-			return "true"
+			s = "true"
+		} else {
+			s = "false"
 		}
-		return "false"
 	case views.KindSlice:
-		return strings.Join(fv.Slice, ",")
+		s = strings.Join(fv.Slice, ",")
 	default:
-		return fv.Str
+		s = fv.Str
 	}
+	return fieldNewlineReplacer.Replace(s)
 }
 
 func cmdField(args []string) (int, error) {
@@ -232,7 +237,7 @@ func cmdFieldTo(args []string, in io.Reader, out io.Writer) (int, error) {
 	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
 	installedFile := fs.String("installed-file", "", "read installed profile info from file")
 	quiet := fs.Bool("quiet", false, "suppress non-essential warnings")
-	skipEmpty := fs.Bool("skip-empty", false, "omit empty output lines")
+	skipEmpty := fs.Bool("skip-empty", false, "omit empty output lines (does not preserve 1:1 input line index mapping)")
 	if err := fs.Parse(args); err != nil {
 		return 2, err
 	}

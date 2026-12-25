@@ -16,8 +16,8 @@ setup() {
 	source "$PNIX_ROOT/utils/common.sh"
 	# shellcheck source=../utils/cart.sh
 	source "$PNIX_ROOT/utils/cart.sh"
-	export PNIX_FLOW_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
-	export PNIX_FLOW_DRAFT_FILE="$BATS_TEST_TMPDIR/draft.tsv"
+	export PNIX_FLOW_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
+	export PNIX_FLOW_DRAFT_FILE="$BATS_TEST_TMPDIR/draft.list"
 	pnix_cart_init
 	pnix_draft_init
 }
@@ -104,14 +104,18 @@ teardown() {
 	grep -qx 'profile:onlyoffice' "$BATS_TEST_TMPDIR/existing.tsv"
 }
 
-@test "cart: validate rejects legacy TSV and malformed lines" {
-	printf 'onlyoffice\tsearch\t-\n' >"$BATS_TEST_TMPDIR/bad.tsv"
-	run pnix_cart_validate_file "$BATS_TEST_TMPDIR/bad.tsv"
+@test "cart: validate accepts uppercase/special payloads and rejects bare names & legacy TSV" {
+	printf 'void:ImageMagick\nvoid:g++\ncommunity:SDL2:d77void\n' >"$BATS_TEST_TMPDIR/good.list"
+	run pnix_cart_validate_file "$BATS_TEST_TMPDIR/good.list"
+	[ "$status" -eq 0 ]
+
+	printf 'onlyoffice\tsearch\t-\n' >"$BATS_TEST_TMPDIR/bad.list"
+	run pnix_cart_validate_file "$BATS_TEST_TMPDIR/bad.list"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"invalid cart payload"* ]]
 
-	printf 'broken\n' >"$BATS_TEST_TMPDIR/bad2.tsv"
-	run pnix_cart_validate_file "$BATS_TEST_TMPDIR/bad2.tsv"
+	printf 'tmux\n' >"$BATS_TEST_TMPDIR/bad2.list"
+	run pnix_cart_validate_file "$BATS_TEST_TMPDIR/bad2.list"
 	[ "$status" -eq 1 ]
 }
 

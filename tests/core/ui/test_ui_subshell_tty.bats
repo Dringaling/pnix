@@ -305,7 +305,7 @@ PY
 	local input_q="$BATS_TEST_TMPDIR/input.queue"
 	export MOCK_FZF_QUEUE="$fzf_q"
 	export MOCK_GUM_INPUT_QUEUE="$input_q"
-	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
+	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.list"
 
 	# 1) Pick Search, search for non-existent keyword (fails), then 2) Pick Exit.
 	printf 'Search and add\nExit\n' >"$fzf_q"
