@@ -332,7 +332,7 @@ EOF
 	MOCK_GUM_CONFIRM=0 run run_in_capture_pty all_tty '"$PNIX_ROOT/bin/pnix-flow.sh"'
 	[ "$status" -eq 0 ]
 	[ -s "$RECOMMEND_SELECT_LOG" ]
-	grep -q '^fonts' "$PNIX_CART_FILE"
+	grep -qx 'profile:fonts' "$PNIX_CART_FILE"
 }
 
 @test "fix-4: cancelling pnix-recommend --select with Esc exits 0 with no [ERROR]" {

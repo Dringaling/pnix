@@ -60,8 +60,8 @@ EOF
 	cat >"$PNIX_ROOT/bin/pnix-search.sh" <<'EOF'
 #!/usr/bin/env bash
 case "${2:-}" in
-  first) printf 'catalog\tpkg-a\tA\ttag\t-\t-\n' ;;
-  second) printf 'catalog\tpkg-b\tB\ttag\t-\t-\n' ;;
+  first) printf 'catalog\tpkg-a\tA\ttag\t-\tvoid\n' ;;
+  second) printf 'community\tbitwarden\tB\ttag\t-\td77void\n' ;;
   profile) printf 'profile\tonlyoffice\tOffice\t-\t-\t-\n' ;;
 esac
 exit 0
@@ -127,12 +127,25 @@ teardown() {
 
 	run bash -c 'printf "first\nsecond\nnewprofile\nMy profile\n\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	grep -q -- '--packages pkg-a,pkg-b' "$MOCK_CREATE_LOG"
+	grep -q -- '--packages pkg-a,bitwarden' "$MOCK_CREATE_LOG"
 	grep -q -- '--no-install' "$MOCK_CREATE_LOG"
 	grep -q -- '--no-enable' "$MOCK_CREATE_LOG"
-	grep -q '^newprofile' "$PNIX_CART_FILE"
+	grep -qx 'profile:newprofile' "$PNIX_CART_FILE"
 	! grep -q 'pkg-a' "$PNIX_CART_FILE"
-	! grep -q 'pkg-b' "$PNIX_CART_FILE"
+	! grep -q 'bitwarden' "$PNIX_CART_FILE"
+}
+
+@test "flow: preserves community:pkg:repo_id payload in draft" {
+	printf '%s\n' \
+		"$(pnix_msg msg.flow_menu_search)" \
+		"$(pnix_msg msg.flow_search_more)" \
+		"$(pnix_msg msg.flow_menu_review)" \
+		"$(pnix_msg msg.flow_back)" \
+		"$(pnix_msg msg.flow_menu_exit)" >"$MOCK_FZF_QUEUE"
+
+	run bash -c 'printf "second\ny\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"community:bitwarden:d77void"* ]]
 }
 
 @test "flow: installs profiles from the cart once" {
@@ -144,7 +157,7 @@ teardown() {
 	run bash -c 'printf "profile\ny\n" | "$1/bin/pnix-flow.sh"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	grep -q 'onlyoffice' "$MOCK_INSTALL_LOG"
-	[ ! -s "$PNIX_CART_FILE" ] || ! grep -q '^onlyoffice' "$PNIX_CART_FILE"
+	[ ! -s "$PNIX_CART_FILE" ] || ! grep -qx 'profile:onlyoffice' "$PNIX_CART_FILE"
 }
 
 @test "flow: draft warning blocks install until the user cancels" {
@@ -173,7 +186,7 @@ teardown() {
 	run bash -c 'printf "first\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	grep -q -- 'onlyoffice --packages pkg-a --no-install' "$MOCK_UPDATE_LOG"
-	grep -q '^onlyoffice' "$PNIX_CART_FILE"
+	grep -qx 'profile:onlyoffice' "$PNIX_CART_FILE"
 }
 
 @test "flow: editing a profile adds it to the cart" {
@@ -185,7 +198,7 @@ teardown() {
 	run "$PNIX_ROOT/bin/pnix-flow.sh"
 	[ "$status" -eq 0 ]
 	grep -q 'onlyoffice' "$MOCK_EDIT_LOG"
-	grep -q '^onlyoffice' "$PNIX_CART_FILE"
+	grep -qx 'profile:onlyoffice' "$PNIX_CART_FILE"
 }
 
 @test "flow: recommendations put profiles in the cart and packages in the draft" {
@@ -196,29 +209,28 @@ teardown() {
 
 	run bash -c 'printf "y\n" | "$1/bin/pnix-flow.sh"' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	grep -q '^fcitx5-lotus' "$PNIX_CART_FILE"
+	grep -qx 'profile:fcitx5-lotus' "$PNIX_CART_FILE"
 	! grep -q 'fcitx5-unikey' "$PNIX_CART_FILE"
 }
 
 @test "flow: reuses an existing cart after the resume prompt" {
-	printf 'onlyoffice	search	-
-' >"$PNIX_CART_FILE"
+	printf 'profile:onlyoffice\n' >"$PNIX_CART_FILE"
 	printf '%s\n' \
 		"$(pnix_msg msg.cart_reuse)" \
 		"$(pnix_msg msg.flow_menu_exit)" >"$MOCK_FZF_QUEUE"
 
 	run "$PNIX_ROOT/bin/pnix-flow.sh"
 	[ "$status" -eq 0 ]
-	grep -q '^onlyoffice' "$PNIX_CART_FILE"
+	grep -qx 'profile:onlyoffice' "$PNIX_CART_FILE"
 }
 
 @test "flow: exiting the resume prompt leaves the cart untouched" {
-	printf 'oldprofile\tsearch\t-\n' >"$PNIX_CART_FILE"
+	printf 'profile:oldprofile\n' >"$PNIX_CART_FILE"
 	printf '%s\n' "$(pnix_msg msg.cart_exit)" >"$MOCK_FZF_QUEUE"
 
 	run "$PNIX_ROOT/bin/pnix-flow.sh"
 	[ "$status" -eq 0 ]
-	grep -q '^oldprofile' "$PNIX_CART_FILE"
+	grep -qx 'profile:oldprofile' "$PNIX_CART_FILE"
 }
 
 @test "flow: pnix_flow_after_draft_action returns 0 when NO_RECOMMEND=1" {

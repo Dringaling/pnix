@@ -125,7 +125,7 @@ make_installed_profile() {
 	[ "$status" -eq 0 ]
 
 	export PNIX_CART_FILE="$BATS_TEST_TMPDIR/cart.tsv"
-	printf 'up-a\tsearch\t-\n' >"$PNIX_CART_FILE"
+	printf 'profile:up-a\n' >"$PNIX_CART_FILE"
 	run "$PNIX_ROOT/bin/pnix-cart.sh" clear -y
 	[ "$status" -eq 0 ]
 

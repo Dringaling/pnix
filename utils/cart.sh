@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Dringaling
 # SPDX-License-Identifier: MPL-2.0
-# utils/cart.sh - Profile-only install cart plus a session package draft.
+# utils/cart.sh - Profile-only install cart plus a session package draft (payload-only lists).
 
 pnix_cart_file() {
   local file="${PNIX_FLOW_CART_FILE:-${PNIX_CART_FILE:-}}"
@@ -39,34 +39,61 @@ pnix_draft_init() {
   _pnix_cart_ensure_file "$file"
 }
 
-_pnix_cart_valid_name() {
-  [[ "${1:-}" =~ ^[a-z0-9][a-z0-9+._-]*$ ]]
+_pnix_cart_valid_payload() {
+  local val="${1:-}"
+  [ -n "$val" ] || return 1
+  case "$val" in
+    *".."* | *"/"* | *" "* | *$'\t'* | *$'\r'*) return 1 ;;
+  esac
+  [[ "$val" =~ ^[a-z0-9][a-z0-9+._-]*(:[a-zA-Z0-9+._-]+)*$ ]]
+}
+
+_pnix_cart_normalize_profile_payload() {
+  local val="${1:-}"
+  case "$val" in
+    profile:*) printf '%s\n' "$val" ;;
+    *:*) printf '%s\n' "$val" ;;
+    *) printf 'profile:%s\n' "$val" ;;
+  esac
+}
+
+pnix_cart_profile_name() {
+  local payload="${1:-}" rest
+  case "$payload" in
+    profile:*)
+      rest="${payload#profile:}"
+      printf '%s\n' "${rest%%:*}"
+      ;;
+    *)
+      printf '%s\n' "$payload"
+      ;;
+  esac
 }
 
 _pnix_listfile_has() {
   local file="${1:-}" key="${2:-}"
   [ -n "$key" ] && [ -n "$file" ] && [ -f "$file" ] || return 1
-  awk -F'\t' -v k="$key" '$1 == k { found = 1 } END { exit !found }' "$file"
+  grep -Fxq -- "$key" "$file"
 }
 
 _pnix_listfile_add() {
-  local file_fn="$1" key="${2:-}" origin="${3:-}" note="${4:-}" bad_msg="$5" file
+  local file_fn="$1" key="${2:-}" bad_msg="$3" file
   [ -n "$key" ] || return 1
-  _pnix_cart_valid_name "$key" || {
+  _pnix_cart_valid_payload "$key" || {
     log_err_t "$bad_msg" "$key"
     return 1
   }
   file="$("$file_fn")" || return 1
   _pnix_cart_ensure_file "$file" || return 1
   _pnix_listfile_has "$file" "$key" && return 0
-  printf '%s\t%s\t%s\n' "$key" "$origin" "$note" >> "$file"
+  printf '%s\n' "$key" >> "$file"
 }
 
 _pnix_listfile_remove() {
   local file="${1:-}" key="${2:-}" tmp
   [ -n "$key" ] && [ -n "$file" ] && [ -f "$file" ] || return 1
   tmp="$(mktemp "${file}.XXXXXX")" || return 1
-  awk -F'\t' -v k="$key" '$1 != k' "$file" > "$tmp"
+  awk -v k="$key" '$0 != k' "$file" > "$tmp"
   chmod 600 "$tmp" 2> /dev/null || true
   mv "$tmp" "$file"
 }
@@ -95,19 +122,27 @@ _pnix_listfile_clear() {
 }
 
 pnix_cart_has() {
-  local file
+  local file key
   file="$(pnix_cart_file)" || return 1
-  _pnix_listfile_has "$file" "${1:-}"
+  key="$(_pnix_cart_normalize_profile_payload "${1:-}")"
+  _pnix_listfile_has "$file" "$key"
 }
 
 pnix_cart_add() {
-  _pnix_listfile_add pnix_cart_file "${1:-}" "${2:-manual}" "${3:-}" msg.flow_bad_profile_name
+  local raw="${1:-}" key
+  _pnix_cart_valid_payload "$raw" || {
+    log_err_t msg.flow_bad_profile_name "$raw"
+    return 1
+  }
+  key="$(_pnix_cart_normalize_profile_payload "$raw")"
+  _pnix_listfile_add pnix_cart_file "$key" msg.flow_bad_profile_name
 }
 
 pnix_cart_remove() {
-  local file
+  local file raw="${1:-}" key
   file="$(pnix_cart_file)" || return 1
-  _pnix_listfile_remove "$file" "${1:-}"
+  key="$(_pnix_cart_normalize_profile_payload "$raw")"
+  _pnix_listfile_remove "$file" "$key"
 }
 
 pnix_cart_list() {
@@ -129,21 +164,14 @@ pnix_cart_clear() {
 }
 
 pnix_cart_validate_file() {
-  local file="${1:-}" line lineno=0 name origin note stripped nfields
+  local file="${1:-}" line lineno=0
   [ -f "$file" ] || return 1
   # shellcheck disable=SC2094
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     [ -n "$line" ] || continue
-    stripped="${line//[^$'\t']/}"
-    nfields=$((${#stripped} + 1))
-    if [ "$nfields" -ne 3 ]; then
-      log_err_t msg.flow_cart_bad_row "$file" "$lineno" "$nfields"
-      return 1
-    fi
-    IFS=$'\t' read -r name origin note <<< "$line"
-    if ! _pnix_cart_valid_name "$name"; then
-      log_err_t msg.flow_bad_profile_name "$name"
+    if [[ "$line" != *:* ]] || ! _pnix_cart_valid_payload "$line"; then
+      log_err_t msg.flow_cart_bad_row "$file" "$lineno" "$line"
       return 1
     fi
   done < "$file"
@@ -179,7 +207,7 @@ pnix_draft_has() {
 }
 
 pnix_draft_add() {
-  _pnix_listfile_add pnix_draft_file "${1:-}" "${2:-search}" "${3:-}" msg.flow_bad_package_name
+  _pnix_listfile_add pnix_draft_file "${1:-}" msg.flow_bad_package_name
 }
 
 pnix_draft_remove() {
@@ -225,8 +253,9 @@ pnix_cart_installed_cache() {
 }
 
 pnix_cart_profile_installed() {
-  local name="${1:-}" cache="${PNIX_CART_INSTALLED_CACHE:-}" pkg
+  local payload="${1:-}" name cache="${PNIX_CART_INSTALLED_CACHE:-}" pkg
   [ "${PNIX_CART_INSTALLED_KNOWN:-1}" = "0" ] && return 1
+  name="$(pnix_cart_profile_name "$payload")"
   [ -n "$name" ] && [ -f "$cache" ] || return 1
   pkg="$(pnix_pkg_name "$name" 2> /dev/null || true)"
   [ -n "$pkg" ] || return 1
@@ -269,45 +298,19 @@ pnix_cart_backup_corrupt() {
 }
 
 pnix_cart_clean_file() {
-  local source="${1:-}" dest="${2:-}" line stripped nfields kind name target origin note
+  local source="${1:-}" dest="${2:-}" line
   [ -f "$source" ] || return 1
   : > "$dest"
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$line" ] || continue
-    stripped="${line//[^$'\t']/}"
-    nfields=$((${#stripped} + 1))
-    case "$nfields" in
-      3)
-        IFS=$'\t' read -r name origin note <<< "$line"
-        _pnix_cart_valid_name "$name" || return 1
-        printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$dest"
-        ;;
-      5)
-        IFS=$'\t' read -r kind name target origin note <<< "$line"
-        case "$kind" in
-          profile)
-            _pnix_cart_valid_name "$name" || return 1
-            log_warn_t msg.cart_legacy_profile "$name"
-            printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$dest"
-            ;;
-          package)
-            log_warn_t msg.cart_legacy_package_skipped "$name"
-            ;;
-          *)
-            return 1
-            ;;
-        esac
-        ;;
-      *)
-        return 1
-        ;;
-    esac
+    [[ "$line" == *:* ]] && _pnix_cart_valid_payload "$line" || return 1
+    printf '%s\n' "$line" >> "$dest"
   done < "$source"
 }
 
 _pnix_cart_prepare_clean() {
   local target="${1:-}" cleaned="${2:-}" out_removed="${3:-}"
-  local tmp name origin note skipped=0
+  local tmp payload skipped=0
   tmp="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-clean.XXXXXX")" || return 1
   if ! pnix_cart_clean_file "$target" "$tmp"; then
     rm -f "$tmp"
@@ -320,14 +323,14 @@ _pnix_cart_prepare_clean() {
     export PNIX_CART_INSTALLED_KNOWN=0
   fi
   : > "$cleaned"
-  while IFS=$'\t' read -r name origin note; do
-    [ -n "$name" ] || continue
-    if [ "${PNIX_CART_INSTALLED_KNOWN:-1}" = "1" ] && pnix_cart_profile_installed "$name"; then
-      log_info_t msg.cart_installed_skipped "$name"
+  while IFS= read -r payload; do
+    [ -n "$payload" ] || continue
+    if [ "${PNIX_CART_INSTALLED_KNOWN:-1}" = "1" ] && pnix_cart_profile_installed "$payload"; then
+      log_info_t msg.cart_installed_skipped "$(pnix_cart_profile_name "$payload")"
       skipped=$((skipped + 1))
       continue
     fi
-    printf '%s\t%s\t%s\n' "$name" "$origin" "$note" >> "$cleaned"
+    printf '%s\n' "$payload" >> "$cleaned"
   done < "$tmp"
   rm -f "$tmp"
   [ -n "$out_removed" ] && printf -v "$out_removed" '%s' "$skipped"
@@ -336,7 +339,7 @@ _pnix_cart_prepare_clean() {
 
 pnix_cart_resume() {
   local target="${1:-${PNIX_CART_FILE:-}}" cleaned owned_cache="" installed_cache=""
-  local name origin note choice
+  local payload choice
   [ -n "$target" ] && [ "$target" != "none" ] || return 0
   [ -f "$target" ] && [ -s "$target" ] || return 0
   cleaned="$(mktemp "${TMPDIR:-/tmp}/pnix-cart-clean.XXXXXX")" || return 0
@@ -356,8 +359,8 @@ pnix_cart_resume() {
     return 0
   fi
   log_info_t msg.cart_previous_profiles
-  while IFS=$'\t' read -r name origin note; do
-    [ -n "$name" ] && printf '  - %s\n' "$name"
+  while IFS= read -r payload; do
+    [ -n "$payload" ] && printf '  - %s\n' "$payload"
   done < "$cleaned"
   while true; do
     choice="$(pnix_ui_menu --with-desc -- \
@@ -365,9 +368,9 @@ pnix_cart_resume() {
       "$(pnix_msg msg.cart_reset)"$'\t'"$(pnix_msg msg.cart_reset_desc)" \
       "$(pnix_msg msg.cart_details)"$'\t'"$(pnix_msg msg.cart_details_desc)" \
       "$(pnix_msg msg.cart_exit)"$'\t'"$(pnix_msg msg.cart_exit_desc)")" || {
-      rm -f "$cleaned" "$installed_cache"
-      return 1
-    }
+        rm -f "$cleaned" "$installed_cache"
+        return 1
+      }
     case "$choice" in
       "$(pnix_msg msg.cart_reuse)")
         PNIX_FLOW_CART_LOADED=1
@@ -388,8 +391,8 @@ pnix_cart_resume() {
         return 0
         ;;
       "$(pnix_msg msg.cart_details)")
-        while IFS=$'\t' read -r name origin note; do
-          [ -n "$name" ] && printf '  - %s (%s) %s\n' "$name" "$origin" "$note"
+        while IFS= read -r payload; do
+          [ -n "$payload" ] && printf '  - %s\n' "$payload"
         done < "$cleaned"
         ;;
       *)

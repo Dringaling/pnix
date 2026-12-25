@@ -25,11 +25,26 @@ pnix_actions_pick_profile() {
   return 1
 }
 
+pnix_actions_package_name() {
+  local item="${1:-}" rest
+  case "$item" in
+    *:*)
+      rest="${item#*:}"
+      printf '%s\n' "${rest%%:*}"
+      ;;
+    *)
+      printf '%s\n' "$item"
+      ;;
+  esac
+}
+
 pnix_actions_join_packages() {
-  local package
+  local package pkg_name
   local -a packages=()
   for package in "$@"; do
-    [ -n "$package" ] && packages+=("$package")
+    [ -n "$package" ] || continue
+    pkg_name="$(pnix_actions_package_name "$package")"
+    [ -n "$pkg_name" ] && packages+=("$pkg_name")
   done
   [ ${#packages[@]} -gt 0 ] || return 1
   printf '%s\n' "$(
@@ -156,12 +171,60 @@ pnix_actions_menu() {
   fi
 
   if [ ${#profile_names[@]} -gt 0 ]; then
-    choice="$(pnix_ui_menu --with-desc -- \
-      "$(pnix_msg msg.actions_install_profiles)"$'\t'"$(pnix_msg msg.actions_menu_install_profiles_desc)" \
-      "$(pnix_msg msg.actions_details)"$'\t'"$(pnix_msg msg.actions_menu_details_desc)" \
-      "$(pnix_msg msg.actions_exit)"$'\t'"$(pnix_msg msg.actions_menu_exit_desc)")" || return 1
+    local -a recover_entries=() menu_args=()
+    local cur_uid pkg prof tok uid meta_file rec_key
+    local -A want_prof=() seen_rec=()
+    for name in "${profile_names[@]}"; do
+      want_prof["$name"]=1
+    done
+    # shellcheck source=list.sh
+    . "${PNIX_ROOT}/utils/list.sh"
+    cur_uid="$(pnix_current_uid 2> /dev/null || true)"
+    while IFS=$'\t' read -r pkg prof tok uid _ _; do
+      [ -n "$pkg" ] || continue
+      pnix_uid_is_other_user "${uid:--}" "$cur_uid" && continue
+      [ -n "$tok" ] && [ "$tok" != "-" ] || tok="$(pnix_pkg_token_from_name "$pkg" 2> /dev/null || true)"
+      [ -n "$tok" ] || continue
+      if [ -z "$prof" ] || [ "$prof" = "-" ]; then
+        prof="$(pnix_pkg_profile_from_name "$pkg" 2> /dev/null || true)"
+      fi
+      [ -n "$prof" ] && [ -n "${want_prof[$prof]:-}" ] || continue
+      meta_file="$(pnix_pkg_meta_file "$pkg" 2> /dev/null || true)"
+      if [ "$(pnix_list_snapshot_state "$prof" "$tok")" != "valid" ] \
+        || [ -z "$meta_file" ] || [ ! -f "$meta_file" ]; then
+        rec_key="${prof}:${tok}"
+        if [ -z "${seen_rec[$rec_key]:-}" ]; then
+          seen_rec["$rec_key"]=1
+          recover_entries+=("${tok}"$'\t'"${prof}")
+        fi
+      fi
+    done < <(pnix_list_installed_tsv 2> /dev/null || true)
+
+    menu_args+=(
+      "$(pnix_msg msg.actions_install_profiles)"$'\t'"$(pnix_msg msg.actions_menu_install_profiles_desc)"
+    )
+    if [ ${#recover_entries[@]} -gt 0 ]; then
+      menu_args+=(
+        "$(pnix_msg msg.list_action_recover)"$'\t'"$(pnix_msg msg.list_action_recover_desc)"
+      )
+    fi
+    menu_args+=(
+      "$(pnix_msg msg.actions_details)"$'\t'"$(pnix_msg msg.actions_menu_details_desc)"
+      "$(pnix_msg msg.actions_exit)"$'\t'"$(pnix_msg msg.actions_menu_exit_desc)"
+    )
+    choice="$(pnix_ui_menu --with-desc -- "${menu_args[@]}")" || return 1
     case "$choice" in
       "$(pnix_msg msg.actions_install_profiles)") pnix_actions_install "$assume_yes" "${profile_names[@]}" ;;
+      "$(pnix_msg msg.list_action_recover)")
+        local recover_bin="${PNIX_RECOVER_BIN:-${PNIX_ROOT}/bin/pnix-recover.sh}" entry rtok rname rc=0
+        local -a rargs=()
+        [ "$assume_yes" -eq 1 ] && rargs+=(-y)
+        for entry in "${recover_entries[@]}"; do
+          IFS=$'\t' read -r rtok rname <<< "$entry"
+          PNIX_TOKEN="$rtok" "$recover_bin" "${rargs[@]}" "$rname" || rc=$?
+        done
+        return "$rc"
+        ;;
       "$(pnix_msg msg.actions_details)")
         local core_bin name
         core_bin="$(pnix_core_bin)"

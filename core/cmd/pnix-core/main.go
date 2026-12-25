@@ -106,6 +106,8 @@ func dispatch(cmd string, args []string) (int, error) {
 		return 0, cmdRecommend(args)
 	case "gc-scan":
 		return 0, cmdGCScan(args)
+	case "field":
+		return cmdField(args)
 	default:
 		return 2, fmt.Errorf("pnix-core: unknown subcommand %q", cmd)
 	}
@@ -113,7 +115,7 @@ func dispatch(cmd string, args []string) (int, error) {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|preview|recommend|gc-scan> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: pnix-core <query|preview|recommend|gc-scan|field> [flags]")
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
@@ -183,6 +185,324 @@ func loadCoreViews(pnixRoot string) (*views.Config, error) {
 	}
 	localPath := filepath.Join(resolveConfigDir(), "views.tsv")
 	return views.Load(defaultPath, localPath)
+}
+
+type multiStringFlag []string
+
+func (m *multiStringFlag) String() string {
+	return strings.Join(*m, ",")
+}
+
+func (m *multiStringFlag) Set(v string) error {
+	*m = append(*m, v)
+	return nil
+}
+
+func fieldNeedsLazyDetails(field string) bool {
+	switch strings.ToLower(strings.TrimSpace(field)) {
+	case "deps", "pre_deps", "pre_dep_profiles", "src_deps", "vup_deps", "repos", "hooks", "warning", "notes", "conf_details", "hooks_details":
+		return true
+	default:
+		return false
+	}
+}
+
+func formatFieldValue(fv views.FieldValue) string {
+	switch fv.Kind {
+	case views.KindBool:
+		if fv.Bool {
+			return "true"
+		}
+		return "false"
+	case views.KindSlice:
+		return strings.Join(fv.Slice, ",")
+	default:
+		return fv.Str
+	}
+}
+
+func cmdField(args []string) (int, error) {
+	return cmdFieldTo(args, os.Stdin, os.Stdout)
+}
+
+func cmdFieldTo(args []string, in io.Reader, out io.Writer) (int, error) {
+	fs := flag.NewFlagSet("field", flag.ContinueOnError)
+	var ids multiStringFlag
+	fs.Var(&ids, "id", "entry payload ID (may be repeated)")
+	distro := fs.String("distro", envOr("PNIX_DISTRO", "void"), "distro name")
+	installedFile := fs.String("installed-file", "", "read installed profile info from file")
+	quiet := fs.Bool("quiet", false, "suppress non-essential warnings")
+	skipEmpty := fs.Bool("skip-empty", false, "omit empty output lines")
+	if err := fs.Parse(args); err != nil {
+		return 2, err
+	}
+	_ = quiet
+	rest := fs.Args()
+	if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+		return 2, fmt.Errorf("usage: pnix-core field --distro <distro> [--id <payload>]... [--installed-file <path>] [--quiet] [--skip-empty] <field>")
+	}
+	fieldName := strings.TrimSpace(rest[0])
+	if !views.IsValidField(fieldName) {
+		return 1, fmt.Errorf("unknown field %q", fieldName)
+	}
+
+	payloads := make([]string, 0, len(ids))
+	for _, raw := range ids {
+		if p := strings.TrimSpace(raw); p != "" {
+			payloads = append(payloads, p)
+		}
+	}
+	if len(payloads) == 0 {
+		sc := bufio.NewScanner(in)
+		for sc.Scan() {
+			if p := strings.TrimSpace(sc.Text()); p != "" {
+				payloads = append(payloads, p)
+			}
+		}
+		if err := sc.Err(); err != nil {
+			return 1, fmt.Errorf("read payloads from stdin: %w", err)
+		}
+	}
+	if len(payloads) == 0 {
+		return 0, nil
+	}
+
+	var instRecords []installedRecord
+	if *installedFile != "" {
+		f, openErr := os.Open(*installedFile)
+		if openErr != nil {
+			return 1, fmt.Errorf("open installed file %s: %w", *installedFile, openErr)
+		}
+		var err error
+		instRecords, err = readInstalledRecords(f)
+		_ = f.Close()
+		if err != nil {
+			return 1, err
+		}
+	}
+
+	pnixRoot := resolvePnixRoot()
+	coreCfg, err := loadCoreConfig(pnixRoot)
+	if err != nil {
+		return 1, err
+	}
+	profilesRoot := resolveProfilesRoot()
+	localRoot := resolveLocalRoot()
+	entries, err := profile.Discover(profile.DiscoverOptions{
+		Distro:       *distro,
+		ProfilesRoot: profilesRoot,
+		LocalRoot:    localRoot,
+		SourceFilter: "all",
+		IncludeAll:   false,
+	})
+	if err != nil {
+		return 1, err
+	}
+	cat, err := catalog.Load(profilesRoot, *distro, os.Getenv("PNIX_CATALOG_FILE"))
+	if err != nil {
+		return 1, err
+	}
+	descOverlay, err := catalog.LoadDescOverlay(profilesRoot, coreCfg.Lang, *distro)
+	if err != nil {
+		return 1, err
+	}
+	profOverride, err := profile.LoadProfilesOverride(profilesRoot, *distro)
+	if err != nil {
+		return 1, err
+	}
+	profOverlay, err := profile.LoadProfilesOverlay(profilesRoot, coreCfg.Lang, *distro)
+	if err != nil {
+		return 1, err
+	}
+
+	needDetails := fieldNeedsLazyDetails(fieldName)
+	var outLines []string
+	for _, id := range payloads {
+		e, ok, rerr := resolveFieldEntry(id, *distro, coreCfg, entries, cat, instRecords, descOverlay, profOverride, profOverlay, needDetails)
+		if rerr != nil {
+			return 1, rerr
+		}
+		if !ok {
+			return 1, fmt.Errorf("entry not found: %s", id)
+		}
+		fv, ferr := views.ExtractField(e, fieldName)
+		if ferr != nil {
+			return 1, ferr
+		}
+		val := formatFieldValue(fv)
+		if *skipEmpty && val == "" {
+			continue
+		}
+		outLines = append(outLines, val)
+	}
+	for _, line := range outLines {
+		fmt.Fprintln(out, line)
+	}
+	return 0, nil
+}
+
+func resolveFieldEntry(
+	id, distro string,
+	coreCfg config.Config,
+	profiles []profile.Entry,
+	cat *catalog.Catalog,
+	instRecords []installedRecord,
+	descOverlay catalog.DescOverlay,
+	profOverride map[string]profile.ProfileOverride,
+	profOverlay map[string]profile.ProfileOverlay,
+	needDetails bool,
+) (entry.Entry, bool, error) {
+	scope, name, token, repoID := entry.ParseID(id)
+	if name == "" {
+		return entry.Entry{}, false, nil
+	}
+
+	switch scope {
+	case "profile":
+		var matchedRec *installedRecord
+		for i := range instRecords {
+			rec := &instRecords[i]
+			if isOtherUserState(rec.State) || rec.Name != name {
+				continue
+			}
+			if token != "" && token != "-" {
+				if rec.Token == token {
+					matchedRec = rec
+					break
+				}
+			} else if rec.State == "installed" {
+				matchedRec = rec
+				break
+			}
+		}
+		var matchedConf *profile.Entry
+		for i := range profiles {
+			if profiles[i].Name == name || profiles[i].Profile.Name == name {
+				matchedConf = &profiles[i]
+				break
+			}
+		}
+		if matchedConf == nil {
+			return entry.Entry{}, false, nil
+		}
+		hooksPath := strings.TrimSuffix(matchedConf.Conf, ".conf") + "-hooks.sh"
+		effToken := token
+		if effToken == "" && matchedRec != nil {
+			effToken = matchedRec.Token
+		}
+		var states []string
+		effSnap := ""
+		if matchedRec != nil {
+			states = append(states, installedRecordStates(*matchedRec)...)
+			snapTok, snapStat := lookupSnapshotForToken(resolveStateDir(), distro, matchedConf.Name, effToken)
+			if effToken == "" && snapTok != "" {
+				effToken = snapTok
+			}
+			effSnap = snapStat
+		}
+		if matchedConf.IsEnabled && (matchedRec == nil || !isTokenVariantState(matchedRec.State)) {
+			states = append(states, "enabled")
+		}
+		effDesc := matchedConf.Profile.Desc
+		effGuide := matchedConf.Profile.Guide
+		effLongDesc := matchedConf.Profile.LongDesc
+		if ov, ok := profOverride[matchedConf.Name]; ok {
+			if ov.DescOverride != "" {
+				effDesc = ov.DescOverride
+			}
+			if ov.GuideOverride != "" {
+				effGuide = ov.GuideOverride
+			}
+			if ov.LongDescOverride != "" {
+				effLongDesc = ov.LongDescOverride
+			}
+		}
+		pov := profOverlay[matchedConf.Name]
+		e := entry.Entry{
+			ID:              id,
+			Scope:           "profile",
+			Name:            matchedConf.Name,
+			Sources:         slices.Clone(matchedConf.Sources),
+			States:          states,
+			Token:           effToken,
+			Snapshot:        effSnap,
+			Desc:            effDesc,
+			DescOverlay:     pov.DescOverlay,
+			Guide:           effGuide,
+			GuideOverlay:    pov.GuideOverlay,
+			LongDesc:        effLongDesc,
+			LongDescOverlay: pov.LongDescOverlay,
+			Tags:            splitTags(matchedConf.Profile.Tags),
+			Version:         matchedConf.Profile.Version,
+			ConfPath:        matchedConf.Conf,
+			HooksPath:       hooksPath,
+		}
+		e.ApplyPriorities(coreCfg)
+		if needDetails {
+			if err := preview.LoadDetails(&e); err != nil {
+				return entry.Entry{}, false, err
+			}
+		}
+		return e, true, nil
+
+	case "community":
+		if cat == nil {
+			return entry.Entry{}, false, nil
+		}
+		for _, cp := range cat.Community {
+			if cp.Package == name && (repoID == "" || strings.EqualFold(cp.RepoID, repoID)) {
+				ov := descOverlay.Lookup(distro, "community", cp.RepoID, cp.Package)
+				repoURL := cp.RepoURL
+				if repoInfo, ok := cat.Repos[cp.RepoID]; ok && strings.TrimSpace(repoInfo.URL) != "" {
+					repoURL = strings.TrimSpace(repoInfo.URL)
+				}
+				e := entry.Entry{
+					ID:          id,
+					Scope:       "community",
+					Name:        cp.Package,
+					Desc:        cp.Desc,
+					DescOverlay: ov.DescOverlay,
+					Note:        cp.Note,
+					NoteOverlay: ov.NoteOverlay,
+					LongDesc:    cp.LongDesc,
+					Tags:        slices.Clone(cp.Tags),
+					Version:     "-",
+					RepoID:      cp.RepoID,
+					RepoURL:     repoURL,
+				}
+				e.ApplyPriorities(coreCfg)
+				return e, true, nil
+			}
+		}
+		return entry.Entry{}, false, nil
+
+	default:
+		if cat == nil || (scope != distro && scope != "catalog") {
+			return entry.Entry{}, false, nil
+		}
+		for _, pk := range cat.Packages {
+			if pk.Package == name {
+				ov := descOverlay.Lookup(distro, distro, pk.RepoID, pk.Package)
+				e := entry.Entry{
+					ID:          id,
+					Scope:       distro,
+					Name:        pk.Package,
+					Desc:        pk.Desc,
+					DescOverlay: ov.DescOverlay,
+					Note:        pk.Note,
+					NoteOverlay: ov.NoteOverlay,
+					LongDesc:    pk.LongDesc,
+					Tags:        slices.Clone(pk.Tags),
+					Version:     "-",
+					RepoID:      pk.RepoID,
+					RepoURL:     pk.RepoURL,
+				}
+				e.ApplyPriorities(coreCfg)
+				return e, true, nil
+			}
+		}
+		return entry.Entry{}, false, nil
+	}
 }
 
 func cmdPreview(args []string) error {

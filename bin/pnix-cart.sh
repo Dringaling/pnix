@@ -18,7 +18,6 @@ pnix_self_update_autocheck "$@"
 
 CMD="list"
 YES=0
-TSV=0
 NAMES=()
 
 while [ "$#" -gt 0 ]; do
@@ -32,7 +31,6 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --tsv)
-      TSV=1
       shift
       ;;
     -y | --yes | --assume-yes | --no-confirm)
@@ -62,11 +60,7 @@ case "$CMD" in
     file="$(pnix_cart_file 2> /dev/null || true)"
     [ -n "$file" ] && [ -f "$file" ] || exit 0
     pnix_cart_validate_file "$file" || exit 1
-    if [ "$TSV" -eq 1 ]; then
-      cat "$file"
-    else
-      cut -f1 "$file"
-    fi
+    awk 'NF { print }' "$file"
     ;;
   path)
     file="$(pnix_cart_file 2> /dev/null || true)"
