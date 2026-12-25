@@ -145,8 +145,8 @@ install_profile() {
 	make_hooks "$PNIX_ROOT/cached_profiles/void/myapp/myapp-hooks.sh"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details myapp
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"HOOKS_DISABLE=post_install"* ]]
-	[[ "$output" == *"disabled by HOOKS_DISABLE"* ]]
+	[[ "$output" == *'HOOKS_DISABLE="post_install"'* ]]
+	[[ "$output" == *"HOOKS (2): post_install, post_remove"* ]]
 	[[ "$output" == *"post_install()"* ]]
 }
 

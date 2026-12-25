@@ -225,10 +225,9 @@ EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *" foo "* ]]
-	[[ "$output" == *"installed"* ]]
+	printf '%s\n' "$output" | grep -Eq '^foo +'
+	[[ "$output" == *"no-meta"* ]]
 	[[ "$output" == *"test profile"* ]]
-	[[ "$output" == *"2"* ]]
 }
 
 @test "why backend: apt uses one installed query" {

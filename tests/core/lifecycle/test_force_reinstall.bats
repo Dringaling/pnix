@@ -48,6 +48,22 @@ make_list_stubs() {
 	cat >"$STUB/fzf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >"${BATS_TEST_TMPDIR}/fzf-args"
+is_menu=0
+for arg in "$@"; do
+  [ "$arg" = "--nth=1" ] && is_menu=1
+done
+if [ "$is_menu" -eq 1 ]; then
+  mapfile -t opts
+  : >"${BATS_TEST_TMPDIR}/menu-items"
+  for o in "${opts[@]}"; do
+    printf '%s\n' "${o%%$'\t'*}" >>"${BATS_TEST_TMPDIR}/menu-items"
+  done
+  for o in "${opts[@]}"; do
+    label="${o%%$'\t'*}"
+    case "$label" in *"${MOCK_MENU_PICK:-Cancel}"*) printf '%s\n' "$o"; exit 0 ;; esac
+  done
+  exit 130
+fi
 cat >"${BATS_TEST_TMPDIR}/fzf-input"
 if [ -n "${MOCK_FZF_MATCH:-}" ]; then
   IFS=',' read -r -a pats <<<"$MOCK_FZF_MATCH"

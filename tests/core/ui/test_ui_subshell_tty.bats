@@ -112,7 +112,7 @@ TAGS="fonts"
 EOF
 	printf 'source_kind\tsource\ttarget_kind\ttarget\tweight\treason_key\nprofile\toffice\tprofile\tfonts\t90\tfonts\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/void/void-recommend.tsv"
-	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\n' \
+	printf 'name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv"
 }
 

@@ -259,7 +259,7 @@ EOF
 	cat >"$root/cached_profiles/debian/badprof/badprof.conf" <<'EOF'
 NAME="wrongname"
 EOF
-	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\npkg-a\tGood package\tvoid\tpkg\t\t\n' >"$root/catalog/void/void-official.tsv"
+	printf 'name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\npkg-a\tvoid\tGood package\t\tpkg\t\t\n' >"$root/catalog/void/void-official.tsv"
 	printf 'broken-only-two-cols\n' >"$root/catalog/debian/debian-official.tsv"
 
 	run "$REAL_ROOT/scripts/check-profiles.sh" --distro void "$root"

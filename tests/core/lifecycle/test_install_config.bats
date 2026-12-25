@@ -57,8 +57,7 @@ teardown() {
 @test "install-configure: --editor rejects a command not on PATH" {
 	run "$CONFIGURE" --editor definitely-not-an-editor-xyz </dev/null
 	[ "$status" -ne 0 ]
-	run pnix_config_get PNIX_EDITOR
-	[ "$status" -eq 1 ]
+	! grep -q '^PNIX_EDITOR=definitely-not-an-editor-xyz$' "$CONFIG" 2>/dev/null
 }
 
 @test "install-configure: --editor auto clears the key" {
@@ -103,8 +102,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Ngôn ngữ"* ]]
 	[ "$(pnix_config_get PNIX_LANG)" = "vi" ]
-	run pnix_config_get PNIX_EDITOR
-	[ "$status" -eq 1 ]
+	[ "$(pnix_config_get PNIX_EDITOR)" = "@bundled" ]
 }
 
 @test "install-configure: interactive language choice by code" {

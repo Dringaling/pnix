@@ -105,29 +105,29 @@ new_args() {
 	[[ "$output" == *"up to date"* ]]
 }
 
-@test "update: interactive prompt defaults to yes" {
+@test "update: interactive prompt defaults to install and update (option 1)" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	mark_installed
-	printf '\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\n' >"$BATS_TEST_TMPDIR/input"
 	local before after
 	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 PNIX_UI=plain \
 		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Update installed packages? [Y/n]"* ]]
+	[[ "$output" == *"Select install mode:"* ]]
 	after="$BATS_TEST_TMPDIR/after"
 	new_args "$before" >"$after"
 	grep -q 'xbps-install -Suy' "$after"
 }
 
-@test "update: interactive prompt accepts y" {
+@test "update: interactive prompt accepts option 1 (install and update)" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	mark_installed
-	printf 'y\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\n' >"$BATS_TEST_TMPDIR/input"
 	local before after
 	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 PNIX_UI=plain \
@@ -138,12 +138,12 @@ new_args() {
 	grep -q 'xbps-install -Suy' "$after"
 }
 
-@test "update: interactive prompt accepts n and skips" {
+@test "update: interactive prompt accepts option 2 (install only) and skips update" {
 	make_conf "$WORK/myapp.conf"
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	mark_installed
-	printf 'n\n' >"$BATS_TEST_TMPDIR/input"
+	printf '2\n' >"$BATS_TEST_TMPDIR/input"
 	local before after
 	before="$(wc -l <"$BATS_TEST_TMPDIR/backend-args")"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 PNIX_UI=plain \

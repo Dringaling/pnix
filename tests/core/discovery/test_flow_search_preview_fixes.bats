@@ -117,7 +117,7 @@ DESC="Base fonts"
 DEPS="noto-fonts-ttf"
 TAGS="fonts"
 EOF
-	printf 'pkg\tdesc\trepo_id\ttags\trepo_url\tlong_desc\nlibreoffice\tOffice suite\tvoid\toffice,doc\t\t\n' \
+	printf 'name\trepo_id\tdesc\tnote\ttags\trepo_url\tlong_desc\nlibreoffice\tvoid\tOffice suite\t\toffice,doc\t\t\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv"
 	printf 'phrase\texpand\nvan ban\tdocument\n' \
 		>"$PNIX_PROFILES_ROOT/catalog/keyword-map.tsv"

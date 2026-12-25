@@ -77,12 +77,26 @@ if [ "$1" = "choose" ]; then
 fi
 exit 1
 EOF
-	chmod +x "$gum_stub"
+	local fzf_stub="$BATS_TEST_TMPDIR/fzf_stub"
+	cat >"$fzf_stub" <<'EOF'
+#!/usr/bin/env bash
+echo "CHOOSE: $*" >>"$BATS_TEST_TMPDIR/gum-calls"
+while IFS= read -r line; do
+	case "$line" in
+	*dry-run*only*|*dry-run*)
+		printf '%s\n' "$line"
+		exit 0
+		;;
+	esac
+done
+exit 1
+EOF
+	chmod +x "$gum_stub" "$fzf_stub"
 
 	export MOCK_INSTALLED="pnix-deadbeef00-pkga"
 	export MOCK_MANUAL_PKGS="pnix-deadbeef00-pkga-1.0_1"
 	unset PNIX_NO_PROMPT
-	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$gum_stub" PNIX_GC_BIN="$gc_stub" \
+	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$gum_stub" PNIX_FZF_BIN="$fzf_stub" PNIX_GC_BIN="$gc_stub" \
 		run "$PNIX_ROOT/bin/pnix-remove.sh" --no-cleanup pkga
 	[ "$status" -eq 0 ]
 
@@ -126,13 +140,22 @@ if [ "\$1" = "confirm" ]; then
 fi
 exit 1
 EOF2
-	chmod +x "$BATS_TEST_TMPDIR/gum_stub"
+	cat >"$BATS_TEST_TMPDIR/fzf_stub" <<EOF2
+#!/usr/bin/env bash
+while IFS= read -r line; do
+	case "\$line" in
+	*"$1"*) printf '%s\n' "\$line"; exit 0 ;;
+	esac
+done
+exit 1
+EOF2
+	chmod +x "$BATS_TEST_TMPDIR/gum_stub" "$BATS_TEST_TMPDIR/fzf_stub"
 }
 
 @test "Module 156: dry-run then confirm declined does not run real gc" {
 	_gc156_setup
 	_gc156_gum "dry-run first" no
-	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
+	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_FZF_BIN="$BATS_TEST_TMPDIR/fzf_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
 		run "$PNIX_ROOT/bin/pnix-remove.sh" --no-cleanup pkga
 	[ "$status" -eq 0 ]
 	grep -qx 'gc --dry-run' "$BATS_TEST_TMPDIR/gc-calls"
@@ -142,7 +165,7 @@ EOF2
 @test "Module 156: dry-run then confirm accepted runs real gc" {
 	_gc156_setup
 	_gc156_gum "dry-run first" yes
-	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
+	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_FZF_BIN="$BATS_TEST_TMPDIR/fzf_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
 		run "$PNIX_ROOT/bin/pnix-remove.sh" --no-cleanup pkga
 	[ "$status" -eq 0 ]
 	grep -qx 'gc --dry-run' "$BATS_TEST_TMPDIR/gc-calls"
@@ -152,7 +175,7 @@ EOF2
 @test "Module 156: skip option and non-interactive never call gc" {
 	_gc156_setup
 	_gc156_gum "Skip" no
-	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
+	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$BATS_TEST_TMPDIR/gum_stub" PNIX_FZF_BIN="$BATS_TEST_TMPDIR/fzf_stub" PNIX_GC_BIN="$BATS_TEST_TMPDIR/gc_stub" \
 		run "$PNIX_ROOT/bin/pnix-remove.sh" --no-cleanup pkga
 	[ "$status" -eq 0 ]
 	[ ! -f "$BATS_TEST_TMPDIR/gc-calls" ]

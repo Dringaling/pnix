@@ -254,7 +254,7 @@ EOF
 	! grep -q 'ImageMagick' "$conf"
 	! grep -q 'xclip' "$conf"
 	! grep -q 'wl-clipboard' "$conf"
-	grep -q '~/.local/bin/pnix-copy-image$' "$conf"
+	grep -Eq '(~|\$HOME)/\.local/bin/pnix-copy-image$' "$conf"
 	grep -q 'nemo/actions/pnix-copy-image.nemo_action$' "$conf"
 	grep -q 'servicemenus/pnix-copy-image.desktop$' "$conf"
 	! grep -q 'uca.xml' "$conf"

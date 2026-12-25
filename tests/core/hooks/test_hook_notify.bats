@@ -79,9 +79,8 @@ make_remove_profile() {
 		$'CONFIG_PATHS="~/.config/foo"\nNOTES="Hello notes"'
 	run "$PNIX_ROOT/bin/pnix-list.sh" --details myapp
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Configuration files:"* ]]
-	[[ "$output" == *"$HOME/.config/foo"* ]]
-	[[ "$output" == *"Hello notes"* ]]
+	[[ "$output" == *'CONFIG_PATHS="~/.config/foo"'* ]]
+	[[ "$output" == *"NOTES: Hello notes"* ]]
 }
 
 @test "hook notify: remove prompts and moves the path to the trash" {

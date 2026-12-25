@@ -43,10 +43,10 @@ setup() {
 	make_profile fallback-src "alpha beta" "Fallback source"
 	make_profile fallback-dst "alpha beta" "Fallback destination"
 	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'EOF'
-pkg	desc	repo_id	tags	repo_url	long_desc
-libreoffice-i18n-vi	Gói tiếng Việt	void	office,doc		
-code-oss	VS Code	void	dev,editor		
-font-awesome	Bộ icon	void	font,theme		
+name	repo_id	desc	note	tags	repo_url	long_desc
+libreoffice-i18n-vi	void	Gói tiếng Việt		office,doc		
+code-oss	void	VS Code		dev,editor		
+font-awesome	void	Bộ icon		font,theme		
 EOF
 	cat >"$PNIX_ROOT/catalog/void/void-recommend.tsv" <<'EOF'
 source_kind	source	target_kind	target	weight	reason_key

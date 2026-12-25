@@ -61,10 +61,16 @@ confirm)
 esac
 exit 0
 EOF
-	chmod +x "$gum_stub"
+	local fzf_stub="$BATS_TEST_TMPDIR/fzf_stub"
+	cat >"$fzf_stub" <<'EOF'
+#!/usr/bin/env bash
+echo "CHOOSE: $*" >>"$BATS_TEST_TMPDIR/gum-calls"
+head -n 1
+EOF
+	chmod +x "$gum_stub" "$fzf_stub"
 
 	unset PNIX_NO_PROMPT PNIX_UPDATE
-	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$gum_stub" \
+	PNIX_ASSUME_TTY=1 PNIX_UI=auto PNIX_GUM_BIN="$gum_stub" PNIX_FZF_BIN="$fzf_stub" \
 		run "$PNIX_ROOT/bin/pnix-install.sh" pkga pkgb
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/gum-calls" ]

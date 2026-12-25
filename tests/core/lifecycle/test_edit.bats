@@ -125,6 +125,7 @@ EOF
 @test "edit: editor selection falls back to VISUAL/EDITOR" {
 	make_conf "$PNIX_ROOT/profiles/void/myapp/myapp.conf"
 	unset PNIX_EDITOR
+	sed -i '/^PNIX_EDITOR=/d' "$PNIX_ROOT/.pnix.config"
 	run env -u EDITOR VISUAL="$BATS_TEST_TMPDIR/editor" "$PNIX_ROOT/bin/pnix-edit.sh" -n myapp
 	[ "$status" -eq 0 ]
 	[ -s "$EDITOR_ARGS" ]

@@ -342,7 +342,7 @@ setup_all_six_cases() {
 	MOCK_FZF_MATCH="casea,casef,caseb,casee" MOCK_MENU_PICK="Recover" \
 		run "$PNIX_ROOT/bin/pnix-list.sh" --installed -y
 	[ "$status" -eq 0 ]
-	grep -qx 'Recover snapshot (pnix-recover)' "$BATS_TEST_TMPDIR/menu-items"
+	grep -qx 'Recover snapshot / .meta (pnix-recover)' "$BATS_TEST_TMPDIR/menu-items"
 	grep -q 'TOK=9f8e7d6c5b ARGS=-y casea casef' "$BATS_TEST_TMPDIR/call-recover"
 	grep -qx 'TOK=1111111111 ARGS=-y caseb' "$BATS_TEST_TMPDIR/call-recover"
 	grep -qx 'TOK=2222222222 ARGS=-y casee' "$BATS_TEST_TMPDIR/call-recover"

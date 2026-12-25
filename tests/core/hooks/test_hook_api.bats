@@ -191,11 +191,11 @@ EOF
 	[ "$output" = "[OK] Done" ]
 }
 
-@test "hook api: menu uses gum when enabled" {
-	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'a\nb\n' | PNIX_UI=gum PNIX_ASSUME_TTY=1 pnix_hook_menu"
+@test "hook api: menu uses fzf when enabled" {
+	run bash -c "source '$PNIX_ROOT/utils/common.sh'; source '$PNIX_ROOT/utils/hook.sh'; printf 'a\nb\n' | PNIX_UI=auto PNIX_ASSUME_TTY=1 pnix_hook_menu"
 	[ "$status" -eq 0 ]
 	[ "$output" = "a" ]
-	[ -s "$MOCK_GUM_LOG" ]
+	[ -s "$MOCK_FZF_LOG" ]
 }
 
 @test "hook api: pick uses fzf by default" {

@@ -222,9 +222,9 @@ EOF
 	export MOCK_INSTALLED="pnix-deadbeef00-foo"
 	run "$PNIX_ROOT/bin/pnix-list.sh" --installed
 	[ "$status" -eq 0 ]
-	[[ "$output" == *" foo "* ]]
-	[[ "$output" == *"installed"* ]]
-	[[ "$output" == *"2"* ]]
+	printf '%s\n' "$output" | grep -Eq '^foo +'
+	[[ "$output" == *"no-meta"* ]]
+	[[ "$output" == *"test profile"* ]]
 }
 
 @test "why backend: pacman uses one installed query" {

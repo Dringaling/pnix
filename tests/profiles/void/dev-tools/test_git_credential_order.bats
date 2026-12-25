@@ -299,5 +299,5 @@ install() {
 		'post_install() { if pnix_hook_confirm --default yes "Continue?"; then answer=yes; else answer=no; fi; printf "%s|%s|%s\n" "${PNIX_ASSUME_YES:-unset}" "${PNIX_ASSUME_NO:-unset}" "$answer" > "$BATS_TEST_TMPDIR/assume"; }'
 	install -y --assume-no "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
-	[ "$(cat "$BATS_TEST_TMPDIR/assume")" = "1|1|no" ]
+	[ "$(cat "$BATS_TEST_TMPDIR/assume")" = "0|1|no" ]
 }

@@ -26,9 +26,9 @@ setup() {
 post_install() { :; }
 HOOKS
 	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'CATALOG'
-pkg	desc	repo_id	tags	repo_url	long_desc
-libreoffice	Bộ văn phòng	void	office,doc		
-zathura	Đọc PDF	void	pdf,viewer		
+name	repo_id	desc	note	tags	repo_url	long_desc
+libreoffice	void	Bộ văn phòng		office,doc		
+zathura	void	Đọc PDF		pdf,viewer		
 CATALOG
 	cat >"$PNIX_ROOT/catalog/keyword-map.tsv" <<'MAP'
 phrase	expand
@@ -287,22 +287,22 @@ EOF
 @test "search: additive ranking relative order for word and soan thao, --explain-score, and no recommend mixing" {
 	mkdir -p "$PNIX_ROOT/catalog/void/lang/vi"
 	cat >"$PNIX_ROOT/catalog/void/void-official.tsv" <<'CATALOG'
-pkg	desc	repo_id	tags	repo_url	long_desc
-libreoffice	Productivity suite compatible with Microsoft Office	void	office,doc		
-onlyoffice-bin	Modern office suite for text documents	void	office,doc		
-wps-office	WPS Office suite for documents	void	office,doc		
-unrelated-rec-pkg	Only referenced in recommend.tsv	void	misc		
+name	repo_id	desc	note	tags	repo_url	long_desc
+libreoffice	void	Productivity suite compatible with Microsoft Office		office,doc		
+onlyoffice-bin	void	Modern office suite for text documents		office,doc		
+wps-office	void	WPS Office suite for documents		office,doc		
+unrelated-rec-pkg	void	Only referenced in recommend.tsv		misc		
 CATALOG
 	cat >"$PNIX_ROOT/catalog/keyword-map.tsv" <<'MAP'
 phrase	expand
 word	#office,#doc,word,writer,libreoffice,onlyoffice,wps
 soan thao	#office,#doc,libreoffice,onlyoffice,wps,writer
 MAP
-	cat >"$PNIX_ROOT/catalog/void/lang/vi/void-desc-override.tsv" <<'OV'
-scope	name	desc
-void	libreoffice	Bộ văn phòng đầy đủ, tương thích Word/Excel
-void	onlyoffice-bin	Bộ văn phòng giao diện hiện đại
-void	wps-office	Bộ văn phòng WPS
+	cat >"$PNIX_ROOT/catalog/void/lang/vi/void-overlay.tsv" <<'OV'
+scope	repo_id	name	desc_overlay	note_overlay
+void		libreoffice	Bộ văn phòng đầy đủ, tương thích Word/Excel	
+void		onlyoffice-bin	Bộ văn phòng giao diện hiện đại	
+void		wps-office	Bộ văn phòng WPS	
 OV
 	cat >"$PNIX_ROOT/catalog/void/void-recommend.tsv" <<'REC'
 source_kind	source	target_kind	target	weight	reason_key

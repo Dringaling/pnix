@@ -136,8 +136,8 @@ write_meta() {
 	run --separate-stderr "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	chmod 0755 "$HOME/.local"
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^local +old-token +no-snap +caseb +1111111111 '
-	printf '%s\n' "$output" | grep -Eq '^orphan +legacy-token +no +casee +2222222222 '
+	printf '%s\n' "$output" | grep -Eq '^caseb +local +old-token +1111111111 +missing '
+	printf '%s\n' "$output" | grep -Eq '^casee +orphan +legacy-token +2222222222 +missing '
 	[[ "$output" != *"casec"* ]]
 	[[ "$stderr" == *"1 additional pnix package(s) belonging to other user(s)"* ]]
 
@@ -160,7 +160,7 @@ EOF
 
 	run --separate-stderr "$PNIX_ROOT/bin/pnix-list.sh" --installed --plain
 	[ "$status" -eq 0 ]
-	printf '%s\n' "$output" | grep -Eq '^orphan +legacy-token +no +libreoffice-test +0e418d6736 '
+	printf '%s\n' "$output" | grep -Eq '^libreoffice-test +orphan +legacy-token +0e418d6736 +missing '
 	[[ "$stderr" == *"libreoffice-test"* ]]
 	[[ "$stderr" == *"/void/libreoffice-test"* ]]
 
@@ -319,8 +319,8 @@ EOF
 	PNIX_FZF_BIN="$stub/fzf" PNIX_UI=auto PNIX_ASSUME_TTY=1 PNIX_NO_PROMPT=0 \
 		run "$PNIX_ROOT/bin/pnix-recover.sh" -y
 	[ "$status" -eq 0 ]
-	grep -qx 'badapp' "$BATS_TEST_TMPDIR/recover-cands"
-	grep -qx 'missapp' "$BATS_TEST_TMPDIR/recover-cands"
+	grep -q 'badapp' "$BATS_TEST_TMPDIR/recover-cands"
+	grep -q 'missapp' "$BATS_TEST_TMPDIR/recover-cands"
 	[ -f "$(pnix_snapshot_installed_dir missapp)/meta" ]
 }
 

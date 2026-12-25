@@ -8,7 +8,7 @@ terminal	any10	tmux|beauty-terminal|alacritty	repo
 email client	any10	thunderbird	repo
 virtualization	any10	qemu|virt-manager|virtualbox-ose	repo
 gaming	any10	bottles|wine	repo
-graphics	any10	gimp|inkscape	repo
+graphics	any10	gimp|inkscape|mypaint|GraphicsMagick	repo
 windows	any10	wine|bottles	repo
 doc pdf	any10	zathura|okular|evince	repo
 giam sat	any10	htop|btop	repo

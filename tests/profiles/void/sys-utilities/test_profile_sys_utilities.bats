@@ -87,10 +87,11 @@ EOF
 	[[ "$long_desc" == *xlocate* ]]
 }
 
-@test "sys-utilities: tags keep the pnix identity" {
+@test "sys-utilities: tags follow taxonomy (no pnix tag)" {
 	local tags
 	tags="$(pnix_conf_field "$PNIX_CONF_FILE" TAGS)"
-	[[ "$tags" == *pnix* ]]
+	[ -n "$tags" ]
+	[[ "$tags" != *pnix* ]]
 }
 
 @test "sys-utilities: OWNED_PATHS lists the helper files" {

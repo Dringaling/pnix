@@ -39,14 +39,14 @@ go tieng viet	vietnamese
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv" <<'EOF'
-pkg	desc	repo_id	tags	repo_url	long_desc
-fcitx5-unikey	Bo go Unikey	void	input,vietnamese		
+name	repo_id	desc	note	tags	repo_url	long_desc
+fcitx5-unikey	void	Bo go Unikey		input,vietnamese		
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community.tsv" <<'EOF'
-pkg	desc	repo_id	tags	repo_url	long_desc
-Bottles	Run Windows software	osowoso	osowoso,wine	https://repo.osowoso.org/x86_64	
-librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
+name	repo_id	desc	note	tags	repo_url	long_desc
+Bottles	osowoso	Run Windows software		osowoso,wine	https://repo.osowoso.org/x86_64	
+librewolf	librewolf	Privacy browser		browser,librewolf	https://example.org/librewolf	
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community-repos.tsv" <<'EOF'

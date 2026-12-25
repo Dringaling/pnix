@@ -165,7 +165,7 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
-	printf '\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\n\n' >"$BATS_TEST_TMPDIR/input"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
 		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
 	[ "$status" -ne 0 ]
@@ -179,7 +179,7 @@ EOF
 	run "$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf"
 	[ "$status" -eq 0 ]
 	printf '\nDESC="changed"\n' >>"$WORK/myapp.conf"
-	printf 'y\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\nn\ny\n' >"$BATS_TEST_TMPDIR/input"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
 		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
 	[ "$status" -eq 0 ]
@@ -654,7 +654,7 @@ EOF
 @test "install: WARNING defaults to no on Enter and leaves no side effects" {
 	make_conf "$WORK/myapp.conf"
 	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
-	printf '\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\n\n' >"$BATS_TEST_TMPDIR/input"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
 		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
 	[ "$status" -ne 0 ]
@@ -667,7 +667,7 @@ EOF
 @test "install: WARNING accepts an interactive y" {
 	make_conf "$WORK/myapp.conf"
 	printf 'WARNING="needs a third-party repo"\n' >>"$WORK/myapp.conf"
-	printf 'y\n' >"$BATS_TEST_TMPDIR/input"
+	printf '1\ny\n' >"$BATS_TEST_TMPDIR/input"
 	run env -u PNIX_NO_PROMPT PNIX_ASSUME_TTY=1 \
 		"$PNIX_ROOT/bin/pnix-install.sh" "$WORK/myapp.conf" <"$BATS_TEST_TMPDIR/input"
 	[ "$status" -eq 0 ]

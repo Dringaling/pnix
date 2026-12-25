@@ -54,14 +54,14 @@ trinh duyet	browser
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-official.tsv" <<'EOF'
-pkg	desc	repo_id	tags	repo_url	long_desc
-fcitx5-unikey	Bộ gõ Unikey	void	input,vietnamese		
-brave-bin	Trình duyệt Brave	void	browser,web		
+name	repo_id	desc	note	tags	repo_url	long_desc
+fcitx5-unikey	void	Bộ gõ Unikey		input,vietnamese		
+brave-bin	void	Trình duyệt Brave		browser,web		
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community.tsv" <<'EOF'
-pkg	desc	repo_id	tags	repo_url	long_desc
-librewolf	Privacy browser	librewolf	browser,librewolf	https://example.org/librewolf	
+name	repo_id	desc	note	tags	repo_url	long_desc
+librewolf	librewolf	Privacy browser		browser,librewolf	https://example.org/librewolf	
 EOF
 
 	cat >"$PNIX_PROFILES_ROOT/catalog/void/void-community-repos.tsv" <<'EOF'

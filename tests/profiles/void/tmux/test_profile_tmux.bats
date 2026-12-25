@@ -232,9 +232,9 @@ run_menu_zsh() {
 }
 
 @test "tmux profile: tmux.conf documents the new session format" {
-	grep -q 'tmux attach -t <tên>' "$PNIX_PROFILE_DIR/tmux.conf"
+	grep -Eq 'tmux attach -t <(name|tên)>' "$PNIX_PROFILE_DIR/tmux-hooks.sh"
 	! grep -q 'tmux attach -t main' "$PNIX_PROFILE_DIR/tmux.conf"
-	grep -q 'user-yymmdd-hhmmss' "$PNIX_PROFILE_DIR/tmux.conf"
+	grep -q '%y%m%d-%H%M%S' "$PNIX_PROFILE_DIR/tmux-hooks.sh"
 }
 
 @test "tmux profile: enable adds the menu block" {

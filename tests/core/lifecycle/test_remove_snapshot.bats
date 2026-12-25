@@ -163,7 +163,7 @@ make_snapshot() {
 	[ ! -f "$BATS_TEST_TMPDIR/backend-args" ] || ! grep -q 'xbps-remove' "$BATS_TEST_TMPDIR/backend-args"
 
 	# Accepting recover-before-remove recovers snapshot and removes package + owned path
-	run bash -c 'printf "y\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
+	run bash -c 'printf "y\nn\n3\n" | "$1/bin/pnix-remove.sh" myapp' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[ -f "$BATS_TEST_TMPDIR/myapp_hook" ]
 	[ ! -e "$HOME/myapp_owned" ]
@@ -180,10 +180,20 @@ make_snapshot() {
 
 	local stub="$BATS_TEST_TMPDIR/stub"
 	mkdir -p "$stub"
-	cat >"$stub/fzf" <<EOF
+	cat >"$stub/fzf" <<'EOF'
 #!/usr/bin/env bash
+is_menu=0
+for arg in "$@"; do
+  [ "$arg" = "--nth=1" ] && is_menu=1
+done
+if [ "$is_menu" -eq 1 ]; then
+  while IFS= read -r line; do
+    case "$line" in *"pnix-recover"*) printf '%s\n' "$line"; exit 0 ;; esac
+  done
+  exit 1
+fi
 cat >"${BATS_TEST_TMPDIR}/fzf-input"
-awk -F'\t' '\$1 ~ /^profile:(beta|nofile)(:|\$)/' "${BATS_TEST_TMPDIR}/fzf-input"
+awk -F'\t' '$1 ~ /^profile:(beta|nofile)(:|$)/' "${BATS_TEST_TMPDIR}/fzf-input"
 EOF
 	cat >"$stub/gum" <<'EOF'
 #!/usr/bin/env bash

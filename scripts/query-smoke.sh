@@ -80,12 +80,12 @@ while IFS=$'\t' read -r query kind arg qmode; do
   total=$((total + 1))
   out="$(q "$query")"
   hits="$(printf '%s' "$out" | grep -c . || true)"
-  top="$(printf '%s\n' "$out" | head -n 10 | cut -f2 | tr '\n' ' ')"
+  top10_names="$(awk -F'\t' 'NR<=10 {print $2}' <<< "$out")"
+  top="$(printf '%s\n' "$top10_names" | tr '\n' ' ')"
   ok=0
   case "$kind" in
-    top1) [ "$(printf '%s\n' "$out" | head -n 1 | cut -f2)" = "$arg" ] && ok=1 ;;
+    top1) [ "$(awk -F'\t' 'NR==1 {print $2}' <<< "$out")" = "$arg" ] && ok=1 ;;
     any10)
-      top10_names="$(printf '%s\n' "$out" | head -n 10 | cut -f2)"
       grep -Eqx "$arg" <<< "$top10_names" && ok=1
       ;;
     nonzero) [ "$hits" -gt 0 ] && ok=1 ;;
