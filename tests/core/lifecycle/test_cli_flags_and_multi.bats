@@ -99,11 +99,11 @@ make_installed_profile() {
 }
 
 @test "cli-flags: -y, -n, -q aliases work on create-profile, update-profile, and add-profile" {
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-dry --packages pkg1 -n -q --no-install --no-enable
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-dry --tags cli --packages pkg1 -n -q --no-install --no-enable
 	[ "$status" -eq 0 ]
 	[ ! -d "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/demo-dry" ]
 
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-real --packages pkg1 -y -q --no-install --no-enable
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-real --tags cli --packages pkg1 -y -q --no-install --no-enable
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/demo-real/demo-real.conf" ]
 
@@ -285,7 +285,7 @@ EOF
 		[[ "$output" != *"Command failed"* ]]
 	done
 
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-empty --packages pkg1 --tags "" --desc "" -y -q --no-install --no-enable
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" demo-empty --packages pkg1 --tags cli --desc "" -y -q --no-install --no-enable
 	[ "$status" -eq 0 ]
 	[ -f "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/demo-empty/demo-empty.conf" ]
 }

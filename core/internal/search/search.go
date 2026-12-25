@@ -25,8 +25,10 @@ type Weights struct {
 	NameContains int
 	NameFuzzy    int
 
-	TagsExact    int
-	TagsContains int
+	HashTagExact  int
+	TagsExact     int
+	AutoTagsExact int
+	TagsContains  int
 
 	DescOverlay int
 	Desc        int
@@ -51,7 +53,9 @@ func DefaultWeights() Weights {
 		NamePrefix:          70,
 		NameContains:        45,
 		NameFuzzy:           25,
+		HashTagExact:        100,
 		TagsExact:           60,
+		AutoTagsExact:       35,
 		TagsContains:        20,
 		DescOverlay:         25,
 		Desc:                20,
@@ -168,6 +172,8 @@ type Result struct {
 	Note         string
 	NoteOverlay  string
 	Tags         string
+	ManualTags   []string
+	AutoTags     []string
 	Installed    string   // for profile: primary source (local/cached/template/unused); for pkg: "-" or repo_id
 	Sources      []string // for profile: aggregated directory sources (never includes "enabled")
 	IsEnabled    bool     // for profile: true when present in local/profiles/<distro>/
@@ -374,7 +380,9 @@ func matchAllTokens(haystack string, tokens []string) bool {
 
 type searchableItem struct {
 	name        string
-	tags        []string
+	manualTags  []string
+	autoTags    []string
+	isPackage   bool
 	scope       string
 	repoID      string
 	desc        string
@@ -387,6 +395,96 @@ type searchableItem struct {
 	syncState   string
 	baseScore   int
 	localBonus  int
+}
+
+// MaxProfileTags is the hard cap on len(ManualTags) + len(AutoTags) for profiles.
+const MaxProfileTags = 12
+
+// buildPkgTagIndex builds a package-name -> tags lookup map from official and community catalogs.
+func buildPkgTagIndex(cat *catalog.Catalog) map[string][]string {
+	if cat == nil {
+		return nil
+	}
+	idx := make(map[string][]string, len(cat.Packages)+len(cat.Community))
+	for _, p := range cat.Packages {
+		if len(p.Tags) > 0 {
+			idx[p.Package] = p.Tags
+		}
+	}
+	for _, p := range cat.Community {
+		if len(p.Tags) == 0 {
+			continue
+		}
+		if _, exists := idx[p.Package]; !exists {
+			idx[p.Package] = p.Tags
+		}
+	}
+	return idx
+}
+
+// ComputeAutoTags derives runtime auto_tags for a profile from its DEPS, excluding manualTags,
+// ordered by frequency descending (tie-broken alphabetically) and capped so
+// len(manualTags) + len(autoTags) <= maxTotal.
+func ComputeAutoTags(manualTags, deps []string, pkgTags map[string][]string, maxTotal int) []string {
+	if len(deps) == 0 || len(pkgTags) == 0 {
+		return nil
+	}
+	if maxTotal <= 0 {
+		maxTotal = MaxProfileTags
+	}
+	rem := maxTotal - len(manualTags)
+	if rem <= 0 {
+		return nil
+	}
+	manualSet := make(map[string]bool, len(manualTags))
+	for _, tg := range manualTags {
+		manualSet[strings.ToLower(strings.TrimSpace(tg))] = true
+	}
+	freq := make(map[string]int)
+	for _, dep := range deps {
+		bare := dep
+		if i := strings.IndexAny(bare, "<>="); i >= 0 {
+			bare = bare[:i]
+		}
+		tags, ok := pkgTags[bare]
+		if !ok {
+			continue
+		}
+		seenPkg := make(map[string]bool, len(tags))
+		for _, rawTag := range tags {
+			tg := strings.ToLower(strings.TrimSpace(rawTag))
+			if tg == "" || manualSet[tg] || seenPkg[tg] {
+				continue
+			}
+			seenPkg[tg] = true
+			freq[tg]++
+		}
+	}
+	if len(freq) == 0 {
+		return nil
+	}
+	type tagFreq struct {
+		tag   string
+		count int
+	}
+	list := make([]tagFreq, 0, len(freq))
+	for tg, c := range freq {
+		list = append(list, tagFreq{tag: tg, count: c})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].count != list[j].count {
+			return list[i].count > list[j].count
+		}
+		return list[i].tag < list[j].tag
+	})
+	if len(list) > rem {
+		list = list[:rem]
+	}
+	out := make([]string, len(list))
+	for i, it := range list {
+		out[i] = it.tag
+	}
+	return out
 }
 
 func normalizeMetaValues(sources, states []string, syncState string) []string {
@@ -421,12 +519,21 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 	}
 
 	nameF := catalog.FoldVI(item.name)
-	tagsF := make([]string, 0, len(item.tags))
-	for _, tg := range item.tags {
+	manualTagsF := make([]string, 0, len(item.manualTags))
+	for _, tg := range item.manualTags {
 		if f := catalog.FoldVI(tg); f != "" {
-			tagsF = append(tagsF, f)
+			manualTagsF = append(manualTagsF, f)
 		}
 	}
+	autoTagsF := make([]string, 0, len(item.autoTags))
+	for _, tg := range item.autoTags {
+		if f := catalog.FoldVI(tg); f != "" {
+			autoTagsF = append(autoTagsF, f)
+		}
+	}
+	allTagsF := make([]string, 0, len(manualTagsF)+len(autoTagsF))
+	allTagsF = append(allTagsF, manualTagsF...)
+	allTagsF = append(allTagsF, autoTagsF...)
 	scopeF := catalog.FoldVI(item.scope)
 	repoIDF := catalog.FoldVI(item.repoID)
 	descF := catalog.FoldVI(item.desc)
@@ -452,11 +559,29 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 			}
 			if term.TagOnly {
 				// #tag: exact tag element match only (never substring, never fuzzy, never other fields).
-				for _, tg := range tagsF {
+				hashScore := w.HashTagExact
+				if hashScore <= 0 {
+					hashScore = w.TagsExact
+				}
+				for _, tg := range manualTagsF {
 					if tg == term.Value {
 						groupMatched = true
-						if gb.Tags < w.TagsExact {
-							gb.Tags = w.TagsExact
+						if gb.Tags < hashScore {
+							gb.Tags = hashScore
+						}
+						break
+					}
+				}
+				autoTagScore := w.AutoTagsExact
+				if item.isPackage {
+					// Packages carry their curated tags in AutoTags; keep #tag invariant (100).
+					autoTagScore = hashScore
+				}
+				for _, tg := range autoTagsF {
+					if tg == term.Value {
+						groupMatched = true
+						if gb.Tags < autoTagScore {
+							gb.Tags = autoTagScore
 						}
 						break
 					}
@@ -490,13 +615,36 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 				}
 			}
 
-			// 2. tags (max once per group)
-			for _, tg := range tagsF {
+			// 2. tags (max once per group; manual_tags weighted higher than profile auto_tags)
+			for _, tg := range manualTagsF {
 				switch {
 				case tg == term.Value:
 					groupMatched = true
 					if gb.Tags < w.TagsExact {
 						gb.Tags = w.TagsExact
+					}
+				case strings.Contains(tg, term.Value):
+					groupMatched = true
+					if gb.Tags < w.TagsContains {
+						gb.Tags = w.TagsContains
+					}
+				case allowFuzzy && subsequenceMatch(tg, term.Value):
+					groupMatched = true
+					if gb.Tags < w.TagsContains {
+						gb.Tags = w.TagsContains
+					}
+				}
+			}
+			autoScore := w.AutoTagsExact
+			if item.isPackage {
+				autoScore = w.TagsExact
+			}
+			for _, tg := range autoTagsF {
+				switch {
+				case tg == term.Value:
+					groupMatched = true
+					if gb.Tags < autoScore {
+						gb.Tags = autoScore
 					}
 				case strings.Contains(tg, term.Value):
 					groupMatched = true
@@ -586,7 +734,7 @@ func scoreItem(item searchableItem, groups []TermGroup, queryRawTokens []string,
 	}
 
 	if hasDiacritics && len(queryRawTokens) > 0 && w.ExactDiacriticBonus > 0 {
-		rawAll := strings.ToLower(item.name + " " + strings.Join(item.tags, " ") + " " + item.desc + " " + item.descOverlay + " " + item.note + " " + item.noteOverlay + " " + item.longDesc)
+		rawAll := strings.ToLower(item.name + " " + strings.Join(allTagsF, " ") + " " + item.desc + " " + item.descOverlay + " " + item.note + " " + item.noteOverlay + " " + item.longDesc)
 		if matchAllTokens(rawAll, queryRawTokens) {
 			bd.DiacriticBonus = w.ExactDiacriticBonus
 			totalScore += w.ExactDiacriticBonus
@@ -637,6 +785,7 @@ func Run(opts Options) []Result {
 	hasDiacritics := queryRawLower != "" && queryRawLower != catalog.FoldVI(queryRawLower)
 
 	var results []Result
+	pkgTagIndex := buildPkgTagIndex(opts.Catalog)
 
 	if (scope == "all" || scope == "profiles" || scope == "profile") && opts.RepoFilter == "" {
 		for idx, e := range opts.Profiles {
@@ -656,9 +805,15 @@ func Run(opts Options) []Result {
 			if len(metaSources) == 0 {
 				metaSources = e.Sources
 			}
+			manualTags := splitTagSlice(e.Profile.Tags)
+			autoTags := ComputeAutoTags(manualTags, e.Profile.Deps, pkgTagIndex, MaxProfileTags)
+			combinedTags := make([]string, 0, len(manualTags)+len(autoTags))
+			combinedTags = append(combinedTags, manualTags...)
+			combinedTags = append(combinedTags, autoTags...)
 			item := searchableItem{
 				name:        e.Name,
-				tags:        splitTagSlice(e.Profile.Tags),
+				manualTags:  manualTags,
+				autoTags:    autoTags,
 				scope:       "profile",
 				repoID:      "",
 				desc:        e.Profile.Desc,
@@ -686,7 +841,9 @@ func Run(opts Options) []Result {
 				DepsCount:    depsCount,
 				Desc:         e.Profile.Desc,
 				DescOverlay:  descOv,
-				Tags:         e.Profile.Tags,
+				Tags:         strings.Join(combinedTags, ","),
+				ManualTags:   manualTags,
+				AutoTags:     autoTags,
 				Installed:    e.Source,
 				Sources:      e.Sources,
 				IsEnabled:    e.IsEnabled,
@@ -705,7 +862,8 @@ func Run(opts Options) []Result {
 			baseScore := w.BaseOfficial
 			item := searchableItem{
 				name:        p.Package,
-				tags:        p.Tags,
+				autoTags:    p.Tags,
+				isPackage:   true,
 				scope:       distro,
 				repoID:      p.RepoID,
 				desc:        p.Desc,
@@ -728,6 +886,7 @@ func Run(opts Options) []Result {
 				Note:         p.Note,
 				NoteOverlay:  ov.NoteOverlay,
 				Tags:         strings.Join(p.Tags, ","),
+				AutoTags:     slices.Clone(p.Tags),
 				Installed:    "-",
 				Extra:        strings.TrimSpace(p.RepoURL),
 				RepoID:       p.RepoID,
@@ -749,7 +908,8 @@ func Run(opts Options) []Result {
 			baseScore := w.BaseCommunity
 			item := searchableItem{
 				name:        p.Package,
-				tags:        p.Tags,
+				autoTags:    p.Tags,
+				isPackage:   true,
 				scope:       "community",
 				repoID:      p.RepoID,
 				desc:        p.Desc,

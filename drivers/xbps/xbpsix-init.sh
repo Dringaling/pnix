@@ -379,7 +379,7 @@ fi
 
 SELECTED_HOOKS_TEMPLATE="$(pnix_profile_hooks_template "${PNIX_DISTRO}" "$SELECTED_TEMPLATE" "${ARG_VARIANT:-full}" || true)"
 
-CREATE_ARGS=("$BASE_NAME" --no-enable --local-link "$PWD" --allow-empty --quiet --no-install --yes)
+CREATE_ARGS=("$BASE_NAME" --tags pkg --no-enable --local-link "$PWD" --allow-empty --quiet --no-install --yes)
 [ -n "$SELECTED_TEMPLATE" ] && CREATE_ARGS+=(--template "$SELECTED_TEMPLATE")
 [ -n "$SELECTED_HOOKS_TEMPLATE" ] && CREATE_ARGS+=(--hooks-template "$SELECTED_HOOKS_TEMPLATE")
 [ "${ARG_VARIANT:-}" = "minimal" ] && CREATE_ARGS+=(--min)

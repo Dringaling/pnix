@@ -13,12 +13,15 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/list.sh"
 # shellcheck source=../utils/profile.sh
 . "${PNIX_ROOT}/utils/profile.sh"
+# shellcheck source=../utils/tag-picker.sh
+. "${PNIX_ROOT}/utils/tag-picker.sh"
 
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
 
 DESC=""
 TAGS=""
+HAS_TAGS=0
 PACKAGES=""
 REPOS_RAW=""
 FROM_FILE=""
@@ -48,6 +51,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --tags)
       pnix_cli_require_arg "$@"
+      HAS_TAGS=1
       TAGS="${2:-}"
       shift 2
       ;;
@@ -167,6 +171,25 @@ fi
 REPO_LIST=()
 if [ -n "$REPOS_RAW" ]; then
   mapfile -t REPO_LIST < <(pnix_profile_normalize_repos "$REPOS_RAW")
+fi
+
+if [ "$HAS_TAGS" -eq 1 ]; then
+  if [ -z "${TAGS//[[:space:],]/}" ]; then
+    log_err_t msg.profile_tags_required
+    exit 1
+  fi
+  pnix_tags_validate "$TAGS" 1 6 || exit 1
+else
+  if pnix_is_interactive && pnix_ui_enabled; then
+    TAGS="$(pnix_pick_tags)" || {
+      log_info_t msg.ui_cancelled
+      exit 1
+    }
+    pnix_tags_validate "$TAGS" 1 6 || exit 1
+  else
+    log_err_t msg.profile_tags_required
+    exit 1
+  fi
 fi
 
 CONF="$(pnix_profile_conf "$NAME")"

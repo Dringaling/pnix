@@ -249,12 +249,25 @@ for base in "${target}/cached_profiles" "${target}/local/cached_profiles"; do
       elif [ "$_PNIX_HAVE_TAXONOMY" -eq 1 ]; then
         _raw_tags="$(pnix_conf_field "$_pconf" TAGS || true)"
         _raw_tags="${_raw_tags//,/ }"
+        _tcount=0
+        declare -A _seen_ptags=()
         for _tg in $_raw_tags; do
+          _tcount=$((_tcount + 1))
+          if [ -n "${_seen_ptags[$_tg]:-}" ]; then
+            log_err_t msg.profile_tag_duplicate "$_tg"
+            bad=1
+          fi
+          _seen_ptags["$_tg"]=1
           if [ -z "${_PNIX_TAXONOMY_TAGS[$_tg]+x}" ]; then
             log_err_t msg.profile_unknown_tag "$_pname" "$_tg"
             bad=1
           fi
         done
+        unset _seen_ptags
+        if [ "$_tcount" -lt 1 ] || [ "$_tcount" -gt 6 ]; then
+          log_err_t msg.profile_tags_count_range "$_tcount" 1 6
+          bad=1
+        fi
       fi
     else
       log_err_t msg.check_profiles_invalid "$dir"

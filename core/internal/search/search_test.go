@@ -443,7 +443,7 @@ func TestDefaultWeightsComplete(t *testing.T) {
 	if w.NameExact != 120 || w.NamePrefix != 70 || w.NameContains != 45 || w.NameFuzzy != 25 {
 		t.Errorf("unexpected name weights: %+v", w)
 	}
-	if w.TagsExact != 60 || w.TagsContains != 20 {
+	if w.HashTagExact != 100 || w.TagsExact != 60 || w.AutoTagsExact != 35 || w.TagsContains != 20 {
 		t.Errorf("unexpected tag weights: %+v", w)
 	}
 	if w.DescOverlay != 25 || w.Desc != 20 || w.ScopeRepo != 15 || w.LongDesc != 10 || w.RawTermBonus != 10 {

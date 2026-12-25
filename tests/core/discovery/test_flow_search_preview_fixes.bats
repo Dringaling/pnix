@@ -295,7 +295,7 @@ EOF
 	chmod +x "$PNIX_ROOT/bin/pnix-search.sh" "$PNIX_ROOT/bin/pnix-recommend.sh"
 
 	printf 'Search and add\nCreate profile from 1 package(s)\nExit\n' >"$choose_q"
-	printf 'office\nmy-office\nMy Office\n\n' >"$input_q"
+	printf 'office\nmy-office\nMy Office\noffice\n' >"$input_q"
 
 	MOCK_GUM_CONFIRM=1 run run_in_capture_pty all_tty '"$PNIX_ROOT/bin/pnix-flow.sh"'
 	[ "$status" -eq 0 ]
@@ -327,7 +327,7 @@ EOF
 	chmod +x "$PNIX_ROOT/bin/pnix-search.sh" "$PNIX_ROOT/bin/pnix-recommend.sh"
 
 	printf 'Search and add\nCreate profile from 1 package(s)\nExit\n' >"$choose_q"
-	printf 'office\nmy-office\nMy Office\n\n' >"$input_q"
+	printf 'office\nmy-office\nMy Office\noffice\n' >"$input_q"
 
 	MOCK_GUM_CONFIRM=0 run run_in_capture_pty all_tty '"$PNIX_ROOT/bin/pnix-flow.sh"'
 	[ "$status" -eq 0 ]
@@ -353,7 +353,7 @@ EOF
 }
 
 @test "fix-5: pnix-create-profile and pnix-update-profile preserve single and trailing --packages items" {
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" single-pkg --packages libreoffice --no-install --no-enable
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" single-pkg --tags office --packages libreoffice --no-install --no-enable
 	[ "$status" -eq 0 ]
 	grep -q 'libreoffice' "$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/single-pkg/single-pkg.conf"
 

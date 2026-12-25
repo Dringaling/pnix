@@ -21,7 +21,7 @@ teardown() {
 create_profile() {
 	local distro="$1" backend="$2"
 	run env PNIX_FORCE_DISTRO="$distro" PNIX_FORCE_BACKEND="$backend" \
-		"$PNIX_ROOT/bin/pnix-create-profile.sh" myapp foo --no-install
+		"$PNIX_ROOT/bin/pnix-create-profile.sh" myapp foo --tags cli --no-install
 	[ "$status" -eq 0 ]
 }
 

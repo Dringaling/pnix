@@ -11,6 +11,10 @@ if ! declare -F pnix_pick_profiles > /dev/null 2>&1; then
   # shellcheck source=./profile-picker.sh
   . "$(dirname "${BASH_SOURCE[0]}")/profile-picker.sh"
 fi
+if ! declare -F pnix_pick_tags > /dev/null 2>&1; then
+  # shellcheck source=./tag-picker.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/tag-picker.sh"
+fi
 
 pnix_actions_pick_profile() {
   local picked rc=0
@@ -111,9 +115,13 @@ pnix_actions_create() {
   [ -n "$name" ] || return 1
   export PNIX_ACTIONS_LAST_NAME="$name"
   desc="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_desc)" --default "Metapackage dependencies for ${name}")" || return 1
-  tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_tags)" --default "")" || true
-  if [ -n "${PNIX_ACTIONS_TAGS:-}" ]; then
-    tags="${tags:+$tags,}${PNIX_ACTIONS_TAGS}"
+  if pnix_is_interactive && pnix_ui_enabled && pnix_taxonomy_file > /dev/null 2>&1; then
+    tags="$(pnix_pick_tags --current "${PNIX_ACTIONS_TAGS:-}")" || return 1
+  else
+    tags="$(pnix_ui_ask --prompt "$(pnix_msg msg.actions_create_tags)" --default "")" || true
+    if [ -n "${PNIX_ACTIONS_TAGS:-}" ]; then
+      tags="${tags:+$tags,}${PNIX_ACTIONS_TAGS}"
+    fi
   fi
   local -a args=("$name" --packages "$packages" --desc "$desc" --no-enable)
   [ -n "$repos" ] && args+=(--repos "$repos")

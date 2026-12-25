@@ -61,7 +61,8 @@ EOF
 #!/usr/bin/env bash
 case "${2:-}" in
   first) printf 'catalog\tpkg-a\tA\ttag\t-\tvoid\n' ;;
-  second) printf 'community\tbitwarden\tB\ttag\t-\td77void\n' ;;
+  second) printf 'catalog\tpkg-b\tB\ttag\t-\tvoid\n' ;;
+  comm) printf 'community\tbitwarden\tB\ttag\t-\td77void\n' ;;
   profile) printf 'profile\tonlyoffice\tOffice\t-\t-\t-\n' ;;
 esac
 exit 0
@@ -127,12 +128,12 @@ teardown() {
 
 	run bash -c 'printf "first\nsecond\nnewprofile\nMy profile\n\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
-	grep -q -- '--packages pkg-a,bitwarden' "$MOCK_CREATE_LOG"
+	grep -q -- '--packages pkg-a,pkg-b' "$MOCK_CREATE_LOG"
 	grep -q -- '--no-install' "$MOCK_CREATE_LOG"
 	grep -q -- '--no-enable' "$MOCK_CREATE_LOG"
 	grep -qx 'profile:newprofile' "$PNIX_CART_FILE"
 	! grep -q 'pkg-a' "$PNIX_CART_FILE"
-	! grep -q 'bitwarden' "$PNIX_CART_FILE"
+	! grep -q 'pkg-b' "$PNIX_CART_FILE"
 }
 
 @test "flow: preserves community:pkg:repo_id payload in draft" {
@@ -143,7 +144,7 @@ teardown() {
 		"$(pnix_msg msg.flow_back)" \
 		"$(pnix_msg msg.flow_menu_exit)" >"$MOCK_FZF_QUEUE"
 
-	run bash -c 'printf "second\ny\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
+	run bash -c 'printf "comm\ny\n" | "$1/bin/pnix-flow.sh" --no-recommend' _ "$PNIX_ROOT"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"community:bitwarden:d77void"* ]]
 }

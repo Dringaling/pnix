@@ -72,11 +72,11 @@ EOF
 }
 
 @test "repos CLI: create, update merge, update --replace (with/without --repos), and add-profile" {
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --packages bitwarden --repos "https://r1.example/x86_64/" --no-enable --no-install --dry-run
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --tags password --packages bitwarden --repos "https://r1.example/x86_64/" --no-enable --no-install --dry-run
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"REPOS: https://r1.example/x86_64"* ]]
 
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --packages bitwarden --repos "https://r1.example/x86_64/" --no-enable --no-install
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --tags password --packages bitwarden --repos "https://r1.example/x86_64/" --no-enable --no-install
 	[ "$status" -eq 0 ]
 	local conf="$PNIX_LOCAL_PROFILES_ROOT/cached_profiles/void/foo/foo.conf"
 	grep -qx 'REPOS="https://r1.example/x86_64"' "$conf"

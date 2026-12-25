@@ -97,7 +97,7 @@ _run() {
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"legacy tag pnix"* ]]
 	[[ "$output" == *"tag notes of x not in taxonomy"* ]]
-	[[ "$output" == *"must have 2-8"* ]]
+	[[ "$output" == *"must have 2-6"* ]]
 }
 
 @test "taxonomy check: A8 official tags and empty tags fail" {

@@ -145,13 +145,13 @@ teardown() {
 }
 
 @test "init-templates: pnix-create-profile supports --min and --full" {
-	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix-create-profile.sh" --min --no-enable --no-install cpmin ripgrep
+	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix-create-profile.sh" --min --tags cli --no-enable --no-install cpmin ripgrep
 	[ "$status" -eq 0 ]
 	local conf_min="$PNIX_ROOT/local/cached_profiles/void/cpmin/cpmin.conf"
 	! grep -q '^#' "$conf_min"
 	grep -q 'ripgrep' "$conf_min"
 
-	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix-create-profile.sh" --full --no-enable --no-install cpfull ripgrep
+	PNIX_LANG=vi run "$PNIX_ROOT/bin/pnix-create-profile.sh" --full --tags cli --no-enable --no-install cpfull ripgrep
 	[ "$status" -eq 0 ]
 	local conf_full="$PNIX_ROOT/local/cached_profiles/void/cpfull/cpfull.conf"
 	grep -q '^# Tên profile chung\.$' "$conf_full"

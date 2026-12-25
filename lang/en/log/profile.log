@@ -31,3 +31,7 @@ msg.profile_invalid_text_or_layout|Profile contains binary/symlink data or an in
 msg.profile_forked|Forked %s into local: %s
 msg.profile_origin_invalid|Invalid .pnix-origin metadata: %s
 msg.profile_third_party_repo_warning|This profile installs packages from third-party repositories (REPOS). Review the URLs before installing.
+msg.profile_tags_required|Profile requires 1-6 tags (--tags <list>) from taxonomy.toml.
+msg.profile_tag_invalid|Invalid tag '%s' (not in taxonomy.toml; suggestion: %s).
+msg.profile_tag_duplicate|Duplicate tag: %s
+msg.profile_tags_count_range|Profile tag count (%s) must be between %s and %s.

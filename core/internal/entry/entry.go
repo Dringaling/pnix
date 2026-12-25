@@ -98,6 +98,8 @@ type Entry struct {
 	LongDesc        string
 	LongDescOverlay string
 	Tags            []string
+	ManualTags      []string
+	AutoTags        []string
 	Version         string
 	RepoID          string
 	RepoURL         string

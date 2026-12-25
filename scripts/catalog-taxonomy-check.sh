@@ -111,11 +111,33 @@ if [ -f "$km" ]; then
   ' "$km" || rc=1
 fi
 
-# --- profiles / official tags (A7, A8) ---
+# --- profiles / official / community tags (A7, A8) ---
 check_tags() {
   local file="$1" kind="$2"
   [ -f "$file" ] || return 0
   awk -F'\t' -v kind="$kind" -v have_tax="$have_tax" -v taxf="$tax_file" '
+    function min3(a, b, c) { return (a < b ? (a < c ? a : c) : (b < c ? b : c)) }
+    function lev(s, t,    m, n, i, j, cost, d) {
+      m = length(s); n = length(t)
+      for (i = 0; i <= m; i++) d[i, 0] = i
+      for (j = 0; j <= n; j++) d[0, j] = j
+      for (i = 1; i <= m; i++) {
+        for (j = 1; j <= n; j++) {
+          cost = (substr(s, i, 1) == substr(t, j, 1)) ? 0 : 1
+          d[i, j] = min3(d[i-1, j] + 1, d[i, j-1] + 1, d[i-1, j-1] + cost)
+        }
+      }
+      return d[m, n]
+    }
+    function suggest(bad,    k, d, best, best_d, low) {
+      low = tolower(bad)
+      best = ""; best_d = 999
+      for (k in tax) {
+        d = lev(low, k)
+        if (d < best_d) { best_d = d; best = k }
+      }
+      return (best != "" && best_d <= 3) ? best : ""
+    }
     BEGIN { if (have_tax == 1) while ((getline l < taxf) > 0) tax[l] = 1 }
     function err(m) { printf "error: %s:%d: %s\n", FILENAME, NR, m > "/dev/stderr"; bad = 1 }
     NR == 1 {
@@ -127,10 +149,14 @@ check_tags() {
       raw = $tag_col; gsub(/,/, " ", raw)
       n = split(raw, t, " ")
       if (n == 0) err("empty tags for " $1)
-      if (kind == "profile" && n > 0 && (n < 2 || n > 8)) err("profile " $1 " must have 2-8 tags (has " n ")")
+      if (kind == "profile" && n > 0 && (n < 2 || n > 6)) err("profile " $1 " must have 2-6 tags (has " n ")")
       for (i = 1; i <= n; i++) {
         if (t[i] == "pnix") err("legacy tag pnix in " $1)
-        else if (have_tax == 1 && !(t[i] in tax)) err("tag " t[i] " of " $1 " not in taxonomy")
+        else if (have_tax == 1 && !(t[i] in tax)) {
+          s = suggest(t[i])
+          if (s != "") err("tag " t[i] " of " $1 " not in taxonomy (did you mean: " s "?)")
+          else err("tag " t[i] " of " $1 " not in taxonomy")
+        }
         if (seen_tag[NR, t[i]]++) err("duplicate tag " t[i] " in " $1)
       }
     }
@@ -139,6 +165,7 @@ check_tags() {
 }
 check_tags "${CATALOG}/${DISTRO}/${DISTRO}-profiles.tsv" profile
 check_tags "${CATALOG}/${DISTRO}/${DISTRO}-official.tsv" package
+check_tags "${CATALOG}/${DISTRO}/${DISTRO}-community.tsv" package
 
 # --- recommend rules (A9) ---
 rec="${CATALOG}/${DISTRO}/${DISTRO}-recommend.tsv"

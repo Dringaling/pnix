@@ -19,6 +19,8 @@ pnix_bootstrap_frontend
 . "${PNIX_ROOT}/utils/profile.sh"
 # shellcheck source=../utils/profile-picker.sh
 . "${PNIX_ROOT}/utils/profile-picker.sh"
+# shellcheck source=../utils/tag-picker.sh
+. "${PNIX_ROOT}/utils/tag-picker.sh"
 
 pnix_header_show "$@"
 pnix_self_update_autocheck "$@"
@@ -33,6 +35,8 @@ UPSTREAM_CACHED_DIR="$(pnix_upstream_cached_dir)"
 # ------------------------------------------------------------------------------
 SHOW_KEYMAP=true
 NO_INSTALL=0
+TAGS_ONLY=0
+NO_TAGS=0
 TARGET_ARG=""
 
 for arg in "$@"; do
@@ -42,6 +46,12 @@ for arg in "$@"; do
       ;;
     --no-install)
       NO_INSTALL=1
+      ;;
+    --tags)
+      TAGS_ONLY=1
+      ;;
+    --no-tags)
+      NO_TAGS=1
       ;;
     -h | --help)
       show_help "$(basename "$0")"
@@ -117,9 +127,24 @@ fork_if_upstream() {
 }
 
 if conf="$(pnix_resolve_conf "$TARGET_ARG" "$PROFILES_DIR" "$CACHED_DIR" "$UPSTREAM_CACHED_DIR" 2> /dev/null)"; then
+  PICKED_TAGS=""
+  if [ "$INTERACTIVE" = "1" ] && pnix_ui_enabled && [ "$NO_TAGS" -eq 0 ] \
+    && pnix_taxonomy_file > /dev/null 2>&1; then
+    cur_tags="$(pnix_conf_field "$conf" TAGS 2> /dev/null || true)"
+    if ! PICKED_TAGS="$(pnix_pick_tags --current "$cur_tags")"; then
+      log_info_t msg.cancelled
+      exit 0
+    fi
+  fi
   fork_if_upstream "$conf" "$TARGET_ARG" || exit 1
   TARGET="$FORKED_CONF"
   MODE="conf"
+  if [ -n "$PICKED_TAGS" ]; then
+    _pnix_profile_set_field "$TARGET" TAGS "${PICKED_TAGS//,/ }"
+  fi
+  if [ "$TAGS_ONLY" -eq 1 ]; then
+    exit 0
+  fi
 else
   case "$TARGET_ARG" in
     *-hooks | *-hooks.sh)
@@ -237,6 +262,13 @@ if ! pnix_bash_syntax_ok "$TARGET"; then
   log_err_t msg.syntax_error_in_bash_n_failed "$TARGET"
   log_err_t msg.run_pnix_edit_again_to_fix "$(basename "$TARGET")"
   exit 1
+fi
+
+if [ "$MODE" = "conf" ]; then
+  edited_tags="$(pnix_conf_field "$TARGET" TAGS 2> /dev/null || true)"
+  if ! pnix_tags_validate "$edited_tags" 1 6 2> /dev/null; then
+    log_warn_t msg.edit_tags_lint_warn "$TARGET"
+  fi
 fi
 
 STEM="$(pnix_conf_stem "$TARGET")"

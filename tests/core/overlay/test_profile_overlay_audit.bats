@@ -85,7 +85,7 @@ EOF
 }
 
 @test "audit: create links the local definition relatively" {
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --no-install --yes --allow-empty
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" foo --tags cli --no-install --yes --allow-empty
 	[ "$status" -eq 0 ]
 	[ -L "$(local_link foo)" ]
 	[ "$(readlink "$(local_link foo)")" = "../../cached_profiles/void/foo" ]

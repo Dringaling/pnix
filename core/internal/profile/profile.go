@@ -719,6 +719,13 @@ func loadProfilesTSV(profilesRoot, distro string, addRow func(src, entryPath, co
 			LongDesc: longDesc,
 			Tags:     tags,
 		}
+		if parsed, parseErr := ParseConf(confPath); parseErr == nil {
+			p.Deps = parsed.Deps
+			p.DepsCount = parsed.DepsCount
+			p.PreDeps = parsed.PreDeps
+			p.SrcDeps = parsed.SrcDeps
+			p.VupDeps = parsed.VupDeps
+		}
 		addRow("cached", entryPath, confPath, name, &p)
 	}
 	if err := sc.Err(); err != nil {

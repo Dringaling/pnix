@@ -136,7 +136,7 @@ EOF
 }
 
 @test "create: direct pnix-create-profile still enables the profile" {
-	run "$PNIX_ROOT/bin/pnix-create-profile.sh" --no-install myprofile a
+	run "$PNIX_ROOT/bin/pnix-create-profile.sh" --no-install --tags cli myprofile a
 	[ "$status" -eq 0 ]
 	[ -L "$PNIX_ROOT/local/profiles/void/myprofile" ]
 }
